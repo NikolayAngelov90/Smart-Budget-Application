@@ -1,0 +1,65 @@
+name: Dependency audit (critical)
+
+# A CRITICAL advisory in the lockfile opens an issue, the way #111 did.
+#
+# WHY. GHSA-ghv9-86vm-4v8m (cross-spawn, critical) was published on 2026-12-01
+# and nobody heard: the CI test job's audit step is continue-on-error, and it
+# runs only when someone pushes. An advisory arrives on its own schedule, so it
+# is checked on one. The scheduled-failure watchdog keeps ONE issue per check,
+# retitled with its duration, closed by the next passing scheduled run; and
+# `npm run status` lists this workflow by itself, because it discovers every
+# workflow with a schedule.
+#
+# The check is scripts/ci/audit-critical.mjs (tested in
+# scripts/__tests__/audit-critical.test.ts): the lockfile only, no install. An
+# audit that could not run fails too - an audit that did not run is not a pass.
+
+on:
+  schedule:
+    # 07:00 UTC: after the random test order (05:00) and the drift check
+    # (06:00), so the three do not contend for a runner.
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    name: Critical advisories in the lockfile
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22.x'
+
+      # The audit reads the lockfile with the npm the project pins, so the
+      # answer does not depend on whichever npm the runner image ships.
+      - name: Install the pinned npm (package.json packageManager)
+        uses: ./.github/actions/pinned-npm
+
+      - name: Audit the lockfile for critical advisories
+        id: audit
+        run: node scripts/ci/audit-critical.mjs
+
+      # Only the SCHEDULED run reports: a manual dispatch passing does not prove
+      # the nightly passes, and a dispatch failing should not reopen an alarm
+      # someone silenced on purpose.
+      - name: Scheduled-failure watchdog
+        if: always() && github.event_name == 'schedule'
+        uses: ./.github/actions/scheduled-failure-watchdog
+        with:
+          check-name: Dependency audit (critical)
+          label: watchdog/dependency-audit
+          outcome: ${{ job.status }}
+          signature: ${{ steps.audit.outputs.signature }}
+          details: ${{ steps.audit.outputs.details }}
+          run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          cadence: runs
+          token: ${{ secrets.GITHUB_TOKEN }}
