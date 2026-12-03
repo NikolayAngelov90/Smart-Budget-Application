@@ -2,7 +2,7 @@
 title: 'Names in any script: one validator for every name field, with the database refusing what is never allowed'
 type: 'bugfix'
 created: '2026-11-27'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'a21d243fc50295553ffb3bd398334cc00d6c2e1a'
 review_loop_iteration: 1
 context:
@@ -191,3 +191,21 @@ Release order: app first. Merge, deploy, then these read-only measurements, then
 1. Every value of the six columns against BOTH halves, as counts per column (no names read): the database half, written out in SQL against the migration's exact class; and the app half (the allowed set, `needsLetter`, the mark limits).
 2. The functions that write a name table in production, the role each runs as, and EXECUTE on `is_clean_name` for every writer role (the query from the dismissal above). `seed_user_categories` exists in production only, so its literal names are checked against the rule too.
 3. The `display_name` rows the tidy UPDATE would change: a count only.
+
+## What actually happened at the apply (2026-12-03), and the correction
+
+**The plan above could not happen as written, and the error is mine.** Since PR #39 (2026-08-12, "migrations deploy on merge now"), merging to main IS the production apply: the Supabase GitHub integration (the "Supabase Preview" check, whose branch `main` is the production ref) applies every pending migration on push to main. I planned this app-first release as "merge, deploy, then apply with Niki's yes" and did not check that against #39. #108–#110 never showed the problem, because their CLI apply came BEFORE the merge, so the integration found nothing to do.
+
+What happened:
+- **11:30:06 UTC** #112 merged (`6343f35`); **11:30:18** #113 merged (`fea2ed2`).
+- **11:30:44** the integration applied `20261127190000_clean_names.sql`, sha256 `8e06b131…` (the same at both merge commits). The postgres log shows its statements in order, starting with `CREATE SCHEMA IF NOT EXISTS supabase_migrations`. The ledger reads 52 rows, newest `20261127190000`.
+- **11:34:47** #112's Vercel deploy was created; the "Deploy to Vercel" job completed at 11:35:32. So for about **5 minutes the old app served with the new CHECKs**: the window the app-first order was meant to avoid.
+- **The effect:** the postgres logs from 11:25 to 12:15 show **no ERROR**, so no write was refused. Smoke on both deploys: `[smoke] all 7 routes OK`.
+
+Checked after the fact (read-only):
+- **Production equals the locally tested definitions, 8 of 8:** `is_clean_name cf710f54a0a4`, `move_member_shared_objects d7d4a0c36016`, and all six constraints. All CHECKs are validated. EXECUTE: anon `false`, authenticated `true`, schema_reader `false`, service_role `true`.
+- **Every stored name against both halves:** 47 values (categories 41, households 2, display names 3, values 1; goals and wishlist have no rows). 0 outside the allowed set, 0 without a letter or digit, 0 failing `is_clean_name`. So the board's "legacy names" item has nothing to act on.
+- **The drift runs at both merge commits passed** (`hard failures : 0`, `pending : 0`). Neither could show a pending window: each dumped production after its local stack was up, which was after 11:30:44.
+- **How the drift check treats that window, had it existed:** objects in the migrations but not in production are PENDING. They never fail until the newest migration file is more than 7 days old (`PENDING_MAX_DAYS`), measured from that file's commit time. So the 06:00 run could not have gone red over a migration merged hours earlier. **A gap found on the way: the drift dump has no CONSTRAINT type**, so the six CHECKs (like any CHECK) are invisible to it. A dropped or altered CHECK in production would not be noticed (board).
+
+**The rule, corrected** (for Niki to confirm): an app-first migration ships as TWO PRs. First the app, with no migration file, merged and deployed. Then a PR containing only the migration, re-measured right before; Niki's merge of it is the apply, so his yes is the merge.

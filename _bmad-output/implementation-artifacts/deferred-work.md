@@ -980,4 +980,12 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
 - source_spec: `_bmad-output/implementation-artifacts/spec-cyrillic-names.md`
   summary: ACCEPTED: a name already stored that the app rule refuses but the database allows (an emoji, a `#`, an `_`) keeps showing as it is. But the edit form refuses to save that item until its name is changed, even for an edit of something else (a category's colour).
   evidence: The database enforces only the never-allowed half, so such a name can exist only if it was stored before this story's deploy, or written outside the app. Whether any exists is MEASURED in production right before the apply, against both halves of the rule, and recorded in the spec (not measured yet). The form says why in words, so the person is not stuck.
-  status: ACCEPTED as is, unless the pre-apply measurement finds one: then it goes to Niki before the apply.
+  status: CLOSED 2026-12-03. Measured after the apply, read-only: 47 stored names, 0 failing either half of the rule, so no name exists to block an edit. A name outside the rule can now only come from outside the app; if one appears, reopen.
+- source_spec: `_bmad-output/implementation-artifacts/spec-cyrillic-names.md`
+  summary: The schema drift check has no CONSTRAINT type in its catalog dump (`scripts/schema-drift/dump-catalog.sql` dumps tables, columns, RLS, policies, grants, functions, triggers, settings, extensions). So CHECK constraints, including the six `*_clean` CHECKs of 20261127190000, are invisible to it: a CHECK dropped or altered in production would not be reported.
+  evidence: Found 2026-12-03 while checking how the drift run treated #112's apply. The same class as the function-grant and role-attribute gaps already on the board.
+  status: OPEN.
+- source_spec: `_bmad-output/implementation-artifacts/spec-cyrillic-names.md`
+  summary: The release-order rule for an APP-FIRST migration, corrected: under deploy-on-merge (#39) it must ship as TWO PRs (the app first, deployed; then a PR with only the migration, whose merge is the apply). #112 shipped both in one PR and the integration applied the migration on the merge, about 5 minutes before the new app was live (0 errors).
+  evidence: The spec's "What actually happened at the apply" section.
+  status: OPEN, for Niki to confirm the rule.
