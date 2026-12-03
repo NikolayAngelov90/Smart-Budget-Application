@@ -232,4 +232,55 @@ describe('GET /auth/callback', () => {
     expect(response.headers.get('location')).toBe('http://localhost:3000/');
     errorSpy.mockRestore();
   });
+
+  // The language of Supabase's emails (src/lib/auth/emailLocale.ts): set from the
+  // language cookie when the account has none (a Google account never does).
+  describe('email language', () => {
+    const signIn = async (metadata: Record<string, unknown>, cookie?: string) => {
+      mockSupabase.auth.exchangeCodeForSession.mockResolvedValue({
+        data: { user: { id: mockUserId, user_metadata: metadata } },
+        error: null,
+      });
+      mockSupabase.auth.updateUser = jest.fn().mockResolvedValue({ data: {}, error: null });
+      const { GET } = await import('@/app/auth/callback/route');
+      const request = new Request('http://localhost:3000/auth/callback?code=test-code', {
+        headers: cookie ? { cookie } : {},
+      });
+      return GET(request as never);
+    };
+
+    it('stores the cookie language when the account has none', async () => {
+      await signIn({ full_name: 'Иван' }, 'NEXT_LOCALE=bg');
+      expect(mockSupabase.auth.updateUser).toHaveBeenCalledWith({ data: { locale: 'bg' } });
+    });
+
+    it('never overwrites a language the account already has', async () => {
+      await signIn({ locale: 'en' }, 'NEXT_LOCALE=bg');
+      expect(mockSupabase.auth.updateUser).not.toHaveBeenCalled();
+    });
+
+    it('stores nothing without a supported language cookie', async () => {
+      await signIn({}, 'NEXT_LOCALE=de');
+      await signIn({});
+      expect(mockSupabase.auth.updateUser).not.toHaveBeenCalled();
+    });
+
+    it('a failure to store it never blocks the sign-in', async () => {
+      mockSupabase.auth.exchangeCodeForSession.mockResolvedValue({
+        data: { user: { id: mockUserId, user_metadata: {} } },
+        error: null,
+      });
+      mockSupabase.auth.updateUser = jest
+        .fn()
+        .mockResolvedValue({ data: null, error: { message: 'boom' } });
+      const { GET } = await import('@/app/auth/callback/route');
+      const response = await GET(
+        new Request('http://localhost:3000/auth/callback?code=test-code', {
+          headers: { cookie: 'NEXT_LOCALE=bg' },
+        }) as never
+      );
+      expect(mockSupabase.auth.updateUser).toHaveBeenCalled();
+      expect(response.headers.get('location')).toBe('http://localhost:3000/');
+    });
+  });
 });

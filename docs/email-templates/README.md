@@ -1,0 +1,49 @@
+# Supabase email templates (bilingual)
+
+**The source of truth for the emails Supabase Auth sends.** Nothing in the repo can
+apply them: Niki pastes them into the dashboard. Change them HERE first, then paste.
+
+Until 2026-12-03 every template in the dashboard was English only.
+
+## Which emails this app sends
+
+| Supabase template | Sent when | Used by this app? |
+|---|---|---|
+| **Confirm signup** | someone signs up with email and password | **yes** (`signUp`, sign-up page) |
+| **Reset password** | someone asks for a new password | **yes** (`resetPasswordForEmail`, forgot-password page) |
+| Magic link | passwordless sign-in | no: the app never calls `signInWithOtp` |
+| Change email address | an email change | no: the app never changes the email |
+| Invite user | Supabase's own invitations | no: household invitations are the app's own (in-app link and push) |
+| Reauthentication | a sensitive operation needs a code | no |
+| Password changed (security notification) | after a password change | **only if enabled** under the dashboard's security notifications; the reset-password page changes the password, so if it is on, it needs a template too (not prepared yet: tell Claude) |
+
+Google sign-in sends no Supabase email.
+
+## How the language is chosen
+
+The templates read `{{ .Data.locale }}`, the user's auth metadata
+(`src/lib/auth/emailLocale.ts` keeps it equal to the app language):
+
+- **sign-up** stores the language the sign-up page was in;
+- **Google sign-in** stores the language cookie the first time (a Google account has none);
+- **a language change** in Settings updates it.
+
+`bg` gives Bulgarian, `en` English. **No language stored** (the accounts created
+before this change, until they sign in again or change their language) gives
+**both**, Bulgarian first, so nobody gets an email they cannot read.
+
+The test `src/lib/auth/__tests__/email-templates.test.ts` checks that each template
+has all three branches, a working link in each, and no English left in the
+Bulgarian one.
+
+## Steps for Niki (Supabase dashboard)
+
+1. Open the project → **Authentication** → **Emails** → **Templates**.
+2. **Confirm signup**:
+   - **Subject**: paste the whole content of `confirm-signup.subject.txt` (one line).
+   - **Message body** (the source / HTML view): replace everything with the content of `confirm-signup.html`.
+   - **Save**.
+3. **Reset password**: the same, with `reset-password.subject.txt` and `reset-password.html`. **Save**.
+4. Tell Claude when they are pasted. Claude then sends ONE real password-reset email to
+   the QA account, which is safe (it changes nothing unless the link is used), and says
+   where to look. You confirm it arrived in the right language.

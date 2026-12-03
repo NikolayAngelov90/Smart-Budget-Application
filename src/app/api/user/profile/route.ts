@@ -16,6 +16,7 @@ import { getUserProfile, updateUserProfile } from '@/lib/services/settingsServic
 import type { UpdateUserProfilePayload } from '@/types/user.types';
 import { logger } from '@/lib/utils/logger';
 import { checkName, nameApiMessage, normalizeName } from '@/lib/validation/names';
+import { emailLocaleData, isSupportedLocale, storedEmailLocale } from '@/lib/auth/emailLocale';
 
 /**
  * GET /api/user/profile
@@ -140,6 +141,18 @@ export async function PUT(request: NextRequest) {
 
     // Update profile
     const updatedProfile = await updateUserProfile(user.id, updates);
+
+    // A language change also changes the language of Supabase's emails
+    // (src/lib/auth/emailLocale.ts). Best-effort: the preference is already saved.
+    const newLanguage = updates.preferences?.language;
+    if (isSupportedLocale(newLanguage) && storedEmailLocale(user.user_metadata) !== newLanguage) {
+      const { error: localeError } = await supabase.auth.updateUser({
+        data: emailLocaleData(newLanguage),
+      });
+      if (localeError) {
+        logger.warn('Profile', 'Email language not updated:', localeError.message);
+      }
+    }
 
     return NextResponse.json({ data: updatedProfile });
   } catch (error) {
