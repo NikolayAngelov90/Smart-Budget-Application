@@ -29,6 +29,7 @@ import { useBudgets } from '@/lib/hooks/useBudgets';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { BudgetSummary } from '@/types/database.types';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 const STATUS_COLOR: Record<BudgetSummary['status'], string> = {
   ok: 'green',
@@ -37,6 +38,7 @@ const STATUS_COLOR: Record<BudgetSummary['status'], string> = {
 };
 
 export function BudgetHealthCard() {
+  const locale = useAppLocale();
   const t = useTranslations('budgets');
   const { data } = useBudgets();
   const { preferences } = useUserPreferences();
@@ -99,8 +101,8 @@ export function BudgetHealthCard() {
                     whiteSpace="nowrap"
                   >
                     {t('spentOfLimit', {
-                      spent: formatCurrency(budget.spent, undefined, currencyCode),
-                      limit: formatCurrency(budget.limit_amount, undefined, currencyCode),
+                      spent: formatCurrency(budget.spent, locale, currencyCode),
+                      limit: formatCurrency(budget.limit_amount, locale, currencyCode),
                     })}
                   </Text>
                 </Flex>
@@ -117,13 +119,13 @@ export function BudgetHealthCard() {
                 {budget.status === 'over' ? (
                   <Text fontSize="xs" color="expense" mt={1}>
                     {t('overBy', {
-                      amount: formatCurrency(Math.abs(budget.remaining), undefined, currencyCode),
+                      amount: formatCurrency(Math.abs(budget.remaining), locale, currencyCode),
                     })}
                   </Text>
                 ) : (
                   <Text fontSize="xs" color="fg.subtle" mt={1}>
                     {t('remainingThisMonth', {
-                      amount: formatCurrency(budget.remaining, undefined, currencyCode),
+                      amount: formatCurrency(budget.remaining, locale, currencyCode),
                     })}
                   </Text>
                 )}

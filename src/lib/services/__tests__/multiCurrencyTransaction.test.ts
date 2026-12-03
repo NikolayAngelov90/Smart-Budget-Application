@@ -85,7 +85,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, 'EUR');
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en');
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     expect(csvData[0]!.Currency).toBe('USD');
@@ -112,7 +112,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, 'EUR');
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en');
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     expect(csvData[0]!['Exchange Rate']).toBe('0.9259');
@@ -139,7 +139,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, 'EUR');
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en');
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     // 100 USD * 0.93 = 93 EUR
@@ -166,7 +166,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, 'EUR');
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en');
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     expect(csvData[0]!['Exchange Rate']).toBe('');
@@ -192,7 +192,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, 'EUR');
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en');
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     expect(csvData[0]!.Currency).toBe('EUR');
@@ -236,7 +236,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, 'EUR');
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en');
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     expect(csvData).toHaveLength(2);

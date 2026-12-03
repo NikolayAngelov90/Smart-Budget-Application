@@ -11,7 +11,7 @@
 
 import { format } from 'date-fns';
 import { useRouter } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import {
   Box,
   Text,
@@ -41,6 +41,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 /**
  * Component props
@@ -67,7 +68,7 @@ interface LineChartDataPoint {
  */
 export function SpendingTrendsChart({ months = 6, height = 300 }: SpendingTrendsChartProps) {
   const t = useTranslations('dashboard');
-  const locale = useLocale();
+  const locale = useAppLocale();
   const dateLocale = getDateLocale(locale);
 
   /**
@@ -151,10 +152,10 @@ export function SpendingTrendsChart({ months = 6, height = 300 }: SpendingTrends
             {tooltipData.month}
           </Text>
           <Text fontSize="sm" color="income" mb={1}>
-            {t('seriesIncome')}: {formatCurrency(Number(income), undefined, currencyCode)}
+            {t('seriesIncome')}: {formatCurrency(Number(income), locale, currencyCode)}
           </Text>
           <Text fontSize="sm" color="expense">
-            {t('seriesExpenses')}: {formatCurrency(Number(expenses), undefined, currencyCode)}
+            {t('seriesExpenses')}: {formatCurrency(Number(expenses), locale, currencyCode)}
           </Text>
         </Box>
       );
@@ -298,7 +299,7 @@ export function SpendingTrendsChart({ months = 6, height = 300 }: SpendingTrends
           <YAxis
             stroke={chart.axis}
             tick={{ fill: chart.tick, fontSize: 12 }}
-            tickFormatter={(value) => formatCurrency(value, undefined, currencyCode)}
+            tickFormatter={(value) => formatCurrency(value, locale, currencyCode)}
           />
           <Tooltip content={<CustomTooltip />} cursor={{ stroke: chart.cursor, strokeWidth: 2 }} />
           <Legend
@@ -357,9 +358,9 @@ export function SpendingTrendsChart({ months = 6, height = 300 }: SpendingTrends
           {data?.months.map((monthData: MonthlyTrendData) => (
             <tr key={monthData.month}>
               <td>{localMonthLabel(monthData.month, monthData.monthLabel)}</td>
-              <td>{formatCurrency(monthData.income, undefined, currencyCode)}</td>
-              <td>{formatCurrency(monthData.expenses, undefined, currencyCode)}</td>
-              <td>{formatCurrency(monthData.net, undefined, currencyCode)}</td>
+              <td>{formatCurrency(monthData.income, locale, currencyCode)}</td>
+              <td>{formatCurrency(monthData.expenses, locale, currencyCode)}</td>
+              <td>{formatCurrency(monthData.net, locale, currencyCode)}</td>
             </tr>
           ))}
         </tbody>

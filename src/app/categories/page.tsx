@@ -63,6 +63,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import type { BudgetSummary } from '@/types/database.types';
 import type { Category } from '@/types/category.types';
 import { useDatedParams } from '@/lib/hooks/useClientToday';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 // Throws on HTTP errors so SWR surfaces the error state instead of treating
 // an error payload as a successful (empty) categories response.
@@ -555,6 +556,7 @@ function CategoryCard({
   currencyCode,
   onBudgetChanged,
 }: CategoryCardProps) {
+  const locale = useAppLocale();
   const t = useTranslations('categories');
   const isShared = !!category.household_id;
   // You can share/un-share your OWN categories (predefined included) when in a household.
@@ -676,7 +678,7 @@ function CategoryCard({
               fontSize="sm"
               flexShrink={0}
             >
-              {formatCurrency(spent, undefined, currencyCode)}
+              {formatCurrency(spent, locale, currencyCode)}
             </Text>
           </HStack>
         )}

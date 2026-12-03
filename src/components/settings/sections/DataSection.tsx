@@ -32,6 +32,8 @@ import { SyncStatusIndicator } from '@/components/shared/SyncStatusIndicator';
 import { useSettingsProfile } from '@/lib/hooks/useSettingsProfile';
 import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
 import type { PDFReportData } from '@/types/export.types';
+import { useAppLocale } from '@/i18n/useAppLocale';
+import { getDateLocale } from '@/lib/utils/dateFormatter';
 
 /** Local shape used by the export handlers (the joined row, not the DB row). */
 interface Transaction {
@@ -50,6 +52,7 @@ interface Transaction {
 }
 
 export function DataSection() {
+  const locale = useAppLocale();
   const t = useTranslations('settings');
   const toast = useToast();
   const { status, error: profileError, reload, currencyFormat } = useSettingsProfile();
@@ -61,7 +64,10 @@ export function DataSection() {
   // AC-8.2.2: Generate last 12 months for selector
   const monthOptions = Array.from({ length: 12 }, (_, i) => {
     const date = subMonths(new Date(), i);
-    return { value: format(date, 'yyyy-MM'), label: format(date, 'MMMM yyyy') };
+    return {
+      value: format(date, 'yyyy-MM'),
+      label: format(date, 'MMMM yyyy', { locale: getDateLocale(locale) }),
+    };
   });
 
   const handleExportPDF = async () => {
@@ -126,7 +132,7 @@ export function DataSection() {
         topTransactions,
       };
 
-      await exportMonthlyReportToPDF(reportData, currencyFormat);
+      await exportMonthlyReportToPDF(reportData, currencyFormat, locale);
 
       toast({
         title: t('pdfDownloaded'),
@@ -156,7 +162,7 @@ export function DataSection() {
       const data = await response.json();
       const transactions: Transaction[] = data.data;
 
-      await exportTransactionsToCSV(transactions, undefined, currencyFormat);
+      await exportTransactionsToCSV(transactions, undefined, currencyFormat, locale);
 
       toast({
         title: t('csvDownloaded'),

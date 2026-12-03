@@ -16,6 +16,8 @@ import autoTable from 'jspdf-autotable';
 import type { PDFReportData } from '@/types/export.types';
 import { trackCSVExported, trackPDFExported } from './analyticsService';
 import { formatCurrency } from '@/lib/utils/currency';
+import type { SupportedLocale } from '@/i18n/config';
+import { getDateLocale } from '@/lib/utils/dateFormatter';
 
 const CSV_UTF8_BOM = '\uFEFF';
 const PDF_FONT_FAMILY = 'NotoSans';
@@ -153,8 +155,9 @@ interface CSVRow {
  */
 export async function exportTransactionsToCSV(
   transactions: TransactionWithCategory[],
-  onProgress?: (progress: number) => void,
-  currencyCode?: string
+  onProgress: ((progress: number) => void) | undefined,
+  currencyCode: string | undefined,
+  locale: SupportedLocale
 ): Promise<void> {
   try {
     // AC-8.1.9: For large datasets, process in chunks to avoid freezing
@@ -189,7 +192,7 @@ export async function exportTransactionsToCSV(
           Category: tx.category?.name || 'Unknown',
 
           // AC-8.1.7: Amount formatted with transaction's currency
-          Amount: formatCurrency(tx.amount, undefined, txCurrency),
+          Amount: formatCurrency(tx.amount, locale, txCurrency),
 
           // Story 10-6: Currency code
           Currency: txCurrency,
@@ -199,7 +202,7 @@ export async function exportTransactionsToCSV(
 
           // Story 10-6: Converted amount in preferred currency
           'Converted Amount': hasConversion
-            ? formatCurrency(convertedAmount, undefined, currencyCode)
+            ? formatCurrency(convertedAmount, locale, currencyCode)
             : '',
 
           // Notes: empty string if null (not "null")
@@ -277,7 +280,8 @@ export async function exportTransactionsToCSV(
  */
 export async function exportMonthlyReportToPDF(
   reportData: PDFReportData,
-  currencyCode?: string
+  currencyCode: string | undefined,
+  locale: SupportedLocale
 ): Promise<void> {
   try {
     // AC-8.2.11: Create PDF with A4 format (210x297mm)
@@ -305,7 +309,9 @@ export async function exportMonthlyReportToPDF(
     doc.setFontSize(16);
     doc.setTextColor(...textColor);
     doc.setFont(pdfFontFamily, 'normal');
-    const monthYear = format(new Date(reportData.month + '-01'), 'MMMM yyyy');
+    const monthYear = format(new Date(reportData.month + '-01'), 'MMMM yyyy', {
+      locale: getDateLocale(locale),
+    });
     doc.text(`Monthly Financial Report - ${monthYear}`, 105, yPosition, { align: 'center' });
 
     yPosition += 15;
@@ -323,12 +329,9 @@ export async function exportMonthlyReportToPDF(
       startY: yPosition,
       head: [['Metric', 'Amount']],
       body: [
-        ['Total Income', formatCurrency(reportData.summary.totalIncome, undefined, currencyCode)],
-        [
-          'Total Expenses',
-          formatCurrency(reportData.summary.totalExpenses, undefined, currencyCode),
-        ],
-        ['Net Balance', formatCurrency(reportData.summary.netBalance, undefined, currencyCode)],
+        ['Total Income', formatCurrency(reportData.summary.totalIncome, locale, currencyCode)],
+        ['Total Expenses', formatCurrency(reportData.summary.totalExpenses, locale, currencyCode)],
+        ['Net Balance', formatCurrency(reportData.summary.netBalance, locale, currencyCode)],
       ],
       theme: 'grid',
       headStyles: {
@@ -370,7 +373,7 @@ export async function exportMonthlyReportToPDF(
         head: [['Category', 'Amount', 'Percentage']],
         body: reportData.categories.map((cat) => [
           cat.name,
-          formatCurrency(cat.amount, undefined, currencyCode),
+          formatCurrency(cat.amount, locale, currencyCode),
           `${cat.percentage.toFixed(1)}%`,
         ]),
         theme: 'grid',
@@ -419,9 +422,9 @@ export async function exportMonthlyReportToPDF(
         startY: yPosition,
         head: [['Date', 'Category', 'Amount', 'Notes']],
         body: reportData.topTransactions.map((tx) => [
-          format(new Date(tx.date), 'MMM dd, yyyy'),
+          format(new Date(tx.date), 'MMM dd, yyyy', { locale: getDateLocale(locale) }),
           tx.category,
-          formatCurrency(tx.amount, undefined, currencyCode),
+          formatCurrency(tx.amount, locale, currencyCode),
           tx.notes || '-',
         ]),
         theme: 'grid',

@@ -11,6 +11,8 @@ import { createClient } from '@/lib/supabase/server';
 import { format } from 'date-fns';
 import { logger } from '@/lib/utils/logger';
 import { toLocalISODate } from '@/lib/utils/date';
+import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 
 // Force dynamic rendering and disable caching for real-time data
 export const dynamic = 'force-dynamic';
@@ -120,7 +122,8 @@ export async function GET(request: NextRequest) {
         const monthDate = new Date(`${monthKey}-01`);
         return {
           month: monthKey,
-          monthLabel: format(monthDate, 'MMM'),
+          // English, explicitly: SpendingTrendsChart re-localizes the month on the client (localMonthLabel).
+          monthLabel: format(monthDate, 'MMM', { locale: getDateLocale(ENGLISH_SERVER_COPY) }),
           income: data.income,
           expenses: data.expenses,
           net: data.income - data.expenses,

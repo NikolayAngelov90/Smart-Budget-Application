@@ -29,29 +29,20 @@ import { format, parseISO } from 'date-fns';
 import { useTranslations } from 'next-intl';
 import { useWeeklyDigest } from '@/lib/hooks/useWeeklyDigest';
 import type { DigestTopCategory } from '@/types/database.types';
+import { formatAmount } from '@/lib/utils/formatAmount';
+import { useAppLocale } from '@/i18n/useAppLocale';
+import { getDateLocale } from '@/lib/utils/dateFormatter';
 
 // ============================================================================
 // HELPERS
 // ============================================================================
-
-function formatAmount(amount: number, currency: string): string {
-  if (!currency) return amount.toFixed(2);
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`;
-  }
-}
 
 // ============================================================================
 // COMPONENT
 // ============================================================================
 
 export function WeeklyDigestCard() {
+  const locale = useAppLocale();
   const t = useTranslations('digest');
   const { digest, isLoading, error } = useWeeklyDigest();
 
@@ -89,8 +80,12 @@ export function WeeklyDigestCard() {
 
   if (!digest) return null;
 
-  const weekStartFormatted = format(parseISO(digest.week_start), 'MMM d');
-  const weekEndFormatted = format(parseISO(digest.week_end), 'MMM d');
+  const weekStartFormatted = format(parseISO(digest.week_start), 'MMM d', {
+    locale: getDateLocale(locale),
+  });
+  const weekEndFormatted = format(parseISO(digest.week_end), 'MMM d', {
+    locale: getDateLocale(locale),
+  });
   const pct = digest.spending_change_pct;
   const isIncrease = pct > 0;
   const isDecrease = pct < 0;
@@ -125,7 +120,7 @@ export function WeeklyDigestCard() {
             </Text>
             <Flex align="center" gap={3}>
               <Text fontSize="xl" fontWeight="bold">
-                {formatAmount(digest.total_spending, digest.currency)}
+                {formatAmount(digest.total_spending, digest.currency, locale)}
               </Text>
               <HStack spacing={1} color={changeColor}>
                 {isIncrease && (
@@ -168,7 +163,7 @@ export function WeeklyDigestCard() {
                             <Text fontSize="sm">{cat.name}</Text>
                           </HStack>
                           <Text fontSize="sm" color="fg.muted">
-                            {formatAmount(cat.total, digest.currency)}
+                            {formatAmount(cat.total, digest.currency, locale)}
                           </Text>
                         </Flex>
                         <Progress

@@ -17,8 +17,11 @@ import { useTranslations } from 'next-intl';
 import { useOnlineStatus } from '@/lib/hooks/useOnlineStatus';
 import { useEffect, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
+import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export function OfflineBanner() {
+  const locale = useAppLocale();
   const { isOnline, cachedDataTimestamp, syncStatus } = useOnlineStatus();
   const t = useTranslations('offline');
   const [showReconnectionBanner, setShowReconnectionBanner] = useState(false);
@@ -72,7 +75,7 @@ export function OfflineBanner() {
   // Show "You're offline..." banner when offline
   if (!isOnline) {
     const cacheTimeText = cachedDataTimestamp
-      ? formatDistanceToNow(cachedDataTimestamp, { addSuffix: true })
+      ? formatDistanceToNow(cachedDataTimestamp, { addSuffix: true, locale: getDateLocale(locale) })
       : 'unknown';
 
     return (

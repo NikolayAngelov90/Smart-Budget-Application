@@ -7,9 +7,11 @@ import type { Insight } from '@/types/database.types';
 import { format } from 'date-fns';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { getInsightToneTokens } from '@/lib/utils/insightGroups';
+import { useAppLocale } from '@/i18n/useAppLocale';
+import type { SupportedLocale } from '@/i18n/config';
 
 interface InsightMetadataProps {
   insight: Insight;
@@ -59,10 +61,10 @@ interface PositiveReinforcementMetadata {
 }
 
 // Format month helper
-const formatMonth = (monthStr: string): string => {
+const formatMonth = (monthStr: string, locale: SupportedLocale): string => {
   try {
     const date = new Date(monthStr + '-01');
-    return format(date, 'MMMM yyyy');
+    return format(date, 'MMMM yyyy', { locale: getDateLocale(locale) });
   } catch {
     return monthStr;
   }
@@ -146,7 +148,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
   const t = useTranslations('insights');
   // Dates in the panel follow the UI language too — the shared helper, not
   // a fifth inlined `locale === 'bg' ? bg : undefined`.
-  const locale = useLocale();
+  const locale = useAppLocale();
   const { preferences } = useUserPreferences();
   const currencyCode = preferences?.currency_format;
   const metadata = insight.metadata as Record<string, unknown>;
@@ -173,7 +175,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
                 label={t('meta_current_month')}
                 value={
                   <>
-                    {formatCurrency(meta.current_amount ?? 0, undefined, currencyCode)}
+                    {formatCurrency(meta.current_amount ?? 0, locale, currencyCode)}
                     <Badge ml={2} bg="surface.sunken" color="fg.muted" fontSize="xs">
                       {meta.transaction_count_current ?? 0} transactions
                     </Badge>
@@ -184,7 +186,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
                 label={t('meta_previous_month')}
                 value={
                   <>
-                    {formatCurrency(meta.previous_amount ?? 0, undefined, currencyCode)}
+                    {formatCurrency(meta.previous_amount ?? 0, locale, currencyCode)}
                     <Badge ml={2} bg="surface.sunken" color="fg.muted" fontSize="xs">
                       {meta.transaction_count_previous ?? 0} transactions
                     </Badge>
@@ -195,7 +197,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
                 label={t('meta_absolute_change')}
                 value={formatCurrency(
                   (meta.current_amount ?? 0) - (meta.previous_amount ?? 0),
-                  undefined,
+                  locale,
                   currencyCode
                 )}
                 highlight
@@ -212,12 +214,12 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
             <Box fontSize="xs" color="fg.subtle">
               <Text>
                 {t('meta_period', {
-                  value: formatMonth(meta.current_month ?? t('meta_not_available')),
+                  value: formatMonth(meta.current_month ?? t('meta_not_available'), locale),
                 })}
               </Text>
               <Text>
                 {t('meta_compared_to', {
-                  value: formatMonth(meta.previous_month ?? t('meta_not_available')),
+                  value: formatMonth(meta.previous_month ?? t('meta_not_available'), locale),
                 })}
               </Text>
             </Box>
@@ -259,11 +261,11 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
             >
               <MetadataField
                 label={t('meta_three_month_average')}
-                value={formatCurrency(meta.three_month_average ?? 0, undefined, currencyCode)}
+                value={formatCurrency(meta.three_month_average ?? 0, locale, currencyCode)}
               />
               <MetadataField
                 label={t('meta_recommended_budget')}
-                value={formatCurrency(meta.recommended_budget ?? 0, undefined, currencyCode)}
+                value={formatCurrency(meta.recommended_budget ?? 0, locale, currencyCode)}
                 highlight
                 highlightColor={toneFg}
               />
@@ -279,7 +281,8 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
               <Text>
                 {t('meta_based_on_spending_in', {
                   months:
-                    meta.months_analyzed?.map(formatMonth).join(', ') ?? t('meta_not_available'),
+                    meta.months_analyzed?.map((m) => formatMonth(m, locale)).join(', ') ??
+                    t('meta_not_available'),
                 })}
               </Text>
             </Box>
@@ -324,17 +327,17 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
             >
               <MetadataField
                 label={t('meta_transaction_amount')}
-                value={formatCurrency(meta.transaction_amount ?? 0, undefined, currencyCode)}
+                value={formatCurrency(meta.transaction_amount ?? 0, locale, currencyCode)}
                 highlight
                 highlightColor={toneFg}
               />
               <MetadataField
                 label={t('meta_category_average')}
-                value={formatCurrency(meta.category_average ?? 0, undefined, currencyCode)}
+                value={formatCurrency(meta.category_average ?? 0, locale, currencyCode)}
               />
               <MetadataField
                 label={t('meta_standard_deviation')}
-                value={formatCurrency(meta.standard_deviation ?? 0, undefined, currencyCode)}
+                value={formatCurrency(meta.standard_deviation ?? 0, locale, currencyCode)}
               />
               <MetadataField
                 label={t('meta_deviation')}
@@ -393,15 +396,15 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
             >
               <MetadataField
                 label={t('meta_budget_limit')}
-                value={formatCurrency(meta.budget_amount ?? 0, undefined, currencyCode)}
+                value={formatCurrency(meta.budget_amount ?? 0, locale, currencyCode)}
               />
               <MetadataField
                 label={t('meta_actual_spending')}
-                value={formatCurrency(meta.actual_spending ?? 0, undefined, currencyCode)}
+                value={formatCurrency(meta.actual_spending ?? 0, locale, currencyCode)}
               />
               <MetadataField
                 label={t('meta_savings')}
-                value={formatCurrency(meta.savings_amount ?? 0, undefined, currencyCode)}
+                value={formatCurrency(meta.savings_amount ?? 0, locale, currencyCode)}
                 highlight
                 highlightColor={toneFg}
               />
@@ -416,7 +419,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
             <Box fontSize="xs" color="fg.subtle">
               <Text>
                 {t('meta_period', {
-                  value: formatMonth(meta.current_month ?? t('meta_not_available')),
+                  value: formatMonth(meta.current_month ?? t('meta_not_available'), locale),
                 })}
               </Text>
             </Box>

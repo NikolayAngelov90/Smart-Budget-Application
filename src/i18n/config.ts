@@ -10,3 +10,11 @@
 export const SUPPORTED_LOCALES = ['en', 'bg'] as const;
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 export const DEFAULT_LOCALE: SupportedLocale = 'en';
+
+/**
+ * The language of text the SERVER still writes in English (insight sentences,
+ * nudges, digest highlights; Phase B classes 6 and 7 move them to message keys).
+ * Numbers inside those sentences are formatted in the same language as the
+ * sentence. Named, so every such place is findable and none is a silent default.
+ */
+export const ENGLISH_SERVER_COPY: SupportedLocale = 'en';

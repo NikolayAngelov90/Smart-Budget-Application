@@ -9,14 +9,27 @@
  */
 
 import { DEFAULT_CURRENCY } from '@/lib/config/currencies';
+import type { SupportedLocale } from '@/i18n/config';
 
 /**
- * Map language codes to Intl locale identifiers for number formatting
+ * The Intl locale for each APP language (Phase B, 2026-12-03).
+ *
+ * The locale is the app's language (next-intl), NEVER the browser's, and there
+ * is NO fallback: every formatter below takes a `SupportedLocale`, so a call
+ * that forgets it is a type error. Until this change, `formatCurrency` mapped a
+ * missing language to 'en-US' and none of its 51 calls passed one, so every
+ * amount in the app read the American way for everyone ("€1,234.56" for a
+ * Bulgarian reader, where bg-BG is "1234,56 €").
  */
-const LOCALE_MAP: Record<string, string> = {
+const INTL_LOCALE: Record<SupportedLocale, string> = {
   en: 'en-US',
   bg: 'bg-BG',
 };
+
+/** The Intl locale for an app language. */
+export function intlLocale(locale: SupportedLocale): string {
+  return INTL_LOCALE[locale];
+}
 
 /**
  * Formats a number as currency with locale-aware formatting
@@ -24,14 +37,17 @@ const LOCALE_MAP: Record<string, string> = {
  * AC-10.3.6: Currency formatting respects locale
  *
  * @param amount - The numeric amount to format
- * @param language - Optional language code for locale-aware formatting
- * @param currencyCode - Optional ISO 4217 currency code (default: DEFAULT_CURRENCY)
- * @returns Formatted currency string (e.g., "€1,234.56" or "$1,234.56")
+ * @param locale - The APP language (required; there is no default)
+ * @param currencyCode - ISO 4217 code, the USER's currency (default: DEFAULT_CURRENCY)
+ * @returns e.g. "€1,234.56" (en) or "1234,56 €" (bg)
  */
-export function formatCurrency(amount: number, language?: string, currencyCode?: string): string {
-  const locale = language ? LOCALE_MAP[language] || 'en-US' : 'en-US';
+export function formatCurrency(
+  amount: number,
+  locale: SupportedLocale,
+  currencyCode?: string
+): string {
   const currency = currencyCode || DEFAULT_CURRENCY;
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(intlLocale(locale), {
     style: 'currency',
     currency,
     minimumFractionDigits: 2,
@@ -44,18 +60,18 @@ export function formatCurrency(amount: number, language?: string, currencyCode?:
  * AC-10.3.5: Multi-currency support for signed amounts
  *
  * @param amount - The numeric amount to format
- * @param showSign - Whether to show + for positive numbers (default: true)
- * @param language - Optional language code for locale-aware formatting
- * @param currencyCode - Optional ISO 4217 currency code (default: DEFAULT_CURRENCY)
- * @returns Formatted currency string with sign (e.g., "+€1,234.56" or "-€1,234.56")
+ * @param showSign - Whether to show + for positive numbers
+ * @param locale - The APP language (required; there is no default)
+ * @param currencyCode - ISO 4217 code, the USER's currency (default: DEFAULT_CURRENCY)
+ * @returns e.g. "+€1,234.56" (en) or "+1234,56 €" (bg)
  */
 export function formatCurrencyWithSign(
   amount: number,
-  showSign = true,
-  language?: string,
+  showSign: boolean,
+  locale: SupportedLocale,
   currencyCode?: string
 ): string {
-  const formatted = formatCurrency(Math.abs(amount), language, currencyCode);
+  const formatted = formatCurrency(Math.abs(amount), locale, currencyCode);
 
   if (amount > 0 && showSign) {
     return `+${formatted}`;

@@ -24,6 +24,8 @@ import {
 } from '@chakra-ui/react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
+import { formatAmount } from '@/lib/utils/formatAmount';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 // ============================================================================
 // CONFETTI
@@ -67,19 +69,6 @@ function generateConfettiPieces() {
 // HELPERS
 // ============================================================================
 
-function formatAmount(amount: number, currency: string): string {
-  if (!currency) return amount.toFixed(2);
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`;
-  }
-}
-
 // ============================================================================
 // PROPS
 // ============================================================================
@@ -105,6 +94,7 @@ export function MilestoneOverlay({
   currentAmount,
   currency,
 }: MilestoneOverlayProps) {
+  const locale = useAppLocale();
   const t = useTranslations('goals');
   const reducedMotion = useReducedMotion();
   // L2: fresh random positions each time this component mounts
@@ -191,7 +181,7 @@ export function MilestoneOverlay({
             </Text>
 
             <Text fontSize="sm" color="fg.subtle">
-              {t('milestoneAmount', { amount: formatAmount(currentAmount, currency) })}
+              {t('milestoneAmount', { amount: formatAmount(currentAmount, currency, locale) })}
             </Text>
           </ModalBody>
 

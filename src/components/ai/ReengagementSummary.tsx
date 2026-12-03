@@ -31,8 +31,10 @@ import { useReengagement } from '@/lib/hooks/useReengagement';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export function ReengagementSummary() {
+  const locale = useAppLocale();
   const t = useTranslations('reengagement');
   const { summary, isLoading, dismiss } = useReengagement();
   const { preferences } = useUserPreferences();
@@ -94,9 +96,9 @@ export function ReengagementSummary() {
             </Text>
             <Text
               fontWeight="semibold"
-              aria-label={`${t('typicalSpend')}: ${formatAmount(summary.typical_monthly_spend, currency)}`}
+              aria-label={`${t('typicalSpend')}: ${formatAmount(summary.typical_monthly_spend, currency, locale)}`}
             >
-              {formatAmount(summary.typical_monthly_spend, currency)}
+              {formatAmount(summary.typical_monthly_spend, currency, locale)}
             </Text>
           </Flex>
 
@@ -108,7 +110,7 @@ export function ReengagementSummary() {
               </Text>
               <Text fontWeight="medium">
                 {t('subscriptionsTotal', {
-                  total: formatAmount(summary.active_subscription_monthly_total, currency),
+                  total: formatAmount(summary.active_subscription_monthly_total, currency, locale),
                 })}
               </Text>
             </Flex>

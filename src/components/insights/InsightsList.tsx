@@ -3,13 +3,14 @@
 import { useState, useMemo, useRef } from 'react';
 import { VStack, Text, Spinner, Center, Box, HStack, Badge } from '@chakra-ui/react';
 import { format } from 'date-fns';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { AIInsightCard } from './AIInsightCard';
 import { InsightMetadata, hasInsightMetadata } from './InsightMetadata';
 import { InsightDetailModal } from './InsightDetailModal';
 import { groupInsights, selectLeadInsight } from '@/lib/utils/insightGroups';
 import type { Insight } from '@/types/database.types';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 interface InsightsListProps {
   insights: Insight[];
@@ -36,7 +37,7 @@ export function InsightsList({
   const t = useTranslations('insights');
   // Timestamps were formatted with the default (English) locale, so they read
   // "July 25th, 2026" inside the Bulgarian UI (same class as the hero-date fix).
-  const locale = useLocale();
+  const locale = useAppLocale();
   const dateLocale = getDateLocale(locale);
 
   const handleOpenModal = (insight: Insight) => {

@@ -30,6 +30,9 @@ import {
 import { useTranslations } from 'next-intl';
 import { getIntensityLevel } from '@/lib/services/heatmapService';
 import type { DailySpendingEntry, IntensityLevel } from '@/types/database.types';
+import { formatAmount } from '@/lib/utils/formatAmount';
+import { intlLocale } from '@/lib/utils/currency';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 // ============================================================================
 // CONSTANTS
@@ -73,20 +76,6 @@ export function buildCalendarCells(year: number, month: number): (number | null)
   return cells;
 }
 
-/** Format amount using Intl.NumberFormat with the user's currency */
-function formatAmount(amount: number, currency: string): string {
-  if (!currency) return amount.toFixed(2);
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`;
-  }
-}
-
 // ============================================================================
 // COMPONENT
 // ============================================================================
@@ -110,6 +99,7 @@ export function HeatmapGrid({
   showTable,
   onDayClick,
 }: HeatmapGridProps) {
+  const locale = useAppLocale();
   const t = useTranslations('heatmap');
 
   // O(1) lookup map: date string → entry
@@ -121,7 +111,7 @@ export function HeatmapGrid({
   const cells = buildCalendarCells(year, month);
   const paddedMonth = String(month).padStart(2, '0');
 
-  const monthLabel = new Intl.DateTimeFormat(undefined, {
+  const monthLabel = new Intl.DateTimeFormat(intlLocale(locale), {
     month: 'long',
     year: 'numeric',
   }).format(new Date(year, month - 1, 1));
@@ -164,7 +154,7 @@ export function HeatmapGrid({
               entries.map((entry) => (
                 <Tr key={entry.date}>
                   <Td>{entry.date}</Td>
-                  <Td isNumeric>{formatAmount(entry.total, currency)}</Td>
+                  <Td isNumeric>{formatAmount(entry.total, currency, locale)}</Td>
                   <Td isNumeric>{entry.count}</Td>
                 </Tr>
               ))
@@ -193,7 +183,7 @@ export function HeatmapGrid({
             {entries.map((entry) => (
               <tr key={entry.date}>
                 <td>{entry.date}</td>
-                <td>{formatAmount(entry.total, currency)}</td>
+                <td>{formatAmount(entry.total, currency, locale)}</td>
                 <td>
                   {entry.count} {entry.count === 1 ? t('transaction') : t('transactions')}
                 </td>
@@ -258,7 +248,7 @@ export function HeatmapGrid({
               const level = entry ? getIntensityLevel(entry.total, maxAmount) : 0;
               const bgColor = HEATMAP_COLORS[level];
 
-              const dayLabel = new Intl.DateTimeFormat(undefined, {
+              const dayLabel = new Intl.DateTimeFormat(intlLocale(locale), {
                 month: 'long',
                 day: 'numeric',
               }).format(new Date(year, month - 1, day));
@@ -270,11 +260,11 @@ export function HeatmapGrid({
                 : '';
 
               const ariaLabel = entry
-                ? `${dayLabel}: ${formatAmount(entry.total, currency)} spent, ${entry.count} ${txWord}`
+                ? `${dayLabel}: ${formatAmount(entry.total, currency, locale)} spent, ${entry.count} ${txWord}`
                 : `${dayLabel}: ${t('noSpending')}`;
 
               const tooltipContent = entry
-                ? `${formatAmount(entry.total, currency)}\n${entry.count} ${txWord}`
+                ? `${formatAmount(entry.total, currency, locale)}\n${entry.count} ${txWord}`
                 : t('noSpending');
 
               const isClickable = Boolean(entry && onDayClick);

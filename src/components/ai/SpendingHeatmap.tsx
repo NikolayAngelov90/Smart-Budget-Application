@@ -22,8 +22,11 @@ import { HeatmapGrid } from './HeatmapGrid';
 import { useSpendingHeatmap } from '@/lib/hooks/useSpendingHeatmap';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { useFeatureDisclosure } from '@/lib/hooks/useFeatureDisclosure';
+import { intlLocale } from '@/lib/utils/currency';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export function SpendingHeatmap() {
+  const locale = useAppLocale();
   const now = new Date();
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
@@ -69,7 +72,7 @@ export function SpendingHeatmap() {
     router.push(`/transactions?date=${date}`);
   };
 
-  const monthLabel = new Intl.DateTimeFormat(undefined, { month: 'long' }).format(
+  const monthLabel = new Intl.DateTimeFormat(intlLocale(locale), { month: 'long' }).format(
     new Date(selectedYear, selectedMonth - 1, 1)
   );
 

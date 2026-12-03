@@ -32,6 +32,7 @@ import { useTranslations } from 'next-intl';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { BudgetSummary } from '@/types/database.types';
 import { parseDecimalInput } from '@/lib/utils/parseDecimalInput';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 interface BudgetEditorProps {
   categoryId: string;
@@ -58,6 +59,7 @@ export function BudgetEditor({
   currencyCode,
   onChanged,
 }: BudgetEditorProps) {
+  const locale = useAppLocale();
   const t = useTranslations('budgets');
   const toast = useToast();
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -235,8 +237,8 @@ export function BudgetEditor({
       <Flex justify="space-between" align="center" mb={1} gap={2}>
         <Text fontSize="xs" color="fg.muted">
           {t('spentOfLimit', {
-            spent: formatCurrency(budget.spent, undefined, currencyCode),
-            limit: formatCurrency(budget.limit_amount, undefined, currencyCode),
+            spent: formatCurrency(budget.spent, locale, currencyCode),
+            limit: formatCurrency(budget.limit_amount, locale, currencyCode),
           })}
         </Text>
         {editorPopover(
@@ -260,7 +262,7 @@ export function BudgetEditor({
       {budget.status === 'over' && (
         <Text fontSize="xs" color="expense" mt={1}>
           {t('overBy', {
-            amount: formatCurrency(Math.abs(budget.remaining), undefined, currencyCode),
+            amount: formatCurrency(Math.abs(budget.remaining), locale, currencyCode),
           })}
         </Text>
       )}

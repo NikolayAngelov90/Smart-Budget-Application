@@ -30,6 +30,7 @@ import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatTransactionDate } from '@/lib/utils/dateFormatter';
 import { formatCurrencyWithSign } from '@/lib/utils/currency';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export const RECENT_TRANSACTIONS_KEY = '/api/transactions?limit=5&offset=0';
 
@@ -62,6 +63,7 @@ async function fetcher(url: string): Promise<TransactionsResponse> {
 }
 
 export function RecentTransactions() {
+  const locale = useAppLocale();
   const t = useTranslations('dashboard');
   const { preferences } = useUserPreferences();
   const dateFormat = preferences?.date_format || 'MM/DD/YYYY';
@@ -141,7 +143,7 @@ export function RecentTransactions() {
                 const formatted = formatCurrencyWithSign(
                   signedAmount,
                   true,
-                  undefined,
+                  locale,
                   transaction.currency || currencyCode
                 );
 
@@ -158,7 +160,7 @@ export function RecentTransactions() {
                       <CategoryBadge category={transaction.category} variant="dot" size="sm" />
                       <HStack spacing={2} maxW="full">
                         <Text fontSize="xs" color="fg.subtle" whiteSpace="nowrap">
-                          {formatTransactionDate(transaction.date, dateFormat)}
+                          {formatTransactionDate(transaction.date, dateFormat, locale)}
                         </Text>
                         {transaction.notes && (
                           <Text fontSize="xs" color="fg.subtle" noOfLines={1}>

@@ -13,6 +13,7 @@ import { startOfMonth, endOfMonth, subMonths, format, parseISO } from 'date-fns'
 import { calculateMean } from './spendingAnalysis';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { Category, InsightInsert, InsightMetadata, Transaction } from '@/types/database.types';
+import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 
 // ============================================================================
 // TYPES
@@ -135,7 +136,7 @@ export function detectSpendingAnomalies(input: PatternDetectionInput): InsightIn
       type: 'spending_anomaly' as const,
       priority: 4,
       title: `${categoryName} spending is ${roundedPct}% above your recent average`,
-      description: `Your ${categoryName} spending (${formatAmount(roundedCurrent, currency)}) is running ${roundedPct}% above your recent average (${formatAmount(roundedBaseline, currency)}). Worth keeping an eye on how this month shapes up — no action needed yet!`,
+      description: `Your ${categoryName} spending (${formatAmount(roundedCurrent, currency, ENGLISH_SERVER_COPY)}) is running ${roundedPct}% above your recent average (${formatAmount(roundedBaseline, currency, ENGLISH_SERVER_COPY)}). Worth keeping an eye on how this month shapes up — no action needed yet!`,
       metadata,
       is_dismissed: false,
     } satisfies InsightInsert;
@@ -237,7 +238,7 @@ export function detectNewHighSpendCategories(input: PatternDetectionInput): Insi
       type: 'new_high_spend_category' as const,
       priority: 3,
       title: `${top.name} has jumped into your top spending categories`,
-      description: `${top.name} has jumped into your top spending categories this month — ${formatAmount(Math.round(top.total), currency)} spent so far. Worth keeping in mind if you have budget targets in this area!`,
+      description: `${top.name} has jumped into your top spending categories this month — ${formatAmount(Math.round(top.total), currency, ENGLISH_SERVER_COPY)} spent so far. Worth keeping in mind if you have budget targets in this area!`,
       metadata,
       is_dismissed: false,
     } satisfies InsightInsert,

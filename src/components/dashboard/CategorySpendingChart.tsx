@@ -30,6 +30,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { isDashboardPeriod, type DashboardPeriod } from '@/lib/utils/dashboardPeriod';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export interface CategorySpendingChartProps {
   month?: string; // YYYY-MM format, defaults to current month
@@ -91,6 +92,7 @@ export function CategorySpendingChart({
   chartType = 'donut',
   height = 300,
 }: CategorySpendingChartProps) {
+  const locale = useAppLocale();
   const t = useTranslations('dashboard');
   const chart = useChartColors();
   const { data, error, isLoading, mutate } = useSpendingByCategory(month, period);
@@ -225,7 +227,7 @@ export function CategorySpendingChart({
             {data.name}
           </Text>
           <Text fontSize="sm" color="fg">
-            {formatCurrency(data.value, undefined, currencyCode)}
+            {formatCurrency(data.value, locale, currencyCode)}
           </Text>
           <Text fontSize="xs" color="fg.subtle">
             {t('ofTotal', { percent: data.percentage.toFixed(1) })}
@@ -243,7 +245,7 @@ export function CategorySpendingChart({
             places printed it twice, and only the page's was localized. */}
         <Text fontSize="sm" color="fg.muted">
           {t('categoryChartTotal', {
-            amount: formatCurrency(data.total, undefined, currencyCode),
+            amount: formatCurrency(data.total, locale, currencyCode),
           })}
         </Text>
 
@@ -305,7 +307,7 @@ export function CategorySpendingChart({
             {data?.categories.map((cat) => (
               <tr key={cat.category_id}>
                 <td>{cat.category_name}</td>
-                <td>{formatCurrency(cat.amount, undefined, currencyCode)}</td>
+                <td>{formatCurrency(cat.amount, locale, currencyCode)}</td>
                 <td>{cat.percentage.toFixed(1)}%</td>
               </tr>
             ))}

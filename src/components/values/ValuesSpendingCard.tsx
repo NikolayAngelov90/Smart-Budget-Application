@@ -26,6 +26,7 @@ import { useValuesSpending } from '@/lib/hooks/useValuesSpending';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { ValueSpendRow } from '@/types/database.types';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 function TrendIndicator({ row }: { row: ValueSpendRow }) {
   const t = useTranslations('values');
@@ -54,6 +55,7 @@ function TrendIndicator({ row }: { row: ValueSpendRow }) {
 }
 
 export function ValuesSpendingCard() {
+  const locale = useAppLocale();
   const t = useTranslations('values');
   const { view, isLoading, error } = useValuesSpending();
   const { preferences } = useUserPreferences();
@@ -94,7 +96,7 @@ export function ValuesSpendingCard() {
                 <HStack spacing={3} flexShrink={0}>
                   <TrendIndicator row={row} />
                   <Text fontSize="sm" fontWeight="semibold" color="fg">
-                    {formatAmount(row.amount, currency)}
+                    {formatAmount(row.amount, currency, locale)}
                   </Text>
                 </HStack>
               </HStack>
@@ -120,7 +122,7 @@ export function ValuesSpendingCard() {
                   {t('unassigned')}
                 </Text>
                 <Text fontSize="sm" color="fg.subtle">
-                  {formatAmount(view.unassigned.amount, currency)}
+                  {formatAmount(view.unassigned.amount, currency, locale)}
                 </Text>
               </HStack>
               <HStack spacing={2}>

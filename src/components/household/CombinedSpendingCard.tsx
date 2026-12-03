@@ -23,8 +23,10 @@ import { useTranslations } from 'next-intl';
 import { useHouseholdCategoryTotals } from '@/lib/hooks/useHouseholdCategoryTotals';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export function CombinedSpendingCard() {
+  const locale = useAppLocale();
   const t = useTranslations('householdDashboard');
   const { totals, isLoading } = useHouseholdCategoryTotals();
   const { preferences } = useUserPreferences();
@@ -64,7 +66,7 @@ export function CombinedSpendingCard() {
                     )}
                   </HStack>
                   <Text fontSize="sm" fontWeight="semibold" color="fg">
-                    {formatAmount(Number(c.total), currency)}
+                    {formatAmount(Number(c.total), currency, locale)}
                   </Text>
                 </HStack>
                 <Progress

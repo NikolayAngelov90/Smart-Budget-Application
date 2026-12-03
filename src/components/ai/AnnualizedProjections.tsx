@@ -18,6 +18,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { useFeatureDisclosure } from '@/lib/hooks/useFeatureDisclosure';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { CategoryProjection } from '@/types/database.types';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 // ============================================================================
 // SUB-COMPONENTS
@@ -53,6 +54,7 @@ interface ProjectionRowProps {
 }
 
 function ProjectionRow({ projection, currency }: ProjectionRowProps) {
+  const locale = useAppLocale();
   const t = useTranslations('projections');
   const {
     category_name,
@@ -117,9 +119,9 @@ function ProjectionRow({ projection, currency }: ProjectionRowProps) {
           </Text>
           <Text
             fontWeight="medium"
-            aria-label={`${t('monthlyAvg')}: ${formatAmount(monthly_avg, currency)}`}
+            aria-label={`${t('monthlyAvg')}: ${formatAmount(monthly_avg, currency, locale)}`}
           >
-            {formatAmount(monthly_avg, currency)}
+            {formatAmount(monthly_avg, currency, locale)}
           </Text>
         </Box>
         <Box textAlign="right" minW="80px">
@@ -128,9 +130,9 @@ function ProjectionRow({ projection, currency }: ProjectionRowProps) {
           </Text>
           <Text
             fontWeight="semibold"
-            aria-label={`${t('annualProjection')}: ${formatAmount(annual_projection, currency)}`}
+            aria-label={`${t('annualProjection')}: ${formatAmount(annual_projection, currency, locale)}`}
           >
-            {formatAmount(annual_projection, currency)}
+            {formatAmount(annual_projection, currency, locale)}
           </Text>
         </Box>
       </Flex>
@@ -144,6 +146,7 @@ interface TotalRowProps {
 }
 
 function TotalRow({ total, currency }: TotalRowProps) {
+  const locale = useAppLocale();
   const t = useTranslations('projections');
   return (
     <Flex
@@ -156,8 +159,11 @@ function TotalRow({ total, currency }: TotalRowProps) {
       gap={2}
     >
       <Text fontWeight="bold">{t('totalLabel')}</Text>
-      <Text fontWeight="bold" aria-label={`${t('totalLabel')}: ${formatAmount(total, currency)}`}>
-        {formatAmount(total, currency)}
+      <Text
+        fontWeight="bold"
+        aria-label={`${t('totalLabel')}: ${formatAmount(total, currency, locale)}`}
+      >
+        {formatAmount(total, currency, locale)}
       </Text>
     </Flex>
   );

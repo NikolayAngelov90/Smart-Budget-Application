@@ -21,6 +21,9 @@ import {
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import type { DetectedSubscription, SubscriptionStatus } from '@/types/database.types';
+import { formatAmount } from '@/lib/utils/formatAmount';
+import { intlLocale } from '@/lib/utils/currency';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 interface SubscriptionItemProps {
   subscription: DetectedSubscription;
@@ -40,6 +43,7 @@ export function SubscriptionItem({
   onUpdateStatus,
   isUpdating,
 }: SubscriptionItemProps) {
+  const locale = useAppLocale();
   const t = useTranslations('subscriptions');
 
   const frequencyLabel = t(
@@ -63,13 +67,13 @@ export function SubscriptionItem({
     }
   })();
 
-  const formattedAmount = new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: subscription.currency || 'EUR',
-    minimumFractionDigits: 2,
-  }).format(subscription.estimated_amount);
+  const formattedAmount = formatAmount(
+    subscription.estimated_amount,
+    subscription.currency || 'EUR',
+    locale
+  );
 
-  const lastSeenFormatted = new Intl.DateTimeFormat(undefined, {
+  const lastSeenFormatted = new Intl.DateTimeFormat(intlLocale(locale), {
     year: 'numeric',
     month: 'short',
     day: 'numeric',

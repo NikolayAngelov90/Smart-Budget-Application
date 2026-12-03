@@ -461,7 +461,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
             }),
           ]),
         }),
-        'USD' // the profile's currency, not the hook's EUR default
+        'USD', // the profile's currency, not the hook's EUR default
+        'en' // the app language (Phase B): amounts and dates in the export follow it
       );
     });
 
@@ -655,7 +656,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
           categories: [],
           topTransactions: [],
         }),
-        'USD' // the profile's currency, not the hook's EUR default
+        'USD', // the profile's currency, not the hook's EUR default
+        'en' // the app language (Phase B): amounts and dates in the export follow it
       );
     });
 
@@ -746,7 +748,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
             }),
           ]),
         }),
-        'USD' // the profile's currency, not the hook's EUR default
+        'USD', // the profile's currency, not the hook's EUR default
+        'en' // the app language (Phase B): amounts and dates in the export follow it
       );
     });
   });
@@ -814,7 +817,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
             expect.objectContaining({ amount: 100.0, notes: 'Small' }),
           ],
         }),
-        'USD' // the profile's currency, not the hook's EUR default
+        'USD', // the profile's currency, not the hook's EUR default
+        'en' // the app language (Phase B): amounts and dates in the export follow it
       );
     });
   });

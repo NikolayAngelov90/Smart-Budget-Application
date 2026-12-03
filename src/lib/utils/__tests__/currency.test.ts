@@ -1,162 +1,89 @@
 /**
- * Story 10-1: i18n Framework Setup & Language Switcher
- * Story 10-3: Multi-Currency User Settings & Configuration
- * Tests for currency formatting with locale and multi-currency support
+ * Money and number formatting in the APP's language (Phase B, 2026-12-03).
  *
- * AC-10.1.8: Number/currency formatting locale awareness
- * AC-10.3.5: Currency symbol displayed correctly
- * AC-10.3.6: Currency formatting respects locale
- * AC-10.3.10: Unit tests for currency formatting
+ * Until this change `formatCurrency` mapped a missing language to 'en-US' and
+ * none of its 51 calls passed one, so every amount in the app read the American
+ * way for everyone. The locale is now required, and these tests pin what REAL
+ * Intl produces in both languages (no mocks). Bulgarian puts the symbol after
+ * the number with a no-break space (U+00A0), uses a decimal comma, and, by
+ * CLDR's rule for Bulgarian, groups digits only from five digits up: "1234,56 €"
+ * but "12 345,60 €".
  */
 
-import { formatCurrency, formatCurrencyWithSign, calculateTrend } from '../currency';
+import { formatCurrency, formatCurrencyWithSign, calculateTrend, intlLocale } from '../currency';
+import { formatAmount } from '../formatAmount';
 
-describe('formatCurrency', () => {
-  describe('default currency (EUR)', () => {
-    test('formats positive amount in EUR by default', () => {
-      const result = formatCurrency(1234.56);
-      expect(result).toContain('€');
-      expect(result).toContain('1');
-      expect(result).toContain('234');
-    });
+const NBSP = '\u00A0';
 
-    test('formats zero in EUR', () => {
-      const result = formatCurrency(0);
-      expect(result).toContain('€');
-      expect(result).toContain('0.00');
-    });
-
-    test('formats small amount in EUR', () => {
-      const result = formatCurrency(0.99);
-      expect(result).toContain('€');
-      expect(result).toContain('0.99');
-    });
-
-    test('formats large amount in EUR', () => {
-      const result = formatCurrency(1000000);
-      expect(result).toContain('€');
-      expect(result).toContain('1');
-      expect(result).toContain('000');
-    });
+describe('formatCurrency: the app language decides the format, the user decides the currency', () => {
+  test.each([
+    ['en', 'EUR', 1234.56, '€1,234.56'],
+    ['en', 'USD', 1234.56, '$1,234.56'],
+    ['en', 'EUR', 0, '€0.00'],
+    ['bg', 'EUR', 1234.56, `1234,56${NBSP}€`],
+    ['bg', 'EUR', 12345.6, `12${NBSP}345,60${NBSP}€`],
+    ['bg', 'EUR', 0, `0,00${NBSP}€`],
+    ['bg', 'BGN', 1234.56, `1234,56${NBSP}лв.`],
+    ['bg', 'USD', 100, `100,00${NBSP}щ.д.`],
+  ] as const)('%s %s %d -> %j', (locale, currency, amount, expected) => {
+    expect(formatCurrency(amount, locale, currency)).toBe(expected);
   });
 
-  describe('explicit USD currency', () => {
-    test('formats amount in USD', () => {
-      expect(formatCurrency(1234.56, undefined, 'USD')).toBe('$1,234.56');
-    });
-
-    test('formats zero in USD', () => {
-      expect(formatCurrency(0, undefined, 'USD')).toBe('$0.00');
-    });
-
-    test('formats with en locale and USD', () => {
-      expect(formatCurrency(1234.56, 'en', 'USD')).toBe('$1,234.56');
-    });
+  test('the currency defaults to the app default (EUR), never the locale', () => {
+    expect(formatCurrency(1234.56, 'en')).toBe('€1,234.56');
+    expect(formatCurrency(1234.56, 'bg')).toBe(`1234,56${NBSP}€`);
   });
 
-  describe('explicit EUR currency', () => {
-    test('formats amount in EUR with en locale', () => {
-      const result = formatCurrency(1234.56, 'en', 'EUR');
-      expect(result).toContain('€');
-      expect(result).toContain('1');
-      expect(result).toContain('234');
-      expect(result).toContain('56');
-    });
+  test('each app language maps to its Intl locale', () => {
+    expect(intlLocale('en')).toBe('en-US');
+    expect(intlLocale('bg')).toBe('bg-BG');
+  });
+});
 
-    test('formats amount in EUR with bg locale', () => {
-      const result = formatCurrency(1234.56, 'bg', 'EUR');
-      expect(result).toBeTruthy();
-      expect(result).toContain('€');
-      expect(result).toContain('1');
-      expect(result).toContain('234');
-    });
+describe('formatAmount: the same rule (it used the BROWSER language before)', () => {
+  test.each([
+    ['en', 'EUR', 1234.56, '€1,234.56'],
+    ['bg', 'EUR', 1234.56, `1234,56${NBSP}€`],
+  ] as const)('%s %s %d -> %j', (locale, currency, amount, expected) => {
+    expect(formatAmount(amount, currency, locale)).toBe(expected);
   });
 
-  describe('locale-aware formatting', () => {
-    test('accepts language parameter "en"', () => {
-      const result = formatCurrency(1234.56, 'en');
-      expect(result).toContain('€');
-      expect(result).toContain('1');
-    });
-
-    test('formats with Bulgarian locale', () => {
-      const result = formatCurrency(1234.56, 'bg');
-      expect(result).toBeTruthy();
-      expect(result).toContain('1');
-      expect(result).toContain('234');
-    });
-
-    test('falls back to en-US for unknown language', () => {
-      const result = formatCurrency(1234.56, 'xx');
-      expect(result).toContain('€');
-      expect(result).toContain('1');
-    });
+  test('no currency: fixed two decimals, as before', () => {
+    expect(formatAmount(12.5, '', 'bg')).toBe('12.50');
   });
 });
 
 describe('formatCurrencyWithSign', () => {
-  describe('default currency (EUR)', () => {
-    test('adds + sign for positive amount', () => {
-      const result = formatCurrencyWithSign(100);
-      expect(result).toMatch(/^\+/);
-      expect(result).toContain('€');
-      expect(result).toContain('100.00');
-    });
-
-    test('adds - sign for negative amount', () => {
-      const result = formatCurrencyWithSign(-100);
-      expect(result).toMatch(/^-/);
-      expect(result).toContain('€');
-      expect(result).toContain('100.00');
-    });
-
-    test('no sign for zero', () => {
-      const result = formatCurrencyWithSign(0);
-      expect(result).toContain('€');
-      expect(result).toContain('0.00');
-      expect(result).not.toMatch(/^[+-]/);
-    });
-
-    test('no + sign when showSign is false', () => {
-      const result = formatCurrencyWithSign(100, false);
-      expect(result).toContain('€');
-      expect(result).not.toMatch(/^\+/);
-    });
-  });
-
-  describe('explicit USD currency', () => {
-    test('adds + sign for positive USD amount', () => {
-      expect(formatCurrencyWithSign(100, true, undefined, 'USD')).toBe('+$100.00');
-    });
-
-    test('adds - sign for negative USD amount', () => {
-      expect(formatCurrencyWithSign(-100, true, undefined, 'USD')).toBe('-$100.00');
-    });
-
-    test('no sign for zero USD', () => {
-      expect(formatCurrencyWithSign(0, true, undefined, 'USD')).toBe('$0.00');
-    });
-
-    test('no + sign when showSign is false for USD', () => {
-      expect(formatCurrencyWithSign(100, false, undefined, 'USD')).toBe('$100.00');
-    });
-  });
-
-  describe('with language parameter', () => {
-    test('formats with en locale and EUR', () => {
-      const result = formatCurrencyWithSign(100, true, 'en', 'EUR');
-      expect(result).toMatch(/^\+/);
-      expect(result).toContain('€');
-    });
-
-    test('formats with bg locale and USD', () => {
-      const result = formatCurrencyWithSign(100, true, 'bg', 'USD');
-      expect(result).toMatch(/^\+/);
-      // Bulgarian locale may display USD as "щ.д." instead of "$"
-      expect(result).toContain('100');
-    });
+  test.each([
+    [100, true, 'en', 'USD', '+$100.00'],
+    [-100, true, 'en', 'USD', '-$100.00'],
+    [0, true, 'en', 'USD', '$0.00'],
+    [100, false, 'en', 'USD', '$100.00'],
+    [100, true, 'bg', 'EUR', `+100,00${NBSP}€`],
+    [-1234.5, true, 'bg', 'EUR', `-1234,50${NBSP}€`],
+  ] as const)('%d (sign %s, %s, %s) -> %j', (amount, showSign, locale, currency, expected) => {
+    expect(formatCurrencyWithSign(amount, showSign, locale, currency)).toBe(expected);
   });
 });
+
+/**
+ * The locale is REQUIRED, and that is enforced by the type checker (`npm run
+ * type-check` in CI): each line below must stay a type error. If one stops
+ * being an error, @ts-expect-error itself fails the type check. The function is
+ * never called; it exists for the compiler.
+ */
+export function localeIsRequired_typeOnly(): void {
+  // @ts-expect-error - formatCurrency without a locale
+  formatCurrency(1);
+  // @ts-expect-error - formatCurrency with an undefined locale
+  formatCurrency(1, undefined, 'EUR');
+  // @ts-expect-error - formatCurrency with a locale the app does not support
+  formatCurrency(1, 'xx', 'EUR');
+  // @ts-expect-error - formatAmount without a locale
+  formatAmount(1, 'EUR');
+  // @ts-expect-error - formatCurrencyWithSign without a locale
+  formatCurrencyWithSign(1, true);
+}
 
 describe('calculateTrend', () => {
   test('calculates positive trend', () => {
@@ -180,9 +107,7 @@ describe('calculateTrend', () => {
   });
 
   test('sign reflects direction of change when previous is negative', () => {
-    // Improved from -100 to +50 → positive trend
     expect(calculateTrend(50, -100)).toBe(150);
-    // Worsened from -100 to -200 → negative trend
     expect(calculateTrend(-200, -100)).toBe(-100);
   });
 });

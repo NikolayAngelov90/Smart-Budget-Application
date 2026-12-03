@@ -40,6 +40,8 @@ import useSWR, { useSWRConfig } from 'swr';
 import { createClient } from '@/lib/supabase/client';
 import { ConfirmRevokeSessionModal } from './ConfirmRevokeSessionModal';
 import type { DeviceSession } from '@/types/session.types';
+import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 interface SessionsResponse {
   data: DeviceSession[];
@@ -54,6 +56,7 @@ const fetcher = async (url: string): Promise<SessionsResponse> => {
 };
 
 export function ActiveDevicesSection() {
+  const locale = useAppLocale();
   // SCOPED mutate — the global one binds to SWR's default cache, not this
   // app's localStorage provider (15-1).
   const { mutate } = useSWRConfig();
@@ -404,6 +407,7 @@ export function ActiveDevicesSection() {
                           {t('lastActive', {
                             time: formatDistanceToNow(new Date(session.last_active), {
                               addSuffix: true,
+                              locale: getDateLocale(locale),
                             }),
                           })}
                         </Text>

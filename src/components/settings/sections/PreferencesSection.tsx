@@ -16,6 +16,8 @@ import { LanguageSwitcher } from '@/components/settings/LanguageSwitcher';
 import { useSettingsProfile } from '@/lib/hooks/useSettingsProfile';
 import type { ExchangeRateResponse } from '@/types/exchangeRate.types';
 import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
+import { intlLocale } from '@/lib/utils/currency';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 const exchangeRateFetcher = async (url: string) => {
   const res = await fetch(url);
@@ -24,6 +26,7 @@ const exchangeRateFetcher = async (url: string) => {
 };
 
 export function PreferencesSection() {
+  const locale = useAppLocale();
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
   const {
@@ -86,7 +89,9 @@ export function PreferencesSection() {
                     ))}
                   <Text fontSize="xs" color="fg.subtle">
                     {t('ratesUpdatedAt', {
-                      date: new Date(exchangeRates.lastFetched).toLocaleDateString(),
+                      date: new Date(exchangeRates.lastFetched).toLocaleDateString(
+                        intlLocale(locale)
+                      ),
                     })}
                   </Text>
                 </VStack>

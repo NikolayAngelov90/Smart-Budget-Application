@@ -13,6 +13,7 @@
 
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { HouseholdPeriodTotal, HouseholdInsight } from '@/types/database.types';
+import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 
 export interface HouseholdInsightInput {
   /** ISO 4217 currency code used to format amounts (the viewer's preference). */
@@ -63,7 +64,7 @@ export function detectHouseholdCategoryChanges(input: HouseholdInsightInput): Ho
     return {
       type: 'household_category_change' as const,
       title: `Your household spent ${rounded}% ${direction} on ${name} this month`,
-      description: `Your household spent ${formatAmount(Math.round(cur), currency)} on ${name} this month — about ${rounded}% ${direction} than last month (${formatAmount(Math.round(prev), currency)}). ${tail}`,
+      description: `Your household spent ${formatAmount(Math.round(cur), currency, ENGLISH_SERVER_COPY)} on ${name} this month — about ${rounded}% ${direction} than last month (${formatAmount(Math.round(prev), currency, ENGLISH_SERVER_COPY)}). ${tail}`,
       metadata: {
         category_id: id,
         category_name: name,
@@ -93,7 +94,7 @@ export function detectHouseholdSpendChange(input: HouseholdInsightInput): Househ
     {
       type: 'household_spend_change' as const,
       title: `Your household's shared spending is ${rounded}% ${direction} than last month`,
-      description: `Your household's shared spending so far this month is ${formatAmount(Math.round(cur), currency)} — about ${rounded}% ${direction} than last month (${formatAmount(Math.round(prev), currency)}).`,
+      description: `Your household's shared spending so far this month is ${formatAmount(Math.round(cur), currency, ENGLISH_SERVER_COPY)} — about ${rounded}% ${direction} than last month (${formatAmount(Math.round(prev), currency, ENGLISH_SERVER_COPY)}).`,
       metadata: {
         current_amount: Math.round(cur),
         previous_amount: Math.round(prev),

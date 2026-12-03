@@ -21,6 +21,8 @@ import useSWR from 'swr';
 import { format } from 'date-fns';
 import { useTranslations } from 'next-intl';
 import { CategoryBadge } from '@/components/categories/CategoryBadge';
+import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 /**
  * Category type (matches CategoryBadge interface)
@@ -59,6 +61,7 @@ async function fetcher(url: string): Promise<CategoriesResponse> {
  * Displays active category and/or month filters
  */
 export function FilterBreadcrumbs() {
+  const locale = useAppLocale();
   const t = useTranslations('transactions');
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -84,7 +87,7 @@ export function FilterBreadcrumbs() {
     try {
       const [year = '', monthNum = ''] = month.split('-');
       const date = new Date(parseInt(year), parseInt(monthNum) - 1);
-      monthFormatted = format(date, 'MMMM yyyy'); // e.g., "November 2024"
+      monthFormatted = format(date, 'MMMM yyyy', { locale: getDateLocale(locale) }); // e.g., "November 2024"
     } catch (error) {
       console.error('[FilterBreadcrumbs] Error formatting month:', error);
       monthFormatted = month; // Fallback to raw value
