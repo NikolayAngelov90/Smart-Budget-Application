@@ -116,3 +116,16 @@ The first CI run of this PR failed at `npm ci` on every job: `Missing: rollup@4.
 - **What changed hands.** `@lhci/cli` 0.16.1 (`e8d68f3`) brought lighthouse's `@sentry/node` from 7.120.4 to **11.15.0**, a major jump in a dev-only dependency of a dev-only dependency. The local check of that commit looked for downgrades only, not majors, so this was not caught.
 - **Why it broke CI.** Its `@sentry/bundler-plugins` declares an OPTIONAL peer `rollup >=3.2.0`, while rollup 2.80.0 is already present for next-pwa's workbox. Local npm 11.6.3 accepts a present-but-incompatible optional peer. CI's npm 10 (Node 22) does not, and wants rollup 4 in the lockfile.
 - **The fix (`07be18d`).** `npm@10 install --package-lock-only` added exactly the 27 missing entries (rollup 4.68.7 and its platform binaries), with nothing changed or removed. Both `npm@10 ci --dry-run` and `npm@11.6.3 ci --dry-run` pass.
+
+## 2026-12-03: cross-spawn (critical), and a scheduled audit
+
+**The advisory.** GHSA-ghv9-86vm-4v8m, "cross-spawn: Command injection on Windows when spawning batch files", published 2026-12-01: vulnerable `>= 7.0.0, < 7.1.0`, first patched 7.1.0. It is Windows-only, so production (Vercel, Linux) is not exposed, but development happens on Windows.
+
+**The fix: the smallest in-range upgrade, no downgrade, no override.** One installed copy, 7.0.6, required by `eslint ^7.0.2`, `execa ^7.0.3` and `foreground-child ^7.0.6`. All three ranges admit 7.1.0, whose dependencies and engines are the same as 7.0.6's. The lockfile was written with the pinned npm (11.6.3, as CI installs it); exactly one entry changed, `node_modules/cross-spawn` 7.0.6 → 7.1.0, and `package.json` is unchanged. (An npm 10 run also rewrote unrelated `dev` flags on sharp's optional packages; it was discarded, because CI now uses the pinned npm 11.)
+
+| | `npm audit` |
+|---|---|
+| before (main `fea2ed2`) | `22 vulnerabilities (20 moderate, 1 high, 1 critical)` |
+| after | `21 vulnerabilities (20 moderate, 1 high)` |
+
+**Why nobody heard.** The CI test job's audit step is `continue-on-error`, and it runs only on a push. A new advisory needs no push to appear. So `.github/workflows/dependency-audit.yml` now runs `scripts/ci/audit-critical.mjs` every day at 07:00 UTC and reports through the scheduled-failure watchdog (label `watchdog/dependency-audit`): a critical advisory opens one issue, retitled with its duration, closed by the next passing scheduled run. `npm run status` lists it with the other scheduled workflows. An audit that could not run fails too.
