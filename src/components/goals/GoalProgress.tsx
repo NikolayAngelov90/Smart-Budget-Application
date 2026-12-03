@@ -9,23 +9,8 @@
 
 import { Badge, Box, Progress, Text } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
-
-/**
- * Formats a numeric amount using the user's currency (Intl.NumberFormat).
- * Empty-currency guard: falls back to fixed 2dp if currency is falsy.
- */
-function formatAmount(amount: number, currency: string): string {
-  if (!currency) return amount.toFixed(2);
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`;
-  }
-}
+import { formatAmount } from '@/lib/utils/formatAmount';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 interface GoalProgressProps {
   currentAmount: number;
@@ -34,6 +19,7 @@ interface GoalProgressProps {
 }
 
 export function GoalProgress({ currentAmount, targetAmount, currency }: GoalProgressProps) {
+  const locale = useAppLocale();
   const t = useTranslations('goals');
   const percentage =
     targetAmount > 0 ? Math.min(100, Math.round((currentAmount / targetAmount) * 100)) : 0;
@@ -43,7 +29,8 @@ export function GoalProgress({ currentAmount, targetAmount, currency }: GoalProg
     <Box>
       <Progress value={percentage} colorScheme="brand" borderRadius="full" size="sm" mb={1} />
       <Text fontSize="xs" color="fg.muted">
-        {formatAmount(currentAmount, currency)} / {formatAmount(targetAmount, currency)}
+        {formatAmount(currentAmount, currency, locale)} /{' '}
+        {formatAmount(targetAmount, currency, locale)}
       </Text>
       {isCompleted ? (
         <Badge colorScheme="income" mt={1}>

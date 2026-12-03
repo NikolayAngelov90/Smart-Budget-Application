@@ -80,8 +80,9 @@ import { exportTransactionsToCSV } from '@/lib/services/exportService'; // Story
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrencyWithSign } from '@/lib/utils/currency';
 import { getEnabledCurrencies } from '@/lib/config/currencies';
-import { useTranslations, useLocale } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 // Types
 interface Category {
@@ -132,7 +133,7 @@ function TransactionsContent() {
   const { preferences } = useUserPreferences();
 
   // Locale for the date-group headers (Story 16.1)
-  const locale = useLocale();
+  const locale = useAppLocale();
   const dateLocale = getDateLocale(locale);
 
   // Filter state
@@ -626,7 +627,8 @@ function TransactionsContent() {
       await exportTransactionsToCSV(
         data.data,
         isLargeDataset ? (progress) => setExportProgress(progress) : undefined,
-        currencyCode
+        currencyCode,
+        locale
       );
 
       // Close progress modal if open
@@ -676,7 +678,7 @@ function TransactionsContent() {
   ) => {
     const signedAmount = type === 'expense' ? -amount : amount;
     const txCurrency = transactionCurrency || currencyCode;
-    const formatted = formatCurrencyWithSign(signedAmount, true, undefined, txCurrency);
+    const formatted = formatCurrencyWithSign(signedAmount, true, locale, txCurrency);
     // Quiet Ledger semantic tokens (evergreen income / clay expense).
     const color = type === 'income' ? 'income' : 'expense';
 
@@ -686,7 +688,7 @@ function TransactionsContent() {
       const convertedAmount = amount * exchangeRate;
       const signedConverted = type === 'expense' ? -convertedAmount : convertedAmount;
       convertedText = t('convertedAmount', {
-        amount: formatCurrencyWithSign(signedConverted, true, undefined, currencyCode),
+        amount: formatCurrencyWithSign(signedConverted, true, locale, currencyCode),
       });
     }
 

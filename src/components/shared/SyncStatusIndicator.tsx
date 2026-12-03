@@ -16,6 +16,8 @@ import { CheckCircleIcon, WarningIcon, TimeIcon } from '@chakra-ui/icons';
 import { formatDistanceToNow } from 'date-fns';
 import { useTranslations } from 'next-intl';
 import { useOnlineStatus } from '@/lib/hooks/useOnlineStatus';
+import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export interface SyncStatusIndicatorProps {
   /**
@@ -45,12 +47,15 @@ export function SyncStatusIndicator({
   compact = false,
   showTimestamp = true,
 }: SyncStatusIndicatorProps) {
+  const locale = useAppLocale();
   const { lastSync, syncStatus } = useOnlineStatus();
   const t = useTranslations('sync');
 
   // Format last sync time as "X minutes ago"
   const lastSyncText = lastSync
-    ? t('lastSynced', { time: formatDistanceToNow(lastSync, { addSuffix: true }) })
+    ? t('lastSynced', {
+        time: formatDistanceToNow(lastSync, { addSuffix: true, locale: getDateLocale(locale) }),
+      })
     : t('neverSynced');
 
   // Determine badge color, icon, and text based on sync status

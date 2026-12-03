@@ -30,6 +30,7 @@ import { useMonthOverMonth, CategoryChangeData } from '@/lib/hooks/useMonthOverM
 import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency } from '@/lib/utils/currency';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 /**
  * Component props
@@ -50,6 +51,7 @@ function ChangeItem({
   onClick: () => void;
   currencyCode?: string;
 }) {
+  const locale = useAppLocale();
   const t = useTranslations('dashboard');
   const isIncrease = change.direction === 'increase';
   const ArrowIcon = isIncrease ? MdTrendingUp : MdTrendingDown;
@@ -104,8 +106,8 @@ function ChangeItem({
             display={{ base: 'none', sm: 'block' }}
           >
             {t('momComparison', {
-              current: formatCurrency(change.currentAmount, undefined, currencyCode),
-              previous: formatCurrency(change.previousAmount, undefined, currencyCode),
+              current: formatCurrency(change.currentAmount, locale, currencyCode),
+              previous: formatCurrency(change.previousAmount, locale, currencyCode),
             })}
           </Text>
         </Flex>

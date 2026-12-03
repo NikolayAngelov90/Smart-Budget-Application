@@ -54,7 +54,7 @@ const t = (key: string, values?: Record<string, unknown>) =>
 
 describe('getLocalizedInsightText', () => {
   it('returns translated copy, never the stored English', () => {
-    const { title, description } = getLocalizedInsightText(insight(), t, 'EUR');
+    const { title, description } = getLocalizedInsightText(insight(), t, 'EUR', 'en');
 
     expect(title).toContain('spending_increase_title');
     expect(description).toContain('spending_increase_desc');
@@ -68,7 +68,8 @@ describe('getLocalizedInsightText', () => {
     const { title, description } = getLocalizedInsightText(
       insight({ metadata: null as never }),
       t,
-      'EUR'
+      'EUR',
+      'en'
     );
 
     expect(title).toBe('Spending increased in Groceries');
@@ -78,8 +79,8 @@ describe('getLocalizedInsightText', () => {
   it('is the same function the card and the modal both call', () => {
     // Two call sites, one implementation — the modal drifting to the raw
     // columns is exactly what happens when this lives inside one component.
-    const fromCard = getLocalizedInsightText(insight(), t, 'EUR');
-    const fromModal = getLocalizedInsightText(insight(), t, 'EUR');
+    const fromCard = getLocalizedInsightText(insight(), t, 'EUR', 'en');
+    const fromModal = getLocalizedInsightText(insight(), t, 'EUR', 'en');
     expect(fromCard).toEqual(fromModal);
   });
 });

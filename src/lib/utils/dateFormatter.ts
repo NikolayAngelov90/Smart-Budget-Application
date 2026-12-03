@@ -7,22 +7,19 @@
  */
 
 import { format } from 'date-fns';
-import { bg } from 'date-fns/locale';
+import { bg, enUS, type Locale } from 'date-fns/locale';
 import type { UserPreferences } from '@/types/user.types';
+import type { SupportedLocale } from '@/i18n/config';
+
+const DATE_LOCALE: Record<SupportedLocale, Locale> = { en: enUS, bg };
 
 /**
- * The date-fns locale object for a language code, or undefined for English
- * (date-fns' default). Exported because five call sites had each inlined
- * `locale === 'bg' ? bg : undefined`, which quietly needs updating in five
- * places every time a locale is added.
+ * The date-fns locale for an APP language. Required and explicit (Phase B,
+ * 2026-12-03): it used to return undefined for anything but 'bg', and callers
+ * that forgot to pass a language got English month names in Bulgarian.
  */
-export function getDateLocale(language?: string) {
-  switch (language) {
-    case 'bg':
-      return bg;
-    default:
-      return undefined; // date-fns defaults to English
-  }
+export function getDateLocale(locale: SupportedLocale): Locale {
+  return DATE_LOCALE[locale];
 }
 
 /**
@@ -54,8 +51,8 @@ const SHORT_DATE_FORMAT_MAP: Record<UserPreferences['date_format'], string> = {
 export function formatDate(
   date: Date | string,
   dateFormat: UserPreferences['date_format'] = 'MM/DD/YYYY',
-  short: boolean = false,
-  language?: string
+  short: boolean,
+  locale: SupportedLocale
 ): string {
   const dateObj = typeof date === 'string' ? new Date(date) : date;
 
@@ -65,8 +62,7 @@ export function formatDate(
 
   const formatString = short ? SHORT_DATE_FORMAT_MAP[dateFormat] : DATE_FORMAT_MAP[dateFormat];
 
-  const locale = getDateLocale(language);
-  return format(dateObj, formatString, locale ? { locale } : undefined);
+  return format(dateObj, formatString, { locale: getDateLocale(locale) });
 }
 
 /**
@@ -79,8 +75,8 @@ export function formatDate(
  */
 export function formatTransactionDate(
   date: Date | string,
-  dateFormat: UserPreferences['date_format'] = 'MM/DD/YYYY',
-  language?: string
+  dateFormat: UserPreferences['date_format'],
+  locale: SupportedLocale
 ): string {
-  return formatDate(date, dateFormat, true, language);
+  return formatDate(date, dateFormat, true, locale);
 }

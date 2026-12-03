@@ -14,6 +14,7 @@
 
 import type { Insight, InsightMetadata } from '@/types/database.types';
 import { formatCurrency } from '@/lib/utils/currency';
+import type { SupportedLocale } from '@/i18n/config';
 
 /** The `next-intl` translator for the `insights` namespace. */
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -26,11 +27,12 @@ export interface LocalizedInsightText {
 export function getLocalizedInsightText(
   insight: Insight,
   t: Translate,
-  currencyCode?: string
+  currencyCode: string | undefined,
+  locale: SupportedLocale
 ): LocalizedInsightText {
   const meta = insight.metadata as InsightMetadata | null;
   const categoryName = meta?.category_name ?? '';
-  const fmt = (amount?: number) => formatCurrency(amount ?? 0, undefined, currencyCode);
+  const fmt = (amount?: number) => formatCurrency(amount ?? 0, locale, currencyCode);
 
   switch (insight.type) {
     case 'spending_increase': {

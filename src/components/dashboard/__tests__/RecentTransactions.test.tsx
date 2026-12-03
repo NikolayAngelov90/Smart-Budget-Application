@@ -23,6 +23,8 @@ jest.mock('@/lib/hooks/useUserPreferences', () => ({
 }));
 
 jest.mock('next-intl', () => ({
+  // The app language, as the formatters require it (Phase B).
+  useLocale: () => 'en',
   useTranslations: () => (key: string) => {
     const map: Record<string, string> = {
       recentTransactions: 'Recent Transactions',

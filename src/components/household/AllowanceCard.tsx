@@ -33,8 +33,10 @@ import { useTranslations } from 'next-intl';
 import { useAllowance } from '@/lib/hooks/useAllowance';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } from '@/lib/utils/constants';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export function AllowanceCard() {
+  const locale = useAppLocale();
   const t = useTranslations('allowance');
   const toast = useToast();
   const { status, isLoading, mutate } = useAllowance();
@@ -167,7 +169,7 @@ export function AllowanceCard() {
               {t('budgetLabel')}
             </Text>
             <Text fontSize="sm" fontWeight="semibold" color="fg">
-              {formatAmount(allowance.monthly_amount, displayCurrency)}
+              {formatAmount(allowance.monthly_amount, displayCurrency, locale)}
             </Text>
           </HStack>
           <Progress
@@ -178,10 +180,10 @@ export function AllowanceCard() {
           />
           <HStack justify="space-between">
             <Text fontSize="xs" color="fg.subtle">
-              {t('spentLabel')}: {formatAmount(spent, displayCurrency)}
+              {t('spentLabel')}: {formatAmount(spent, displayCurrency, locale)}
             </Text>
             <Text fontSize="xs" color={remaining < 0 ? 'expense' : 'fg.subtle'}>
-              {t('remainingLabel')}: {formatAmount(remaining, displayCurrency)}
+              {t('remainingLabel')}: {formatAmount(remaining, displayCurrency, locale)}
             </Text>
           </HStack>
         </VStack>

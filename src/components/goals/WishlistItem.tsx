@@ -12,6 +12,7 @@ import { Badge, Box, Button, Flex, HStack, Text, VStack } from '@chakra-ui/react
 import { useTranslations } from 'next-intl';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { WishlistItemWithImpact, WishlistStatus } from '@/types/database.types';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 interface WishlistItemProps {
   item: WishlistItemWithImpact;
@@ -26,11 +27,12 @@ export function WishlistItem({
   isUpdating,
   onStatusChange,
 }: WishlistItemProps) {
+  const locale = useAppLocale();
   const t = useTranslations('wishlist');
   const { impact } = item;
   const isActive = item.status === 'active';
 
-  const fmt = (n: number) => formatCurrency(n, undefined, currencyCode);
+  const fmt = (n: number) => formatCurrency(n, locale, currencyCode);
 
   return (
     <Box

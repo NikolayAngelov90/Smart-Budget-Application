@@ -16,6 +16,7 @@ import { useDashboardStats } from '@/lib/hooks/useDashboardStats';
 import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency, formatCurrencyWithSign, calculateTrend } from '@/lib/utils/currency';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 /** Savings rate = (income - expenses) / income, as a percentage. Null when there is no income. */
 function savingsRateFor(income: number, expenses: number): number | null {
@@ -24,6 +25,7 @@ function savingsRateFor(income: number, expenses: number): number | null {
 }
 
 export function DashboardStats() {
+  const locale = useAppLocale();
   const { preferences } = useUserPreferences();
   const t = useTranslations('dashboard');
   const currencyCode = preferences?.currency_format;
@@ -48,17 +50,17 @@ export function DashboardStats() {
 
   // Calculate values and trends
   const balance = data?.balance ?? 0;
-  const balanceFormatted = formatCurrency(balance, undefined, currencyCode);
+  const balanceFormatted = formatCurrency(balance, locale, currencyCode);
   const balanceColorScheme = balance >= 0 ? 'green' : 'red';
 
   const incomeCurrent = data?.income.current ?? 0;
   const incomePrevious = data?.income.previous ?? 0;
-  const incomeFormatted = formatCurrencyWithSign(incomeCurrent, true, undefined, currencyCode);
+  const incomeFormatted = formatCurrencyWithSign(incomeCurrent, true, locale, currencyCode);
   const incomeTrend = data?.income.trend ?? 0;
 
   const expensesCurrent = data?.expenses.current ?? 0;
   const expensesPrevious = data?.expenses.previous ?? 0;
-  const expensesFormatted = formatCurrencyWithSign(-expensesCurrent, true, undefined, currencyCode);
+  const expensesFormatted = formatCurrencyWithSign(-expensesCurrent, true, locale, currencyCode);
   const expensesTrend = data?.expenses.trend ?? 0;
 
   // Balance trend compares this month's net balance against last month's net balance

@@ -23,7 +23,11 @@ import { SWRConfig } from 'swr';
 import type { Category } from '@/types/category.types';
 import CategoriesPage from '@/app/categories/page';
 
-jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+jest.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+  // The app language, as the formatters require it (Phase B).
+  useLocale: () => 'en',
+}));
 jest.mock('@/components/layout/AppLayout', () => ({
   AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));

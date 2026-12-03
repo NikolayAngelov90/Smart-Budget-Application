@@ -12,6 +12,8 @@ import { SubscriptionGraveyard } from '@/components/subscriptions/SubscriptionGr
 
 // Mock next-intl
 jest.mock('next-intl', () => ({
+  // The app language, as the formatters require it (Phase B).
+  useLocale: () => 'en',
   useTranslations: () => (key: string) => {
     const translations: Record<string, string> = {
       title: 'Subscription Graveyard',

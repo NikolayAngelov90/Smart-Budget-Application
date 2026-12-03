@@ -17,6 +17,7 @@ import { useBudgetForecast } from '@/lib/hooks/useBudgetForecast';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { CategoryForecast } from '@/types/database.types';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 // ============================================================================
 // SUB-COMPONENTS
@@ -28,6 +29,7 @@ interface ForecastRowProps {
 }
 
 function ForecastRow({ forecast, currency }: ForecastRowProps) {
+  const locale = useAppLocale();
   const t = useTranslations('budgetForecast');
   const {
     category_name,
@@ -92,7 +94,7 @@ function ForecastRow({ forecast, currency }: ForecastRowProps) {
           <Text fontSize="xs" color="fg.subtle">
             {t('spentSoFar')}
           </Text>
-          <Text fontWeight="medium">{formatAmount(spent_so_far, currency)}</Text>
+          <Text fontWeight="medium">{formatAmount(spent_so_far, currency, locale)}</Text>
         </Box>
         <Box textAlign="right" minW="90px">
           <Text fontSize="xs" color="fg.subtle">
@@ -101,13 +103,13 @@ function ForecastRow({ forecast, currency }: ForecastRowProps) {
           <Text
             fontWeight="semibold"
             color={is_at_risk ? 'warning.fg' : 'fg'}
-            aria-label={`${t('projectedEOM')}: ${formatAmount(projected_eom, currency)}`}
+            aria-label={`${t('projectedEOM')}: ${formatAmount(projected_eom, currency, locale)}`}
           >
-            {formatAmount(projected_eom, currency)}
+            {formatAmount(projected_eom, currency, locale)}
           </Text>
           {showBudgetLine && (
             <Text fontSize="xs" color="accent">
-              {t('vsYourBudget', { amount: formatAmount(budget_amount, currency) })}
+              {t('vsYourBudget', { amount: formatAmount(budget_amount, currency, locale) })}
             </Text>
           )}
         </Box>

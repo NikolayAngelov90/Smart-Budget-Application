@@ -21,6 +21,7 @@ import {
 } from './spendingAnalysis';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { Transaction, InsightInsert, InsightMetadata } from '@/types/database.types';
+import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 
 // ============================================================================
 // TYPES
@@ -117,7 +118,7 @@ export function detectSpendingIncrease(input: RuleInput): InsightInsert | null {
     type: 'spending_increase',
     priority: 4, // High priority
     title: `${categoryName} spending increased ${Math.round(percentChange)}%`,
-    description: `Your ${categoryName} spending increased by ${Math.round(percentChange)}% this month (${formatAmount(currentAmount, currency)} vs ${formatAmount(previousAmount, currency)} last month). Consider reviewing recent expenses to see if this aligns with your goals.`,
+    description: `Your ${categoryName} spending increased by ${Math.round(percentChange)}% this month (${formatAmount(currentAmount, currency, ENGLISH_SERVER_COPY)} vs ${formatAmount(previousAmount, currency, ENGLISH_SERVER_COPY)} last month). Consider reviewing recent expenses to see if this aligns with your goals.`,
     metadata,
     is_dismissed: false,
   };
@@ -240,7 +241,7 @@ export function recommendBudgetLimit(input: BudgetRuleInput): InsightInsert | nu
     category_name: categoryName,
     three_month_average: Math.round(averageMonthly),
     recommended_budget: recommendedBudget,
-    calculation_explanation: `Based on 3-month average of ${formatAmount(averageMonthly, currency)} + 10% buffer`,
+    calculation_explanation: `Based on 3-month average of ${formatAmount(averageMonthly, currency, ENGLISH_SERVER_COPY)} + 10% buffer`,
     months_analyzed: monthsAnalyzed,
   };
 
@@ -248,8 +249,8 @@ export function recommendBudgetLimit(input: BudgetRuleInput): InsightInsert | nu
     user_id: userId,
     type: 'budget_recommendation',
     priority: 3, // Medium priority
-    title: `Consider a ${formatAmount(recommendedBudget, currency)} budget for ${categoryName}`,
-    description: `Based on your 3-month average of ${formatAmount(averageMonthly, currency)}, consider setting a ${formatAmount(recommendedBudget, currency)} budget for ${categoryName}. This gives you a comfortable 10% buffer while keeping spending mindful.`,
+    title: `Consider a ${formatAmount(recommendedBudget, currency, ENGLISH_SERVER_COPY)} budget for ${categoryName}`,
+    description: `Based on your 3-month average of ${formatAmount(averageMonthly, currency, ENGLISH_SERVER_COPY)}, consider setting a ${formatAmount(recommendedBudget, currency, ENGLISH_SERVER_COPY)} budget for ${categoryName}. This gives you a comfortable 10% buffer while keeping spending mindful.`,
     metadata,
     is_dismissed: false,
   };
@@ -359,8 +360,8 @@ function buildUnusualExpenseInsight(
     user_id: userId,
     type: 'unusual_expense',
     priority: 5, // Critical priority
-    title: `Unusual ${categoryName} expense: ${formatAmount(mostSignificantOutlier.amount, currency)}`,
-    description: `We noticed an unusual ${categoryName} expense of ${formatAmount(mostSignificantOutlier.amount, currency)} - much higher than your typical ${formatAmount(typicalAmount, currency)}. You might want to review this transaction to make sure everything looks right.`,
+    title: `Unusual ${categoryName} expense: ${formatAmount(mostSignificantOutlier.amount, currency, ENGLISH_SERVER_COPY)}`,
+    description: `We noticed an unusual ${categoryName} expense of ${formatAmount(mostSignificantOutlier.amount, currency, ENGLISH_SERVER_COPY)} - much higher than your typical ${formatAmount(typicalAmount, currency, ENGLISH_SERVER_COPY)}. You might want to review this transaction to make sure everything looks right.`,
     metadata,
     is_dismissed: false,
   };
@@ -439,7 +440,7 @@ export function generatePositiveReinforcement(input: BudgetRuleInput): InsightIn
     type: 'positive_reinforcement',
     priority: 2, // Low priority (positive message)
     title: `Great job on ${categoryName}!`,
-    description: `Great job on ${categoryName}! You're ${Math.round(percentUnder)}% under budget this month, saving ${formatAmount(savings, currency)}. Keep up the excellent work!`,
+    description: `Great job on ${categoryName}! You're ${Math.round(percentUnder)}% under budget this month, saving ${formatAmount(savings, currency, ENGLISH_SERVER_COPY)}. Keep up the excellent work!`,
     metadata,
     is_dismissed: false,
   };

@@ -33,6 +33,7 @@ import { trackInsightViewed } from '@/lib/services/analyticsService';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { getInsightToneTokens } from '@/lib/utils/insightGroups';
 import { getLocalizedInsightText } from '@/lib/utils/insightText';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 interface AIInsightCardProps {
   insight: Insight;
@@ -90,6 +91,7 @@ export function AIInsightCard({
   onOpenModal,
   variant = 'default',
 }: AIInsightCardProps) {
+  const locale = useAppLocale();
   const [isExpanded, setIsExpanded] = useState(false);
   const isMobile = useBreakpointValue({ base: true, md: false });
   const hasTrackedView = useRef(false);
@@ -101,7 +103,8 @@ export function AIInsightCard({
   const { title: localizedTitle, description: localizedDescription } = getLocalizedInsightText(
     insight,
     t,
-    currencyCode
+    currencyCode,
+    locale
   );
 
   // Engagement tracking (see insightEngagementService). Fires at most once per

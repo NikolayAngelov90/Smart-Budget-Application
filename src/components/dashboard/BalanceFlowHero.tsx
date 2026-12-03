@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Box, Flex, HStack, Skeleton, Text, VStack } from '@chakra-ui/react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { format } from 'date-fns';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useDashboardStats } from '@/lib/hooks/useDashboardStats';
 import { PeriodSelector } from '@/components/dashboard/PeriodSelector';
 import type { DashboardPeriod } from '@/lib/utils/dashboardPeriod';
@@ -26,6 +26,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { formatCurrency, calculateTrend } from '@/lib/utils/currency';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 const MotionBox = motion(Box);
 
@@ -169,7 +170,7 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
   const [internalPeriod, setInternalPeriod] = useState<DashboardPeriod>('month');
   const period = periodProp ?? internalPeriod;
   const setPeriod = onPeriodChange ?? setInternalPeriod;
-  const locale = useLocale();
+  const locale = useAppLocale();
   const dateLocale = getDateLocale(locale);
   const reduce = useReducedMotion();
   const { preferences } = useUserPreferences();
@@ -237,10 +238,10 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
   // hero clips (overflow: hidden), so it would silently cut digits off. Year
   // makes six-figure sums ordinary. Sized from the settled value, not the
   // animated one, so the type doesn't resize mid count-up.
-  const formattedBalance = formatCurrency(balance, undefined, currencyCode);
-  const formattedIn = formatCurrency(income, undefined, currencyCode);
-  const formattedOut = formatCurrency(expenses, undefined, currencyCode);
-  const formattedLeft = formatCurrency(remaining, undefined, currencyCode);
+  const formattedBalance = formatCurrency(balance, locale, currencyCode);
+  const formattedIn = formatCurrency(income, locale, currencyCode);
+  const formattedOut = formatCurrency(expenses, locale, currencyCode);
+  const formattedLeft = formatCurrency(remaining, locale, currencyCode);
   const flowCompact = Math.max(formattedIn.length, formattedOut.length, formattedLeft.length) > 12;
 
   const balanceFontSize =
@@ -349,9 +350,7 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
                 lineHeight={1}
                 color={balanceIsPositive ? 'fg' : 'expense'}
               >
-                {animate
-                  ? formatCurrency(animatedBalance, undefined, currencyCode)
-                  : formattedBalance}
+                {animate ? formatCurrency(animatedBalance, locale, currencyCode) : formattedBalance}
               </Text>
               {hasPrevious && (
                 <HStack
@@ -392,7 +391,7 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
           ) : (
             <Box
               role="img"
-              aria-label={`${t('moneyIn')} ${formatCurrency(income, undefined, currencyCode)}, ${t('moneyOut')} ${formatCurrency(expenses, undefined, currencyCode)}`}
+              aria-label={`${t('moneyIn')} ${formatCurrency(income, locale, currencyCode)}, ${t('moneyOut')} ${formatCurrency(expenses, locale, currencyCode)}`}
               h="14px"
               w="full"
               borderRadius="full"
@@ -459,7 +458,7 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
                 : keptShare !== null && kept
                   ? t(copy.kept, { percent: keptShare })
                   : t(copy.overspent, {
-                      amount: formatCurrency(Math.abs(remaining), undefined, currencyCode),
+                      amount: formatCurrency(Math.abs(remaining), locale, currencyCode),
                     })}
             </Text>
           )}

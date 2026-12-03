@@ -19,6 +19,7 @@
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { BudgetSource } from '@/lib/ai/budgetResolver';
 import type { NudgePayload, NudgeSeverity } from '@/types/database.types';
+import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 
 export interface NudgeEngineInput {
   userId: string;
@@ -69,14 +70,14 @@ export function evaluateNudge(input: NudgeEngineInput): NudgePayload | null {
       ? `${categoryName} spending exceeded your budget`
       : `${categoryName} spending exceeded your usual amount`;
     body = isExplicit
-      ? `You've spent ${formatAmount(currentMonthTotal, currency)} in ${categoryName} this month — your budget is ${formatAmount(historicalAvg, currency)}.`
-      : `You've spent ${formatAmount(currentMonthTotal, currency)} in ${categoryName} this month — your usual monthly average is ${formatAmount(historicalAvg, currency)}.`;
+      ? `You've spent ${formatAmount(currentMonthTotal, currency, ENGLISH_SERVER_COPY)} in ${categoryName} this month — your budget is ${formatAmount(historicalAvg, currency, ENGLISH_SERVER_COPY)}.`
+      : `You've spent ${formatAmount(currentMonthTotal, currency, ENGLISH_SERVER_COPY)} in ${categoryName} this month — your usual monthly average is ${formatAmount(historicalAvg, currency, ENGLISH_SERVER_COPY)}.`;
   } else if (pctOfAvg >= 80) {
     severity = 'approaching';
     title = `${categoryName} spending at ${pctOfAvg}%`;
     body = isExplicit
-      ? `You've used ${pctOfAvg}% of your ${categoryName} budget for the month (${formatAmount(currentMonthTotal, currency)} of ${formatAmount(historicalAvg, currency)}).`
-      : `You've used ${pctOfAvg}% of your usual ${categoryName} budget for the month (${formatAmount(currentMonthTotal, currency)} of ~${formatAmount(historicalAvg, currency)}).`;
+      ? `You've used ${pctOfAvg}% of your ${categoryName} budget for the month (${formatAmount(currentMonthTotal, currency, ENGLISH_SERVER_COPY)} of ${formatAmount(historicalAvg, currency, ENGLISH_SERVER_COPY)}).`
+      : `You've used ${pctOfAvg}% of your usual ${categoryName} budget for the month (${formatAmount(currentMonthTotal, currency, ENGLISH_SERVER_COPY)} of ~${formatAmount(historicalAvg, currency, ENGLISH_SERVER_COPY)}).`;
   } else {
     return null;
   }

@@ -32,6 +32,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
 import type { RecoveryTargetProgress } from '@/types/database.types';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 function CategoryRow({
   category,
@@ -40,6 +41,7 @@ function CategoryRow({
   category: RecoveryTargetProgress;
   currency: string;
 }) {
+  const locale = useAppLocale();
   const t = useTranslations('recoveryPlan');
   const pct = Math.min(category.pct_of_target, 100);
 
@@ -71,10 +73,10 @@ function CategoryRow({
         <Text
           fontSize="sm"
           color="fg.muted"
-          aria-label={`${t('spentSoFar')}: ${formatAmount(category.current_spend, currency)}, ${t('monthlyTarget')}: ${formatAmount(category.monthly_target, currency)}`}
+          aria-label={`${t('spentSoFar')}: ${formatAmount(category.current_spend, currency, locale)}, ${t('monthlyTarget')}: ${formatAmount(category.monthly_target, currency, locale)}`}
         >
-          {formatAmount(category.current_spend, currency)} /{' '}
-          {formatAmount(category.monthly_target, currency)}
+          {formatAmount(category.current_spend, currency, locale)} /{' '}
+          {formatAmount(category.monthly_target, currency, locale)}
         </Text>
       </Flex>
       <Progress

@@ -31,8 +31,10 @@ import { useTranslations } from 'next-intl';
 import { useContributions } from '@/lib/hooks/useContributions';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export function ContributionSplitCard() {
+  const locale = useAppLocale();
   const t = useTranslations('contribution');
   const toast = useToast();
   const { summary, isLoading, mutate } = useContributions();
@@ -116,7 +118,7 @@ export function ContributionSplitCard() {
                     )}
                   </HStack>
                   <Text fontSize="xs" color="fg.subtle">
-                    {t('fairShare')}: {formatAmount(s.fairShare, currency)}
+                    {t('fairShare')}: {formatAmount(s.fairShare, currency, locale)}
                   </Text>
                 </HStack>
                 <Progress value={pctDisplay} size="sm" borderRadius="full" colorScheme="brand" />
@@ -124,7 +126,8 @@ export function ContributionSplitCard() {
                   {/* The badge above is the member's TARGET share, not their
                       progress. With one flat bar colour this percentage is the
                       only complete/incomplete signal, so it has to be shown. */}
-                  {t('contributed')}: {formatAmount(s.contributed, currency)} · {pctDisplay}%
+                  {t('contributed')}: {formatAmount(s.contributed, currency, locale)} · {pctDisplay}
+                  %
                 </Text>
               </Box>
             );

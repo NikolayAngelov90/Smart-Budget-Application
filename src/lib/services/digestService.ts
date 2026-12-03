@@ -12,23 +12,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServiceRoleClient } from '@/lib/supabase/server';
 import { logger } from '@/lib/utils/logger';
 import type { DigestTopCategory, Json, WeeklyDigest } from '@/types/database.types';
+import { formatAmount } from '@/lib/utils/formatAmount';
+import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 
 // ============================================================================
 // HELPERS
 // ============================================================================
-
-function formatAmount(amount: number, currency: string): string {
-  if (!currency) return amount.toFixed(2);
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`;
-  }
-}
 
 /**
  * Build a human-readable actionable highlight string.
@@ -51,7 +40,7 @@ export function buildHighlight(
   if (topCats[0] && total > 0 && topCats[0].total / total > 0.5) {
     return `${topCats[0].name} made up over 50% of your spending this week.`;
   }
-  return `You spent ${formatAmount(total, currency)} this week across ${topCats.length} categories.`;
+  return `You spent ${formatAmount(total, currency, ENGLISH_SERVER_COPY)} this week across ${topCats.length} categories.`;
 }
 
 // ============================================================================

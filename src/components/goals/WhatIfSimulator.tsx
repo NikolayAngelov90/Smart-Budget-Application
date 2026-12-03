@@ -39,8 +39,10 @@ import { useWhatIf } from '@/lib/hooks/useWhatIf';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { computeWhatIfProjection } from '@/lib/ai/whatIfEngine';
 import { formatCurrency } from '@/lib/utils/currency';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export function WhatIfSimulator() {
+  const locale = useAppLocale();
   const t = useTranslations('whatIf');
   const { data, error, isLoading } = useWhatIf();
   const { preferences } = useUserPreferences();
@@ -50,7 +52,7 @@ export function WhatIfSimulator() {
   const [reductions, setReductions] = useState<Record<string, number>>({});
   const [cancelled, setCancelled] = useState<ReadonlySet<string>>(new Set());
 
-  const fmt = (n: number) => formatCurrency(n, undefined, currencyCode);
+  const fmt = (n: number) => formatCurrency(n, locale, currencyCode);
 
   // Stable references so the projection memo only recomputes on real changes
   const categories = useMemo(() => data?.categories ?? [], [data?.categories]);

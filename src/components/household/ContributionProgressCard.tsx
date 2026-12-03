@@ -13,8 +13,10 @@ import { useTranslations } from 'next-intl';
 import { useContributions } from '@/lib/hooks/useContributions';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export function ContributionProgressCard() {
+  const locale = useAppLocale();
   const t = useTranslations('householdDashboard');
   const { summary, isLoading } = useContributions();
   const { preferences } = useUserPreferences();
@@ -51,8 +53,8 @@ export function ContributionProgressCard() {
                       )}
                     </HStack>
                     <Text fontSize="xs" color="fg.subtle">
-                      {formatAmount(s.contributed, currency)} /{' '}
-                      {formatAmount(s.fairShare, currency)}
+                      {formatAmount(s.contributed, currency, locale)} /{' '}
+                      {formatAmount(s.fairShare, currency, locale)}
                     </Text>
                   </HStack>
                   <Progress value={pct} size="xs" borderRadius="full" colorScheme="brand" />

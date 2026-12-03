@@ -17,11 +17,16 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
 import type { SeasonalMonth } from '@/types/database.types';
+import { useAppLocale } from '@/i18n/useAppLocale';
+import { getDateLocale } from '@/lib/utils/dateFormatter';
 
 function MonthRow({ month, currency }: { month: SeasonalMonth; currency: string }) {
+  const locale = useAppLocale();
   const t = useTranslations('seasonal');
   // Build a Date from 'YYYY-MM' for localized month label
-  const label = format(parseISO(`${month.month}-01`), 'MMM yyyy');
+  const label = format(parseISO(`${month.month}-01`), 'MMM yyyy', {
+    locale: getDateLocale(locale),
+  });
   const hasHistory = month.historical_basis !== null;
 
   return (
@@ -53,9 +58,9 @@ function MonthRow({ month, currency }: { month: SeasonalMonth; currency: string 
           <Text
             fontWeight="semibold"
             color={month.is_seasonal_high ? 'warning.fg' : 'fg'}
-            aria-label={`${label} ${t('predicted')}: ${formatAmount(month.predicted_amount, currency)}`}
+            aria-label={`${label} ${t('predicted')}: ${formatAmount(month.predicted_amount, currency, locale)}`}
           >
-            {formatAmount(month.predicted_amount, currency)}
+            {formatAmount(month.predicted_amount, currency, locale)}
           </Text>
         </Box>
       ) : (

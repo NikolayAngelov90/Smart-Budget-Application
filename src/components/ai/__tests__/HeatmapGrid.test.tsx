@@ -12,6 +12,8 @@ import type { DailySpendingEntry } from '@/types/database.types';
 
 // Mock next-intl
 jest.mock('next-intl', () => ({
+  // The app language, as the formatters require it (Phase B).
+  useLocale: () => 'en',
   useTranslations: () => (key: string) => {
     const translations: Record<string, string> = {
       'weekdays.mon': 'Mon',

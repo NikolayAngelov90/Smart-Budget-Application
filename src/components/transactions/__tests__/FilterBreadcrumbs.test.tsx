@@ -18,7 +18,11 @@ jest.mock('next/navigation', () => ({
   useSearchParams: jest.fn(),
   useRouter: () => ({ push: jest.fn() }),
 }));
-jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+jest.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+  // The app language, as the formatters require it (Phase B).
+  useLocale: () => 'en',
+}));
 
 const mockParams = useSearchParams as jest.Mock;
 const CAT = { id: 'c1', name: 'Groceries', color: '#0B5E4A', type: 'expense' as const };

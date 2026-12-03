@@ -22,8 +22,11 @@ import { ProfilePictureUpload } from '@/components/settings/ProfilePictureUpload
 import { useSettingsProfile } from '@/lib/hooks/useSettingsProfile';
 import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
+import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export function AccountSection() {
+  const locale = useAppLocale();
   const t = useTranslations('settings');
   const {
     status,
@@ -63,7 +66,8 @@ export function AccountSection() {
                     if (!isNaN(date.getTime())) {
                       return (
                         <Text fontSize="sm" color="fg.muted">
-                          {t('memberSince')} {format(date, 'MMMM yyyy')}
+                          {t('memberSince')}{' '}
+                          {format(date, 'MMMM yyyy', { locale: getDateLocale(locale) })}
                         </Text>
                       );
                     }

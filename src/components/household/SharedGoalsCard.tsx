@@ -34,8 +34,10 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { checkName, type NameProblem } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 export function SharedGoalsCard() {
+  const locale = useAppLocale();
   const t = useTranslations('householdGoals');
   const toast = useToast();
   const { goals, isLoading, mutate } = useHouseholdGoals();
@@ -225,8 +227,8 @@ export function SharedGoalsCard() {
                       {goal.name}
                     </Text>
                     <Text fontSize="xs" color="fg.subtle">
-                      {formatAmount(goal.current_amount, currency)} /{' '}
-                      {formatAmount(goal.target_amount, currency)}
+                      {formatAmount(goal.current_amount, currency, locale)} /{' '}
+                      {formatAmount(goal.target_amount, currency, locale)}
                     </Text>
                   </HStack>
                   <Progress value={pct} size="sm" borderRadius="full" colorScheme="brand" mb={2} />
@@ -239,7 +241,7 @@ export function SharedGoalsCard() {
                             {b.email}
                           </Text>
                           <Text fontSize="xs" color="fg.subtle">
-                            {formatAmount(Number(b.contributed), currency)}
+                            {formatAmount(Number(b.contributed), currency, locale)}
                           </Text>
                         </HStack>
                       ))}

@@ -57,6 +57,8 @@ jest.mock('@/lib/hooks/useUserPreferences', () => ({
 }));
 // Keys, not prose — the accessible names below are then unambiguous.
 jest.mock('next-intl', () => ({
+  // The app language, as the formatters require it (Phase B).
+  useLocale: () => 'en',
   useTranslations: () => (key: string, values?: Record<string, unknown>) =>
     values ? `${key}:${JSON.stringify(values)}` : key,
 }));
