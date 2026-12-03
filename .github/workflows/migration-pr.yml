@@ -1,0 +1,75 @@
+name: Migration PR check
+
+# MERGING A PR THAT CONTAINS A MIGRATION APPLIES IT TO PRODUCTION (#39: the
+# Supabase GitHub integration applies every pending migration on push to main).
+# This check says so on the PR, in ONE comment kept up to date, and enforces the
+# release order the PR body declares:
+#   migration-order: apply-first   additive; bundling with app code is allowed
+#   migration-order: app-first     restricting; ONLY the migration, its docs and
+#                                  database tests - the app ships first (two-PR rule)
+# The logic and its reasons are in scripts/ci/migration-pr-check.mjs (tested in
+# scripts/__tests__/migration-pr-check.test.ts). It runs on every PR, and again
+# when the body is edited, so adding the declaration re-runs it.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  migration-pr:
+    name: Migration PR check
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: The PR's changed files and body
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          git diff --name-only "$BASE...$HEAD" > changed-files.txt
+          printf '%s' "${PR_BODY:-}" > pr-body.txt
+          echo "changed files: $(grep -c . changed-files.txt || true)"
+
+      - name: Check the migration order
+        id: check
+        run: node scripts/ci/migration-pr-check.mjs --files changed-files.txt --body pr-body.txt --comment-out migration-comment.md
+
+      # ONE comment, created or updated in place, so the warning sits on the PR
+      # at the merge button. Runs even when the check failed: that is exactly
+      # when the comment matters most.
+      - name: Post or update the PR comment
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          EXISTING=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | contains("<!-- migration-pr-check -->")) | .id' | head -1)
+          if [ ! -f migration-comment.md ]; then
+            if [ -z "$EXISTING" ]; then
+              echo "ok: no migration in this PR, and no earlier comment to update."
+              exit 0
+            fi
+            node --input-type=module -e "import { NO_LONGER } from './scripts/ci/migration-pr-check.mjs'; process.stdout.write(NO_LONGER)" > migration-comment.md
+          fi
+          if [ -n "$EXISTING" ]; then
+            gh api "repos/$REPO/issues/comments/$EXISTING" -X PATCH -F "body=@migration-comment.md" >/dev/null
+            echo "ok: updated comment $EXISTING"
+          else
+            gh api "repos/$REPO/issues/$PR/comments" -F "body=@migration-comment.md" >/dev/null
+            echo "ok: posted the comment"
+          fi
