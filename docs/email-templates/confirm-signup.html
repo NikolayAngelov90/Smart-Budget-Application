@@ -2,25 +2,25 @@
 {{ if eq $l "bg" }}{{/* bg */}}
 <h2>Потвърдете имейл адреса си</h2>
 <p>Здравейте,</p>
-<p>благодарим ви, че създадохте акаунт в Smart Budget. За да го активирате, потвърдете, че този имейл адрес е ваш.</p>
+<p>Благодарим ви, че създадохте акаунт в Smart Budget. За да го активирате, потвърдете, че този имейл адрес е ваш.</p>
 <p><a href="{{ .ConfirmationURL }}">Потвърди имейл адреса</a></p>
-<p>Ако не сте създавали акаунт, пренебрегнете това писмо.</p>
+<p>Ако не сте създавали акаунт, можете да пренебрегнете това писмо.</p>
 {{ else if eq $l "en" }}{{/* en */}}
 <h2>Confirm your email address</h2>
 <p>Hello,</p>
-<p>thank you for creating a Smart Budget account. To activate it, confirm that this email address is yours.</p>
+<p>Thank you for creating a Smart Budget account. To activate it, confirm that this email address is yours.</p>
 <p><a href="{{ .ConfirmationURL }}">Confirm email address</a></p>
 <p>If you did not create an account, you can ignore this email.</p>
 {{ else }}{{/* both: no language stored */}}
 <h2>Потвърдете имейл адреса си</h2>
 <p>Здравейте,</p>
-<p>благодарим ви, че създадохте акаунт в Smart Budget. За да го активирате, потвърдете, че този имейл адрес е ваш.</p>
+<p>Благодарим ви, че създадохте акаунт в Smart Budget. За да го активирате, потвърдете, че този имейл адрес е ваш.</p>
 <p><a href="{{ .ConfirmationURL }}">Потвърди имейл адреса</a></p>
-<p>Ако не сте създавали акаунт, пренебрегнете това писмо.</p>
+<p>Ако не сте създавали акаунт, можете да пренебрегнете това писмо.</p>
 <hr style="border:none;border-top:1px solid #ddd;margin:24px 0" />
 <h2>Confirm your email address</h2>
 <p>Hello,</p>
-<p>thank you for creating a Smart Budget account. To activate it, confirm that this email address is yours.</p>
+<p>Thank you for creating a Smart Budget account. To activate it, confirm that this email address is yours.</p>
 <p><a href="{{ .ConfirmationURL }}">Confirm email address</a></p>
 <p>If you did not create an account, you can ignore this email.</p>
 {{ end }}
