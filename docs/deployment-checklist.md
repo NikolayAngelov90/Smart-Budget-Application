@@ -56,12 +56,40 @@ been backfilled so it reflects reality.
 
 **What that means in practice:**
 
-- Add the migration file, open a PR, merge it. That is the whole process.
+- Add the migration file, open a PR, merge it. **Merging IS the production
+  apply, and Niki's merge of a migration PR is his yes.** There is no later
+  apply step (Niki, 2026-12-03).
 - **Check the "Supabase Preview" check on the merge commit** — it is the only
   signal that the migration actually landed. Green means applied.
-- Applying by hand *as well* is now actively harmful: the statement runs, the
+- Applying in the SQL editor *as well* is actively harmful: the statement runs, the
   ledger stays empty for that file, and the integration tries to apply it again
   on the next push.
+
+**Release order: every migration PR declares one** (enforced by the *Migration
+PR check*, `.github/workflows/migration-pr.yml`, which also posts one comment on
+the PR: "MERGING IT APPLIES IT TO PRODUCTION"). The PR body carries one line:
+
+- `migration-order: apply-first`: an ADDITIVE migration that the deployed app
+  tolerates (old code × new schema, proven by tests). Bundling it with app code is
+  allowed. The pipeline applies the migration at the merge and the app goes live
+  when its Vercel deploy finishes: measured on #112, about 40 seconds against about
+  5 minutes. So the old app meets the new schema for those minutes.
+- `migration-order: app-first`: a migration that RESTRICTS what the app may write.
+  It ships as **two PRs**: first the app, with no migration, merged and deployed;
+  then a PR with ONLY the migration, its docs and database tests, re-measured
+  against production right before the merge. That merge is the apply. The check
+  fails an app-first PR that contains app code.
+
+Why: #112 bundled a restricting migration with the app code it needed, and the
+integration applied it at the merge, about five minutes before that app was live.
+Our written process had said "merge, deploy, then apply", which this pipeline
+cannot do. **A release plan is a claim about the pipeline: check it against the
+pipeline, not against our rules.**
+
+**Fallback, when the integration is down:** `npx supabase db push` from outside the
+repo, with `--dry-run` first, at the exact reviewed commit. The CLI records the
+migration in the ledger, so the integration does not apply it again. This is the
+fallback, not the normal route.
 
 **Filename convention.** `001`–`040` use an `NNN_` prefix. The two newest use
 Supabase timestamp versions (`20260731072929_…`) because they were applied via

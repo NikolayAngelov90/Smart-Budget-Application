@@ -984,8 +984,9 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
 - source_spec: `_bmad-output/implementation-artifacts/spec-cyrillic-names.md`
   summary: The schema drift check has no CONSTRAINT type in its catalog dump (`scripts/schema-drift/dump-catalog.sql` dumps tables, columns, RLS, policies, grants, functions, triggers, settings, extensions). So CHECK constraints, including the six `*_clean` CHECKs of 20261127190000, are invisible to it: a CHECK dropped or altered in production would not be reported.
   evidence: Found 2026-12-03 while checking how the drift run treated #112's apply. The same class as the function-grant and role-attribute gaps already on the board.
-  status: OPEN.
+  status: OPEN. Part of the DRIFT BLIND-SPOT STORY (Niki, 2026-12-03), with the three other gaps on this board: function ACLs, role attributes, and index drift (`idx_invitations_active`). It is the next infrastructure story after Phase B. The last four migrations relied on hand-run before/after snapshots for exactly these.
 - source_spec: `_bmad-output/implementation-artifacts/spec-cyrillic-names.md`
   summary: The release-order rule for an APP-FIRST migration, corrected: under deploy-on-merge (#39) it must ship as TWO PRs (the app first, deployed; then a PR with only the migration, whose merge is the apply). #112 shipped both in one PR and the integration applied the migration on the merge, about 5 minutes before the new app was live (0 errors).
   evidence: The spec's "What actually happened at the apply" section.
-  status: OPEN, for Niki to confirm the rule.
+  decision: 2026-12-03, Niki: CONFIRMED, and the Supabase GitHub integration is KEPT. Merge to main IS the production apply, and Niki's merge of a migration PR IS his yes. The lesson, recorded against both of us: a release plan is a claim about the pipeline; check it against the pipeline, not against our rules.
+  status: DONE, with a mechanism: the Migration PR check (`.github/workflows/migration-pr.yml`, `scripts/ci/migration-pr-check.mjs`). Every migration PR gets one comment, "MERGING IT APPLIES IT TO PRODUCTION", and must declare `migration-order: apply-first` or `app-first`; an app-first PR containing app code fails. `docs/deployment-checklist.md` records the rule, with the CLI as the fallback when the integration is down.
