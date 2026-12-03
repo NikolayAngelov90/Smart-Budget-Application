@@ -157,6 +157,34 @@ Blind hunter (B), edge-case hunter (E), verification-gap reviewer (V). The triag
   - the API list afterwards: `11 categories; identical to before (id, name, colour, type): true`.
   - Production, read-only, the same query before and after: `categories 11, custom 0, fingerprint 7494cfea3052149c6059a3de4c52bde0`, and the deleted id is absent (`deleted_id_present 0`).
 
+## Iteration 2 (2026-12-03): Niki's decisions, and the database-side writers
+
+**Niki's decisions:**
+- All four deviations above are CONFIRMED: NBSP becomes a space; ’ and – become `'` and `-`; at least one letter or digit is required, and marks cannot start a name or stack 4+; digit + keycap is accepted.
+- **Signs added: `! ? % : + € $ „ “`.** This is the app rule only (`NAME_PATTERN`, both message files, the API doc); the database half is unchanged, so the migration is not affected. A rule that newly refuses what used to save ("Trip 2027!", "50% savings", „Храна“) would be a regression. The shared list has five new accepted names.
+
+**Every SQL writer of a checked column, before the apply** (Niki: the CHECK on `display_name` also runs inside SIGN-UP). Measured in production (read-only) and locally:
+- **The sign-up trigger `handle_new_user` inserts `id` and `preferences` only.** It never copies a provider name into `display_name`, in production or locally. Production's definition is the same text with Windows line endings, which is why its md5 differs (`ae17daa389cb` vs `1aa0212d35e7`). No function in production mentions `display_name` at all. The provider name is written by the app's OAuth callback, through the shared rule.
+- **The other writers:**
+  - `seed_user_categories` inserts eleven fixed clean names;
+  - `prepare_account_deletion` copies existing names, which the CHECK keeps clean;
+  - `patch_user_preferences` and `recompute_shared_goal_totals` write no names;
+  - `move_member_shared_objects` MAKES "Name 2" from a clean name; its `rtrim` was already there.
+- **RLS test 6:** an auth user whose metadata name has a doubled space, an NBSP, a zero-width space and a decomposed "й" signs up. The profile has no display name. The app's pre-fill refuses that name (zero-width); without the zero-width character, the pre-fill stores „Иван Пет ров й" as the signed-in user, and the CHECK accepts it.
+- **RLS test 7:** the set of SQL functions writing a name table is exactly the six above, and the sign-up trigger never mentions `display_name`. A new SQL writer fails the test until someone has checked it against the CHECK.
+- **NFC on the rename: added, then taken back.** I added `normalize(..., NFC)` to the rename. No test could make it matter: across 2,799,919 prefixes of composing and reordering text, no cut of an NFC string was non-NFC. So the migration keeps only the proven `rtrim` and states the sweep in its header (Niki's precedent: take back a fix that no test can prove).
+- **The migration file changed** (header only; the function bodies are as in iteration 1). The new sha256 is `8e06b1319d1a205855ab41365294dec8fb571ca98fb1696845744c906059236b`.
+
+**Results, iteration 2 (local):**
+- **verify**, every step after `npm ci`, run with the RLS credentials set, so the RLS suites ran inside `test:coverage` too: `Test Suites: 285 passed, 285 total` / `Tests:       3289 passed, 3289 total`. Every step `ok`, except the audit: WARN, continue-on-error as in CI. That is a NEW critical advisory, cross-spawn 7.0.0–7.0.6 (GHSA-ghv9-86vm-4v8m), not from this PR; the lockfile is unchanged.
+- **pinned order** (without RLS credentials, as in CI): `ok: 3189 tests ran, in the pinned order 20261029`. A first run with the credentials set ran the RLS scenario suites shuffled and in parallel against one database, and two of them failed. That was my harness, not the code; CI's job has no credentials.
+- **RLS on the final migration:** `Test Suites: 15 passed, 15 total` / `Tests:       100 passed, 100 total`
+- **New code × OLD schema:** `Test Suites: 1 failed, 14 passed, 15 total` / `Tests:       6 failed, 94 passed, 100 total`. The 6 are names tests 1–6, this migration's; test 7 passes on the old schema too, since the inventory is the same there. The file went back with the same sha256, and the local stack was reset onto it.
+- **Mutation harness: 42 of 42 killed by the expected test.** It is iteration 1's 39 plus:
+  - V11, `!` refused again;
+  - D8, a sign-up trigger copying the raw provider name. Red: `Received: [AuthApiError: Database error creating new user]`, the exact failure Niki described;
+  - D9, an unlisted SQL writer.
+
 ## Apply (production): checklist, filled in as it happens
 
 Release order: app first. Merge, deploy, then these read-only measurements, then Niki's yes for the exact SHA, then `supabase db push` with the dry-run gate (#103–#110 model).

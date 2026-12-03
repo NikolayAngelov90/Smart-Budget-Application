@@ -6,7 +6,9 @@
  * module; no other copy of the rule may exist (two copies drift).
  *
  * Allowed: letters of ANY script (\p{L}), combining marks (\p{M}), digits
- * (\p{N}), the space, and & - ' . , ( ) /. The `u` flag is what makes the
+ * (\p{N}), the space, and & - ' . , ( ) / ! ? % : + € $ „ “ (the last eight added
+ * by Niki on 2026-12-03: names like "Trip 2027!", "50% savings" or „Храна“ saved
+ * before this rule, and refusing them would be a regression). The `u` flag is what makes the
  * classes Unicode-aware: without it, \w and [a-z] are ASCII-only, which is how
  * "Храна" came to be refused.
  *
@@ -26,8 +28,8 @@
 
 import { z } from 'zod';
 
-/** Letters of any script, combining marks, digits, the space, and & - ' . , ( ) / */
-export const NAME_PATTERN = /^[\p{L}\p{M}\p{N} &\-'.,()/]+$/u;
+/** Letters of any script, combining marks, digits, the space, and & - ' . , ( ) / ! ? % : + € $ „ “ */
+export const NAME_PATTERN = /^[\p{L}\p{M}\p{N} &\-'.,()/!?%:+€$„“]+$/u;
 
 /** Each field keeps the limit it had; the display name, unlimited before, gets 100. */
 export const NAME_LIMITS = {

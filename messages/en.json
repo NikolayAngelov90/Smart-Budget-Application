@@ -1153,6 +1153,6 @@
     "needsLetter": "Include at least one letter or digit.",
     "empty": "Enter a name.",
     "tooLong": "Use at most {max} characters.",
-    "invalidCharacters": "Use only letters, digits, spaces and these signs: & - ' . , ( ) /"
+    "invalidCharacters": "Use only letters, digits, spaces and these signs: & - ' . , ( ) / ! ? % : + € $ „ “"
   }
 }

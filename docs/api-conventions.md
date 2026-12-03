@@ -777,7 +777,7 @@ next to the English message:
 |---|---|
 | `empty` | nothing left after trimming |
 | `tooLong` | over the field's limit, counted in characters (code points) as Postgres counts them |
-| `invalidCharacters` | a character outside letters of any script, combining marks, digits, the space and `& - ' . , ( ) /`; or an invisible or control character |
+| `invalidCharacters` | a character outside letters of any script, combining marks, digits, the space and `& - ' . , ( ) / ! ? % : + € $ „ “`; or an invisible or control character |
 | `needsLetter` | no letter or digit at all |
 
 The code goes in the same place as the message. In the routes with an

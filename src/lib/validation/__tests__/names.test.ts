@@ -56,7 +56,7 @@ describe('names: letters of every script', () => {
     ['Thai, with combining marks', 'อาหาร'],
     ['Latin with diacritics', 'Ålesund Łódź Ærø'],
     ['non-ASCII digits', 'Бюджет ٣ ५'],
-    ['every allowed sign', "O'Brien & Co. - (a, b) / c"],
+    ['every allowed sign', "O'Brien & Co. - (a, b) / c ! ? % : + € $ „Храна“"],
   ])('%s: accepted', (_script, name) => {
     expect(checkName(name, 'category')).toEqual({ ok: true, name });
     expect(NAME_PATTERN.flags).toContain('u');

@@ -45,6 +45,23 @@ export const NAME_CORPUS: NameCase[] = [
     dbRaw: true,
   },
 
+  // The signs added on 2026-12-03 (Niki): names like these saved before the rule.
+  { label: 'an exclamation mark', raw: 'Trip 2027!', app: { name: 'Trip 2027!' }, dbRaw: true },
+  { label: 'a percent sign', raw: '50% savings', app: { name: '50% savings' }, dbRaw: true },
+  {
+    label: 'currency signs',
+    raw: 'Save €1000, $5k',
+    app: { name: 'Save €1000, $5k' },
+    dbRaw: true,
+  },
+  {
+    label: 'a question, a colon and a plus',
+    raw: 'Rent: + bills?',
+    app: { name: 'Rent: + bills?' },
+    dbRaw: true,
+  },
+  { label: 'Bulgarian quotes', raw: '„Храна“ вкъщи', app: { name: '„Храна“ вкъщи' }, dbRaw: true },
+
   // Untidy: the app NORMALISES it; the database refuses the raw form where it is untidy.
   {
     label: 'spaces to trim and collapse',

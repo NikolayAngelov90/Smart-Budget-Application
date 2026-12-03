@@ -94,11 +94,32 @@ ALTER TABLE public.user_profiles
   ADD CONSTRAINT user_profiles_display_name_clean CHECK (public.is_clean_name(display_name));
 
 -- -----------------------------------------------------------------------------
--- 3. The one database writer that MAKES a name: the shared-category rename in
---    account deletion and member removal ("Name 2"). Its cut could end just
---    after a space and leave a doubled space, which the CHECK above would refuse
---    inside a deletion's or a removal's critical path. Replaced with that line
---    changed (rtrim); the rest is 20261125100000's definition, unchanged.
+-- 3. EVERY database-side writer of a checked column, so the CHECK can never
+--    reject a write the app did not make (above all a SIGN-UP). Inventory,
+--    measured 2026-12-03 in production and on the local stack (the same
+--    definitions; production's differ only in CRLF line endings), and pinned by
+--    the RLS test "every SQL writer of a name column is known":
+--      - public.handle_new_user (the auth.users INSERT trigger, i.e. sign-up)
+--        inserts id and preferences only. It never copies a provider name into
+--        display_name, so a Google name with a doubled space, a no-break space,
+--        a zero-width character or a decomposed letter cannot fail a sign-up.
+--        The provider name is written by the app's OAuth callback, through the
+--        shared rule (src/app/auth/callback/route.ts).
+--      - public.seed_user_categories inserts eleven fixed English names, each
+--        clean (the app's DEFAULT_CATEGORIES test checks the same names).
+--      - public.prepare_account_deletion copies categories under their existing
+--        names, which this CHECK keeps clean.
+--      - public.patch_user_preferences and public.recompute_shared_goal_totals
+--        write preferences and amounts, not names.
+--      - private.move_member_shared_objects, below, is the one that MAKES a name
+--        ("Name 2") from an existing clean one.
+--    The rename in account deletion and member removal: its cut could end just
+--    after a space and leave a doubled space, which the CHECK would refuse
+--    inside a deletion's or a removal's critical path. Replaced with that one
+--    line changed (rtrim); the rest is 20261125100000's definition, unchanged.
+--    NFC needs no step here: a cut of an NFC name stays NFC (checked over
+--    2,799,919 prefixes of composing and reordering text, none non-NFC), and
+--    the trim set at the ends cannot occur inside a clean name except the space.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION private.move_member_shared_objects(
   p_household UUID,

@@ -336,6 +336,74 @@ rlsDescribe('Names in any script (spec-cyrillic-names)', () => {
     expect(await movedTo(d.sharedId)).toEqual({ user_id: d.owner.id, name: `${'ж'.repeat(97)} 2` });
   });
 
+  it('6. SIGN-UP can never be refused by the check: a provider name with a doubled space, a no-break space, a zero-width space and a decomposed "й" signs up; the database stores no raw name, and the pre-fill stores only a clean one', async () => {
+    const decomposedI = 'й'.normalize('NFD');
+    const messy = `Иван  Пет\u00A0ров\u200B ${decomposedI}`;
+    // CONTROL: the raw name really is one the CHECK refuses.
+    expect((await dbClean([messy]))[0]).toBe(false);
+
+    const email = `rls-names-signup-${stamp}@example.test`;
+    const { data, error } = await svc.auth.admin.createUser({
+      email,
+      password: PWD,
+      email_confirm: true,
+      user_metadata: { full_name: messy, name: messy },
+    });
+    expect(error).toBeNull();
+    users.push(data.user!.id);
+    // The sign-up trigger copies no name: the profile exists, with no display name.
+    const profile = await svc
+      .from('user_profiles')
+      .select('display_name')
+      .eq('id', data.user!.id)
+      .single();
+    expect({ error: profile.error, display_name: profile.data?.display_name }).toEqual({
+      error: null,
+      display_name: null,
+    });
+
+    // The app's pre-fill (the OAuth callback) uses the shared rule: a zero-width
+    // character means no pre-fill at all; without it, the normalised name is
+    // stored, as the signed-in user, and the CHECK accepts it.
+    expect(checkName(messy, 'displayName').ok).toBe(false);
+    const prefill = checkName(`Иван  Пет\u00A0ров ${decomposedI}`, 'displayName');
+    expect(prefill).toEqual({ ok: true, name: 'Иван Пет ров й' });
+    const asNew = await signInAsTestUser(email, PWD);
+    const stored = await asNew
+      .from('user_profiles')
+      .update({ display_name: prefill.ok ? prefill.name : null })
+      .eq('id', data.user!.id)
+      .select('display_name')
+      .single();
+    expect({ error: stored.error, name: stored.data?.display_name }).toEqual({
+      error: null,
+      name: 'Иван Пет ров й',
+    });
+  });
+
+  it('7. every SQL writer of a name column is known, so a new one is reviewed against the check; and the sign-up trigger never writes a name', async () => {
+    const writers = await db<{ fn: string }>(
+      `select n.nspname || '.' || p.proname as fn
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname in ('public', 'private', 'auth') and p.prokind = 'f'
+          and pg_get_functiondef(p.oid) ~* '(insert[[:space:]]+into|update)[[:space:]]+(public[.])?(categories|goals|households|wishlist_items|user_values|user_profiles)([^a-z_]|$)'
+        order by 1`
+    );
+    // Each one, and why the check cannot refuse it (the migration's section 3):
+    expect(writers.map((w) => w.fn)).toEqual([
+      'private.move_member_shared_objects', // MAKES a name ("Name 2"): rtrim + NFC
+      'public.handle_new_user', // sign-up: id and preferences only
+      'public.patch_user_preferences', // preferences, not names
+      'public.prepare_account_deletion', // copies existing (clean) names
+      'public.recompute_shared_goal_totals', // amounts, not names
+      'public.seed_user_categories', // eleven fixed clean names
+    ]);
+    const [trigger] = await db<{ def: string }>(
+      `select pg_get_functiondef('public.handle_new_user()'::regprocedure) as def`
+    );
+    expect(trigger!.def).not.toMatch(/display_name/i);
+  });
+
   it('5. the function: executable by the server and signed-in users only; immutable; search_path pinned', async () => {
     const [fn] = await db<{
       volatility: string;

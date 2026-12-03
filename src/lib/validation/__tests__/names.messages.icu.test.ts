@@ -44,7 +44,7 @@ describe.each([
     [
       'Enter a name.',
       'Use at most 100 characters.',
-      "Use only letters, digits, spaces and these signs: & - ' . , ( ) /",
+      "Use only letters, digits, spaces and these signs: & - ' . , ( ) / ! ? % : + € $ „ “",
       'Include at least one letter or digit.',
       'Enter a target amount greater than 0.',
     ],
@@ -54,7 +54,7 @@ describe.each([
     [
       'Въведете име.',
       'Използвайте най-много 100 знака.',
-      "Използвайте само букви, цифри, интервали и тези знаци: & - ' . , ( ) /",
+      "Използвайте само букви, цифри, интервали и тези знаци: & - ' . , ( ) / ! ? % : + € $ „ “",
       'Включете поне една буква или цифра.',
       'Въведете целева сума, по-голяма от 0.',
     ],
