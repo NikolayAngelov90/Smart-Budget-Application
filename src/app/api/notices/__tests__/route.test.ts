@@ -29,6 +29,14 @@ import { POST } from '../[id]/dismiss/route';
 const NOTICE_ID = '4b1f2c3d-1111-4222-8333-944455556666';
 type Res = { status: number; json: () => Promise<{ data?: unknown; error?: { message: string } }> };
 
+// EVERY test starts from clean mocks (issue #111). This used to sit inside the
+// POST describe only. Under --randomize a POST test that creates the service-role
+// client could run just before the GET test, whose "the service role is not used"
+// assertion then counted that call. Determinant row: the GET test did not
+// establish what it relied on (zero calls), the default satisfied it, and a
+// neighbour overwrote the default - a false green (docs/testing-guidelines.md).
+beforeEach(() => jest.clearAllMocks());
+
 describe('GET /api/notices', () => {
   test('401 without a session', async () => {
     (createClient as jest.Mock).mockResolvedValue(createSupabaseMock({ user: null }).client);
@@ -79,8 +87,6 @@ describe('GET /api/notices', () => {
 
 describe('POST /api/notices/[id]/dismiss', () => {
   const call = (id: string) => POST({} as never, { params: Promise.resolve({ id }) });
-
-  beforeEach(() => jest.clearAllMocks());
 
   test('401 without a session, and nothing is written', async () => {
     (createClient as jest.Mock).mockResolvedValue(createSupabaseMock({ user: null }).client);

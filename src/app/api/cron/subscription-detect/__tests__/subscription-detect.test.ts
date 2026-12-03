@@ -261,6 +261,9 @@ describe('GET /api/cron/subscription-detect', () => {
 });
 
 describe('POST /api/cron/subscription-detect', () => {
+  // Its own clean mocks (issue #111's shape): the GET block's beforeEach does not run here.
+  beforeEach(() => jest.clearAllMocks());
+
   it('returns 405 Method Not Allowed', async () => {
     await POST();
 
