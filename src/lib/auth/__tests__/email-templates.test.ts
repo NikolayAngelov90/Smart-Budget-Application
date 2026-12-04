@@ -7,7 +7,7 @@
  * files honest between pastes:
  *   - each body and subject chooses on the metadata key the app writes;
  *   - each has its three branches (bg, en, and both when no language is stored);
- *   - every branch carries the link;
+ *   - every branch carries the link (the security notification has none, and must not);
  *   - no English is left in the Bulgarian branch, no Cyrillic in the English one;
  *   - every subject fits the dashboard's 255-character limit.
  */
@@ -20,8 +20,9 @@ import { EMAIL_LOCALE_KEY } from '@/lib/auth/emailLocale';
 
 const DIR = path.resolve(__dirname, '../../../../docs/email-templates');
 const read = (f: string) => fs.readFileSync(path.join(DIR, f), 'utf8');
-const TEMPLATES = ['confirm-signup', 'reset-password'];
-/** Templates that carry a link (all of them so far; a security notification will not). */
+const TEMPLATES = ['confirm-signup', 'reset-password', 'password-changed'];
+/** Templates that carry a link. A security notification (password changed) has none:
+ * Supabase gives it no {{ .ConfirmationURL }}, so a link there would render empty. */
 const WITH_LINK = ['confirm-signup', 'reset-password'];
 const CYRILLIC = /[\u0400-\u04FF]/;
 
@@ -49,10 +50,11 @@ describe.each(TEMPLATES)('%s', (name) => {
     expect(subject).toMatch(/\{\{\s*else if eq [^}]*"en"/);
   });
 
-  test('three branches, each with the link', () => {
+  test('three branches, each with the link where the template has one', () => {
     for (const part of [bg, en, both]) {
       expect(part.trim().length).toBeGreaterThan(50);
-      expect(part).toContain('{{ .ConfirmationURL }}');
+      if (WITH_LINK.includes(name)) expect(part).toContain('{{ .ConfirmationURL }}');
+      else expect(part).not.toContain('.ConfirmationURL');
     }
   });
 
