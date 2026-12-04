@@ -42,7 +42,7 @@ export function ConfirmRevokeSessionModal({
           <WarningIcon />
           {t('revokeModalTitle')}
         </ModalHeader>
-        <ModalCloseButton />
+        <ModalCloseButton aria-label={tCommon('close')} />
 
         <ModalBody>
           <VStack spacing={4} align="stretch">

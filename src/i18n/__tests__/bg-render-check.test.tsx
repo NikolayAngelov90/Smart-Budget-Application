@@ -16,6 +16,7 @@
  */
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { SWRConfig } from 'swr';
 import { useToast } from '@chakra-ui/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import bg from '../../../messages/bg.json';
@@ -47,6 +48,11 @@ import ResetPasswordPage from '@/app/(auth)/reset-password/page';
 import VerifyEmailPage from '@/app/(auth)/verify-email/page';
 import Home from '@/app/page';
 import { InactivityWarningModal } from '@/components/common/InactivityWarningModal';
+import { ConfirmRevokeSessionModal } from '@/components/settings/ConfirmRevokeSessionModal';
+import { ActiveDevicesSection } from '@/components/settings/ActiveDevicesSection';
+import { SwipeableRow } from '@/components/transactions/SwipeableRow';
+import { InsightErrorBoundary } from '@/components/insights/InsightErrorBoundary';
+import { ContributionModal } from '@/components/goals/ContributionModal';
 /* eslint-enable import/first */
 
 /** Latin words that are Latin in Bulgarian too (glossary rule 9, brands). */
@@ -128,11 +134,22 @@ describe('Bulgarian render check: the sign-in pages show no English', () => {
     const { container } = renderBg(<LoginPage />);
     expect(latinWords(container)).toEqual([]);
 
+    fireEvent.submit(form(container));
+    await shown(container, 'email-error');
+    expect(latinWords(container)).toEqual([]);
+
     fireEvent.change(input(container, 'email'), { target: { value: 'x' } });
     fireEvent.change(input(container, 'password'), { target: { value: 'p' } });
     fireEvent.submit(form(container));
     await shown(container, 'email-error');
     expect(latinWords(container)).toEqual([]);
+
+    auth.signInWithPassword.mockResolvedValueOnce({ error: { message: 'Email not confirmed' } });
+    fireEvent.change(input(container, 'email'), { target: { value: 'a@b.bg' } });
+    fireEvent.submit(form(container));
+    await waitFor(() => expect(toasts).toHaveLength(1));
+    expect(toasts[0]?.description).toBe(bg.auth.verifyEmailFirst);
+    toasts.length = 0;
 
     auth.signInWithPassword.mockResolvedValueOnce({
       error: { message: 'Invalid login credentials' },
@@ -175,6 +192,10 @@ describe('Bulgarian render check: the sign-in pages show no English', () => {
     const { container } = renderBg(<ForgotPasswordPage />);
     expect(latinWords(container)).toEqual([]);
 
+    fireEvent.submit(form(container));
+    await shown(container, 'email-error');
+    expect(latinWords(container)).toEqual([]);
+
     fireEvent.change(input(container, 'email'), { target: { value: 'x' } });
     fireEvent.submit(form(container));
     await shown(container, 'email-error');
@@ -188,6 +209,9 @@ describe('Bulgarian render check: the sign-in pages show no English', () => {
     expect(screen.getByRole('button', { name: 'опитайте отново' })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/<\/?\w+>/);
     expect(latinWords(container)).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'опитайте отново' }));
+    await screen.findByText(bg.auth.forgotTitle);
   });
 
   it('reset password: the form, its validation and the expired-link state', async () => {
@@ -200,6 +224,34 @@ describe('Bulgarian render check: the sign-in pages show no English', () => {
     fireEvent.submit(form(container));
     await shown(container, 'password-error');
     await shown(container, 'confirm-password-error');
+    expect(latinWords(container)).toEqual([]);
+
+    // Each password rule, and a missing confirmation.
+    for (const [pwd, key] of [
+      ['longenough', 'passwordNeedsUppercase'],
+      ['LONGENOUGH', 'passwordNeedsLowercase'],
+      ['Longenough', 'passwordNeedsNumber'],
+    ] as const) {
+      fireEvent.change(input(container, 'password'), { target: { value: pwd } });
+      fireEvent.change(input(container, 'confirmPassword'), { target: { value: '' } });
+      fireEvent.submit(form(container));
+      await screen.findByText(bg.auth[key]);
+      expect(container.querySelector('#confirm-password-error')?.textContent).toBe(
+        bg.auth.confirmPasswordRequired
+      );
+      expect(latinWords(container)).toEqual([]);
+    }
+
+    // A link that expired between opening the page and submitting it.
+    auth.updateUser.mockResolvedValueOnce({
+      error: { message: 'Token has expired or is invalid' },
+    });
+    fireEvent.change(input(container, 'password'), { target: { value: 'Longenough1' } });
+    fireEvent.change(input(container, 'confirmPassword'), { target: { value: 'Longenough1' } });
+    fireEvent.submit(form(container));
+    await waitFor(() => expect(toasts).toHaveLength(1));
+    expect(toasts[0]?.description).toBe(bg.auth.resetLinkInvalid);
+    await screen.findByText(bg.auth.linkExpiredTitle);
     expect(latinWords(container)).toEqual([]);
     unmount();
 
@@ -223,6 +275,115 @@ describe('Bulgarian render check: the sign-in pages show no English', () => {
     // The modal renders into a portal, so read the whole body.
     await screen.findByText(bg.auth.inactivityTitle);
     expect(document.body.textContent).toContain('1:05');
+    expect(latinWords(document.body)).toEqual([]);
+  });
+});
+
+describe('Bulgarian render check: the components that showed English literals', () => {
+  it('the revoke-device dialog', async () => {
+    renderBg(
+      <ConfirmRevokeSessionModal
+        isOpen
+        onClose={() => {}}
+        onConfirm={() => {}}
+        deviceName="Лаптоп"
+      />
+    );
+    await screen.findByText(bg.devices.revokeModalTitle);
+    // The rich text kept the device name in bold, with no raw tag.
+    expect(screen.getByText('Лаптоп').tagName).toBe('SPAN');
+    expect(document.body.textContent).not.toMatch(/<\/?b>/);
+    expect(latinWords(document.body)).toEqual([]);
+  });
+
+  it('the device list: its error state and a device with no browser name', async () => {
+    const fetchMock = jest.fn();
+    const realFetch = global.fetch;
+    global.fetch = fetchMock as unknown as typeof fetch;
+    try {
+      fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'x' }) });
+      const failed = renderBg(
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+          <ActiveDevicesSection />
+        </SWRConfig>
+      );
+      await screen.findByText(bg.devices.loadFailed);
+      expect(latinWords(failed.container)).toEqual([]);
+      failed.unmount();
+
+      fetchMock.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              id: 's1',
+              user_id: 'u1',
+              session_token: 'other',
+              device_name: 'Лаптоп',
+              device_type: 'desktop',
+              browser: null,
+              ip_address: null,
+              last_active: new Date().toISOString(),
+              created_at: new Date().toISOString(),
+            },
+          ],
+          current_session_token: 'mine',
+        }),
+      });
+      const list = renderBg(
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+          <ActiveDevicesSection />
+        </SWRConfig>
+      );
+      await screen.findByText(bg.devices.unknownBrowser);
+      expect(screen.getByText(bg.devices.description)).toBeInTheDocument();
+      expect(latinWords(list.container)).toEqual([]);
+    } finally {
+      global.fetch = realFetch;
+    }
+  });
+
+  it('the swipe actions on a transaction row', () => {
+    const { container } = renderBg(
+      <SwipeableRow onDelete={() => {}} onEdit={() => {}}>
+        <span>Хляб</span>
+      </SwipeableRow>
+    );
+    expect(
+      screen.getByRole('button', { name: bg.transactions.deleteTransactionAriaLabel })
+    ).toBeInTheDocument();
+    expect(latinWords(container)).toEqual([]);
+  });
+
+  it("an insight's details that fail to render", () => {
+    const quiet = jest.spyOn(console, 'error').mockImplementation(() => {});
+    function Broken(): React.ReactElement {
+      throw new Error('bad metadata');
+    }
+    try {
+      const { container } = renderBg(
+        <InsightErrorBoundary>
+          <Broken />
+        </InsightErrorBoundary>
+      );
+      expect(screen.getByText(bg.insights.detailsErrorTitle)).toBeInTheDocument();
+      expect(latinWords(container)).toEqual([]);
+    } finally {
+      quiet.mockRestore();
+    }
+  });
+
+  it('the contribution dialog', async () => {
+    renderBg(
+      <ContributionModal
+        isOpen
+        onClose={() => {}}
+        goalId="g1"
+        goalName="Ваканция"
+        onSuccess={() => {}}
+      />
+    );
+    await screen.findByText(/Ваканция/);
     expect(latinWords(document.body)).toEqual([]);
   });
 });

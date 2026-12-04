@@ -112,7 +112,7 @@ export function ContributionModal({
       <ModalOverlay />
       <ModalContent>
         <ModalHeader>{t('contributionTitle')}</ModalHeader>
-        <ModalCloseButton />
+        <ModalCloseButton aria-label={tCommon('close')} />
         <form onSubmit={handleSubmit(onSubmit)}>
           <ModalBody>
             <Text fontSize="sm" color="fg.muted" mb={4}>

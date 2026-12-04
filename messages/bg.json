@@ -1292,7 +1292,7 @@
     "newPasswordPlaceholder": "Въведете новата парола",
     "confirmNewPasswordPlaceholder": "Въведете новата парола отново",
     "newPasswordRules": "Поне 8 знака, с главна буква, малка буква и цифра",
-    "confirmPasswordRequired": "Потвърдете паролата",
+    "confirmPasswordRequired": "Моля, потвърдете паролата.",
     "resetSubmit": "Задай нова парола",
     "resetSubmitting": "Запазване на паролата...",
     "resetFailedTitle": "Паролата не беше сменена",
