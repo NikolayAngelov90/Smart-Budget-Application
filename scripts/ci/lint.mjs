@@ -122,6 +122,55 @@ if (blind.length) {
 }
 console.log(`chain rule self-test: 6/6 shapes caught and 0 look-alikes flagged in all ${selfTestDirs.length} test directories (.ts and .tsx)`);
 
+// --- self-test: the literal-text rule fires in EVERY product directory --------
+// Same trap, product side (Phase B, PR 2): the literal-text selectors share one
+// no-restricted-syntax list with the parseFloat selector, and an override that
+// later sets that rule for some product path would REPLACE the list there. So
+// the must-find fixture is linted as if it lived in every directory holding a
+// product .tsx file, and in every directory holding a .ts file the rule covers
+// (src/components, src/lib/hooks: toasts can be raised from plain .ts). Each
+// must give exactly the fixture's hits; the look-alikes must give none.
+const { readdirSync } = await import('node:fs');
+const LIT = (res) =>
+  res.flatMap((r) => r.messages).filter((m) => (m.message ?? '').startsWith('Literal text')).length;
+const PF = (res) =>
+  res.flatMap((r) => r.messages).filter((m) => (m.message ?? '').startsWith('Bare parseFloat')).length;
+const litMustFind = readFileSync(path.join(FIX, 'literal-text.must-find.tsx'), 'utf8');
+const litMustNot = readFileSync(path.join(FIX, 'literal-text.must-not-find.tsx'), 'utf8');
+const litTs = "declare const toast: (o: object) => void;\ntoast({ title: 'Saved' });\nexport const n = parseFloat('1');\n";
+const productDirs = { tsx: new Set(), ts: new Set() };
+(function walk(dir) {
+  for (const e of readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+    const p = dir + '/' + e.name;
+    if (e.isDirectory()) {
+      if (!['__tests__', '__mocks__', 'test-utils'].includes(e.name)) walk(p);
+    } else if (/\.tsx$/.test(e.name) && !/\.test\.tsx$/.test(e.name)) productDirs.tsx.add(dir);
+    else if (/\.ts$/.test(e.name) && !/\.(test|d)\.ts$/.test(e.name) && /^src\/(components|lib\/hooks)(\/|$)/.test(dir)) productDirs.ts.add(dir);
+  }
+})('src');
+const litBlind = [];
+for (const dir of [...productDirs.tsx].sort()) {
+  const filePath = path.join(ROOT, dir, '__literal_rule_selftest__.tsx');
+  const found = await eslint.lintText(litMustFind, { filePath });
+  const falsePos = LIT(await eslint.lintText(litMustNot, { filePath }));
+  if (LIT(found) !== 11 || PF(found) !== 1 || falsePos !== 0) {
+    litBlind.push(`${dir} (.tsx): must-find ${LIT(found)}/11 + parseFloat ${PF(found)}/1, must-not-find ${falsePos}/0`);
+  }
+}
+for (const dir of [...productDirs.ts].sort()) {
+  const found = await eslint.lintText(litTs, { filePath: path.join(ROOT, dir, '__literal_rule_selftest__.ts') });
+  if (LIT(found) !== 1 || PF(found) !== 1) {
+    litBlind.push(`${dir} (.ts): toast ${LIT(found)}/1 + parseFloat ${PF(found)}/1`);
+  }
+}
+if (litBlind.length || productDirs.tsx.size === 0) {
+  console.error('::error::NOT MEASURED - the literal-text rule does not fire as defined in:');
+  litBlind.forEach((b) => console.error('  ' + b));
+  console.error('An override replacing no-restricted-syntax for these paths would explain it.');
+  process.exit(2);
+}
+console.log(`literal-text rule self-test: 11/11 shapes + parseFloat caught and 0 look-alikes flagged in all ${productDirs.tsx.size} product .tsx directories; toast + parseFloat in all ${productDirs.ts.size} covered .ts directories`);
+
 const results = await eslint.lintFiles(scope);
 const formatter = await eslint.loadFormatter('stylish');
 const out = await formatter.format(results);

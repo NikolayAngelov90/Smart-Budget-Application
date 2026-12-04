@@ -62,6 +62,7 @@ export function ContributionModal({
   onSuccess,
 }: ContributionModalProps) {
   const t = useTranslations('goals');
+  const tCommon = useTranslations('common');
   const toast = useToast();
 
   const {
@@ -98,7 +99,7 @@ export function ContributionModal({
       onSuccess(updatedGoal);
     } catch (err) {
       toast({
-        title: err instanceof Error ? err.message : 'Something went wrong',
+        title: err instanceof Error ? err.message : tCommon('somethingWentWrong'),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -111,7 +112,7 @@ export function ContributionModal({
       <ModalOverlay />
       <ModalContent>
         <ModalHeader>{t('contributionTitle')}</ModalHeader>
-        <ModalCloseButton />
+        <ModalCloseButton aria-label={tCommon('close')} />
         <form onSubmit={handleSubmit(onSubmit)}>
           <ModalBody>
             <Text fontSize="sm" color="fg.muted" mb={4}>

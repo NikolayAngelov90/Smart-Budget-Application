@@ -87,11 +87,14 @@ export function RefreshInsightsButton({
         const minutes = Math.floor(remainingSeconds / 60);
         const seconds = remainingSeconds % 60;
 
-        const timeString = minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+        const timeString =
+          minutes > 0
+            ? t('refreshWaitMinSec', { minutes, seconds })
+            : t('refreshWaitSec', { seconds });
 
         toast({
-          title: 'Please wait',
-          description: `Please wait before refreshing again. (${timeString} remaining)`,
+          title: t('refreshWaitTitle'),
+          description: t('refreshWaitBody', { time: timeString }),
           status: 'warning',
           duration: 5000,
           isClosable: true,
@@ -144,8 +147,7 @@ export function RefreshInsightsButton({
 
       toast({
         title: t('refreshFailed'),
-        description:
-          error instanceof Error ? error.message : 'Failed to refresh insights. Please try again.',
+        description: error instanceof Error ? error.message : t('refreshFailedBody'),
         status: 'error',
         duration: 5000,
         isClosable: true,

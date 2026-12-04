@@ -38,6 +38,8 @@ import {
   AlertDescription,
 } from '@chakra-ui/react';
 import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons';
+import { useTranslations } from 'next-intl';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { createClient } from '@/lib/supabase/client';
 
 function ResetPasswordForm() {
@@ -45,6 +47,8 @@ function ResetPasswordForm() {
   const searchParams = useSearchParams();
   const toast = useToast();
   const supabase = createClient();
+  const t = useTranslations('auth');
+  const tCommon = useTranslations('common');
 
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -81,11 +85,11 @@ function ResetPasswordForm() {
   }, [searchParams, supabase.auth]);
 
   const validatePassword = (pwd: string): string | undefined => {
-    if (!pwd) return 'Password is required';
-    if (pwd.length < 8) return 'Password must be at least 8 characters';
-    if (!/[A-Z]/.test(pwd)) return 'Password must contain at least one uppercase letter';
-    if (!/[a-z]/.test(pwd)) return 'Password must contain at least one lowercase letter';
-    if (!/[0-9]/.test(pwd)) return 'Password must contain at least one number';
+    if (!pwd) return t('passwordRequired');
+    if (pwd.length < 8) return t('passwordMin8');
+    if (!/[A-Z]/.test(pwd)) return t('passwordNeedsUppercase');
+    if (!/[a-z]/.test(pwd)) return t('passwordNeedsLowercase');
+    if (!/[0-9]/.test(pwd)) return t('passwordNeedsNumber');
     return undefined;
   };
 
@@ -104,9 +108,9 @@ function ResetPasswordForm() {
     }
 
     if (!confirmPassword) {
-      newErrors.confirmPassword = 'Please confirm your password';
+      newErrors.confirmPassword = t('confirmPasswordRequired');
     } else if (password !== confirmPassword) {
-      newErrors.confirmPassword = 'Passwords do not match';
+      newErrors.confirmPassword = t('passwordsDoNotMatch');
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -123,19 +127,19 @@ function ResetPasswordForm() {
 
       if (error) {
         // Handle specific errors
-        let errorDescription = 'Network error - please try again';
+        let errorDescription = tCommon('networkTryAgain');
 
         if (
           error.message.includes('expired') ||
           error.message.includes('invalid') ||
           error.message.includes('not found')
         ) {
-          errorDescription = 'Reset link expired or invalid. Please request a new one.';
+          errorDescription = t('resetLinkInvalid');
           setTokenError(true);
         }
 
         toast({
-          title: 'Password reset failed',
+          title: t('resetFailedTitle'),
           description: errorDescription,
           status: 'error',
           duration: 5000,
@@ -147,8 +151,8 @@ function ResetPasswordForm() {
 
       // Success
       toast({
-        title: 'Password updated!',
-        description: 'Password updated successfully! Please log in.',
+        title: t('passwordUpdatedTitle'),
+        description: t('passwordUpdatedBody'),
         status: 'success',
         duration: 3000,
         isClosable: true,
@@ -163,8 +167,8 @@ function ResetPasswordForm() {
       }, 1000);
     } catch {
       toast({
-        title: 'Unexpected error',
-        description: 'Network error - please try again',
+        title: t('unexpectedErrorTitle'),
+        description: tCommon('networkTryAgain'),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -181,10 +185,10 @@ function ResetPasswordForm() {
           {/* Header */}
           <VStack spacing={2} textAlign="center">
             <Heading as="h1" size={{ base: 'xl', md: '2xl' }} color="fg" fontWeight="bold">
-              Reset link expired
+              {t('linkExpiredTitle')}
             </Heading>
             <Text color="fg.muted" fontSize={{ base: 'sm', md: 'md' }}>
-              This password reset link is invalid or has expired
+              {t('linkExpiredSubtitle')}
             </Text>
           </VStack>
 
@@ -201,8 +205,7 @@ function ResetPasswordForm() {
           >
             <AlertIcon boxSize="40px" mr={0} />
             <AlertDescription mt={4} maxWidth="sm">
-              Password reset links expire after 1 hour for security reasons. Please request a new
-              reset link.
+              {t('linkExpiredBody')}
             </AlertDescription>
           </Alert>
 
@@ -219,7 +222,7 @@ function ResetPasswordForm() {
               w="full"
               fontWeight="semibold"
             >
-              Request new reset link
+              {t('requestNewLink')}
             </Button>
             <Button
               as={Link}
@@ -232,7 +235,7 @@ function ResetPasswordForm() {
               w="full"
               fontWeight="medium"
             >
-              Back to login
+              {t('backToLogin')}
             </Button>
           </VStack>
         </VStack>
@@ -247,10 +250,10 @@ function ResetPasswordForm() {
         {/* Header */}
         <VStack spacing={2} textAlign="center">
           <Heading as="h1" size={{ base: 'xl', md: '2xl' }} color="fg" fontWeight="bold">
-            Reset your password
+            {t('resetTitle')}
           </Heading>
           <Text color="fg.muted" fontSize={{ base: 'sm', md: 'md' }}>
-            Enter your new password below
+            {t('resetSubtitle')}
           </Text>
         </VStack>
 
@@ -269,16 +272,16 @@ function ResetPasswordForm() {
             {/* New Password Field */}
             <FormControl isInvalid={!!errors.password} isRequired>
               <FormLabel htmlFor="password" fontSize="sm" fontWeight="medium">
-                New password
+                {t('newPasswordLabel')}
               </FormLabel>
               <InputGroup size="lg">
                 <Input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter your new password"
+                  placeholder={t('newPasswordPlaceholder')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  aria-label="New password"
+                  aria-label={t('newPasswordLabel')}
                   aria-required="true"
                   aria-invalid={!!errors.password}
                   aria-describedby={errors.password ? 'password-error' : 'password-helper'}
@@ -290,7 +293,7 @@ function ResetPasswordForm() {
                 />
                 <InputRightElement>
                   <IconButton
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('hidePassword') : t('showPassword')}
                     icon={showPassword ? <ViewOffIcon /> : <ViewIcon />}
                     onClick={() => setShowPassword(!showPassword)}
                     variant="ghost"
@@ -305,7 +308,7 @@ function ResetPasswordForm() {
                 </FormErrorMessage>
               ) : (
                 <FormHelperText id="password-helper" fontSize="xs" color="fg.subtle">
-                  At least 8 characters with uppercase, lowercase, and number
+                  {t('newPasswordRules')}
                 </FormHelperText>
               )}
             </FormControl>
@@ -313,16 +316,16 @@ function ResetPasswordForm() {
             {/* Confirm Password Field */}
             <FormControl isInvalid={!!errors.confirmPassword} isRequired>
               <FormLabel htmlFor="confirmPassword" fontSize="sm" fontWeight="medium">
-                Confirm password
+                {t('confirmPasswordLabel')}
               </FormLabel>
               <InputGroup size="lg">
                 <Input
                   id="confirmPassword"
                   type={showConfirmPassword ? 'text' : 'password'}
-                  placeholder="Confirm your new password"
+                  placeholder={t('confirmNewPasswordPlaceholder')}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  aria-label="Confirm password"
+                  aria-label={t('confirmPasswordLabel')}
                   aria-required="true"
                   aria-invalid={!!errors.confirmPassword}
                   aria-describedby={errors.confirmPassword ? 'confirm-password-error' : undefined}
@@ -334,7 +337,7 @@ function ResetPasswordForm() {
                 />
                 <InputRightElement>
                   <IconButton
-                    aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showConfirmPassword ? t('hidePassword') : t('showPassword')}
                     icon={showConfirmPassword ? <ViewOffIcon /> : <ViewIcon />}
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     variant="ghost"
@@ -360,23 +363,24 @@ function ResetPasswordForm() {
               _active={{ bg: 'accent.emphasis' }}
               _disabled={{ bg: 'border.strong', cursor: 'not-allowed' }}
               isLoading={isLoading}
-              loadingText="Updating password..."
+              spinner={<LocalizedSpinner />}
+              loadingText={t('resetSubmitting')}
               isDisabled={!password || !confirmPassword}
               minH="44px"
               w="full"
               fontWeight="semibold"
-              aria-label="Reset password"
+              aria-label={t('resetSubmit')}
             >
-              Reset password
+              {t('resetSubmit')}
             </Button>
           </VStack>
         </Box>
 
         {/* Back to Login Link */}
         <Text textAlign="center" fontSize="sm" color="fg.muted">
-          Remember your password?{' '}
+          {t('rememberPassword')}{' '}
           <Link href="/login" style={{ color: 'var(--chakra-colors-accent)', fontWeight: '600' }}>
-            Back to login
+            {t('backToLogin')}
           </Link>
         </Text>
       </VStack>
@@ -384,21 +388,24 @@ function ResetPasswordForm() {
   );
 }
 
+function ResetPasswordLoading() {
+  const tCommon = useTranslations('common');
+  return (
+    <Container maxW="md" py={{ base: '12', md: '24' }} px={{ base: '4', md: '8' }}>
+      <VStack spacing={8} align="stretch">
+        <VStack spacing={2} textAlign="center">
+          <Heading as="h1" size={{ base: 'xl', md: '2xl' }} color="fg" fontWeight="bold">
+            {tCommon('loading')}
+          </Heading>
+        </VStack>
+      </VStack>
+    </Container>
+  );
+}
+
 export default function ResetPasswordPage() {
   return (
-    <Suspense
-      fallback={
-        <Container maxW="md" py={{ base: '12', md: '24' }} px={{ base: '4', md: '8' }}>
-          <VStack spacing={8} align="stretch">
-            <VStack spacing={2} textAlign="center">
-              <Heading as="h1" size={{ base: 'xl', md: '2xl' }} color="fg" fontWeight="bold">
-                Loading...
-              </Heading>
-            </VStack>
-          </VStack>
-        </Container>
-      }
-    >
+    <Suspense fallback={<ResetPasswordLoading />}>
       <ResetPasswordForm />
     </Suspense>
   );

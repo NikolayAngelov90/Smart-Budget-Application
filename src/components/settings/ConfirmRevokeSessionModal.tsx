@@ -22,6 +22,7 @@ import {
   AlertIcon,
 } from '@chakra-ui/react';
 import { WarningIcon } from '@chakra-ui/icons';
+import { useTranslations } from 'next-intl';
 import type { ConfirmRevokeSessionModalProps } from '@/types/session.types';
 
 export function ConfirmRevokeSessionModal({
@@ -31,44 +32,49 @@ export function ConfirmRevokeSessionModal({
   deviceName,
   isLoading = false,
 }: ConfirmRevokeSessionModalProps) {
+  const t = useTranslations('devices');
+  const tCommon = useTranslations('common');
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="md" isCentered>
       <ModalOverlay />
       <ModalContent>
         <ModalHeader color="warning.fg" display="flex" alignItems="center" gap={2}>
           <WarningIcon />
-          Revoke Device Access
+          {t('revokeModalTitle')}
         </ModalHeader>
-        <ModalCloseButton />
+        <ModalCloseButton aria-label={tCommon('close')} />
 
         <ModalBody>
           <VStack spacing={4} align="stretch">
             <Alert status="warning" variant="subtle">
               <AlertIcon />
-              This will immediately log out this device.
+              {t('revokeModalWarning')}
             </Alert>
 
             <Text>
-              Are you sure you want to revoke access for{' '}
-              <Text as="span" fontWeight="bold">
-                {deviceName}
-              </Text>
-              ? The user will need to log in again on that device.
+              {t.rich('revokeModalBody', {
+                device: deviceName,
+                b: (chunks) => (
+                  <Text as="span" fontWeight="bold">
+                    {chunks}
+                  </Text>
+                ),
+              })}
             </Text>
           </VStack>
         </ModalBody>
 
         <ModalFooter gap={3}>
           <Button variant="ghost" onClick={onClose} isDisabled={isLoading}>
-            Cancel
+            {tCommon('cancel')}
           </Button>
           <Button
             colorScheme="orange"
             onClick={onConfirm}
             isLoading={isLoading}
-            loadingText="Revoking..."
+            loadingText={t('revoking')}
           >
-            Revoke Access
+            {t('revokeAccess')}
           </Button>
         </ModalFooter>
       </ModalContent>

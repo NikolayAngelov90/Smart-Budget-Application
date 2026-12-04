@@ -23,6 +23,7 @@
 
 import { IconButton, Icon, Tooltip } from '@chakra-ui/react';
 import { AddIcon } from '@chakra-ui/icons';
+import { useTranslations } from 'next-intl';
 import { useOnlineStatus } from '@/lib/hooks/useOnlineStatus';
 
 interface FloatingActionButtonProps {
@@ -33,20 +34,22 @@ interface FloatingActionButtonProps {
 
   /**
    * Optional aria-label override
-   * @default "Add transaction"
+   * @default navigation.addTransaction
    */
   ariaLabel?: string;
 }
 
 export default function FloatingActionButton({
   onClick,
-  ariaLabel = 'Add transaction',
+  ariaLabel: ariaLabelProp,
 }: FloatingActionButtonProps) {
+  const t = useTranslations('navigation');
+  const ariaLabel = ariaLabelProp ?? t('addTransaction');
   // Story 8.5 AC-8.5.3: Disable mutations when offline
   const { isOnline } = useOnlineStatus();
 
   return (
-    <Tooltip label={!isOnline ? 'Available when online' : ariaLabel} placement="left" hasArrow>
+    <Tooltip label={!isOnline ? t('availableWhenOnline') : ariaLabel} placement="left" hasArrow>
       <IconButton
         aria-label={ariaLabel}
         icon={<Icon as={AddIcon} boxSize={6} />}

@@ -16,6 +16,7 @@
 import { useRef, useCallback } from 'react';
 import { Box, IconButton } from '@chakra-ui/react';
 import { DeleteIcon, EditIcon } from '@chakra-ui/icons';
+import { useTranslations } from 'next-intl';
 
 const SWIPE_THRESHOLD = 60; // px needed to reveal an action
 const SNAP_BACK_DURATION = '0.2s';
@@ -27,6 +28,7 @@ interface SwipeableRowProps {
 }
 
 export function SwipeableRow({ children, onDelete, onEdit }: SwipeableRowProps) {
+  const t = useTranslations('transactions');
   const rowRef = useRef<HTMLDivElement>(null);
   const startXRef = useRef(0);
   const startYRef = useRef(0);
@@ -134,10 +136,10 @@ export function SwipeableRow({ children, onDelete, onEdit }: SwipeableRowProps) 
         alignItems="center"
         justifyContent="center"
         bg="expense"
-        aria-label="Delete action"
+        aria-label={t('swipeDeleteAction')}
       >
         <IconButton
-          aria-label="Delete transaction"
+          aria-label={t('deleteTransactionAriaLabel')}
           icon={<DeleteIcon />}
           variant="ghost"
           color="fg.onAccent"
@@ -159,10 +161,10 @@ export function SwipeableRow({ children, onDelete, onEdit }: SwipeableRowProps) 
         alignItems="center"
         justifyContent="center"
         bg="accent"
-        aria-label="Edit action"
+        aria-label={t('swipeEditAction')}
       >
         <IconButton
-          aria-label="Edit transaction"
+          aria-label={t('editTransactionAriaLabel')}
           icon={<EditIcon />}
           variant="ghost"
           color="fg.onAccent"

@@ -107,9 +107,9 @@ export function PreferencesSection() {
                   updatePreference('date_format', newValue);
                 }}
               >
-                <option value="MM/DD/YYYY">MM/DD/YYYY (US)</option>
-                <option value="DD/MM/YYYY">DD/MM/YYYY (European)</option>
-                <option value="YYYY-MM-DD">YYYY-MM-DD (ISO)</option>
+                <option value="MM/DD/YYYY">{t('dateFormatUs')}</option>
+                <option value="DD/MM/YYYY">{t('dateFormatEu')}</option>
+                <option value="YYYY-MM-DD">{t('dateFormatIso')}</option>
               </Select>
             </FormControl>
 

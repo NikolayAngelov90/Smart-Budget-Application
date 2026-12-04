@@ -38,6 +38,8 @@ import {
 import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons';
 import { FaGithub } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
+import { useTranslations } from 'next-intl';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { createClient } from '@/lib/supabase/client';
 
 /**
@@ -58,6 +60,8 @@ export default function LoginPage() {
   const router = useRouter();
   const toast = useToast();
   const supabase = createClient();
+  const t = useTranslations('auth');
+  const tCommon = useTranslations('common');
 
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -78,11 +82,11 @@ export default function LoginPage() {
     // Basic validation
     const newErrors: { email?: string; password?: string } = {};
     if (!email) {
-      newErrors.email = 'Email is required';
+      newErrors.email = t('emailRequired');
     } else if (!/\S+@\S+\.\S+/.test(email)) {
-      newErrors.email = 'Email address is invalid';
+      newErrors.email = t('emailInvalid');
     }
-    if (!password) newErrors.password = 'Password is required';
+    if (!password) newErrors.password = t('passwordRequired');
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -99,20 +103,20 @@ export default function LoginPage() {
 
       if (error) {
         // Specific error handling for different scenarios
-        let errorDescription = 'Network error - please try again';
+        let errorDescription = tCommon('networkTryAgain');
 
         if (error.message === 'Invalid login credentials') {
-          errorDescription = 'Invalid email or password';
+          errorDescription = t('invalidCredentials');
         } else if (
           error.message === 'Email not confirmed' ||
           error.message.includes('not verified') ||
           error.message.includes('confirm your email')
         ) {
-          errorDescription = 'Please verify your email first';
+          errorDescription = t('verifyEmailFirst');
         }
 
         toast({
-          title: 'Login failed',
+          title: t('loginFailedTitle'),
           description: errorDescription,
           status: 'error',
           duration: 5000,
@@ -124,8 +128,8 @@ export default function LoginPage() {
 
       // Success - redirect to the requested path (e.g. a /join invite link) or home
       toast({
-        title: 'Welcome back!',
-        description: 'You have successfully logged in.',
+        title: t('welcomeBackTitle'),
+        description: t('welcomeBackBody'),
         status: 'success',
         duration: 3000,
         isClosable: true,
@@ -135,8 +139,8 @@ export default function LoginPage() {
       router.refresh();
     } catch {
       toast({
-        title: 'Unexpected error',
-        description: 'Network error - please try again',
+        title: t('unexpectedErrorTitle'),
+        description: tCommon('networkTryAgain'),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -157,11 +161,11 @@ export default function LoginPage() {
 
       if (error) {
         toast({
-          title: 'Authentication failed',
+          title: t('authFailedTitle'),
           description:
             error.message === 'Authorization cancelled'
-              ? 'You cancelled the authorization'
-              : 'Network error - please try again',
+              ? t('authCancelled')
+              : tCommon('networkTryAgain'),
           status: 'error',
           duration: 5000,
           isClosable: true,
@@ -169,8 +173,8 @@ export default function LoginPage() {
       }
     } catch {
       toast({
-        title: 'Unexpected error',
-        description: 'Network error - please try again',
+        title: t('unexpectedErrorTitle'),
+        description: tCommon('networkTryAgain'),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -184,10 +188,10 @@ export default function LoginPage() {
         {/* Header */}
         <VStack spacing={2} textAlign="center">
           <Heading as="h1" size={{ base: 'xl', md: '2xl' }} color="fg" fontWeight="bold">
-            Welcome back
+            {t('loginTitle')}
           </Heading>
           <Text color="fg.muted" fontSize={{ base: 'sm', md: 'md' }}>
-            Sign in to continue managing your finances
+            {t('loginSubtitle')}
           </Text>
         </VStack>
 
@@ -202,9 +206,9 @@ export default function LoginPage() {
             _hover={{ bg: 'surface.hover', borderColor: 'accent' }}
             minH="44px"
             fontWeight="medium"
-            aria-label="Continue with Google"
+            aria-label={t('continueWithGoogle')}
           >
-            Continue with Google
+            {t('continueWithGoogle')}
           </Button>
           <Button
             size="lg"
@@ -215,9 +219,9 @@ export default function LoginPage() {
             _hover={{ bg: 'surface.hover', borderColor: 'accent' }}
             minH="44px"
             fontWeight="medium"
-            aria-label="Continue with GitHub"
+            aria-label={t('continueWithGitHub')}
           >
-            Continue with GitHub
+            {t('continueWithGitHub')}
           </Button>
         </VStack>
 
@@ -226,7 +230,7 @@ export default function LoginPage() {
           <Divider />
           <AbsoluteCenter bg="canvas" px="4">
             <Text fontSize="sm" color="fg.subtle" fontWeight="medium">
-              or continue with email
+              {t('orContinueWithEmail')}
             </Text>
           </AbsoluteCenter>
         </Box>
@@ -246,16 +250,16 @@ export default function LoginPage() {
             {/* Email Field */}
             <FormControl isInvalid={!!errors.email} isRequired>
               <FormLabel htmlFor="email" fontSize="sm" fontWeight="medium">
-                Email address
+                {t('emailLabel')}
               </FormLabel>
               <Input
                 id="email"
                 type="email"
-                placeholder="you@example.com"
+                placeholder={t('emailPlaceholder')}
                 size="lg"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                aria-label="Email address"
+                aria-label={t('emailLabel')}
                 aria-required="true"
                 aria-invalid={!!errors.email}
                 aria-describedby={errors.email ? 'email-error' : undefined}
@@ -275,16 +279,16 @@ export default function LoginPage() {
             {/* Password Field */}
             <FormControl isInvalid={!!errors.password} isRequired>
               <FormLabel htmlFor="password" fontSize="sm" fontWeight="medium">
-                Password
+                {t('passwordLabel')}
               </FormLabel>
               <InputGroup size="lg">
                 <Input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter your password"
+                  placeholder={t('loginPasswordPlaceholder')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  aria-label="Password"
+                  aria-label={t('passwordLabel')}
                   aria-required="true"
                   aria-invalid={!!errors.password}
                   aria-describedby={errors.password ? 'password-error' : undefined}
@@ -296,7 +300,7 @@ export default function LoginPage() {
                 />
                 <InputRightElement>
                   <IconButton
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('hidePassword') : t('showPassword')}
                     icon={showPassword ? <ViewOffIcon /> : <ViewIcon />}
                     onClick={() => setShowPassword(!showPassword)}
                     variant="ghost"
@@ -322,7 +326,7 @@ export default function LoginPage() {
                   fontWeight: '600',
                 }}
               >
-                Forgot password?
+                {t('forgotPasswordLink')}
               </Link>
             </Box>
 
@@ -336,23 +340,24 @@ export default function LoginPage() {
               _active={{ bg: 'accent.emphasis' }}
               _disabled={{ bg: 'border.strong', cursor: 'not-allowed' }}
               isLoading={isLoading}
-              loadingText="Signing in..."
+              spinner={<LocalizedSpinner />}
+              loadingText={t('signingIn')}
               isDisabled={!email || !password}
               minH="44px"
               w="full"
               fontWeight="semibold"
-              aria-label="Sign in"
+              aria-label={t('signIn')}
             >
-              Sign in
+              {t('signIn')}
             </Button>
           </VStack>
         </Box>
 
         {/* Signup Link */}
         <Text textAlign="center" fontSize="sm" color="fg.muted">
-          Don&apos;t have an account?{' '}
+          {t('noAccount')}{' '}
           <Link href="/signup" style={{ color: 'var(--chakra-colors-accent)', fontWeight: '600' }}>
-            Sign up
+            {t('signUpLink')}
           </Link>
         </Text>
       </VStack>

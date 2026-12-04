@@ -54,7 +54,7 @@ export function BottomNav({ onAddClick }: BottomNavProps) {
   return (
     <Box
       as="nav"
-      aria-label="Mobile navigation"
+      aria-label={t('mobileNavigation')}
       display={{ base: 'flex', md: 'none' }}
       position="fixed"
       bottom={0}
@@ -129,7 +129,7 @@ export function BottomNav({ onAddClick }: BottomNavProps) {
           mt="-24px"
         >
           <IconButton
-            aria-label="Add transaction"
+            aria-label={t('addTransaction')}
             icon={<AddIcon boxSize={4} />}
             onClick={onAddClick}
             // A soft evergreen squircle — the app's signature action, distinct

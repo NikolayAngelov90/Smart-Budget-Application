@@ -72,5 +72,33 @@ const customJestConfig = {
   // which, here and in test.yml.
 }
 
+// TRANSFORM IGNORE PATTERNS ARE REPLACED HERE, NOT IN customJestConfig.
+//
+// next/jest puts its own '/node_modules/(?!.pnpm)(?!(geist)/)' FIRST, and Jest
+// skips a file when ANY pattern matches, so the exception listed above never
+// took effect: next-intl and use-intl were never transformed, which is why
+// jest.setup.js has to stub next-intl. Measured 2026-12-04 by printing the
+// resolved config. The Bulgarian render check (src/i18n/__tests__) unmocks
+// next-intl to render through the real library, so the list must really apply:
+// next-intl, use-intl and the ICU packages they import (nested in their own
+// node_modules) are ESM.
+const TRANSFORMED_MODULES = [
+  'geist',
+  '@upstash',
+  'uncrypto',
+  'next-intl',
+  'use-intl',
+  '@formatjs',
+  'intl-messageformat',
+  'icu-minify',
+]
+
 // createJestConfig is exported this way to ensure that next/jest can load the Next.js config which is async
-module.exports = createJestConfig(customJestConfig)
+module.exports = async () => {
+  const config = await createJestConfig(customJestConfig)()
+  config.transformIgnorePatterns = [
+    `/node_modules/(?!(${TRANSFORMED_MODULES.join('|')})/)`,
+    '^.+\\.module\\.(css|sass|scss)$',
+  ]
+  return config
+}

@@ -170,7 +170,7 @@ export function HeatmapGrid({
     <Box overflowX={{ base: 'auto', md: 'visible' }}>
       {/* Screen-reader accessible data table (always hidden visually) */}
       <VisuallyHidden>
-        <table aria-label={`${monthLabel} spending data`}>
+        <table aria-label={t('tableLabel', { month: monthLabel })}>
           <caption>{monthLabel}</caption>
           <thead>
             <tr>
@@ -260,7 +260,12 @@ export function HeatmapGrid({
                 : '';
 
               const ariaLabel = entry
-                ? `${dayLabel}: ${formatAmount(entry.total, currency, locale)} spent, ${entry.count} ${txWord}`
+                ? t('dayLabel', {
+                    day: dayLabel,
+                    amount: formatAmount(entry.total, currency, locale),
+                    count: entry.count,
+                    txWord,
+                  })
                 : `${dayLabel}: ${t('noSpending')}`;
 
               const tooltipContent = entry

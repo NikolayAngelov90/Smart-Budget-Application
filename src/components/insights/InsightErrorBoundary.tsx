@@ -3,6 +3,7 @@
 import React, { Component, ReactNode } from 'react';
 import { Box, Text, VStack, Button } from '@chakra-ui/react';
 import { WarningIcon } from '@chakra-ui/icons';
+import { useTranslations } from 'next-intl';
 
 interface Props {
   children: ReactNode;
@@ -12,6 +13,37 @@ interface Props {
 interface State {
   hasError: boolean;
   error: Error | null;
+}
+
+/**
+ * The default fallback. A function component, because the boundary is a class
+ * and cannot call useTranslations itself.
+ */
+function InsightErrorFallback({ error, onReset }: { error: Error | null; onReset: () => void }) {
+  const t = useTranslations('insights');
+  return (
+    <Box p={6} borderRadius="md" bg="danger.subtle" border="1px" borderColor="danger.fg">
+      <VStack spacing={3} align="start">
+        <Box display="flex" alignItems="center" gap={2}>
+          <WarningIcon color="danger.fg" />
+          <Text fontSize="sm" fontWeight="semibold" color="danger.fg">
+            {t('detailsErrorTitle')}
+          </Text>
+        </Box>
+        <Text fontSize="sm" color="danger.fg">
+          {t('detailsErrorBody')}
+        </Text>
+        {error && process.env.NODE_ENV === 'development' && (
+          <Text fontSize="xs" color="danger.fg" fontFamily="mono">
+            {error.message}
+          </Text>
+        )}
+        <Button size="sm" colorScheme="red" variant="outline" onClick={onReset}>
+          {t('detailsErrorRetry')}
+        </Button>
+      </VStack>
+    </Box>
+  );
 }
 
 /**
@@ -49,30 +81,7 @@ export class InsightErrorBoundary extends Component<Props, State> {
       }
 
       // Default fallback UI
-      return (
-        <Box p={6} borderRadius="md" bg="danger.subtle" border="1px" borderColor="danger.fg">
-          <VStack spacing={3} align="start">
-            <Box display="flex" alignItems="center" gap={2}>
-              <WarningIcon color="danger.fg" />
-              <Text fontSize="sm" fontWeight="semibold" color="danger.fg">
-                Unable to display insight details
-              </Text>
-            </Box>
-            <Text fontSize="sm" color="danger.fg">
-              There was an error loading the detailed information for this insight. The data may be
-              incomplete or in an unexpected format.
-            </Text>
-            {this.state.error && process.env.NODE_ENV === 'development' && (
-              <Text fontSize="xs" color="danger.fg" fontFamily="mono">
-                {this.state.error.message}
-              </Text>
-            )}
-            <Button size="sm" colorScheme="red" variant="outline" onClick={this.handleReset}>
-              Try Again
-            </Button>
-          </VStack>
-        </Box>
-      );
+      return <InsightErrorFallback error={this.state.error} onReset={this.handleReset} />;
     }
 
     return this.props.children;

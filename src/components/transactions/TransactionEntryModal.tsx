@@ -361,10 +361,8 @@ export default function TransactionEntryModal({
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
         toast({
-          title: t('exchangeRateUnavailable') || 'Exchange rate unavailable',
-          description:
-            t('exchangeRateError') ||
-            'Could not fetch exchange rate. You can still save the transaction.',
+          title: t('exchangeRateUnavailable'),
+          description: t('exchangeRateError'),
           status: 'warning',
           duration: 4000,
           isClosable: true,
@@ -504,7 +502,7 @@ export default function TransactionEntryModal({
       console.error(`Error ${mode === 'edit' ? 'updating' : 'creating'} transaction:`, error);
       toast({
         title: t('failedToSave'),
-        description: error instanceof Error ? error.message : 'Network error - please try again',
+        description: error instanceof Error ? error.message : tCommon('networkTryAgain'),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -852,7 +850,7 @@ export default function TransactionEntryModal({
             _active={{ bg: isOnline ? 'accent.emphasis' : 'accent' }}
             isLoading={isSubmitting}
             isDisabled={!isValid || isSubmitting || !isOnline}
-            loadingText="Saving..."
+            loadingText={tCommon('saving')}
             minH="48px"
             opacity={!isOnline ? 0.4 : 1}
           >

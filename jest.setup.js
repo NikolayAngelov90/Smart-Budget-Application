@@ -144,9 +144,28 @@ jest.mock('next-intl', () => {
         }
         return value;
       };
-      t.rich = (key) => {
+      // Like next-intl: {placeholders} filled, and each <tag>text</tag> handed to
+      // the tag's function (the product code renders links and bold text that
+      // way, e.g. the forgot-password page's "try again" button).
+      t.rich = (key, params = {}) => {
         const value = nsMessages[key];
-        return value !== undefined ? value : `${namespace}.${key}`;
+        if (value === undefined) return `${namespace}.${key}`;
+        const React = jest.requireActual('react');
+        const text = Object.entries(params)
+          .filter(([, v]) => typeof v !== 'function')
+          .reduce((str, [k, v]) => str.split(`{${k}}`).join(String(v)), value);
+        const parts = [];
+        const tag = /<(\w+)>(.*?)<\/\1>/g;
+        let last = 0;
+        let match;
+        while ((match = tag.exec(text)) !== null) {
+          if (match.index > last) parts.push(text.slice(last, match.index));
+          const render = params[match[1]];
+          parts.push(typeof render === 'function' ? render(match[2]) : match[2]);
+          last = tag.lastIndex;
+        }
+        if (last < text.length) parts.push(text.slice(last));
+        return React.createElement(React.Fragment, null, ...parts);
       };
       return t;
     }),

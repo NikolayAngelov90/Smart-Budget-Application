@@ -127,7 +127,7 @@ describe('ProfilePictureUpload', () => {
         />
       );
 
-      expect(screen.getByText(/JPG, PNG, or WEBP. Max 5MB./i)).toBeInTheDocument();
+      expect(screen.getByText(/JPG, PNG, or WEBP. Max 5 MB./i)).toBeInTheDocument();
     });
   });
 

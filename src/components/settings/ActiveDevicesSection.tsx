@@ -63,6 +63,7 @@ export function ActiveDevicesSection() {
 
   const toast = useToast();
   const t = useTranslations('devices');
+  const tCommon = useTranslations('common');
 
   // Fetch sessions with SWR
   const {
@@ -239,7 +240,7 @@ export function ActiveDevicesSection() {
 
       toast({
         title: t('deviceRevoked'),
-        description: `${sessionToRevoke.device_name} has been logged out.`,
+        description: t('deviceLoggedOut', { device: sessionToRevoke.device_name }),
         status: 'success',
         duration: 3000,
       });
@@ -293,7 +294,7 @@ export function ActiveDevicesSection() {
             <Heading size="md">{t('title')}</Heading>
             <Alert status="error">
               <AlertIcon />
-              Failed to load active devices. Please try again.
+              {t('loadFailed')}
             </Alert>
           </VStack>
         </CardBody>
@@ -308,7 +309,7 @@ export function ActiveDevicesSection() {
         <CardBody>
           <VStack align="stretch" spacing={4}>
             <Heading size="md">{t('title')}</Heading>
-            <Text color="fg.muted">No active sessions found.</Text>
+            <Text color="fg.muted">{t('noSessions')}</Text>
           </VStack>
         </CardBody>
       </Card>
@@ -322,8 +323,7 @@ export function ActiveDevicesSection() {
           <VStack align="stretch" spacing={4}>
             <Heading size="md">{t('title')}</Heading>
             <Text color="fg.muted" fontSize="sm">
-              Manage devices logged into your account. You can rename devices or revoke access to
-              log them out remotely.
+              {t('description')}
             </Text>
 
             <VStack
@@ -365,7 +365,7 @@ export function ActiveDevicesSection() {
                               }}
                             />
                             <IconButton
-                              aria-label="Save"
+                              aria-label={tCommon('save')}
                               icon={<CheckIcon />}
                               size="sm"
                               colorScheme="green"
@@ -373,7 +373,7 @@ export function ActiveDevicesSection() {
                               isLoading={isSaving}
                             />
                             <IconButton
-                              aria-label="Cancel"
+                              aria-label={tCommon('cancel')}
                               icon={<CloseIcon />}
                               size="sm"
                               variant="ghost"
@@ -400,7 +400,7 @@ export function ActiveDevicesSection() {
                       </HStack>
 
                       <HStack spacing={2} color="fg.subtle" fontSize="sm">
-                        <Text>{session.browser || 'Unknown browser'}</Text>
+                        <Text>{session.browser || t('unknownBrowser')}</Text>
                         <Text>•</Text>
                         {/* AC-9.6.4: Last active timestamp */}
                         <Text>
@@ -416,7 +416,7 @@ export function ActiveDevicesSection() {
 
                     {/* Revoke Button */}
                     <Tooltip
-                      label={isCurrent ? 'You cannot revoke your current session' : 'Revoke access'}
+                      label={isCurrent ? t('cannotRevokeCurrent') : t('revokeAccess')}
                       hasArrow
                     >
                       <Button

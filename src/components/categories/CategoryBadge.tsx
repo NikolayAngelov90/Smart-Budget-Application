@@ -21,6 +21,7 @@
  */
 
 import { Box, HStack, Text, Badge } from '@chakra-ui/react';
+import { useTranslations } from 'next-intl';
 
 export type CategoryBadgeVariant = 'dot' | 'badge' | 'border';
 export type CategoryBadgeSize = 'sm' | 'md' | 'lg';
@@ -95,6 +96,7 @@ export function CategoryBadge({
   size = 'md',
   showType = false,
 }: CategoryBadgeProps) {
+  const t = useTranslations('categories');
   // Variant: Dot (color circle + name)
   if (variant === 'dot') {
     const dimensions = getDotDimensions(size);
@@ -111,7 +113,7 @@ export function CategoryBadge({
           // inverts with the mode (a fixed light ring vanished on dark cards).
           border="1px solid"
           borderColor="border.onColor"
-          aria-label={`${category.name} color indicator`}
+          aria-label={t('colorIndicator', { name: category.name })}
         />
         <Text fontSize={dimensions.fontSize} fontWeight="normal" lineHeight="short">
           {category.name}
