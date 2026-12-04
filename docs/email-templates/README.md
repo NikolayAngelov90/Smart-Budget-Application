@@ -26,6 +26,16 @@ and link were stripped and their footer kept, which fits. Supabase's docs also
 call the default service best-effort, not for production, and limited to about 2
 emails an hour.
 
+**Narrowed the same day: the receiving side is ruled out.** The hardened reset
+email (complete document, inline styles, button plus the visible address) was sent
+straight to the same abv.bg inbox, NOT through Supabase. abv.bg rendered it
+properly: both headings, the green buttons, the visible address under each, the
+divider, separate paragraphs, both languages (Niki's screenshot, 2026-12-04). So
+the stripping happens on the default Supabase email service's side. That is still
+inferred (nobody has observed it inside Supabase), but it is now narrowed to one
+place. **Custom SMTP is the fix,** and these templates are confirmed to render in
+abv.bg, the most used Bulgarian webmail.
+
 **The source of truth for the emails Supabase Auth sends.** Nothing in the repo can
 apply them: Niki pastes them into the dashboard. Change them HERE first, then paste.
 
@@ -41,7 +51,7 @@ Until 2026-12-03 every template in the dashboard was English only.
 | Change email address | an email change | no: the app never changes the email |
 | Invite user | Supabase's own invitations | no: household invitations are the app's own (in-app link and push) |
 | Reauthentication | a sensitive operation needs a code | no |
-| Password changed (security notification) | after a password change | **only if enabled** under the dashboard's security notifications; the reset-password page changes the password, so if it is on, it needs a template too (not prepared yet: tell Claude) |
+| **Password changed** (security notification) | after any password change (the reset-password page) | **yes**: enabled in the dashboard (Niki, 2026-12-04), with Supabase's DEFAULT template for now. `password-changed.subject.txt` + `password-changed.html` are for custom SMTP. It has no link: Supabase gives notifications no `{{ .ConfirmationURL }}`, so it points to „Забравена парола?“ on the sign-in page instead |
 
 Google sign-in sends no Supabase email.
 
@@ -101,6 +111,7 @@ To stay well under it, aim for **240 or less**:
 |---|---|
 | `confirm-signup.subject.txt` | 228 |
 | `reset-password.subject.txt` | 229 |
+| `password-changed.subject.txt` | 226 |
 
 ## Steps for Niki (Supabase dashboard): ONLY WITH CUSTOM SMTP
 
@@ -113,6 +124,8 @@ file). With custom SMTP configured:
    - **Message body** (the source / HTML view): replace everything with the content of `confirm-signup.html`.
    - **Save**.
 3. **Reset password**: the same, with `reset-password.subject.txt` and `reset-password.html`. **Save**.
+3a. **Password changed** (under the security notifications on the same page): the same, with
+   `password-changed.subject.txt` and `password-changed.html`. **Save**. Leave it enabled.
 4. Tell Claude when they are pasted. Claude then sends ONE real password-reset email to
    the QA account, which is safe (it changes nothing unless the link is used), and says
    where to look. You confirm it arrived in the right language.
