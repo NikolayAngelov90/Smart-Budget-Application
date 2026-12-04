@@ -58,10 +58,10 @@ on:
   push:
     branches: [main]
   schedule:
-    # 05:00 UTC, an hour BEFORE the schema-drift run at 06:00, so the two
-    # scheduled jobs do not contend for a runner and a slow one cannot delay
-    # the other past its window.
-    - cron: '0 5 * * *'
+    # 05:23 UTC, before the schema-drift run at 06:11, so the two scheduled jobs
+    # do not contend for a runner and a slow one cannot delay the other past
+    # its window. Off the top of the hour on purpose: GitHub documents that scheduled runs are delayed or dropped under load, most often at :00.
+    - cron: '23 5 * * *'
   workflow_dispatch:
 
 # issues: write is for the nightly arm's watchdog. The blocking job needs only

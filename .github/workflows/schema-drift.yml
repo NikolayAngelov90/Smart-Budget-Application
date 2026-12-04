@@ -54,9 +54,9 @@ name: Schema Drift
 
 on:
   schedule:
-    # 06:00 UTC daily — after the 02:00 cron window, so a schema change made by a
-    # scheduled job is visible on the same day's run.
-    - cron: '0 6 * * *'
+    # 06:11 UTC daily — after the 02:00 cron window, so a schema change made by a
+    # scheduled job is visible on the same day's run. Off the top of the hour on purpose: GitHub documents that scheduled runs are delayed or dropped under load, most often at :00.
+    - cron: '11 6 * * *'
   push:
     branches: [main]
   workflow_dispatch:
