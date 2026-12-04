@@ -1,1 +1,1 @@
-{{ if eq (printf "%v" .Data.locale) "bg" }}Потвърдете имейл адреса си за Smart Budget{{ else if eq (printf "%v" .Data.locale) "en" }}Confirm your email address for Smart Budget{{ else }}Потвърдете имейл адреса си за Smart Budget / Confirm your email address for Smart Budget{{ end }}
+{{$l := printf "%v" .Data.locale}}{{if eq $l "bg"}}Потвърдете имейл адреса си за Smart Budget{{else if eq $l "en"}}Confirm your email address for Smart Budget{{else}}Smart Budget: потвърдете имейла си / confirm your email{{end}}

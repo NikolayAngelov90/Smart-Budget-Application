@@ -86,6 +86,15 @@ Our written process had said "merge, deploy, then apply", which this pipeline
 cannot do. **A release plan is a claim about the pipeline: check it against the
 pipeline, not against our rules.**
 
+The same lesson, on the verification side (2026-12-04): **a proof environment is
+not the production validator.** The bilingual email templates rendered correctly
+for all six cases through the real local Supabase Auth. Then the dashboard
+rejected the Confirm signup subject: 284 characters, over its 255 limit. The local
+stack does not enforce that limit, so the proof could not see it. Before calling
+something proved, ask what the production side validates that the proof
+environment does not. Then turn it into a test: here,
+`src/lib/auth/__tests__/email-templates.test.ts` fails any subject over 255.
+
 **Fallback, when the integration is down:** `npx supabase db push` from outside the
 repo, with `--dry-run` first, at the exact reviewed commit. The CLI records the
 migration in the ledger, so the integration does not apply it again. This is the
