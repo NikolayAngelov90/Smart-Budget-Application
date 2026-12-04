@@ -21,6 +21,8 @@ import { EMAIL_LOCALE_KEY } from '@/lib/auth/emailLocale';
 const DIR = path.resolve(__dirname, '../../../../docs/email-templates');
 const read = (f: string) => fs.readFileSync(path.join(DIR, f), 'utf8');
 const TEMPLATES = ['confirm-signup', 'reset-password'];
+/** Templates that carry a link (all of them so far; a security notification will not). */
+const WITH_LINK = ['confirm-signup', 'reset-password'];
 const CYRILLIC = /[\u0400-\u04FF]/;
 
 /** The text a reader sees: tags and template actions removed. */
@@ -88,6 +90,105 @@ test('the README names both templates and their dashboard fields', () => {
     expect(readme).toContain(`${name}.subject.txt`);
     expect(readme).toContain(`${name}.html`);
   }
+});
+
+// =============================================================================
+// A COMPLETE DOCUMENT, AND A LINK THAT SURVIVES A SANITISER (2026-12-04).
+//
+// The first QA reset reached abv.bg as one run-on paragraph with NO link: our
+// <h2>, <p> and <a> were gone while Supabase's own footer rendered with working
+// links. The template then began with a template action and bare fragments.
+// So every template is now a full HTML document whose first character is
+// markup, styled inline only (no <style> block), and every link appears twice:
+// as an href, and as the raw address in visible text, so even a sanitiser that
+// strips anchors leaves a usable address.
+// =============================================================================
+const LINK_ACTION = '{{ .ConfirmationURL }}';
+
+/** What is wrong with a template as a document (empty = nothing). */
+function documentProblems(html: string): string[] {
+  const problems: string[] = [];
+  const t = html.trim();
+  if (!/^<!DOCTYPE html>/i.test(t)) problems.push('does not start with <!DOCTYPE html>');
+  if (!/<html[\s>]/i.test(t) || !/<\/html>$/i.test(t)) problems.push('no <html> ... </html>');
+  if (!/<head>[\s\S]*<meta charset="utf-8"[\s\S]*<\/head>/i.test(t))
+    problems.push('no <head> with <meta charset="utf-8">');
+  const body = t.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+  if (!body) problems.push('no <body> ... </body>');
+  else if (!body[1]!.includes('{{ $l := printf'))
+    problems.push('the language binding is not inside <body>');
+  if (/<style[\s>]/i.test(t)) problems.push('has a <style> block (inline styles only)');
+  return problems;
+}
+
+/** What is wrong with a branch's link (empty = nothing). */
+function linkProblems(part: string): string[] {
+  const problems: string[] = [];
+  if (!part.includes(`href="${LINK_ACTION}"`)) problems.push('no href to the link');
+  // Text a reader sees: tags (and so the href inside them) removed, actions kept.
+  if (!part.replace(/<[^>]+>/g, ' ').includes(LINK_ACTION))
+    problems.push('the address is not visible text');
+  return problems;
+}
+
+describe.each(TEMPLATES)('%s as an email document', (name) => {
+  const html = read(`${name}.html`);
+  const branch = (marker: string, next: string) =>
+    html.split(`{{/* ${marker} */}}`)[1]?.split(next)[0] ?? '';
+
+  test('a complete HTML document, starting with markup, inline styles only', () => {
+    expect(documentProblems(html)).toEqual([]);
+  });
+
+  test('each branch: the link as an href AND as visible text (none in a notification)', () => {
+    for (const part of [
+      branch('bg', '{{ else if'),
+      branch('en', '{{ else }}'),
+      branch('both: no language stored', '{{ end }}'),
+    ]) {
+      if (WITH_LINK.includes(name)) expect(linkProblems(part)).toEqual([]);
+      else expect(part).not.toContain('.ConfirmationURL');
+    }
+  });
+});
+
+describe('the document and link checks, against fixtures', () => {
+  const good = `<!DOCTYPE html>
+<html><head><meta charset="utf-8" /></head>
+<body>{{ $l := printf "%v" .Data.locale }}<p>x</p></body></html>`;
+
+  test('CONTROL: a complete document passes', () => {
+    expect(documentProblems(good)).toEqual([]);
+  });
+  test('MUST-FIND: a template that starts with a template action and bare fragments', () => {
+    expect(documentProblems('{{ $l := printf "%v" .Data.locale }}\n<h2>x</h2><p>y</p>')).toContain(
+      'does not start with <!DOCTYPE html>'
+    );
+  });
+  test('MUST-FIND: the language binding before <body>', () => {
+    const bindingOutside = good
+      .replace('<body>{{ $l := printf "%v" .Data.locale }}', '<body>')
+      .replace('<!DOCTYPE html>', '<!DOCTYPE html>{{ $l := printf "%v" .Data.locale }}');
+    expect(documentProblems(bindingOutside)).toContain('the language binding is not inside <body>');
+  });
+  test('MUST-FIND: a <style> block', () => {
+    expect(
+      documentProblems(good.replace('</head>', '<style>p{color:red}</style></head>'))
+    ).toContain('has a <style> block (inline styles only)');
+  });
+  test('MUST-FIND: no charset', () => {
+    expect(documentProblems(good.replace('<meta charset="utf-8" />', ''))).toContain(
+      'no <head> with <meta charset="utf-8">'
+    );
+  });
+  test('MUST-FIND: a link only as an href (a stripped anchor leaves nothing)', () => {
+    expect(linkProblems(`<a href="${LINK_ACTION}">Set a new password</a>`)).toEqual([
+      'the address is not visible text',
+    ]);
+  });
+  test('MUST-FIND: a link only as text (nothing to click)', () => {
+    expect(linkProblems(`<p>${LINK_ACTION}</p>`)).toEqual(['no href to the link']);
+  });
 });
 
 // =============================================================================

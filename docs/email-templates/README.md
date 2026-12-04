@@ -36,6 +36,24 @@ The test `src/lib/auth/__tests__/email-templates.test.ts` checks that each templ
 has all three branches, a working link in each, and no English left in the
 Bulgarian one.
 
+## How the HTML is built, and why
+
+On 2026-12-04 the first real reset reached abv.bg as one run-on paragraph with no
+working link: our headings, paragraphs and link were gone, while Supabase's own
+footer rendered fine. So every template is now:
+
+- **a complete HTML document** (`<!DOCTYPE html>`, `<head>` with
+  `<meta charset="utf-8">`, `<body>`), whose first character is markup. The
+  language binding (`{{ $l := … }}`) sits inside `<body>`;
+- **styled inline only** (no `<style>` block), with a simple table for the button;
+- **the link twice**: a button (`<a href="{{ .ConfirmationURL }}">`) and, under
+  it, the raw address as visible text („Ако бутонът не работи, копирайте този
+  адрес в браузъра си:“ / "If the button doesn't work, copy this address into your
+  browser:"). A mail client that strips links still shows a usable address.
+
+`email-templates.test.ts` fails a template that is not a complete document, has a
+`<style>` block, or lacks the link as an href or as visible text.
+
 ## The subject limit: 255 characters
 
 The dashboard rejects a subject longer than **255 characters** ("Too big: expected
