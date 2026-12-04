@@ -36,6 +36,28 @@ The test `src/lib/auth/__tests__/email-templates.test.ts` checks that each templ
 has all three branches, a working link in each, and no English left in the
 Bulgarian one.
 
+## The subject limit: 255 characters
+
+The dashboard rejects a subject longer than **255 characters** ("Too big: expected
+string to have <=255 characters"). It counts characters, not bytes, and the
+template code inside `{{ }}` counts too. The same test fails any
+`*.subject.txt` over 255, so a subject that is too long fails CI before anyone
+pastes it. **The local Supabase stack does not enforce this limit**: on
+2026-12-04 a subject rendered correctly there and the dashboard rejected it.
+
+To stay well under it, aim for **240 or less**:
+
+- the subject binds the language once (`{{$l := printf "%v" .Data.locale}}`)
+  instead of repeating `printf` in every branch;
+- a subject's no-language fallback may be shorter than "Bulgarian / English", as
+  long as it has both languages, Bulgarian first. Confirm signup's is
+  **„Smart Budget: потвърдете имейла си / confirm your email“** (Niki, 2026-12-04).
+
+| File | Characters |
+|---|---|
+| `confirm-signup.subject.txt` | 228 |
+| `reset-password.subject.txt` | 229 |
+
 ## Steps for Niki (Supabase dashboard)
 
 1. Open the project → **Authentication** → **Emails** → **Templates**.
