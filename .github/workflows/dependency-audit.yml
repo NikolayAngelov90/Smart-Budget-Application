@@ -16,9 +16,9 @@ name: Dependency audit (critical)
 
 on:
   schedule:
-    # 07:00 UTC: after the random test order (05:00) and the drift check
-    # (06:00), so the three do not contend for a runner.
-    - cron: '0 7 * * *'
+    # 07:17 UTC: after the random test order (05:23) and the drift check
+    # (06:11), so the three do not contend for a runner. Off the top of the hour on purpose: GitHub documents that scheduled runs are delayed or dropped under load, most often at :00.
+    - cron: '17 7 * * *'
   workflow_dispatch:
 
 permissions:

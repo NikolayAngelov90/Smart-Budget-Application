@@ -42,20 +42,25 @@ const OK_PLAN = {
   pr: [],
 };
 
-function run(plan: Record<string, unknown>) {
+function run(plan: Record<string, unknown>, extraEnv: Record<string, string> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'status-'));
   const fake = path.join(dir, 'gh.js');
   fs.writeFileSync(fake, FAKE_GH);
   const r = spawnSync(process.execPath, [SCRIPT], {
     cwd: ROOT,
     encoding: 'utf8',
-    env: { ...process.env, STATUS_GH: fake, STATUS_PLAN: JSON.stringify(plan) },
+    env: { ...process.env, STATUS_GH: fake, STATUS_PLAN: JSON.stringify(plan), ...extraEnv },
   });
   fs.rmSync(dir, { recursive: true, force: true });
   return { status: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
 
-const SCHEDULED = ['account-notice-health.yml', 'schema-drift.yml', 'test-order.yml'];
+const SCHEDULED = [
+  'account-notice-health.yml',
+  'dependency-audit.yml',
+  'schema-drift.yml',
+  'test-order.yml',
+];
 
 describe('npm run status', () => {
   test('CONTROL: it finds every scheduled workflow from the tree itself', () => {
@@ -117,7 +122,7 @@ describe('npm run status', () => {
     expect(r.out).toMatch(/ATTENTION test-order\.yml: failure/);
     expect(r.out).toMatch(/ATTENTION schema-drift\.yml: NO scheduled run has ever been recorded/);
     expect(r.out).toMatch(
-      /ATTENTION account-notice-health\.yml: success.*a scheduled day was missed/
+      /ATTENTION account-notice-health\.yml: success.*missed \d+ scheduled run\(s\)/
     );
     expect(r.out).toContain('status: 3 item(s) need attention');
   });
@@ -141,5 +146,95 @@ describe('npm run status', () => {
     });
     expect(r.out).toContain('ATTENTION #112 (draft) feat(names)');
     expect(r.out).toContain('checks: 2 SUCCESS, 1 FAILURE | failing: RLS Integration Tests');
+  });
+});
+
+// =============================================================================
+// A SCHEDULED RUN THAT NEVER HAPPENED. The watchdog only sees runs that happen,
+// so this is the only place a missing one can show. Fixture workflow files and a
+// fixed clock (STATUS_NOW), so every boundary is exact.
+// =============================================================================
+describe('npm run status: missed scheduled runs, derived from each cron', () => {
+  function withWorkflows(files: Record<string, string>) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'status-wf-'));
+    for (const [name, cron] of Object.entries(files)) {
+      fs.writeFileSync(
+        path.join(dir, name),
+        `name: ${name}
+on:
+  schedule:
+    - cron: '${cron}'
+  workflow_dispatch:
+`
+      );
+    }
+    return dir;
+  }
+  const lastRun = (createdAt: string) => [
+    { conclusion: 'success', status: 'completed', createdAt, url: 'u', headSha: 'abcdef1' },
+  ];
+  function check(cron: string, createdAt: string, now: string) {
+    const dir = withWorkflows({ 'job.yml': cron });
+    try {
+      return run(
+        { issue: [], 'run:job.yml': lastRun(createdAt), pr: [] },
+        { STATUS_WORKFLOWS_DIR: dir, STATUS_NOW: now }
+      );
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  test('MUST-FIND: a daily cron whose last run was 31 h ago needs attention', () => {
+    const now = '2026-12-04T13:00:00Z';
+    const r = check('17 7 * * *', new Date(Date.parse(now) - 31 * 3_600_000).toISOString(), now);
+    expect(r.status).toBe(0);
+    expect(r.out).toMatch(/ATTENTION job\.yml: success, .*missed 1 scheduled run\(s\)/);
+    expect(r.out).toContain('status: 1 item(s) need attention');
+  });
+
+  test('the case Niki caught: 06:00 daily, last run 06:23 yesterday, now 12:30 -> missed, due 06:00', () => {
+    const r = check('0 6 * * *', '2026-12-03T06:23:30Z', '2026-12-04T12:30:00Z');
+    expect(r.out).toContain(
+      'ATTENTION job.yml: success, 2026-12-03T06:23:30Z (30 h ago, missed 1 scheduled run(s), the first due 2026-12-04T06:00Z)'
+    );
+  });
+
+  test('within the 6 h grace a late run is not yet missed (06:00 due, now 11:24)', () => {
+    const r = check('0 6 * * *', '2026-12-03T06:23:30Z', '2026-12-04T11:24:00Z');
+    expect(r.out).toMatch(/^ok +job\.yml: success/m);
+    expect(r.out).toContain('status: nothing needs attention');
+  });
+
+  test('the grace boundary is exact: due 06:00, now 12:00 is missed, 11:59 is not', () => {
+    expect(check('0 6 * * *', '2026-12-03T06:05:00Z', '2026-12-04T12:00:00Z').out).toMatch(
+      /ATTENTION job\.yml/
+    );
+    expect(check('0 6 * * *', '2026-12-03T06:05:00Z', '2026-12-04T11:59:00Z').out).toMatch(
+      /^ok +job\.yml/m
+    );
+  });
+
+  test('two missed days count as two', () => {
+    const r = check('0 6 * * *', '2026-12-02T06:05:00Z', '2026-12-04T13:00:00Z');
+    expect(r.out).toContain('missed 2 scheduled run(s), the first due 2026-12-03T06:00Z');
+  });
+
+  test('a weekly cron is not missed after three days', () => {
+    // 2026-12-07 is a Monday: due Mondays 05:23, last run Monday 05:40, now Thursday.
+    const r = check('23 5 * * 1', '2026-12-07T05:40:00Z', '2026-12-10T13:00:00Z');
+    expect(r.out).toMatch(/^ok +job\.yml/m);
+  });
+
+  test('a step cron: every 30 minutes, last run 7 h ago -> the two due before the grace', () => {
+    const r = check('*/30 * * * *', '2026-12-04T06:00:00Z', '2026-12-04T13:00:00Z');
+    expect(r.out).toContain('missed 2 scheduled run(s), the first due 2026-12-04T06:30Z');
+  });
+
+  test('MUST-FIND: a cron it cannot read fails loudly, never "ok"', () => {
+    const r = check('0 25 * * *', '2026-12-04T06:00:00Z', '2026-12-04T13:00:00Z');
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/status: FAILED - job\.yml: the cron field "25" is out of range/);
+    expect(r.out).not.toContain('nothing needs attention');
   });
 });

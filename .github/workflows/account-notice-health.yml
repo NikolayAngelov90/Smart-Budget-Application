@@ -26,9 +26,9 @@ name: Account Notice Health
 
 on:
   schedule:
-    # 06:30 UTC daily: after the drift check (06:00), so a morning's two issues,
-    # if any, arrive together.
-    - cron: '30 6 * * *'
+    # 06:43 UTC daily: after the drift check (06:11), so a morning's two issues,
+    # if any, arrive together. Off the top of the hour on purpose: GitHub documents that scheduled runs are delayed or dropped under load, most often at :00.
+    - cron: '43 6 * * *'
   workflow_dispatch:
 
 # issues: write is for the watchdog. contents: read is the default this would

@@ -560,7 +560,7 @@ private, storage or auth, and that the summary is the ONLY SECURITY DEFINER
 function it may execute. Production had none before this migration (checked
 read-only on 2026-11-26).
 
-`.github/workflows/account-notice-health.yml` logs in with it nightly at 06:30
+`.github/workflows/account-notice-health.yml` logs in with it nightly at 06:43
 UTC and fails while any failure is unacknowledged. Following the standing rule
 above, its failure path reaches a person in the same change: the scheduled-failure
 watchdog, label `watchdog/account-notices`. Both workflows that hold the secret

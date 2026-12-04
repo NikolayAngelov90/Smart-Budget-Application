@@ -13,7 +13,8 @@
  *   1. every OPEN issue carrying a `watchdog/*` label (title, count, signature,
  *      link);
  *   2. the last scheduled run of EVERY workflow that has a `schedule:` trigger,
- *      found from .github/workflows (not from a list), with its conclusion and age;
+ *      found from .github/workflows (not from a list), with its conclusion and
+ *      age, and the scheduled runs that NEVER HAPPENED (see below);
  *   3. every open PR with its check conclusions.
  *
  * IT FAILS LOUDLY, NEVER EMPTY. An empty list is an absence, and absences fail
@@ -21,8 +22,18 @@
  * tree with no scheduled workflow at all, exits non-zero with the reason. "No
  * open watchdog issues" is printed only after a query that succeeded.
  *
- * Test seam: STATUS_GH names a JS file run with node in place of `gh`, so the
- * tests can make every query fail or return chosen data.
+ * A MISSED SCHEDULED RUN IS AN ABSENCE, AND ABSENCES FAIL OPEN. The watchdog
+ * only sees runs that happen; a run GitHub never started leaves no trace for it.
+ * This is the only place one can show. Each workflow's cron is read from its
+ * file, and every time it should have fired after the last scheduled run, and
+ * more than GRACE_HOURS ago, counts as missed. GitHub starts scheduled runs late
+ * (up to hours here), so the grace keeps an ordinary delay from being an alarm.
+ * The first version used a fixed 30 h since the last run: it printed "ok" for
+ * schema-drift at 29 h, five hours after its run was due (Niki, 2026-12-04).
+ *
+ * Test seams: STATUS_GH names a JS file run with node in place of `gh`, so the
+ * tests can make every query fail or return chosen data; STATUS_NOW (ISO) fixes
+ * the clock; STATUS_WORKFLOWS_DIR points at a fixture workflow tree.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -30,7 +41,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const STALE_HOURS = 30; // a daily schedule that has not started for 30 h has missed a day
+const GRACE_HOURS = 6; // GitHub starts scheduled runs late; a run this late is missed
+const MAX_SCAN_DAYS = 14; // past this, "at least N" is enough to know
 
 class StatusError extends Error {}
 
@@ -58,18 +70,81 @@ function gh(args) {
   }
 }
 
+const WORKFLOWS_DIR = process.env.STATUS_WORKFLOWS_DIR || path.join(ROOT, '.github', 'workflows');
+
 /** Workflow files with a `schedule:` trigger, from the tree itself. */
-export function scheduledWorkflows(dir = path.join(ROOT, '.github', 'workflows')) {
+export function scheduledWorkflows(dir = WORKFLOWS_DIR) {
   return readdirSync(dir)
     .filter((f) => /\.ya?ml$/.test(f))
     .filter((f) => /^\s+schedule:\s*$/m.test(readFileSync(path.join(dir, f), 'utf8')))
     .sort();
 }
 
+/** One cron field (minute, hour, day of month, month, day of week) -> the values it allows. */
+function cronField(text, min, max, wf) {
+  const values = new Set();
+  for (const part of text.split(',')) {
+    const m = part.match(/^(\*|\d+(?:-\d+)?)(?:\/(\d+))?$/);
+    if (!m) throw new StatusError(`${wf}: cannot read the cron field "${text}"`);
+    const step = m[2] ? Number(m[2]) : 1;
+    let [lo, hi] = m[1] === '*' ? [min, max] : m[1].split('-').map(Number);
+    if (hi === undefined) hi = m[2] ? max : lo;
+    if (lo < min || hi > max || lo > hi || step < 1)
+      throw new StatusError(`${wf}: the cron field "${text}" is out of range`);
+    for (let v = lo; v <= hi; v += step) values.add(v === 7 && max === 7 ? 0 : v);
+  }
+  return values;
+}
+
+/** The cron expressions of a workflow file, parsed (GitHub runs them in UTC). */
+export function cronsOf(file, wf) {
+  const exprs = [...readFileSync(file, 'utf8').matchAll(/^\s*-\s*cron:\s*['"]([^'"]+)['"]/gm)].map(
+    (m) => m[1].trim()
+  );
+  if (exprs.length === 0)
+    throw new StatusError(`${wf}: has a schedule: trigger but no cron line could be read`);
+  return exprs.map((expr) => {
+    const f = expr.split(/\s+/);
+    if (f.length !== 5) throw new StatusError(`${wf}: "${expr}" is not a 5-field cron`);
+    return {
+      expr,
+      minute: cronField(f[0], 0, 59, wf),
+      hour: cronField(f[1], 0, 23, wf),
+      dom: cronField(f[2], 1, 31, wf),
+      month: cronField(f[3], 1, 12, wf),
+      dow: cronField(f[4], 0, 7, wf),
+      domAny: f[2] === '*',
+      dowAny: f[4] === '*',
+    };
+  });
+}
+
+function fires(c, d) {
+  if (!c.minute.has(d.getUTCMinutes()) || !c.hour.has(d.getUTCHours())) return false;
+  if (!c.month.has(d.getUTCMonth() + 1)) return false;
+  const dom = c.dom.has(d.getUTCDate());
+  const dow = c.dow.has(d.getUTCDay());
+  // cron: when both day fields are restricted, either one matching is enough
+  return c.domAny && c.dowAny ? true : c.domAny ? dow : c.dowAny ? dom : dom || dow;
+}
+
+/** Every time one of the crons fires in (fromMs, toMs], oldest first. */
+export function firesBetween(crons, fromMs, toMs) {
+  const out = [];
+  const start = Math.max(fromMs, toMs - MAX_SCAN_DAYS * 86_400_000);
+  for (let t = Math.floor(start / 60_000) * 60_000 + 60_000; t <= toMs; t += 60_000) {
+    const d = new Date(t);
+    if (crons.some((c) => fires(c, d))) out.push(t);
+  }
+  return out;
+}
+
 const field = (body, name) => (body.match(new RegExp(`^- ${name}: *(.+)$`, 'm')) || [])[1]?.trim();
 const hoursSince = (iso, now) => (now - Date.parse(iso)) / 3_600_000;
 
-export function collect(now = Date.now()) {
+export function collect(
+  now = process.env.STATUS_NOW ? Date.parse(process.env.STATUS_NOW) : Date.now()
+) {
   const lines = [];
   let attention = 0;
 
@@ -121,6 +196,7 @@ export function collect(now = Date.now()) {
       'conclusion,status,createdAt,url,headSha',
     ]);
     if (!Array.isArray(runs)) throw new StatusError(`the run list for ${wf} is not a list`);
+    const crons = cronsOf(path.join(WORKFLOWS_DIR, wf), wf);
     if (runs.length === 0) {
       attention++;
       lines.push(`ATTENTION ${wf}: NO scheduled run has ever been recorded`);
@@ -129,10 +205,16 @@ export function collect(now = Date.now()) {
     const r = runs[0];
     const age = hoursSince(r.createdAt, now);
     const verdict = r.status !== 'completed' ? r.status : r.conclusion;
-    const bad = (r.status === 'completed' && r.conclusion !== 'success') || age > STALE_HOURS;
+    // Scheduled times after the last run that are past the grace: never started.
+    const missed = firesBetween(crons, Date.parse(r.createdAt), now - GRACE_HOURS * 3_600_000);
+    const capped = Date.parse(r.createdAt) < now - MAX_SCAN_DAYS * 86_400_000;
+    const bad = (r.status === 'completed' && r.conclusion !== 'success') || missed.length > 0;
     if (bad) attention++;
+    const missedText = missed.length
+      ? `, missed ${capped ? 'at least ' : ''}${missed.length} scheduled run(s), the first due ${new Date(missed[0]).toISOString().slice(0, 16)}Z`
+      : '';
     lines.push(
-      `${bad ? 'ATTENTION ' : 'ok        '}${wf}: ${verdict}, ${r.createdAt} (${age.toFixed(0)} h ago${age > STALE_HOURS ? `, more than ${STALE_HOURS} h: a scheduled day was missed` : ''}) at ${String(r.headSha).slice(0, 7)}`,
+      `${bad ? 'ATTENTION ' : 'ok        '}${wf}: ${verdict}, ${r.createdAt} (${age.toFixed(0)} h ago${missedText}) at ${String(r.headSha).slice(0, 7)}`,
       `   ${r.url}`
     );
   }
