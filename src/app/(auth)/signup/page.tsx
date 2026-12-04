@@ -17,6 +17,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useLocale } from 'next-intl';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -44,6 +45,7 @@ import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons';
 import { FaGithub } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
 import { createClient } from '@/lib/supabase/client';
+import { emailLocaleData, isSupportedLocale } from '@/lib/auth/emailLocale';
 
 // Zod validation schema
 const signupSchema = z
@@ -87,6 +89,8 @@ export default function SignupPage() {
   const router = useRouter();
   const toast = useToast();
   const supabase = createClient();
+  // The confirmation email is written in this language (src/lib/auth/emailLocale.ts).
+  const pageLocale = useLocale();
 
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -129,6 +133,7 @@ export default function SignupPage() {
         password: data.password,
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback`,
+          data: isSupportedLocale(pageLocale) ? emailLocaleData(pageLocale) : {},
         },
       });
 

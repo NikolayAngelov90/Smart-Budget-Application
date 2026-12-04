@@ -19,6 +19,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logger } from '@/lib/utils/logger';
 import { checkName } from '@/lib/validation/names';
+import { emailLocaleData, localeFromCookieHeader, storedEmailLocale } from '@/lib/auth/emailLocale';
 
 /**
  * GET handler for OAuth callback
@@ -45,6 +46,19 @@ export async function GET(request: NextRequest) {
     // Check if this is a new user and seed default categories
     if (data?.user) {
       const userId = data.user.id;
+
+      // The language of Supabase's emails (src/lib/auth/emailLocale.ts): a Google
+      // account has none in its metadata, so it is set from the language cookie the
+      // first time. Best-effort: a failure never blocks the sign-in.
+      const cookieLocale = localeFromCookieHeader(request.headers.get('cookie'));
+      if (!storedEmailLocale(data.user.user_metadata) && cookieLocale) {
+        const { error: localeError } = await supabase.auth.updateUser({
+          data: emailLocaleData(cookieLocale),
+        });
+        if (localeError) {
+          logger.warn('AuthCallback', 'Email language not stored:', localeError.message);
+        }
+      }
 
       // Check if user has any categories (to determine if they're new)
       // FIXED: Added .eq('user_id', userId) to filter by current user

@@ -32,6 +32,7 @@ describe('/api/user/profile', () => {
     mockSupabase = {
       auth: {
         getUser: jest.fn(),
+        updateUser: jest.fn().mockResolvedValue({ data: {}, error: null }),
       },
     };
 
@@ -394,5 +395,50 @@ describe('/api/user/profile', () => {
         expect(mockUpdateUserProfile).not.toHaveBeenCalled();
       }
     );
+  });
+
+  // A language change also changes the language of Supabase's emails
+  // (src/lib/auth/emailLocale.ts).
+  describe('PUT preferences.language - the email language follows it', () => {
+    const put = (body: unknown) =>
+      PUT(
+        new NextRequest('http://localhost:3000/api/user/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+      );
+    const signedIn = (metadata: Record<string, unknown>) => {
+      mockSupabase.auth.getUser.mockResolvedValue({
+        data: { user: { id: 'user-123', email: 'test@example.com', user_metadata: metadata } },
+        error: null,
+      });
+      mockUpdateUserProfile.mockResolvedValue({ id: 'user-123' } as never);
+    };
+
+    test('switching to Bulgarian stores locale "bg" in the auth metadata', async () => {
+      signedIn({ locale: 'en' });
+      expect((await put({ preferences: { language: 'bg' } })).status).toBe(200);
+      expect(mockSupabase.auth.updateUser).toHaveBeenCalledWith({ data: { locale: 'bg' } });
+    });
+
+    test('the same language as stored: nothing to update', async () => {
+      signedIn({ locale: 'bg' });
+      await put({ preferences: { language: 'bg' } });
+      expect(mockSupabase.auth.updateUser).not.toHaveBeenCalled();
+    });
+
+    test('an update without a language, or an unsupported one: nothing to update', async () => {
+      signedIn({});
+      await put({ preferences: { currency_format: 'EUR' } });
+      await put({ preferences: { language: 'de' } });
+      expect(mockSupabase.auth.updateUser).not.toHaveBeenCalled();
+    });
+
+    test('a failure to update it is not a failed save: the preference is already stored', async () => {
+      signedIn({});
+      mockSupabase.auth.updateUser.mockResolvedValue({ data: null, error: { message: 'boom' } });
+      expect((await put({ preferences: { language: 'bg' } })).status).toBe(200);
+    });
   });
 });
