@@ -86,6 +86,12 @@ describe.each(TEMPLATES)('%s', (name) => {
 
 test('the README names both templates and their dashboard fields', () => {
   const readme = read('README.md');
+  // Niki, 2026-12-04: the default Supabase email service stripped these
+  // templates' markup and link, so they must not be pasted there again. The
+  // warning is the first thing in the README, and it stays.
+  expect(readme.slice(0, 300)).toContain(
+    '**NOT for the default Supabase email service: requires custom SMTP.**'
+  );
   for (const name of TEMPLATES) {
     expect(readme).toContain(`${name}.subject.txt`);
     expect(readme).toContain(`${name}.html`);

@@ -1,5 +1,31 @@
 # Supabase email templates (bilingual)
 
+> **NOT for the default Supabase email service: requires custom SMTP.**
+> Do not paste these into the dashboard while the project sends through Supabase's
+> built-in email service. Since 2026-12-04 the dashboard runs Supabase's **default
+> English templates** again (Niki's decision). These files stay ready for the day
+> the project has custom SMTP (board item: "custom SMTP", in
+> `_bmad-output/implementation-artifacts/deferred-work.md`).
+
+## What happened on 2026-12-04
+
+The bilingual templates were pasted, and the first real password reset reached
+abv.bg as one run-on paragraph **with no link**: our headings, paragraphs and
+link were gone, while Supabase's own footer ("powered by Supabase", "Opt out")
+rendered with working links. The saved source holds the headers only, not the
+body: one part, `text/html; charset=UTF-8`, quoted-printable, sent through
+Supabase's default service (Postmark). The same templates rendered with the link
+intact through the local Supabase Auth.
+
+**Most likely cause, NOT proven:** Supabase's default email service. Its changelog
+of 3 June 2026 ("Changes to Email Template Customisation on Free Tier") describes
+phishing through customised templates, automated detection and blocklists against
+"suspicious template content", and no customisation at all for new free
+projects. This project predates that, so the paste was accepted, but our markup
+and link were stripped and their footer kept, which fits. Supabase's docs also
+call the default service best-effort, not for production, and limited to about 2
+emails an hour.
+
 **The source of truth for the emails Supabase Auth sends.** Nothing in the repo can
 apply them: Niki pastes them into the dashboard. Change them HERE first, then paste.
 
@@ -76,7 +102,10 @@ To stay well under it, aim for **240 or less**:
 | `confirm-signup.subject.txt` | 228 |
 | `reset-password.subject.txt` | 229 |
 
-## Steps for Niki (Supabase dashboard)
+## Steps for Niki (Supabase dashboard): ONLY WITH CUSTOM SMTP
+
+**Do not follow these steps on the default email service** (see the top of this
+file). With custom SMTP configured:
 
 1. Open the project → **Authentication** → **Emails** → **Templates**.
 2. **Confirm signup**:
