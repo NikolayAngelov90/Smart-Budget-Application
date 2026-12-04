@@ -41,7 +41,7 @@ Until 2026-12-03 every template in the dashboard was English only.
 | Change email address | an email change | no: the app never changes the email |
 | Invite user | Supabase's own invitations | no: household invitations are the app's own (in-app link and push) |
 | Reauthentication | a sensitive operation needs a code | no |
-| **Password changed** (security notification) | after any password change (the reset-password page) | **yes**: enabled in the dashboard (Niki, 2026-12-04). `password-changed.subject.txt` + `password-changed.html`. It has no link: Supabase gives notifications no `{{ .ConfirmationURL }}`, so it points to „Забравена парола?“ on the sign-in page instead |
+| **Password changed** (security notification) | after any password change (the reset-password page) | **yes**: enabled in the dashboard (Niki, 2026-12-04), with Supabase's DEFAULT template for now. `password-changed.subject.txt` + `password-changed.html` are for custom SMTP. It has no link: Supabase gives notifications no `{{ .ConfirmationURL }}`, so it points to „Забравена парола?“ on the sign-in page instead |
 
 Google sign-in sends no Supabase email.
 
