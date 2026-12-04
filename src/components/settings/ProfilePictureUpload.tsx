@@ -13,6 +13,7 @@ import {
   uploadProfilePicture,
   generatePreviewUrl,
   deleteProfilePicture,
+  MAX_FILE_SIZE,
 } from '@/lib/services/uploadService';
 import { useTranslations } from 'next-intl';
 import { refreshProfile } from '@/hooks/useUserProfile';
@@ -85,7 +86,7 @@ export function ProfilePictureUpload({
     } catch {
       toast({
         title: t('previewFailed'),
-        description: 'Could not generate file preview',
+        description: t('previewGenerateFailed'),
         status: 'error',
         duration: 3000,
         isClosable: true,
@@ -144,7 +145,7 @@ export function ProfilePictureUpload({
       // Show success toast
       toast({
         title: t('pictureUpdated'),
-        description: 'Your profile picture has been successfully updated.',
+        description: t('pictureUpdatedBody'),
         status: 'success',
         duration: 3000,
         isClosable: true,
@@ -168,7 +169,7 @@ export function ProfilePictureUpload({
 
       toast({
         title: t('uploadFailed'),
-        description: error instanceof Error ? error.message : 'Failed to upload profile picture',
+        description: error instanceof Error ? error.message : t('uploadFailedBody'),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -225,7 +226,7 @@ export function ProfilePictureUpload({
 
       toast({
         title: t('pictureRemoved'),
-        description: 'Your profile picture has been removed.',
+        description: t('pictureRemovedBody'),
         status: 'success',
         duration: 3000,
         isClosable: true,
@@ -235,7 +236,7 @@ export function ProfilePictureUpload({
 
       toast({
         title: t('deleteFailed'),
-        description: 'Failed to remove profile picture',
+        description: t('removeFailedBody'),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -281,7 +282,7 @@ export function ProfilePictureUpload({
         <Box width="100%">
           <Progress value={uploadProgress} size="sm" colorScheme="brand" borderRadius="md" />
           <Text fontSize="sm" color="fg.muted" mt={2} textAlign="center">
-            Uploading... {uploadProgress}%
+            {t('uploadingProgress', { progress: uploadProgress })}
           </Text>
         </Box>
       )}
@@ -311,7 +312,7 @@ export function ProfilePictureUpload({
       {showUploadActions && !isUploading && (
         <HStack spacing={3}>
           <Button size="sm" colorScheme="brand" onClick={handleUpload}>
-            Upload
+            {t('upload')}
           </Button>
           <Button size="sm" variant="outline" onClick={handleCancel}>
             {tCommon('cancel')}
@@ -321,7 +322,7 @@ export function ProfilePictureUpload({
 
       {/* File requirements */}
       <Text fontSize="xs" color="fg.subtle" textAlign="center">
-        JPG, PNG, or WEBP. Max 5MB.
+        {t('fileRequirements', { maxMb: MAX_FILE_SIZE / (1024 * 1024) })}
       </Text>
     </VStack>
   );

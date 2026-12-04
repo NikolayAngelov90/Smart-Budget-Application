@@ -57,7 +57,8 @@ export function BrandMark({ iconOnly = false, size = 'md' }: BrandMarkProps) {
         color="fg"
         whiteSpace="nowrap"
       >
-        Smart Budget
+        {/* eslint-disable-next-line no-restricted-syntax -- the brand name, never translated (glossary rule 9) */}
+        {'Smart Budget'}
       </Text>
     </HStack>
   );

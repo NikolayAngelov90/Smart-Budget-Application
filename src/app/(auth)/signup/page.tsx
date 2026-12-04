@@ -15,9 +15,9 @@
  * - Responsive design (mobile-first)
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -44,32 +44,52 @@ import {
 import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons';
 import { FaGithub } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { createClient } from '@/lib/supabase/client';
 import { emailLocaleData, isSupportedLocale } from '@/lib/auth/emailLocale';
 
-// Zod validation schema
-const signupSchema = z
-  .object({
-    email: z.string().email('Please enter a valid email address'),
-    password: z
-      .string()
-      .min(8, 'Password must be at least 8 characters')
-      .regex(/[A-Z]/, 'Password must contain at least 1 uppercase letter')
-      .regex(/[0-9]/, 'Password must contain at least 1 number')
-      .regex(/[^A-Za-z0-9]/, 'Password must contain at least 1 special character'),
-    confirmPassword: z.string(),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
-    path: ['confirmPassword'],
-  });
+// Zod validation schema. Built with the page's translator, so every message a
+// person reads comes from messages/{en,bg}.json.
+type Translate = (key: string) => string;
 
-type SignupFormData = z.infer<typeof signupSchema>;
+function buildSignupSchema(t: Translate) {
+  return z
+    .object({
+      email: z.string().email(t('emailInvalidFormat')),
+      password: z
+        .string()
+        .min(8, t('passwordMin8'))
+        .regex(/[A-Z]/, t('passwordNeedsUppercase'))
+        .regex(/[0-9]/, t('passwordNeedsNumber'))
+        .regex(/[^A-Za-z0-9]/, t('passwordNeedsSpecial')),
+      confirmPassword: z.string(),
+    })
+    .refine((data) => data.password === data.confirmPassword, {
+      message: t('passwordsDoNotMatch'),
+      path: ['confirmPassword'],
+    });
+}
+
+type SignupFormData = z.infer<ReturnType<typeof buildSignupSchema>>;
+
+type StrengthLevel = 'weak' | 'medium' | 'strong';
+
+const STRENGTH_KEY: Record<StrengthLevel, string> = {
+  weak: 'strengthWeak',
+  medium: 'strengthMedium',
+  strong: 'strengthStrong',
+};
+
+const STRENGTH_SCHEME: Record<StrengthLevel, string> = {
+  weak: 'red',
+  medium: 'orange',
+  strong: 'green',
+};
 
 // Password strength calculation (simple version without zxcvbn)
 function calculatePasswordStrength(password: string): {
   score: number;
-  label: string;
+  level: StrengthLevel;
   color: string;
 } {
   let score = 0;
@@ -80,9 +100,9 @@ function calculatePasswordStrength(password: string): {
   if (/[0-9]/.test(password)) score += 1;
   if (/[^A-Za-z0-9]/.test(password)) score += 1;
 
-  if (score <= 2) return { score: 33, label: 'Weak', color: 'danger.fg' };
-  if (score === 3 || score === 4) return { score: 66, label: 'Medium', color: 'warning.fg' };
-  return { score: 100, label: 'Strong', color: 'income' };
+  if (score <= 2) return { score: 33, level: 'weak', color: 'danger.fg' };
+  if (score === 3 || score === 4) return { score: 66, level: 'medium', color: 'warning.fg' };
+  return { score: 100, level: 'strong', color: 'income' };
 }
 
 export default function SignupPage() {
@@ -91,15 +111,25 @@ export default function SignupPage() {
   const supabase = createClient();
   // The confirmation email is written in this language (src/lib/auth/emailLocale.ts).
   const pageLocale = useLocale();
+  const t = useTranslations('auth');
+  const tCommon = useTranslations('common');
+  const signupSchema = useMemo(() => buildSignupSchema(t), [t]);
 
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [passwordStrength, setPasswordStrength] = useState({
+  const [passwordStrength, setPasswordStrength] = useState<{
+    score: number;
+    level: StrengthLevel | null;
+    color: string;
+  }>({
     score: 0,
-    label: '',
+    level: null,
     color: 'surface.sunken',
   });
+  const strengthText = passwordStrength.level
+    ? t('passwordStrength', { level: t(STRENGTH_KEY[passwordStrength.level]) })
+    : '';
 
   const {
     register,
@@ -119,7 +149,7 @@ export default function SignupPage() {
       const strength = calculatePasswordStrength(password);
       setPasswordStrength(strength);
     } else {
-      setPasswordStrength({ score: 0, label: '', color: 'surface.sunken' });
+      setPasswordStrength({ score: 0, level: null, color: 'surface.sunken' });
     }
   }, [password]);
 
@@ -141,24 +171,24 @@ export default function SignupPage() {
         // Handle specific Supabase errors
         if (error.message.includes('already registered')) {
           toast({
-            title: 'Email already registered',
-            description: 'This email is already in use. Please try logging in instead.',
+            title: t('emailTakenTitle'),
+            description: t('emailTakenBody'),
             status: 'error',
             duration: 5000,
             isClosable: true,
           });
         } else if (error.message.includes('rate limit')) {
           toast({
-            title: 'Too many requests',
-            description: 'Please wait a moment before trying again.',
+            title: t('tooManyRequestsTitle'),
+            description: t('tooManyRequestsBody'),
             status: 'warning',
             duration: 5000,
             isClosable: true,
           });
         } else {
           toast({
-            title: 'Registration failed',
-            description: 'Network error - please try again',
+            title: t('registrationFailedTitle'),
+            description: tCommon('networkTryAgain'),
             status: 'error',
             duration: 5000,
             isClosable: true,
@@ -172,8 +202,8 @@ export default function SignupPage() {
       // Note: Default categories will be seeded after email verification
       // when the user is redirected through /auth/callback
       toast({
-        title: 'Account created!',
-        description: 'Check your email to verify your account.',
+        title: t('accountCreatedTitle'),
+        description: t('accountCreatedBody'),
         status: 'success',
         duration: 7000,
         isClosable: true,
@@ -183,8 +213,8 @@ export default function SignupPage() {
       router.push('/verify-email');
     } catch {
       toast({
-        title: 'Unexpected error',
-        description: 'Network error - please try again',
+        title: t('unexpectedErrorTitle'),
+        description: tCommon('networkTryAgain'),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -205,11 +235,11 @@ export default function SignupPage() {
 
       if (error) {
         toast({
-          title: 'Authentication failed',
+          title: t('authFailedTitle'),
           description:
             error.message === 'Authorization cancelled'
-              ? 'You cancelled the authorization'
-              : 'Network error - please try again',
+              ? t('authCancelled')
+              : tCommon('networkTryAgain'),
           status: 'error',
           duration: 5000,
           isClosable: true,
@@ -217,8 +247,8 @@ export default function SignupPage() {
       }
     } catch {
       toast({
-        title: 'Unexpected error',
-        description: 'Network error - please try again',
+        title: t('unexpectedErrorTitle'),
+        description: tCommon('networkTryAgain'),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -232,10 +262,10 @@ export default function SignupPage() {
         {/* Header */}
         <VStack spacing={2} textAlign="center">
           <Heading as="h1" size={{ base: 'xl', md: '2xl' }} color="fg" fontWeight="bold">
-            Create your account
+            {t('signupTitle')}
           </Heading>
           <Text color="fg.muted" fontSize={{ base: 'sm', md: 'md' }}>
-            Start managing your finances with confidence
+            {t('signupSubtitle')}
           </Text>
         </VStack>
 
@@ -250,9 +280,9 @@ export default function SignupPage() {
             _hover={{ bg: 'surface.hover', borderColor: 'accent' }}
             minH="44px"
             fontWeight="medium"
-            aria-label="Continue with Google"
+            aria-label={t('continueWithGoogle')}
           >
-            Continue with Google
+            {t('continueWithGoogle')}
           </Button>
           <Button
             size="lg"
@@ -263,9 +293,9 @@ export default function SignupPage() {
             _hover={{ bg: 'surface.hover', borderColor: 'accent' }}
             minH="44px"
             fontWeight="medium"
-            aria-label="Continue with GitHub"
+            aria-label={t('continueWithGitHub')}
           >
-            Continue with GitHub
+            {t('continueWithGitHub')}
           </Button>
         </VStack>
 
@@ -274,7 +304,7 @@ export default function SignupPage() {
           <Divider />
           <AbsoluteCenter bg="canvas" px="4">
             <Text fontSize="sm" color="fg.subtle" fontWeight="medium">
-              or continue with email
+              {t('orContinueWithEmail')}
             </Text>
           </AbsoluteCenter>
         </Box>
@@ -294,15 +324,15 @@ export default function SignupPage() {
             {/* Email Field */}
             <FormControl isInvalid={!!errors.email} isRequired>
               <FormLabel htmlFor="email" fontSize="sm" fontWeight="medium">
-                Email address
+                {t('emailLabel')}
               </FormLabel>
               <Input
                 id="email"
                 type="email"
-                placeholder="you@example.com"
+                placeholder={t('emailPlaceholder')}
                 size="lg"
                 {...register('email')}
-                aria-label="Email address"
+                aria-label={t('emailLabel')}
                 aria-required="true"
                 aria-invalid={!!errors.email}
                 aria-describedby={errors.email ? 'email-error' : undefined}
@@ -322,15 +352,15 @@ export default function SignupPage() {
             {/* Password Field */}
             <FormControl isInvalid={!!errors.password} isRequired>
               <FormLabel htmlFor="password" fontSize="sm" fontWeight="medium">
-                Password
+                {t('passwordLabel')}
               </FormLabel>
               <InputGroup size="lg">
                 <Input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Create a strong password"
+                  placeholder={t('signupPasswordPlaceholder')}
                   {...register('password')}
-                  aria-label="Password"
+                  aria-label={t('passwordLabel')}
                   aria-required="true"
                   aria-invalid={!!errors.password}
                   aria-describedby={errors.password ? 'password-error' : 'password-strength'}
@@ -342,7 +372,7 @@ export default function SignupPage() {
                 />
                 <InputRightElement>
                   <IconButton
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('hidePassword') : t('showPassword')}
                     icon={showPassword ? <ViewOffIcon /> : <ViewIcon />}
                     onClick={() => setShowPassword(!showPassword)}
                     variant="ghost"
@@ -359,17 +389,13 @@ export default function SignupPage() {
                     value={passwordStrength.score}
                     size="sm"
                     colorScheme={
-                      passwordStrength.label === 'Weak'
-                        ? 'red'
-                        : passwordStrength.label === 'Medium'
-                          ? 'orange'
-                          : 'green'
+                      passwordStrength.level ? STRENGTH_SCHEME[passwordStrength.level] : 'gray'
                     }
                     borderRadius="full"
-                    aria-label={`Password strength: ${passwordStrength.label}`}
+                    aria-label={strengthText}
                   />
                   <Text fontSize="xs" color={passwordStrength.color} mt={1}>
-                    Password strength: {passwordStrength.label}
+                    {strengthText}
                   </Text>
                 </Box>
               )}
@@ -381,22 +407,22 @@ export default function SignupPage() {
               )}
 
               <Text fontSize="xs" color="fg.subtle" mt={1}>
-                Min 8 characters, 1 uppercase, 1 number, 1 special character
+                {t('passwordRules')}
               </Text>
             </FormControl>
 
             {/* Confirm Password Field */}
             <FormControl isInvalid={!!errors.confirmPassword} isRequired>
               <FormLabel htmlFor="confirmPassword" fontSize="sm" fontWeight="medium">
-                Confirm password
+                {t('confirmPasswordLabel')}
               </FormLabel>
               <InputGroup size="lg">
                 <Input
                   id="confirmPassword"
                   type={showConfirmPassword ? 'text' : 'password'}
-                  placeholder="Re-enter your password"
+                  placeholder={t('confirmPasswordPlaceholder')}
                   {...register('confirmPassword')}
-                  aria-label="Confirm password"
+                  aria-label={t('confirmPasswordLabel')}
                   aria-required="true"
                   aria-invalid={!!errors.confirmPassword}
                   aria-describedby={errors.confirmPassword ? 'confirm-password-error' : undefined}
@@ -408,7 +434,7 @@ export default function SignupPage() {
                 />
                 <InputRightElement>
                   <IconButton
-                    aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showConfirmPassword ? t('hidePassword') : t('showPassword')}
                     icon={showConfirmPassword ? <ViewOffIcon /> : <ViewIcon />}
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     variant="ghost"
@@ -433,23 +459,24 @@ export default function SignupPage() {
               _hover={{ bg: 'accent.emphasis' }}
               _active={{ bg: 'accent.emphasis' }}
               isLoading={isLoading}
-              loadingText="Creating account..."
+              spinner={<LocalizedSpinner />}
+              loadingText={t('creatingAccount')}
               isDisabled={!isValid || isLoading}
               minH="44px"
               w="full"
               fontWeight="semibold"
-              aria-label="Create account"
+              aria-label={t('createAccount')}
             >
-              Create account
+              {t('createAccount')}
             </Button>
           </VStack>
         </Box>
 
         {/* Login Link */}
         <Text textAlign="center" fontSize="sm" color="fg.muted">
-          Already have an account?{' '}
+          {t('haveAccount')}{' '}
           <Link href="/login" style={{ color: 'var(--chakra-colors-accent)', fontWeight: '600' }}>
-            Sign in
+            {t('signInLink')}
           </Link>
         </Text>
       </VStack>

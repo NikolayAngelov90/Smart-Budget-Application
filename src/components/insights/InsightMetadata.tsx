@@ -177,7 +177,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
                   <>
                     {formatCurrency(meta.current_amount ?? 0, locale, currencyCode)}
                     <Badge ml={2} bg="surface.sunken" color="fg.muted" fontSize="xs">
-                      {meta.transaction_count_current ?? 0} transactions
+                      {t('metaTransactionCount', { count: meta.transaction_count_current ?? 0 })}
                     </Badge>
                   </>
                 }
@@ -188,7 +188,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
                   <>
                     {formatCurrency(meta.previous_amount ?? 0, locale, currencyCode)}
                     <Badge ml={2} bg="surface.sunken" color="fg.muted" fontSize="xs">
-                      {meta.transaction_count_previous ?? 0} transactions
+                      {t('metaTransactionCount', { count: meta.transaction_count_previous ?? 0 })}
                     </Badge>
                   </>
                 }
@@ -273,7 +273,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
 
             <Box bg="accent.subtle" p={3} borderRadius="md" w="full">
               <Text fontSize="xs" color="accent">
-                {meta.calculation_explanation ?? 'Budget recommendation based on spending history'}
+                {meta.calculation_explanation ?? t('calculationFallback')}
               </Text>
             </Box>
 

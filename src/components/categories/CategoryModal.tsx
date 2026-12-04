@@ -63,18 +63,18 @@ type FormData = z.infer<typeof createCategorySchema>;
 
 // 12 predefined theme colors from Chakra UI palette
 const PRESET_COLORS = [
-  { name: 'Blue', value: '#4299e1' }, // Trust Blue
-  { name: 'Red', value: '#f56565' }, // Coral Red
-  { name: 'Purple', value: '#9f7aea' }, // Purple
-  { name: 'Teal', value: '#38b2ac' }, // Teal
-  { name: 'Orange', value: '#ed8936' }, // Orange
-  { name: 'Green', value: '#48bb78' }, // Green
-  { name: 'Pink', value: '#ed64a6' }, // Pink
-  { name: 'Cyan', value: '#0bc5ea' }, // Cyan
-  { name: 'Yellow', value: '#ecc94b' }, // Yellow
-  { name: 'Indigo', value: '#667eea' }, // Indigo
-  { name: 'Gray', value: '#718096' }, // Gray
-  { name: 'Emerald', value: '#38a169' }, // Emerald (Salary green from defaults)
+  { key: 'colorBlue', value: '#4299e1' }, // Trust Blue
+  { key: 'colorRed', value: '#f56565' }, // Coral Red
+  { key: 'colorPurple', value: '#9f7aea' }, // Purple
+  { key: 'colorTeal', value: '#38b2ac' }, // Teal
+  { key: 'colorOrange', value: '#ed8936' }, // Orange
+  { key: 'colorGreen', value: '#48bb78' }, // Green
+  { key: 'colorPink', value: '#ed64a6' }, // Pink
+  { key: 'colorCyan', value: '#0bc5ea' }, // Cyan
+  { key: 'colorYellow', value: '#ecc94b' }, // Yellow
+  { key: 'colorIndigo', value: '#667eea' }, // Indigo
+  { key: 'colorGray', value: '#718096' }, // Gray
+  { key: 'colorEmerald', value: '#38a169' }, // Emerald (Salary green from defaults)
 ];
 
 const DEFAULT_COLOR = PRESET_COLORS[0]?.value ?? '#4299e1';
@@ -198,10 +198,10 @@ export function CategoryModal({
       onClose();
     } catch (error) {
       console.error(`Category ${editMode ? 'update' : 'creation'} error:`, error);
-      setApiError('Network error. Please try again.');
+      setApiError(tCommon('networkTryAgain'));
       toast({
         title: t('networkError'),
-        description: `Failed to ${editMode ? 'update' : 'create'} category. Please check your connection.`,
+        description: editMode ? t('updateFailedConnection') : t('createFailedConnection'),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -275,7 +275,7 @@ export function CategoryModal({
                     borderRadius="full"
                     bg={selectedColor}
                     flexShrink={0}
-                    aria-label="Selected color preview"
+                    aria-label={t('selectedColorPreview')}
                   />
                   <Input
                     {...register('name')}
@@ -315,7 +315,7 @@ export function CategoryModal({
                 </HStack>
                 {editMode && (
                   <Text fontSize="xs" color="fg.subtle" mt={1}>
-                    Category type cannot be changed after creation
+                    {t('typeLocked')}
                   </Text>
                 )}
                 <FormErrorMessage>{errors.type?.message}</FormErrorMessage>
@@ -373,7 +373,7 @@ export function CategoryModal({
                         borderColor: selectedColor === color.value ? 'accent' : 'border.strong',
                       }}
                       onClick={() => handleColorSelect(color.value)}
-                      aria-label={`Select ${color.name} color`}
+                      aria-label={t('selectColor', { color: t(color.key) })}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {

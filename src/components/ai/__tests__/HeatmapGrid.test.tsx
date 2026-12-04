@@ -14,24 +14,18 @@ import type { DailySpendingEntry } from '@/types/database.types';
 jest.mock('next-intl', () => ({
   // The app language, as the formatters require it (Phase B).
   useLocale: () => 'en',
-  useTranslations: () => (key: string) => {
-    const translations: Record<string, string> = {
-      'weekdays.mon': 'Mon',
-      'weekdays.tue': 'Tue',
-      'weekdays.wed': 'Wed',
-      'weekdays.thu': 'Thu',
-      'weekdays.fri': 'Fri',
-      'weekdays.sat': 'Sat',
-      'weekdays.sun': 'Sun',
-      noSpending: 'No spending',
-      title: 'Spending Heatmap',
-      transaction: 'transaction',
-      transactions: 'transactions',
-      tableDate: 'Date',
-      tableAmount: 'Amount',
-      tableTransactions: 'Transactions',
-    };
-    return translations[key] ?? key;
+  // The REAL English messages, nested keys and {placeholders} resolved, so the
+  // labels under test are the ones the app ships.
+  useTranslations: () => (key: string, params?: Record<string, string | number>) => {
+    const heatmap = jest.requireActual('../../../../messages/en.json').heatmap;
+    const value = key.split('.').reduce((node: unknown, part) => {
+      return node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined;
+    }, heatmap);
+    if (typeof value !== 'string') return key;
+    return Object.entries(params ?? {}).reduce(
+      (text, [name, v]) => text.split(`{${name}}`).join(String(v)),
+      value
+    );
   },
 }));
 

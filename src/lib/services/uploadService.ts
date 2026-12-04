@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { logger } from '@/lib/utils/logger';
 
 // Constants
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB in bytes
+export const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB in bytes (the settings page shows it)
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
 const BUCKET_NAME = 'profile-pictures';

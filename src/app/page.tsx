@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Container, Heading, Text, Button, VStack, HStack, useToast } from '@chakra-ui/react';
+import { useTranslations } from 'next-intl';
 import { createClient } from '@/lib/supabase/client';
 import { OnboardingModal } from '@/components/common/OnboardingModal';
 import type { User } from '@supabase/supabase-js';
@@ -22,6 +23,8 @@ export default function Home() {
   const supabase = createClient();
   const router = useRouter();
   const toast = useToast();
+  const t = useTranslations('auth');
+  const tCommon = useTranslations('common');
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [showOnboarding, setShowOnboarding] = useState(false);
@@ -71,8 +74,8 @@ export default function Home() {
 
       if (message === 'inactivity') {
         toast({
-          title: 'Logged out',
-          description: 'You were logged out due to inactivity',
+          title: t('loggedOutTitle'),
+          description: t('loggedOutInactivity'),
           status: 'info',
           duration: 5000,
           isClosable: true,
@@ -82,7 +85,7 @@ export default function Home() {
         window.history.replaceState({}, '', '/login');
       }
     }
-  }, [toast]);
+  }, [toast, t]);
 
   // Story 11.1: Handle onboarding completion with profile data
   const handleOnboardingComplete = async (data: {
@@ -122,8 +125,8 @@ export default function Home() {
     await initializeFeatureState();
 
     toast({
-      title: 'Welcome aboard!',
-      description: "You're all set to start tracking your finances.",
+      title: t('welcomeAboardTitle'),
+      description: t('welcomeAboardBody'),
       status: 'success',
       duration: 3000,
       isClosable: true,
@@ -205,17 +208,17 @@ export default function Home() {
     <Container maxW="container.xl" py={20}>
       <VStack spacing={8} align="center">
         <Heading as="h1" size="2xl" textAlign="center" color="accent">
-          Smart Budget Application
+          {tCommon('appName')}
         </Heading>
         <Text fontSize="xl" textAlign="center" color="fg.muted">
-          AI-powered personal finance tracker with smart insights
+          {t('landingTagline')}
         </Text>
         {loading ? (
-          <Text color="fg.subtle">Loading...</Text>
+          <Text color="fg.subtle">{tCommon('loading')}</Text>
         ) : (
           <HStack spacing={4}>
             <Button as={Link} href="/login" colorScheme="brand" size="lg">
-              Login
+              {t('landingLogin')}
             </Button>
             <Button
               as={Link}
@@ -225,7 +228,7 @@ export default function Home() {
               color="accent"
               size="lg"
             >
-              Sign Up
+              {t('landingSignUp')}
             </Button>
           </HStack>
         )}

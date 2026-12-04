@@ -51,6 +51,7 @@ interface GoalCardProps {
 
 export function GoalCard({ goal, currency, onMutate }: GoalCardProps) {
   const t = useTranslations('goals');
+  const tCommon = useTranslations('common');
   const toast = useToast();
 
   const { isOpen: isEditOpen, onOpen: onEditOpen, onClose: onEditClose } = useDisclosure();
@@ -127,7 +128,7 @@ export function GoalCard({ goal, currency, onMutate }: GoalCardProps) {
       onMutate();
     } catch {
       toast({
-        title: 'Something went wrong',
+        title: tCommon('somethingWentWrong'),
         status: 'error',
         duration: 5000,
         isClosable: true,

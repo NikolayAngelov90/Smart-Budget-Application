@@ -71,6 +71,7 @@ interface GoalFormProps {
 
 export function GoalForm({ isOpen, onClose, onSuccess, existingGoal }: GoalFormProps) {
   const t = useTranslations('goals');
+  const tCommon = useTranslations('common');
   const nameMessage = useNameMessage();
   const toast = useToast();
   const isEditMode = existingGoal !== undefined;
@@ -136,7 +137,7 @@ export function GoalForm({ isOpen, onClose, onSuccess, existingGoal }: GoalFormP
       onSuccess(goal);
     } catch (err) {
       toast({
-        title: err instanceof Error ? err.message : 'Something went wrong',
+        title: err instanceof Error ? err.message : tCommon('somethingWentWrong'),
         status: 'error',
         duration: 5000,
         isClosable: true,

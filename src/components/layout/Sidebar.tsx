@@ -100,7 +100,7 @@ export function Sidebar({ isCollapsed = false, onToggleCollapse }: SidebarProps)
       p={3}
       borderRightWidth="1px"
       borderColor="border"
-      aria-label="Main navigation"
+      aria-label={t('mainNavigation')}
       transition="width 0.28s cubic-bezier(0.4, 0, 0.2, 1)"
       position="relative"
     >

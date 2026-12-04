@@ -64,23 +64,59 @@
     //
     // So the rule is the artifact, not this comment. If a new input site needs
     // to read a number, it fails lint until it uses parseDecimalInput.
+    //
+    // ===================================================================
+    // NO LITERAL TEXT A PERSON READS (Phase B, PR 2, 2026-12-03).
+    //
+    // Every word on screen comes from messages/{en,bg}.json. A literal English
+    // word in JSX, in a visible attribute or in a toast fails lint, so a new
+    // screen cannot ship half-translated. Not translatable (a brand name):
+    // disable the rule on that line AND say why.
+    //
+    // ONE override holds both rules on purpose: `no-restricted-syntax` does not
+    // merge across overrides, so a second override setting it for the same files
+    // would REPLACE this list there, silently. scripts/ci/lint.mjs lints a
+    // must-find fixture as if it lived in every product directory and exits NOT
+    // MEASURED unless every shape is caught there.
+    //
+    // What the selectors cannot see: a string held in a variable or in state and
+    // rendered later. The Bulgarian render check (src/i18n/__tests__/) is the
+    // net for that on the sign-in pages.
     // ===================================================================
     {
       "files": [
-        "src/components/**/*.tsx",
-        "src/components/**/*.ts"
+        "src/**/*.tsx",
+        "src/components/**/*.ts",
+        "src/lib/hooks/**/*.ts"
       ],
       "excludedFiles": [
         "**/__tests__/**",
         "**/*.test.ts",
-        "**/*.test.tsx"
+        "**/*.test.tsx",
+        "src/lib/test-utils/**"
       ],
       "rules": {
         "no-restricted-syntax": [
           "error",
           {
             "selector": "CallExpression[callee.name='parseFloat']",
-            "message": "Bare parseFloat on user input truncates silently: parseFloat(\"12,50\") is 12 (a bg-locale keypad's decimal key is a COMMA) and parseFloat(\"12abc\") is 12. Use parseDecimalInput from '@/lib/utils/parseDecimalInput', which returns null instead of a wrong number. Scoped to src/components because that is where user input is read; if the value is not user input, disable this rule on the line and say why."
+            "message": "Bare parseFloat on user input truncates silently: parseFloat(\"12,50\") is 12 (a bg-locale keypad's decimal key is a COMMA) and parseFloat(\"12abc\") is 12. Use parseDecimalInput from '@/lib/utils/parseDecimalInput', which returns null instead of a wrong number. If the value is not user input, disable this rule on the line and say why."
+          },
+          {
+            "selector": "JSXText[value=/[A-Za-z][A-Za-z]/]",
+            "message": "Literal text on screen. Every word a person reads comes from messages/{en,bg}.json through t(). A brand name that is not translated: disable this rule on the line and say why."
+          },
+          {
+            "selector": ":matches(JSXElement, JSXFragment) > JSXExpressionContainer :matches(Literal[value=/[A-Za-z][A-Za-z]/], TemplateElement[value.raw=/[A-Za-z][A-Za-z]/]):not(CallExpression > Literal, BinaryExpression > Literal, SwitchCase > Literal, Property > Literal, MemberExpression > Literal, AssignmentExpression > Literal, TSLiteralType > Literal, JSXAttribute Literal, CallExpression > TemplateLiteral > TemplateElement, BinaryExpression > TemplateLiteral > TemplateElement, JSXAttribute TemplateElement)",
+            "message": "Literal text on screen ({'...'} as a child). Every word a person reads comes from messages/{en,bg}.json through t()."
+          },
+          {
+            "selector": "JSXAttribute[name.name=/^(placeholder|aria-label|aria-valuetext|aria-description|title|alt|label|helperText|loadingText|tooltip|emptyText|heading|subtitle|description|buttonText|confirmText|cancelText)$/] :matches(Literal[value=/[A-Za-z][A-Za-z]/], TemplateElement[value.raw=/[A-Za-z][A-Za-z]/]):not(CallExpression > Literal, BinaryExpression > Literal, SwitchCase > Literal, MemberExpression > Literal, CallExpression > TemplateLiteral > TemplateElement, BinaryExpression > TemplateLiteral > TemplateElement)",
+            "message": "Literal text in an attribute a person reads or hears (placeholder, aria-label, title, alt, loadingText ...). It comes from messages/{en,bg}.json through t()."
+          },
+          {
+            "selector": "CallExpression[callee.name=/^(toast|showToast)$/] > ObjectExpression > Property[key.name=/^(title|description)$/] :matches(Literal[value=/[A-Za-z][A-Za-z]/], TemplateElement[value.raw=/[A-Za-z][A-Za-z]/]):not(CallExpression > Literal, BinaryExpression > Literal, MemberExpression > Literal, CallExpression > TemplateLiteral > TemplateElement)",
+            "message": "Literal text in a toast. Its title and description come from messages/{en,bg}.json through t()."
           }
         ]
       }

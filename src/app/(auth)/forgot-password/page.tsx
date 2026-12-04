@@ -27,11 +27,15 @@ import {
   VStack,
   useToast,
 } from '@chakra-ui/react';
+import { useTranslations } from 'next-intl';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { createClient } from '@/lib/supabase/client';
 
 export default function ForgotPasswordPage() {
   const toast = useToast();
   const supabase = createClient();
+  const t = useTranslations('auth');
+  const tCommon = useTranslations('common');
 
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState('');
@@ -47,9 +51,9 @@ export default function ForgotPasswordPage() {
     // Email validation
     const newErrors: { email?: string } = {};
     if (!email) {
-      newErrors.email = 'Email is required';
+      newErrors.email = t('emailRequired');
     } else if (!/\S+@\S+\.\S+/.test(email)) {
-      newErrors.email = 'Email address is invalid';
+      newErrors.email = t('emailInvalid');
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -66,8 +70,8 @@ export default function ForgotPasswordPage() {
 
       if (error) {
         toast({
-          title: 'Request failed',
-          description: 'Network error - please try again',
+          title: t('requestFailedTitle'),
+          description: tCommon('networkTryAgain'),
           status: 'error',
           duration: 5000,
           isClosable: true,
@@ -80,16 +84,16 @@ export default function ForgotPasswordPage() {
       // (Don't reveal if email exists in system)
       setEmailSent(true);
       toast({
-        title: 'Reset link sent',
-        description: 'Password reset link sent to your email',
+        title: t('resetLinkSentTitle'),
+        description: t('resetLinkSentBody'),
         status: 'success',
         duration: 5000,
         isClosable: true,
       });
     } catch {
       toast({
-        title: 'Unexpected error',
-        description: 'Network error - please try again',
+        title: t('unexpectedErrorTitle'),
+        description: tCommon('networkTryAgain'),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -107,10 +111,10 @@ export default function ForgotPasswordPage() {
           {/* Header */}
           <VStack spacing={2} textAlign="center">
             <Heading as="h1" size={{ base: 'xl', md: '2xl' }} color="fg" fontWeight="bold">
-              Check your email
+              {t('checkEmailTitle')}
             </Heading>
             <Text color="fg.muted" fontSize={{ base: 'sm', md: 'md' }}>
-              We&apos;ve sent a password reset link to <strong>{email}</strong>
+              {t.rich('resetSentTo', { email, b: (chunks) => <strong>{chunks}</strong> })}
             </Text>
           </VStack>
 
@@ -125,30 +129,31 @@ export default function ForgotPasswordPage() {
           >
             <VStack spacing={4} align="stretch">
               <Text color="fg" fontSize="sm">
-                Click the link in the email to reset your password. The link will expire in 1 hour
-                for security reasons.
+                {t('resetInstructions')}
               </Text>
               <Text color="fg.muted" fontSize="sm">
-                Didn&apos;t receive the email? Check your spam folder or{' '}
-                <Button
-                  variant="link"
-                  color="accent"
-                  fontSize="sm"
-                  fontWeight="600"
-                  onClick={() => setEmailSent(false)}
-                >
-                  try again
-                </Button>
-                .
+                {t.rich('resetNotReceived', {
+                  retry: (chunks) => (
+                    <Button
+                      variant="link"
+                      color="accent"
+                      fontSize="sm"
+                      fontWeight="600"
+                      onClick={() => setEmailSent(false)}
+                    >
+                      {chunks}
+                    </Button>
+                  ),
+                })}
               </Text>
             </VStack>
           </Box>
 
           {/* Back to Login Link */}
           <Text textAlign="center" fontSize="sm" color="fg.muted">
-            Remember your password?{' '}
+            {t('rememberPassword')}{' '}
             <Link href="/login" style={{ color: 'var(--chakra-colors-accent)', fontWeight: '600' }}>
-              Back to login
+              {t('backToLogin')}
             </Link>
           </Text>
         </VStack>
@@ -163,10 +168,10 @@ export default function ForgotPasswordPage() {
         {/* Header */}
         <VStack spacing={2} textAlign="center">
           <Heading as="h1" size={{ base: 'xl', md: '2xl' }} color="fg" fontWeight="bold">
-            Forgot password?
+            {t('forgotTitle')}
           </Heading>
           <Text color="fg.muted" fontSize={{ base: 'sm', md: 'md' }}>
-            Enter your email and we&apos;ll send you a reset link
+            {t('forgotSubtitle')}
           </Text>
         </VStack>
 
@@ -185,16 +190,16 @@ export default function ForgotPasswordPage() {
             {/* Email Field */}
             <FormControl isInvalid={!!errors.email} isRequired>
               <FormLabel htmlFor="email" fontSize="sm" fontWeight="medium">
-                Email address
+                {t('emailLabel')}
               </FormLabel>
               <Input
                 id="email"
                 type="email"
-                placeholder="you@example.com"
+                placeholder={t('emailPlaceholder')}
                 size="lg"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                aria-label="Email address"
+                aria-label={t('emailLabel')}
                 aria-required="true"
                 aria-invalid={!!errors.email}
                 aria-describedby={errors.email ? 'email-error' : undefined}
@@ -221,23 +226,24 @@ export default function ForgotPasswordPage() {
               _active={{ bg: 'accent.emphasis' }}
               _disabled={{ bg: 'border.strong', cursor: 'not-allowed' }}
               isLoading={isLoading}
-              loadingText="Sending link..."
+              spinner={<LocalizedSpinner />}
+              loadingText={t('sendingLink')}
               isDisabled={!email}
               minH="44px"
               w="full"
               fontWeight="semibold"
-              aria-label="Send reset link"
+              aria-label={t('sendResetLink')}
             >
-              Send reset link
+              {t('sendResetLink')}
             </Button>
           </VStack>
         </Box>
 
         {/* Back to Login Link */}
         <Text textAlign="center" fontSize="sm" color="fg.muted">
-          Remember your password?{' '}
+          {t('rememberPassword')}{' '}
           <Link href="/login" style={{ color: 'var(--chakra-colors-accent)', fontWeight: '600' }}>
-            Back to login
+            {t('backToLogin')}
           </Link>
         </Text>
       </VStack>

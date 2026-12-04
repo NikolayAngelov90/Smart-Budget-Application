@@ -10,34 +10,35 @@
 import Link from 'next/link';
 import { Box, Container, Heading, Text, VStack, Button } from '@chakra-ui/react';
 import { CheckCircleIcon } from '@chakra-ui/icons';
+import { useTranslations } from 'next-intl';
 
 export default function VerifyEmailPage() {
+  const t = useTranslations('auth');
   return (
     <Container maxW="md" py={{ base: '12', md: '24' }} px={{ base: '4', md: '8' }}>
       <VStack spacing={8} align="stretch" textAlign="center">
         <Box>
           <CheckCircleIcon boxSize={16} color="income" mb={4} />
           <Heading as="h1" size="xl" color="fg" mb={4}>
-            Check your email
+            {t('checkEmailTitle')}
           </Heading>
           <Text color="fg.muted" fontSize="md" mb={2}>
-            We've sent you a verification email. Click the link in the email to activate your
-            account.
+            {t('verifySent')}
           </Text>
           <Text color="fg.subtle" fontSize="sm">
-            The email should arrive within 15 minutes. Don't forget to check your spam folder!
+            {t('verifySpamHint')}
           </Text>
         </Box>
 
         <Box bg="accent.subtle" p={6} borderRadius="md" border="1px" borderColor="accent">
           <Text fontSize="sm" color="fg">
-            <strong>What's next?</strong>
+            <strong>{t('verifyNextTitle')}</strong>
             <br />
-            1. Check your inbox for a verification email
+            {t('verifyStep1')}
             <br />
-            2. Click the verification link
+            {t('verifyStep2')}
             <br />
-            3. Sign in to start using Smart Budget
+            {t('verifyStep3')}
           </Text>
         </Box>
 
@@ -50,13 +51,13 @@ export default function VerifyEmailPage() {
           _hover={{ bg: 'accent.emphasis' }}
           minH="44px"
         >
-          Go to Login
+          {t('goToLogin')}
         </Button>
 
         <Text fontSize="sm" color="fg.subtle">
-          Didn't receive an email?{' '}
+          {t('verifyNotReceived')}{' '}
           <Link href="/signup" style={{ color: 'var(--chakra-colors-accent)', fontWeight: '600' }}>
-            Try signing up again
+            {t('signUpAgain')}
           </Link>
         </Text>
       </VStack>

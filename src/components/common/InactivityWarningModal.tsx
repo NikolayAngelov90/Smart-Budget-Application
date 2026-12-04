@@ -19,6 +19,7 @@ import {
   Icon,
 } from '@chakra-ui/react';
 import { WarningIcon } from '@chakra-ui/icons';
+import { useTranslations } from 'next-intl';
 
 interface InactivityWarningModalProps {
   isOpen: boolean;
@@ -31,6 +32,7 @@ export function InactivityWarningModal({
   timeRemaining,
   onExtendSession,
 }: InactivityWarningModalProps) {
+  const t = useTranslations('auth');
   // Format time as MM:SS
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);
@@ -52,7 +54,7 @@ export function InactivityWarningModal({
           <VStack spacing={3} align="center">
             <Icon as={WarningIcon} boxSize={12} color="warning.fg" />
             <Text fontSize="xl" fontWeight="bold">
-              Are you still there?
+              {t('inactivityTitle')}
             </Text>
           </VStack>
         </ModalHeader>
@@ -60,11 +62,13 @@ export function InactivityWarningModal({
         <ModalBody>
           <VStack spacing={4} textAlign="center">
             <Text color="fg">
-              You&apos;ll be logged out in <strong>{formatTime(timeRemaining)}</strong> due to
-              inactivity.
+              {t.rich('inactivityBody', {
+                time: formatTime(timeRemaining),
+                b: (chunks) => <strong>{chunks}</strong>,
+              })}
             </Text>
             <Text fontSize="sm" color="fg.muted">
-              Your session will expire to protect your financial data on shared devices.
+              {t('inactivityReason')}
             </Text>
           </VStack>
         </ModalBody>
@@ -81,7 +85,7 @@ export function InactivityWarningModal({
             onClick={onExtendSession}
             autoFocus
           >
-            Stay logged in
+            {t('stayLoggedIn')}
           </Button>
         </ModalFooter>
       </ModalContent>
