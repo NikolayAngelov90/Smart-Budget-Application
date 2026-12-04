@@ -26,6 +26,16 @@ and link were stripped and their footer kept, which fits. Supabase's docs also
 call the default service best-effort, not for production, and limited to about 2
 emails an hour.
 
+**Narrowed the same day: the receiving side is ruled out.** The hardened reset
+email (complete document, inline styles, button plus the visible address) was sent
+straight to the same abv.bg inbox, NOT through Supabase. abv.bg rendered it
+properly: both headings, the green buttons, the visible address under each, the
+divider, separate paragraphs, both languages (Niki's screenshot, 2026-12-04). So
+the stripping happens on the default Supabase email service's side. That is still
+inferred (nobody has observed it inside Supabase), but it is now narrowed to one
+place. **Custom SMTP is the fix,** and these templates are confirmed to render in
+abv.bg, the most used Bulgarian webmail.
+
 **The source of truth for the emails Supabase Auth sends.** Nothing in the repo can
 apply them: Niki pastes them into the dashboard. Change them HERE first, then paste.
 
