@@ -6,6 +6,7 @@
 import React from 'react';
 import { renderHook, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { useToast } from '@chakra-ui/react';
+import { useSearchParams } from 'next/navigation';
 import bg from '../../../../messages/bg.json';
 import { latinWords } from '@/test-utils/latinWords';
 import { ApiError, ShownError, apiErrorFrom, apiErrorFromBody } from '../clientErrors';
@@ -19,7 +20,12 @@ jest.mock('@/lib/hooks/useHousehold', () => ({
   useHousehold: () => ({ household: null, isLoading: false, error: null }),
 }));
 
+jest.mock('@/lib/supabase/client', () => ({
+  createClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) } }),
+}));
+
 /* eslint-disable import/first */
+import JoinPage from '@/app/join/page';
 import { CategoryModal } from '@/components/categories/CategoryModal';
 import { GoalForm } from '@/components/goals/GoalForm';
 import { BudgetEditor } from '@/components/categories/BudgetEditor';
@@ -181,5 +187,19 @@ describe('on screen, in Bulgarian', () => {
     fireEvent.click(screen.getByText(bg.budgets.save));
     await waitFor(() => expect(toasts).toHaveLength(1));
     expect(toasts[0]).toMatchObject({ title: bg.budgets.saveFailed, description: text });
+  });
+
+  // The link is checked when the page opens, and can expire before the click.
+  test('the join page: the invitation expired between opening and accepting', async () => {
+    (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams('token=t1'));
+    global.fetch = jest.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? { ok: false, status: 410, json: async () => errorBody('INVITATION_EXPIRED', 'expired') }
+        : { ok: true, json: async () => ({ data: { valid: true, householdName: 'Дом' } }) }
+    ) as unknown as typeof fetch;
+    render(<JoinPage />, { wrapper: Bg });
+    fireEvent.click(await screen.findByText(bg.join.accept));
+    await waitFor(() => expect(toasts).toHaveLength(1));
+    expect(toasts[0]!.title).toBe(bg.join.errorExpired);
   });
 });
