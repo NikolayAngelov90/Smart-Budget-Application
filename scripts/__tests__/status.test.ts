@@ -185,49 +185,66 @@ on:
     }
   }
 
-  test('MUST-FIND: a daily cron whose last run was 31 h ago needs attention', () => {
-    const now = '2026-12-04T13:00:00Z';
-    const r = check('17 7 * * *', new Date(Date.parse(now) - 31 * 3_600_000).toISOString(), now);
+  // The grace is 0.8 of the cron's own interval: 19 h 12 min for a daily job. GitHub
+  // started the daily jobs 9 to 15 h late on every one of 5 to 9 December 2026.
+  const YESTERDAY = '2026-12-03T06:23:30Z';
+
+  test('MUST-FIND: a daily run 21 h late needs attention', () => {
+    const r = check('0 6 * * *', YESTERDAY, '2026-12-05T03:00:00Z');
     expect(r.status).toBe(0);
-    expect(r.out).toMatch(/ATTENTION job\.yml: success, .*missed 1 scheduled run\(s\)/);
+    expect(r.out).toContain(
+      'ATTENTION job.yml: success, 2026-12-03T06:23:30Z (45 h ago, missed 1 scheduled run(s), the first due 2026-12-04T06:00Z)'
+    );
     expect(r.out).toContain('status: 1 item(s) need attention');
   });
 
-  test('the case Niki caught: 06:00 daily, last run 06:23 yesterday, now 12:30 -> missed, due 06:00', () => {
-    const r = check('0 6 * * *', '2026-12-03T06:23:30Z', '2026-12-04T12:30:00Z');
-    expect(r.out).toContain(
-      'ATTENTION job.yml: success, 2026-12-03T06:23:30Z (30 h ago, missed 1 scheduled run(s), the first due 2026-12-04T06:00Z)'
-    );
-  });
-
-  test('within the 6 h grace a late run is not yet missed (06:00 due, now 11:24)', () => {
-    const r = check('0 6 * * *', '2026-12-03T06:23:30Z', '2026-12-04T11:24:00Z');
+  test('a daily run 15 h late is ordinary here', () => {
+    const r = check('0 6 * * *', YESTERDAY, '2026-12-04T21:00:00Z');
     expect(r.out).toMatch(/^ok +job\.yml: success/m);
     expect(r.out).toContain('status: nothing needs attention');
   });
 
-  test('the grace boundary is exact: due 06:00, now 12:00 is missed, 11:59 is not', () => {
-    expect(check('0 6 * * *', '2026-12-03T06:05:00Z', '2026-12-04T12:00:00Z').out).toMatch(
-      /ATTENTION job\.yml/
+  test('the boundary is exact: 19 h 12 min late is missed, a minute less is not', () => {
+    expect(check('0 6 * * *', YESTERDAY, '2026-12-05T01:12:00Z').out).toMatch(/ATTENTION job\.yml/);
+    expect(check('0 6 * * *', YESTERDAY, '2026-12-05T01:11:00Z').out).toMatch(/^ok +job\.yml/m);
+  });
+
+  test('MUST-FIND: a run that was itself 15 h late does not hide the next missed one', () => {
+    // Due the 4th, ran at 21:00. The one due on the 5th never came.
+    const r = check('0 6 * * *', '2026-12-04T21:00:00Z', '2026-12-06T03:00:00Z');
+    expect(r.out).toContain('missed 1 scheduled run(s), the first due 2026-12-05T06:00Z');
+  });
+
+  test('MUST-FIND: an hourly job does not inherit the daily grace', () => {
+    // Due 11:00, now 11:50: 50 minutes late, over its 48.
+    expect(check('0 * * * *', '2026-12-04T10:02:00Z', '2026-12-04T11:50:00Z').out).toMatch(
+      /ATTENTION job\.yml: .*missed 1 scheduled run/
     );
-    expect(check('0 6 * * *', '2026-12-03T06:05:00Z', '2026-12-04T11:59:00Z').out).toMatch(
+    expect(check('0 * * * *', '2026-12-04T10:02:00Z', '2026-12-04T11:40:00Z').out).toMatch(
       /^ok +job\.yml/m
     );
   });
 
   test('two missed days count as two', () => {
-    const r = check('0 6 * * *', '2026-12-02T06:05:00Z', '2026-12-04T13:00:00Z');
+    const r = check('0 6 * * *', '2026-12-02T06:05:00Z', '2026-12-05T03:00:00Z');
     expect(r.out).toContain('missed 2 scheduled run(s), the first due 2026-12-03T06:00Z');
   });
 
-  test('a weekly cron is not missed after three days', () => {
-    // 2026-12-07 is a Monday: due Mondays 05:23, last run Monday 05:40, now Thursday.
-    const r = check('23 5 * * 1', '2026-12-07T05:40:00Z', '2026-12-10T13:00:00Z');
-    expect(r.out).toMatch(/^ok +job\.yml/m);
+  test('a weekly cron: five days late is not missed yet, six days late is', () => {
+    // Mondays 05:23; the last run was Monday 2026-11-30, the next was due 2026-12-07.
+    const last = '2026-11-30T05:40:00Z';
+    expect(check('23 5 * * 1', last, '2026-12-12T05:23:00Z').out).toMatch(/^ok +job\.yml/m);
+    expect(check('23 5 * * 1', last, '2026-12-13T05:23:00Z').out).toMatch(/ATTENTION job\.yml/);
   });
 
-  test('a step cron: every 30 minutes, last run 7 h ago -> the two due before the grace', () => {
-    const r = check('*/30 * * * *', '2026-12-04T06:00:00Z', '2026-12-04T13:00:00Z');
+  test('a monthly cron: fires at most once in the window, and is missed after 11 days', () => {
+    const last = '2026-11-01T06:05:00Z';
+    expect(check('0 6 1 * *', last, '2026-12-12T06:00:00Z').out).toMatch(/^ok +job\.yml/m);
+    expect(check('0 6 1 * *', last, '2026-12-13T06:00:00Z').out).toMatch(/ATTENTION job\.yml/);
+  });
+
+  test('a step cron, every 30 minutes: the grace is 24 minutes', () => {
+    const r = check('*/30 * * * *', '2026-12-04T06:00:00Z', '2026-12-04T07:25:00Z');
     expect(r.out).toContain('missed 2 scheduled run(s), the first due 2026-12-04T06:30Z');
   });
 
