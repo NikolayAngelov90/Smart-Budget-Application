@@ -1009,3 +1009,9 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
 - source_spec: the same migration
   summary: `private.category_visibility(uuid)` has no caller left once the migration is applied (the SELECT policy on transactions was its only use). Kept so that a rollback of the policy needs no second step.
   status: OPEN, drop it in a later migration.
+- source_spec: the review of own-categories-only lookups (2026-12-10: 14 in the server; 6 right, the transaction edit fixed in #130, four calculations in their own PR)
+  summary: Two actions are refused for a category somebody else shared: setting a personal budget on it (`budgetService.upsertBudget` and the INSERT/UPDATE policies on `category_budgets`) and linking a wish to it (`wishlistService.createItem` and the INSERT policy on `wishlist_items`). Allowing them needs a migration. A product question for Niki.
+  status: OPEN.
+- source_spec: the same review
+  summary: When an admin renames a category another member owns, the duplicate check (`PUT /api/categories/[id]`) looks at the ADMIN's names, not the owner's. Names are unique per owner, so it can refuse a free name, and a name the owner already uses fails later as a 500. The admin cannot see the owner's personal names, so the right answer for that case needs care: it must not reveal them.
+  status: OPEN.
