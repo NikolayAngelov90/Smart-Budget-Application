@@ -999,3 +999,13 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   evidence: At about 2 emails an hour, real usage will hit the limit, and the sign-up and reset emails beyond it do not arrive. OPTIONS: a domain the project owns, plus one SMTP provider: Resend, Brevo, Postmark or Amazon SES (SES is cheapest at volume but needs sandbox exit; the others are quicker to start). STEPS (about half a day once a domain exists): 1. buy or choose the domain; 2. create the provider account and add the domain; 3. add the DNS records it gives (SPF, DKIM, and a DMARC record) and wait for verification; 4. in Supabase: Authentication > Emails > SMTP Settings: host, port, user, password (or API key), sender name and address on that domain; 5. raise the auth email rate limit to what the provider allows; 6. one real QA reset and one real sign-up confirmation to abv.bg and to Gmail, checking the link works. Nothing in the app or the templates changes.
   not_needed: The `token_hash` route (our own link and a new route to accept it, instead of `{{ .ConfirmationURL }}`). It was considered in case something was removing links to `supabase.co`. Nothing was (2026-12-10).
   status: OPEN, waiting for Niki's domain decision (2026-12-04).
+
+## ON THE BOARD: left over from the household-visibility migration (2026-12-10)
+
+- source_spec: `supabase/migrations/20261210150000_household_visibility_follows_category.sql`
+  summary: The household TOTAL of a shared category includes amounts whose rows members cannot see. `household_category_totals()` and `household_category_period_totals()` add up every transaction in the category, including ones saved before it was shared (`household_id` NULL), while the rows themselves stay hidden. `household_contributions()` counts only rows saved while it was shared, so the two numbers can disagree.
+  evidence: Read from the function bodies on 2026-12-10, not reproduced. A product question for Niki: when a category becomes shared, does its past spending count in the household's totals?
+  status: OPEN.
+- source_spec: the same migration
+  summary: `private.category_visibility(uuid)` has no caller left once the migration is applied (the SELECT policy on transactions was its only use). Kept so that a rollback of the policy needs no second step.
+  status: OPEN, drop it in a later migration.
