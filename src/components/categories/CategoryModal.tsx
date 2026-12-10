@@ -50,17 +50,20 @@ import { useNameMessage } from '@/lib/validation/useNameMessage';
 import type { Category } from '@/types/category.types';
 import { useHousehold } from '@/lib/hooks/useHousehold';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFromBody } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 // Validation schema (used for both create and edit). The name follows the
 // shared rule - any script, normalised - and its error is a problem code that
 // is shown translated (spec-cyrillic-names).
-const createCategorySchema = z.object({
-  name: nameSchema('category'),
-  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Invalid color format'),
-  type: z.enum(['income', 'expense']),
-});
+const buildCategorySchema = (t: (key: string) => string) =>
+  z.object({
+    name: nameSchema('category'),
+    color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, t('invalidColorFormat')),
+    type: z.enum(['income', 'expense']),
+  });
 
-type FormData = z.infer<typeof createCategorySchema>;
+type FormData = z.infer<ReturnType<typeof buildCategorySchema>>;
 
 // 12 predefined theme colors from Chakra UI palette
 const PRESET_COLORS = [
@@ -104,8 +107,10 @@ export function CategoryModal({
   ); // Story 13.4
   const { household } = useHousehold();
   const toast = useToast();
+  const errorText = useErrorText();
   const t = useTranslations('categories');
   const tCommon = useTranslations('common');
+  const tValidation = useTranslations('validation');
   const tTransactions = useTranslations('transactions');
   const nameMessage = useNameMessage();
 
@@ -117,7 +122,7 @@ export function CategoryModal({
     setValue,
     watch,
   } = useForm<FormData>({
-    resolver: zodResolver(createCategorySchema),
+    resolver: zodResolver(buildCategorySchema(tValidation)),
     mode: 'onChange',
     defaultValues: {
       type: 'expense',
@@ -162,26 +167,29 @@ export function CategoryModal({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          name: data.name,
           color: data.color,
-          ...(editMode
-            ? category?.household_id
-              ? { visibility_level: visibilityLevel }
-              : {} // Story 13.4: visibility on shared categories
-            : { type: data.type, shared }), // Type + shared only in create mode
+          ...(editMode && category
+            ? {
+                // Only what changed: the server checks the right to rename (an
+                // admin) and to change visibility (the owner) whenever the field
+                // is present, so sending both unchanged refused an admin's rename
+                // and a member's new colour.
+                ...(data.name !== category.name && { name: data.name }),
+                ...(category.household_id && // Story 13.4: visibility on shared categories
+                  visibilityLevel !== (category.visibility_level ?? 'shared') && {
+                    visibility_level: visibilityLevel,
+                  }),
+              }
+            : { name: data.name, type: data.type, shared }), // Type + shared only in create mode
         }),
       });
 
       const result = await response.json();
 
       if (!response.ok) {
-        if (response.status === 409) {
-          setApiError('Category name already exists for this type');
-        } else if (response.status === 403) {
-          setApiError('Cannot modify predefined categories');
-        } else {
-          setApiError(result.error || `Failed to ${editMode ? 'update' : 'create'} category`);
-        }
+        // The code says which refusal it was: a 403 is a built-in category, a
+        // non-admin rename, or someone else's visibility, not always the first.
+        setApiError(errorText(apiErrorFromBody(response.status, result)));
         setIsSubmitting(false);
         return;
       }

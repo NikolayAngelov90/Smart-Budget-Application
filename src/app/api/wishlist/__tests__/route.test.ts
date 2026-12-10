@@ -334,7 +334,9 @@ describe('POST /api/wishlist', () => {
 
   it('maps WishlistCategoryError to 400', async () => {
     mockCreateClient.mockResolvedValue(makeSupabase() as never);
-    mockCreateItem.mockRejectedValue(new WishlistCategoryError('Category not found'));
+    mockCreateItem.mockRejectedValue(
+      new WishlistCategoryError('CATEGORY_NOT_FOUND', 'Category not found')
+    );
     const res = await POST(makeRequest({ name: 'X', price: 10, category_id: VALID_UUID }));
     expect(res.status).toBe(400);
   });
@@ -406,7 +408,11 @@ describe('POST /api/wishlist - names in any script', () => {
     mockCreateClient.mockResolvedValue(makeSupabase() as never);
     const res = await POST(makeRequest({ name, price: 100 }));
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toEqual({ message: MESSAGES[problem], problem });
+    expect((await res.json()).error).toEqual({
+      message: MESSAGES[problem],
+      code: 'INVALID_INPUT',
+      problem,
+    });
     expect(mockCreateItem).not.toHaveBeenCalled();
   });
 
@@ -416,6 +422,7 @@ describe('POST /api/wishlist - names in any script', () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error).toEqual({
       message: 'A name (1–100 chars) and a positive price (max 2 decimals) are required',
+      code: 'INVALID_INPUT',
     });
   });
 });

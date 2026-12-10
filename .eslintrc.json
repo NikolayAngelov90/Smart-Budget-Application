@@ -79,6 +79,10 @@
     // must-find fixture as if it lived in every product directory and exits NOT
     // MEASURED unless every shape is caught there.
     //
+    // "Raw error text" (Phase B, PR 3): no error.message, no server text and no
+    // literal validation sentence on screen. Screens show errorText(error) from
+    // src/lib/errors/useErrorText.ts, which translates the server's CODE.
+    //
     // What the selectors cannot see: a string held in a variable or in state and
     // rendered later. The Bulgarian render check (src/i18n/__tests__/) is the
     // net for that on the sign-in pages.
@@ -129,6 +133,30 @@
           {
             "selector": "JSXOpeningElement[name.name=/^(CloseButton|ModalCloseButton|DrawerCloseButton|PopoverCloseButton|TagCloseButton)$/]:not(:has(> JSXAttribute[name.name='aria-label']))",
             "message": "Library English: Chakra's close buttons are called \"Close\" unless told otherwise. Add aria-label={tCommon('close')}, or a label that says what it removes."
+          },
+          {
+            "selector": ":not(BinaryExpression, MemberExpression) > MemberExpression[property.name='message'][object.name=/^(e|err|error|[a-zA-Z]+Error)$/]",
+            "message": "Raw error text: error.message is English, from the server or the browser (\"Failed to fetch\"). Show errorText(error, fallback) from useErrorText ('@/lib/errors/useErrorText'). For the console, pass the error itself."
+          },
+          {
+            "selector": "MemberExpression[property.name='message'] > :matches(MemberExpression, ChainExpression)[property.name='error']",
+            "message": "Raw error text: the server's error.message is English and for logs. Throw await apiErrorFrom(response) ('@/lib/errors/clientErrors') and show errorText(error, fallback)."
+          },
+          {
+            "selector": ":matches(LogicalExpression, ConditionalExpression, NewExpression, CallExpression[callee.name=/^(set[A-Za-z]*Error|fail)$/], Property[key.name=/^(title|description)$/], JSXExpressionContainer) > MemberExpression[property.name='error'][object.name=/^(json|body|result|data|payload|responseData|errorData|validation)$/]",
+            "message": "Raw error text: the server's error is English and for logs. Throw apiErrorFromBody(status, body) ('@/lib/errors/clientErrors') and show errorText(error, fallback)."
+          },
+          {
+            "selector": "CallExpression[callee.name=/^set[A-Za-z]*Error$/] > :matches(Literal[value=/[A-Za-z] [A-Za-z]/], TemplateLiteral), CallExpression[callee.name=/^set[A-Za-z]*Error$/] > LogicalExpression > :matches(Literal[value=/[A-Za-z] [A-Za-z]/], TemplateLiteral), CallExpression[callee.name=/^set[A-Za-z]*Error$/] > ConditionalExpression > :matches(Literal[value=/[A-Za-z] [A-Za-z]/], TemplateLiteral)",
+            "message": "Raw error text: a literal sentence put into error state reaches the screen. It comes from messages/{en,bg}.json through t(), or keep a code in state and translate it where it is shown."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(min|max|length|regex|email|url|uuid|positive|nonnegative|nonpositive|negative|int|finite|gt|gte|lt|lte|multipleOf|refine|nonempty)$/] > Literal[value=/[A-Za-z][A-Za-z]/]:not([regex])",
+            "message": "Raw error text: a literal validation message. Build the schema with the form's translator (see GoalForm): useTranslations('validation')."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(string|number|date|enum|refine|superRefine|min|max|regex|email|positive)$/] > ObjectExpression > Property[key.name=/^(message|error|required_error|invalid_type_error)$/] > Literal[value=/[A-Za-z][A-Za-z]/]",
+            "message": "Raw error text: a literal validation message. Build the schema with the form's translator (see GoalForm): useTranslations('validation')."
           }
         ]
       }

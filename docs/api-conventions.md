@@ -946,6 +946,25 @@ if (!user) {
 
 ## Error Handling
 
+### Error codes: what a person reads (Phase B, 2026-12-10)
+
+A route's error `message` is English, for logs and for whoever calls the API. **No
+screen shows it.** The route also sends a stable `code`, and the screen shows that
+code's message in the reader's language.
+
+- **In a route:** `errorBody('GOAL_NOT_FOUND', 'Not found')`, or `flatErrorBody(...)`
+  in the older routes whose `error` is a string. Codes and their messages are listed
+  once, in `src/lib/errors/errorCodes.ts`.
+- **On a screen:** `throw await apiErrorFrom(response)`, then show
+  `errorText(error, fallback)` from `useErrorText()`. An unknown code, a response
+  without one and the browser's own "Failed to fetch" all give the fallback.
+- **Form validation:** build the zod schema with the form's translator (see
+  `GoalForm`).
+
+Lint blocks the old way ("Raw error text"), and `src/lib/errors/__tests__/` checks
+that every code has its message in both languages and that the routes behind these
+screens send one.
+
 ### Degradation Policy (query failures vs. missing data)
 
 > Adopted at the epic-14 retrospective (2026-07-02) after the "fabricated numbers
@@ -982,8 +1001,7 @@ try {
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error);
+    throw await apiErrorFrom(response); // carries the code, see "Error codes" above
   }
 
   const { data } = await response.json();
@@ -991,8 +1009,8 @@ try {
 } catch (error) {
   console.error('Failed to create transaction:', error);
   toast({
-    title: 'Error',
-    description: error.message,
+    title: t('failedToSave'),
+    description: errorText(error),
     status: 'error'
   });
 }
@@ -1007,7 +1025,7 @@ export async function POST(request: Request) {
     const user = await getUser();
     if (!user) {
       return NextResponse.json(
-        { error: 'Unauthorized' },
+        errorBody('UNAUTHORIZED', 'Unauthorized'),
         { status: 401 }
       );
     }
@@ -1018,7 +1036,7 @@ export async function POST(request: Request) {
     // Validate
     if (!body.amount || body.amount <= 0) {
       return NextResponse.json(
-        { error: 'Amount must be a positive number' },
+        errorBody('AMOUNT_NOT_POSITIVE', 'Amount must be a positive number'),
         { status: 400 }
       );
     }

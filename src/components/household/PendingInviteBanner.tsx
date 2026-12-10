@@ -14,6 +14,8 @@ import { useSWRConfig } from 'swr';
 import { useTranslations } from 'next-intl';
 import { useMyInvitations } from '@/lib/hooks/useMyInvitations';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function PendingInviteBanner() {
   // SCOPED mutate. The global `mutate` from 'swr' binds to SWR's own default
@@ -23,6 +25,7 @@ export function PendingInviteBanner() {
 
   const t = useTranslations('invitations');
   const toast = useToast();
+  const errorText = useErrorText();
   const { invitations, isLoading, mutate } = useMyInvitations();
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
 
@@ -36,13 +39,13 @@ export function PendingInviteBanner() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token }),
       });
-      if (!response.ok) throw new Error(t('acceptFailed'));
+      if (!response.ok) throw await apiErrorFrom(response);
       await mutate();
       await globalMutate('/api/households'); // the user now belongs to a household
       toast({ title: t('joinedSuccess'), status: 'success', duration: 3000, isClosable: true });
     } catch (error) {
       toast({
-        title: error instanceof Error ? error.message : t('acceptFailed'),
+        title: errorText(error, t('acceptFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,

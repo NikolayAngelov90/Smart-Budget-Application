@@ -22,19 +22,12 @@ import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 interface SettingsSectionGateProps {
   status: SettingsProfileStatus;
-  /** Shown under the alert when the failure carried a message. */
-  error?: Error | null;
   /** Retries the profile fetch in place; falls back to a reload when absent. */
   onRetry?: () => void;
   children: React.ReactNode;
 }
 
-export function SettingsSectionGate({
-  status,
-  error,
-  onRetry,
-  children,
-}: SettingsSectionGateProps) {
+export function SettingsSectionGate({ status, onRetry, children }: SettingsSectionGateProps) {
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
 
@@ -56,11 +49,6 @@ export function SettingsSectionGate({
           <AlertIcon />
           {t('failedToLoadProfile')}
         </Alert>
-        {error && (
-          <Text fontSize="sm" color="fg.subtle">
-            {error.message}
-          </Text>
-        )}
         <Button
           colorScheme="brand"
           alignSelf="start"

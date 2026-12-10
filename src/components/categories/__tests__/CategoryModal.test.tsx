@@ -144,3 +144,53 @@ describe('CategoryModal - names in any script', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+// The server refuses a non-admin's `name` and a non-owner's `visibility_level`
+// whenever the field is PRESENT (shared-category-permissions.test.ts). The form
+// used to send both every time, so an admin could not rename another member's
+// shared category and a member could not recolour one.
+describe('editing a shared category sends only what changed', () => {
+  const SHARED = {
+    id: 'cat-1',
+    user_id: 'someone-else',
+    household_id: 'hh-1',
+    visibility_level: 'category_only',
+    name: 'Groceries',
+    color: '#4299e1',
+    type: 'expense',
+    is_predefined: false,
+    created_at: '2026-01-01',
+  } as NonNullable<React.ComponentProps<typeof CategoryModal>['category']>;
+  const sent = async () => {
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+    return JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body);
+  };
+  beforeEach(() => {
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: SHARED }),
+    })) as unknown as typeof fetch;
+    renderModal({ editMode: true, category: SHARED });
+  });
+
+  it('a new colour: the colour alone', async () => {
+    fireEvent.submit(document.querySelector('form')!);
+    expect(await sent()).toEqual({ color: '#4299e1' });
+  });
+
+  it('a new name: no visibility with it', async () => {
+    fireEvent.change(screen.getByDisplayValue('Groceries'), { target: { value: 'Food' } });
+    fireEvent.submit(document.querySelector('form')!);
+    expect(await sent()).toEqual({ color: '#4299e1', name: 'Food' });
+  });
+
+  it('a new visibility: no name with it', async () => {
+    const select = [...document.querySelectorAll('select')].find(
+      (s) => s.value === 'category_only'
+    )!;
+    fireEvent.change(select, { target: { value: 'private' } });
+    fireEvent.submit(document.querySelector('form')!);
+    expect(await sent()).toEqual({ color: '#4299e1', visibility_level: 'private' });
+  });
+});

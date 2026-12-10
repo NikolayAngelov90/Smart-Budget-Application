@@ -27,10 +27,13 @@ import { CopyIcon, CloseIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import { useInvitations } from '@/lib/hooks/useInvitations';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom, ShownError } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function HouseholdInvites() {
   const t = useTranslations('invitations');
   const toast = useToast();
+  const errorText = useErrorText();
   const { invitations, mutate } = useInvitations();
   const [email, setEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,14 +51,15 @@ export function HouseholdInvites() {
         body: JSON.stringify({ email: trimmed }),
       });
       if (!response.ok) {
-        throw new Error(response.status === 409 ? t('alreadyInvited') : t('inviteFailed'));
+        if (response.status === 409) throw new ShownError(t('alreadyInvited'));
+        throw await apiErrorFrom(response);
       }
       setEmail('');
       await mutate();
       toast({ title: t('invited'), status: 'success', duration: 3000, isClosable: true });
     } catch (error) {
       toast({
-        title: error instanceof Error ? error.message : t('inviteFailed'),
+        title: errorText(error, t('inviteFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,
@@ -68,12 +72,12 @@ export function HouseholdInvites() {
   const handleRevoke = async (id: string) => {
     try {
       const response = await fetch(`/api/invitations/${id}`, { method: 'DELETE' });
-      if (!response.ok) throw new Error(t('revokeFailed'));
+      if (!response.ok) throw await apiErrorFrom(response);
       await mutate();
       toast({ title: t('revoked'), status: 'success', duration: 2500, isClosable: true });
     } catch (error) {
       toast({
-        title: error instanceof Error ? error.message : t('revokeFailed'),
+        title: errorText(error, t('revokeFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,

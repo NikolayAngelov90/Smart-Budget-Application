@@ -19,10 +19,12 @@ import { AccountSheet } from './AccountSheet';
 import { BrandMark } from './BrandMark';
 import type { User } from '@supabase/supabase-js';
 import { useUserProfile } from '@/hooks/useUserProfile';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function Header() {
   const router = useRouter();
   const toast = useToast();
+  const errorText = useErrorText();
   const t = useTranslations('header');
   const supabase = createClient();
   const [user, setUser] = useState<User | null>(null);
@@ -57,7 +59,7 @@ export function Header() {
     if (error) {
       toast({
         title: t('logoutError'),
-        description: error.message,
+        description: errorText(error),
         status: 'error',
         duration: 3000,
         isClosable: true,

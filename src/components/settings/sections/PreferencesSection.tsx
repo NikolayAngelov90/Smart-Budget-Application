@@ -29,16 +29,8 @@ export function PreferencesSection() {
   const locale = useAppLocale();
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
-  const {
-    status,
-    error,
-    reload,
-    currencyFormat,
-    dateFormat,
-    language,
-    updatePreference,
-    updateLanguage,
-  } = useSettingsProfile();
+  const { status, reload, currencyFormat, dateFormat, language, updatePreference, updateLanguage } =
+    useSettingsProfile();
 
   // Story 10-5 (AC-10.5.7): exchange rates shown under the currency selector.
   const { data: exchangeRates } = useSWR<ExchangeRateResponse | null>(
@@ -48,7 +40,7 @@ export function PreferencesSection() {
   );
 
   return (
-    <SettingsSectionGate status={status} error={error} onRetry={reload}>
+    <SettingsSectionGate status={status} onRetry={reload}>
       <Card>
         <CardBody>
           <VStack spacing={6} align="stretch">

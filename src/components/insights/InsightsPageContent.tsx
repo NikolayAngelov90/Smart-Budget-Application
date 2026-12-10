@@ -15,6 +15,8 @@ import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
 import { trackInsightsPageViewed, trackInsightDismissed } from '@/lib/services/analyticsService';
 import { setAppBadge } from '@/lib/utils/appBadge';
 import type { Insight } from '@/types/database.types';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 // API response type
 interface InsightsResponse {
@@ -39,8 +41,8 @@ export function InsightsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();
+  const errorText = useErrorText();
   const t = useTranslations('insights');
-  const tCommon = useTranslations('common');
 
   // Extract filters from URL
   const filters = useMemo(
@@ -176,7 +178,7 @@ export function InsightsPageContent() {
       });
 
       if (!res.ok) {
-        throw new Error('Failed to dismiss insight');
+        throw await apiErrorFrom(res);
       }
 
       // Track dismissal event (AC-9.4.5)
@@ -199,7 +201,7 @@ export function InsightsPageContent() {
 
       toast({
         title: t('failedToDismiss'),
-        description: error instanceof Error ? error.message : tCommon('unknownError'),
+        description: errorText(error),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -226,7 +228,7 @@ export function InsightsPageContent() {
       });
 
       if (!res.ok) {
-        throw new Error('Failed to restore insight');
+        throw await apiErrorFrom(res);
       }
 
       // Revalidate
@@ -244,7 +246,7 @@ export function InsightsPageContent() {
 
       toast({
         title: t('failedToRestore'),
-        description: error instanceof Error ? error.message : tCommon('unknownError'),
+        description: errorText(error),
         status: 'error',
         duration: 5000,
         isClosable: true,

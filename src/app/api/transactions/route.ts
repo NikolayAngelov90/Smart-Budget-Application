@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(flatErrorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     // Parse query parameters
@@ -188,7 +188,9 @@ export async function GET(request: NextRequest) {
 
     if (fetchError) {
       logger.error('Transactions', 'Error fetching transactions:', fetchError);
-      return NextResponse.json({ error: 'Failed to fetch transactions' }, { status: 500 });
+      return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Failed to fetch transactions'), {
+        status: 500,
+      });
     }
 
     // If search query exists and includes text (not just numbers),
@@ -216,7 +218,9 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     logger.error('Transactions', 'Unexpected error in GET /api/transactions:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Internal server error'), {
+      status: 500,
+    });
   }
 }
 
@@ -243,7 +247,7 @@ export async function POST(request: NextRequest) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(flatErrorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     // Parse request body
@@ -255,7 +259,10 @@ export async function POST(request: NextRequest) {
     // agrees with it, but JSON.stringify accepts null silently and TypeScript
     // does not object, so the guard is here rather than assumed.
     if (!body.amount || body.amount <= 0) {
-      return NextResponse.json({ error: 'Amount must be a positive number' }, { status: 400 });
+      return NextResponse.json(
+        flatErrorBody('AMOUNT_NOT_POSITIVE', 'Amount must be a positive number'),
+        { status: 400 }
+      );
     }
 
     // THE 2-DECIMAL LIMIT, WHICH THIS FILE'S OWN DOC COMMENT CLAIMED AND NOTHING
@@ -281,24 +288,26 @@ export async function POST(request: NextRequest) {
     // (all accepted) and 1.005, 12.505, 1e-7 (all rejected).
     if (Number(body.amount.toFixed(2)) !== body.amount) {
       return NextResponse.json(
-        { error: 'Amount can have maximum 2 decimal places' },
+        flatErrorBody('AMOUNT_TOO_PRECISE', 'Amount can have maximum 2 decimal places'),
         { status: 400 }
       );
     }
 
     if (!body.type || !['income', 'expense'].includes(body.type)) {
       return NextResponse.json(
-        { error: 'Type must be either "income" or "expense"' },
+        flatErrorBody('INVALID_INPUT', 'Type must be either "income" or "expense"'),
         { status: 400 }
       );
     }
 
     if (!body.category_id) {
-      return NextResponse.json({ error: 'Category is required' }, { status: 400 });
+      return NextResponse.json(flatErrorBody('CATEGORY_REQUIRED', 'Category is required'), {
+        status: 400,
+      });
     }
 
     if (!body.date) {
-      return NextResponse.json({ error: 'Date is required' }, { status: 400 });
+      return NextResponse.json(flatErrorBody('DATE_REQUIRED', 'Date is required'), { status: 400 });
     }
 
     // Validate date is not in the future
@@ -307,12 +316,17 @@ export async function POST(request: NextRequest) {
     today.setHours(23, 59, 59, 999); // End of today
 
     if (transactionDate > today) {
-      return NextResponse.json({ error: 'Date cannot be in the future' }, { status: 400 });
+      return NextResponse.json(flatErrorBody('DATE_IN_FUTURE', 'Date cannot be in the future'), {
+        status: 400,
+      });
     }
 
     // Validate notes length if provided
     if (body.notes && body.notes.length > 100) {
-      return NextResponse.json({ error: 'Notes must be 100 characters or less' }, { status: 400 });
+      return NextResponse.json(
+        flatErrorBody('INVALID_INPUT', 'Notes must be 100 characters or less'),
+        { status: 400 }
+      );
     }
 
     // Verify category is usable by the caller. RLS scopes to own personal categories
@@ -325,7 +339,7 @@ export async function POST(request: NextRequest) {
 
     if (categoryError || !category) {
       return NextResponse.json(
-        { error: 'Invalid category or category does not exist' },
+        flatErrorBody('CATEGORY_NOT_FOUND', 'Invalid category or category does not exist'),
         { status: 400 }
       );
     }
@@ -333,9 +347,10 @@ export async function POST(request: NextRequest) {
     // Validate category type matches transaction type
     if (category.type !== body.type) {
       return NextResponse.json(
-        {
-          error: `Category "${category.name}" is for ${category.type} transactions, but you're creating a ${body.type} transaction`,
-        },
+        flatErrorBody(
+          'CATEGORY_TYPE_MISMATCH',
+          `Category "${category.name}" is for ${category.type} transactions, but you're creating a ${body.type} transaction`
+        ),
         { status: 400 }
       );
     }
@@ -354,13 +369,19 @@ export async function POST(request: NextRequest) {
       // An allowance tracks personal *spending* — only expenses can be tagged.
       if (body.type !== 'expense') {
         return NextResponse.json(
-          { error: 'Only expenses can be tagged to a personal allowance' },
+          flatErrorBody(
+            'ALLOWANCE_NOT_ALLOWED',
+            'Only expenses can be tagged to a personal allowance'
+          ),
           { status: 400 }
         );
       }
       if (category.household_id) {
         return NextResponse.json(
-          { error: 'Allowance spending cannot be tagged to a shared category' },
+          flatErrorBody(
+            'ALLOWANCE_NOT_ALLOWED',
+            'Allowance spending cannot be tagged to a shared category'
+          ),
           { status: 400 }
         );
       }
@@ -371,7 +392,9 @@ export async function POST(request: NextRequest) {
         .eq('id', body.allowance_id)
         .maybeSingle();
       if (!allowance) {
-        return NextResponse.json({ error: 'Invalid allowance' }, { status: 400 });
+        return NextResponse.json(flatErrorBody('ALLOWANCE_NOT_ALLOWED', 'Invalid allowance'), {
+          status: 400,
+        });
       }
       allowanceId = allowance.id;
     }
@@ -414,7 +437,9 @@ export async function POST(request: NextRequest) {
 
     if (insertError) {
       logger.error('Transactions', 'Error creating transaction:', insertError);
-      return NextResponse.json({ error: 'Failed to create transaction' }, { status: 500 });
+      return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Failed to create transaction'), {
+        status: 500,
+      });
     }
 
     // Automatic insight generation (Story 6.5 AC1). Runs AFTER the response, via
@@ -582,7 +607,9 @@ export async function POST(request: NextRequest) {
     );
   } catch (error) {
     logger.error('Transactions', 'Unexpected error in POST /api/transactions:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Internal server error'), {
+      status: 500,
+    });
   }
 }
 
@@ -608,6 +635,7 @@ import {
 } from '@/lib/services/comebackService';
 import type { AchievementKey, StreakState } from '@/types/database.types';
 import { parseDecimalInput } from '@/lib/utils/parseDecimalInput';
+import { flatErrorBody } from '@/lib/errors/errorCodes';
 
 /**
  * Story 15.3: fetches the achievement-evaluation prerequisites (unlocked keys

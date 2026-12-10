@@ -53,7 +53,7 @@ describe('usePushNotifications — AC4 never re-prompt', () => {
     });
 
     expect(requestPermission).not.toHaveBeenCalled();
-    expect(result.current.error).toBe('Notification permission denied');
+    expect(result.current.error).toBe('permissionDenied');
     expect(result.current.isSubscribed).toBe(false);
   });
 });

@@ -17,6 +17,7 @@ import { getCurrentHousehold } from '@/lib/services/householdService';
 import { z } from 'zod';
 import { nameProblemOf, nameSchema } from '@/lib/validation/names';
 import { logger } from '@/lib/utils/logger';
+import { flatErrorBody } from '@/lib/errors/errorCodes';
 
 // Validation schema for update
 const updateCategorySchema = z.object({
@@ -45,7 +46,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       error: authError,
     } = await supabase.auth.getUser();
     if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(flatErrorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     // Validate request body
@@ -53,12 +54,11 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const validation = updateCategorySchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
-        {
-          error: 'Validation error',
+        flatErrorBody('INVALID_INPUT', 'Validation error', {
           details: validation.error.flatten().fieldErrors,
           // The name rule's code (spec-cyrillic-names), when the name is what failed.
           problem: nameProblemOf(validation.error),
-        },
+        }),
         { status: 400 }
       );
     }
@@ -74,19 +74,24 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       .single();
 
     if (fetchError || !existingCategory) {
-      return NextResponse.json({ error: 'Category not found' }, { status: 404 });
+      return NextResponse.json(flatErrorBody('CATEGORY_NOT_FOUND', 'Category not found'), {
+        status: 404,
+      });
     }
 
     // Prevent modification of predefined categories
     if (existingCategory.is_predefined) {
-      return NextResponse.json({ error: 'Cannot modify predefined categories' }, { status: 403 });
+      return NextResponse.json(
+        flatErrorBody('CATEGORY_PREDEFINED', 'Cannot modify predefined categories'),
+        { status: 403 }
+      );
     }
 
     // Story 13.4: visibility is the owner's privacy control — only the category creator
     // may change it (members can rename/recolor shared categories, but not re-share them).
     if (visibility_level !== undefined && existingCategory.user_id !== user.id) {
       return NextResponse.json(
-        { error: 'Only the category owner can change its visibility' },
+        flatErrorBody('CATEGORY_OWNER_ONLY', 'Only the category owner can change its visibility'),
         { status: 403 }
       );
     }
@@ -100,7 +105,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       const household = await getCurrentHousehold(user.id);
       if (household?.role !== 'admin') {
         return NextResponse.json(
-          { error: 'Only a household admin can rename a shared category' },
+          flatErrorBody(
+            'CATEGORY_ADMIN_ONLY',
+            'Only a household admin can rename a shared category'
+          ),
           { status: 403 }
         );
       }
@@ -119,7 +127,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
       if (duplicate) {
         return NextResponse.json(
-          { error: 'Category name already exists for this type' },
+          flatErrorBody('CATEGORY_NAME_TAKEN', 'Category name already exists for this type'),
           { status: 409 }
         );
       }
@@ -145,13 +153,17 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     if (updateError) {
       logger.error('Categories', 'Error updating category:', updateError);
-      return NextResponse.json({ error: 'Failed to update category' }, { status: 500 });
+      return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Failed to update category'), {
+        status: 500,
+      });
     }
 
     return NextResponse.json({ data: updatedCategory }, { status: 200 });
   } catch (error) {
     logger.error('Categories', 'Unexpected error in PUT /api/categories/:id:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Internal server error'), {
+      status: 500,
+    });
   }
 }
 
@@ -181,7 +193,7 @@ export async function DELETE(
       error: authError,
     } = await supabase.auth.getUser();
     if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(flatErrorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     // Optional reassign target (DELETE may carry a small JSON body).
@@ -203,12 +215,17 @@ export async function DELETE(
       .single();
 
     if (fetchError || !category) {
-      return NextResponse.json({ error: 'Category not found' }, { status: 404 });
+      return NextResponse.json(flatErrorBody('CATEGORY_NOT_FOUND', 'Category not found'), {
+        status: 404,
+      });
     }
 
     // Prevent deletion of predefined categories
     if (category.is_predefined) {
-      return NextResponse.json({ error: 'Cannot delete predefined categories' }, { status: 403 });
+      return NextResponse.json(
+        flatErrorBody('CATEGORY_PREDEFINED', 'Cannot delete predefined categories'),
+        { status: 403 }
+      );
     }
 
     // DW-5 #3 + #4: a shared category belongs to the household, so deleting it
@@ -225,7 +242,10 @@ export async function DELETE(
       const household = await getCurrentHousehold(user.id);
       if (household?.role !== 'admin') {
         return NextResponse.json(
-          { error: 'Only a household admin can delete a shared category' },
+          flatErrorBody(
+            'CATEGORY_ADMIN_ONLY',
+            'Only a household admin can delete a shared category'
+          ),
           { status: 403 }
         );
       }
@@ -240,7 +260,7 @@ export async function DELETE(
       if (othersError) {
         logger.error('Categories', 'Error counting other members transactions:', othersError);
         return NextResponse.json(
-          { error: 'Failed to check shared category usage' },
+          flatErrorBody('INTERNAL_ERROR', 'Failed to check shared category usage'),
           { status: 500 }
         );
       }
@@ -249,11 +269,10 @@ export async function DELETE(
         // Refuse, and say why. Reassigning another member's transactions on
         // their behalf would silently rewrite their history.
         return NextResponse.json(
-          {
-            error: 'Shared category is in use by other members',
+          flatErrorBody('CATEGORY_SHARED_IN_USE', 'Shared category is in use by other members', {
             sharedInUse: true,
             otherMemberTransactionCount: othersCount,
-          },
+          }),
           { status: 409 }
         );
       }
@@ -267,25 +286,30 @@ export async function DELETE(
 
     if (countError) {
       logger.error('Categories', 'Error counting transactions:', countError);
-      return NextResponse.json({ error: 'Failed to check transaction usage' }, { status: 500 });
+      return NextResponse.json(
+        flatErrorBody('INTERNAL_ERROR', 'Failed to check transaction usage'),
+        { status: 500 }
+      );
     }
 
     // In use → reassign the transactions to a same-type category before deleting.
     if (transactionCount && transactionCount > 0) {
       if (!reassignTo) {
         return NextResponse.json(
-          {
-            error: 'Category has transactions',
+          flatErrorBody('CATEGORY_HAS_TRANSACTIONS', 'Category has transactions', {
             requiresReassign: true,
             transactionCount,
-          },
+          }),
           { status: 409 }
         );
       }
 
       if (reassignTo === id) {
         return NextResponse.json(
-          { error: 'Cannot reassign transactions to the category being deleted' },
+          flatErrorBody(
+            'REASSIGN_TARGET_INVALID',
+            'Cannot reassign transactions to the category being deleted'
+          ),
           { status: 400 }
         );
       }
@@ -299,11 +323,14 @@ export async function DELETE(
         .single();
 
       if (targetError || !target) {
-        return NextResponse.json({ error: 'Target category not found' }, { status: 400 });
+        return NextResponse.json(
+          flatErrorBody('REASSIGN_TARGET_INVALID', 'Target category not found'),
+          { status: 400 }
+        );
       }
       if (target.type !== category.type) {
         return NextResponse.json(
-          { error: 'Target category must be the same type' },
+          flatErrorBody('REASSIGN_TARGET_INVALID', 'Target category must be the same type'),
           { status: 400 }
         );
       }
@@ -315,7 +342,10 @@ export async function DELETE(
 
       if (reassignError) {
         logger.error('Categories', 'Error reassigning transactions:', reassignError);
-        return NextResponse.json({ error: 'Failed to reassign transactions' }, { status: 500 });
+        return NextResponse.json(
+          flatErrorBody('INTERNAL_ERROR', 'Failed to reassign transactions'),
+          { status: 500 }
+        );
       }
     }
 
@@ -324,7 +354,9 @@ export async function DELETE(
 
     if (deleteError) {
       logger.error('Categories', 'Error deleting category:', deleteError);
-      return NextResponse.json({ error: 'Failed to delete category' }, { status: 500 });
+      return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Failed to delete category'), {
+        status: 500,
+      });
     }
 
     return NextResponse.json(
@@ -336,6 +368,8 @@ export async function DELETE(
     );
   } catch (error) {
     logger.error('Categories', 'Unexpected error in DELETE /api/categories/:id:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Internal server error'), {
+      status: 500,
+    });
   }
 }

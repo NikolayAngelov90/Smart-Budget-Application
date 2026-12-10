@@ -55,7 +55,6 @@
     "noResults": "No results found",
     "comingSoon": "Coming Soon",
     "optional": "Optional",
-    "unknownError": "Unknown error",
     "networkTryAgain": "Network error - please try again",
     "somethingWentWrong": "Something went wrong",
     "saving": "Saving...",
@@ -760,7 +759,8 @@
     "categoryNameInvalid": "Only letters, numbers, and spaces allowed",
     "invalidColorFormat": "Invalid color format",
     "invalidFile": "Invalid file",
-    "displayNameRequired": "Display name is required"
+    "displayNameRequired": "Display name is required",
+    "deadlineFuture": "The deadline must be in the future."
   },
   "toast": {
     "error": "Error",
@@ -918,7 +918,12 @@
     "testNoDevices": "No subscribed devices. Turn on notifications first, then try again.",
     "testFailed": "Couldn't send the test notification.",
     "iosHint": "On iPhone/iPad, notifications only work after you add the app to your Home Screen (Share → Add to Home Screen) and open it from there — they don't work in the Safari tab.",
-    "pushHeading": "Push notifications"
+    "pushHeading": "Push notifications",
+    "pushError_permissionDenied": "Your browser didn't allow notifications.",
+    "pushError_notConfigured": "Notifications aren't set up in the app.",
+    "pushError_notReady": "Notifications didn't start in time. Reload the app and try again.",
+    "pushError_turnOnFailed": "Couldn't turn on notifications. Please try again.",
+    "pushError_turnOffFailed": "Turning off notifications didn't finish. Please try again."
   },
   "analytics": {
     "title": "Engagement Analytics",
@@ -1330,5 +1335,24 @@
     "inactivityBody": "You'll be logged out in <b>{time}</b> due to inactivity.",
     "inactivityReason": "Your session will expire to protect your financial data on shared devices.",
     "stayLoggedIn": "Stay logged in"
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "signedOut": "We couldn't confirm that you're signed in. Sign in and try again.",
+    "invalidInput": "Something you entered wasn't accepted. Check it and try again.",
+    "householdRequired": "You need to belong to a household to create a shared category.",
+    "categoryNameTaken": "There's already a category of this type with that name.",
+    "categoryNotFound": "The category wasn't found. It may have been deleted.",
+    "categoryPredefined": "Built-in categories can't be edited or deleted.",
+    "categoryOwnerOnly": "Only the category's owner can change who sees it.",
+    "categoryAdminOnly": "Only a household admin can rename or delete a shared category.",
+    "reassignTargetInvalid": "The transactions can't be moved to that category. Choose another one.",
+    "expenseCategoryOnly": "Only expense categories can be used here.",
+    "dateInFuture": "The date can't be in the future.",
+    "categoryTypeMismatch": "That category is for the other type of transaction. Choose another one.",
+    "allowanceNotAllowed": "This transaction can't be counted toward your personal allowance.",
+    "transactionNotFound": "The transaction wasn't found. It may have been deleted.",
+    "goalNotFound": "The goal wasn't found. It may have been deleted.",
+    "pushNotConfigured": "Notifications aren't set up in the app."
   }
 }

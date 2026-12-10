@@ -111,7 +111,7 @@ describe('POST /api/goals/[id]/contribute', () => {
     mockAuthUnauthorized();
     await POST(buildRequest({ amount: 100 }), buildContext('goal-1'));
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message: 'Unauthorized' } }),
+      expect.objectContaining({ error: { message: 'Unauthorized', code: 'UNAUTHORIZED' } }),
       expect.objectContaining({ status: 401 })
     );
   });
@@ -120,7 +120,9 @@ describe('POST /api/goals/[id]/contribute', () => {
     mockAuthUser();
     await POST(buildRequest({ amount: 0 }), buildContext('goal-1'));
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message: 'amount must be greater than 0' } }),
+      expect.objectContaining({
+        error: { message: 'amount must be greater than 0', code: 'AMOUNT_NOT_POSITIVE' },
+      }),
       expect.objectContaining({ status: 400 })
     );
   });
@@ -129,7 +131,9 @@ describe('POST /api/goals/[id]/contribute', () => {
     mockAuthUser();
     await POST(buildRequest({ amount: -50 }), buildContext('goal-1'));
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message: 'amount must be greater than 0' } }),
+      expect.objectContaining({
+        error: { message: 'amount must be greater than 0', code: 'AMOUNT_NOT_POSITIVE' },
+      }),
       expect.objectContaining({ status: 400 })
     );
   });
@@ -166,7 +170,7 @@ describe('POST /api/goals/[id]/contribute', () => {
     await POST(buildRequest({ amount: 100 }), buildContext('nonexistent'));
 
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message: 'Not found' } }),
+      expect.objectContaining({ error: { message: 'Not found', code: 'GOAL_NOT_FOUND' } }),
       expect.objectContaining({ status: 404 })
     );
   });
@@ -178,7 +182,9 @@ describe('POST /api/goals/[id]/contribute', () => {
     await POST(buildRequest({ amount: 100 }), buildContext('goal-1'));
 
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message: 'Failed to manage goals' } }),
+      expect.objectContaining({
+        error: { message: 'Failed to manage goals', code: 'INTERNAL_ERROR' },
+      }),
       expect.objectContaining({ status: 500 })
     );
   });

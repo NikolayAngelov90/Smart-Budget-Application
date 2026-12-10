@@ -33,11 +33,14 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function ContributionSplitCard() {
   const locale = useAppLocale();
   const t = useTranslations('contribution');
   const toast = useToast();
+  const errorText = useErrorText();
   const { summary, isLoading, mutate } = useContributions();
   const { preferences } = useUserPreferences();
   const currency = preferences?.currency_format || 'EUR';
@@ -69,13 +72,13 @@ export function ContributionSplitCard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ percentage: pct }),
       });
-      if (!response.ok) throw new Error(t('saveFailed'));
+      if (!response.ok) throw await apiErrorFrom(response);
       await mutate();
       setEditing(false);
       toast({ title: t('saved'), status: 'success', duration: 3000, isClosable: true });
     } catch (error) {
       toast({
-        title: error instanceof Error ? error.message : t('saveFailed'),
+        title: errorText(error, t('saveFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,

@@ -29,10 +29,13 @@ import { PendingInviteBanner } from '@/components/household/PendingInviteBanner'
 import { checkName, type NameProblem } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function HouseholdCreateCard() {
   const t = useTranslations('household');
   const toast = useToast();
+  const errorText = useErrorText();
   const { mutate } = useHousehold();
   const [name, setName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -54,12 +57,12 @@ export function HouseholdCreateCard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: check.name }),
       });
-      if (!response.ok) throw new Error(t('createFailed'));
+      if (!response.ok) throw await apiErrorFrom(response);
       await mutate();
       setName('');
     } catch (createError) {
       toast({
-        title: createError instanceof Error ? createError.message : t('createFailed'),
+        title: errorText(createError, t('createFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,

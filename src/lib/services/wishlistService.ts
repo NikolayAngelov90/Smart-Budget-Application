@@ -11,7 +11,10 @@ import { logger } from '@/lib/utils/logger';
 import type { WishlistItem, WishlistStatus } from '@/types/database.types';
 
 export class WishlistCategoryError extends Error {
-  constructor(message: string) {
+  constructor(
+    readonly code: 'CATEGORY_NOT_FOUND' | 'EXPENSE_CATEGORY_ONLY',
+    message: string
+  ) {
     super(message);
     this.name = 'WishlistCategoryError';
   }
@@ -68,10 +71,13 @@ export async function createItem(
       throw new Error('Failed to validate category');
     }
     if (!category) {
-      throw new WishlistCategoryError('Category not found');
+      throw new WishlistCategoryError('CATEGORY_NOT_FOUND', 'Category not found');
     }
     if (category.type !== 'expense') {
-      throw new WishlistCategoryError('Wishlist items can only link expense categories');
+      throw new WishlistCategoryError(
+        'EXPENSE_CATEGORY_ONLY',
+        'Wishlist items can only link expense categories'
+      );
     }
   }
 

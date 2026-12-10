@@ -36,11 +36,14 @@ import { checkName, type NameProblem } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function SharedGoalsCard() {
   const locale = useAppLocale();
   const t = useTranslations('householdGoals');
   const toast = useToast();
+  const errorText = useErrorText();
   const { goals, isLoading, mutate } = useHouseholdGoals();
   const { preferences } = useUserPreferences();
   const currency = preferences?.currency_format || 'EUR';
@@ -79,7 +82,7 @@ export function SharedGoalsCard() {
           deadline: deadline || null,
         }),
       });
-      if (!res.ok) throw new Error(t('createFailed'));
+      if (!res.ok) throw await apiErrorFrom(res);
       await mutate();
       setName('');
       setTarget('');
@@ -88,7 +91,7 @@ export function SharedGoalsCard() {
       toast({ title: t('created'), status: 'success', duration: 3000, isClosable: true });
     } catch (e) {
       toast({
-        title: e instanceof Error ? e.message : t('createFailed'),
+        title: errorText(e, t('createFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,
@@ -111,14 +114,14 @@ export function SharedGoalsCard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount: amt }),
       });
-      if (!res.ok) throw new Error(t('contributeFailed'));
+      if (!res.ok) throw await apiErrorFrom(res);
       await mutate();
       setContributeFor(null);
       setAmount('');
       toast({ title: t('contributed'), status: 'success', duration: 3000, isClosable: true });
     } catch (e) {
       toast({
-        title: e instanceof Error ? e.message : t('contributeFailed'),
+        title: errorText(e, t('contributeFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,

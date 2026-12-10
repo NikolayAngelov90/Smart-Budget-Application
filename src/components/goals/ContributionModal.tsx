@@ -31,17 +31,21 @@ import {
 import { useTranslations } from 'next-intl';
 import type { Goal } from '@/types/database.types';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 // ============================================================================
 // Validation schema
 // ============================================================================
 
-const contributionSchema = z.object({
-  amount: z.number({ error: 'Amount is required' }).positive('Must be greater than 0'),
-  note: z.string().optional().nullable(),
-});
+// Built with the form's translator, so every message comes from messages/{en,bg}.json.
+const buildContributionSchema = (t: (key: string) => string) =>
+  z.object({
+    amount: z.number({ error: t('amountRequired') }).positive(t('amountPositive')),
+    note: z.string().optional().nullable(),
+  });
 
-type ContributionFormValues = z.infer<typeof contributionSchema>;
+type ContributionFormValues = z.infer<ReturnType<typeof buildContributionSchema>>;
 
 // ============================================================================
 // Component
@@ -64,7 +68,9 @@ export function ContributionModal({
 }: ContributionModalProps) {
   const t = useTranslations('goals');
   const tCommon = useTranslations('common');
+  const tValidation = useTranslations('validation');
   const toast = useToast();
+  const errorText = useErrorText();
 
   const {
     register,
@@ -72,7 +78,7 @@ export function ContributionModal({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<ContributionFormValues>({
-    resolver: zodResolver(contributionSchema),
+    resolver: zodResolver(buildContributionSchema(tValidation)),
     defaultValues: { amount: undefined, note: null },
   });
 
@@ -85,8 +91,7 @@ export function ContributionModal({
       });
 
       if (!response.ok) {
-        const data = (await response.json()) as { error?: { message?: string } };
-        throw new Error(data.error?.message ?? 'Request failed');
+        throw await apiErrorFrom(response);
       }
 
       const updatedGoal = (await response.json()) as Goal;
@@ -100,7 +105,7 @@ export function ContributionModal({
       onSuccess(updatedGoal);
     } catch (err) {
       toast({
-        title: err instanceof Error ? err.message : tCommon('somethingWentWrong'),
+        title: errorText(err),
         status: 'error',
         duration: 5000,
         isClosable: true,

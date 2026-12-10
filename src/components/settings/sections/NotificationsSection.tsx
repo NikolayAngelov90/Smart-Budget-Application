@@ -36,6 +36,8 @@ import { useSettingsProfile } from '@/lib/hooks/useSettingsProfile';
 import { detectBrowserTimezone, useTimezoneCapture } from '@/lib/hooks/useTimezoneCapture';
 import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFromBody } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 type PushPreferenceField =
   | 'push_nudges_enabled'
@@ -49,14 +51,7 @@ type PushPreferenceField =
 export function NotificationsSection() {
   const t = useTranslations('notifications');
   const tSettings = useTranslations('settings');
-  const {
-    status,
-    error: profileError,
-    reload,
-    profile,
-    weeklyDigestEnabled,
-    updatePreference,
-  } = useSettingsProfile();
+  const { status, reload, profile, weeklyDigestEnabled, updatePreference } = useSettingsProfile();
 
   const prefs = profile?.preferences;
   // Defaults preserved exactly from the previous call site (nudges and
@@ -83,6 +78,7 @@ export function NotificationsSection() {
   const onUpdatePreferences = (field: PushPreferenceField, value: boolean | number) =>
     updatePreference(field, value);
   const toast = useToast();
+  const errorText = useErrorText();
   const { isSupported, isSubscribed, isLoading, permission, subscribe, unsubscribe, error } =
     usePushNotifications();
   const [isTesting, setIsTesting] = useState(false);
@@ -95,7 +91,7 @@ export function NotificationsSection() {
       const res = await fetch('/api/push/test', { method: 'POST' });
       const json = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error(json?.error?.message || t('testFailed'));
+        throw apiErrorFromBody(res.status, json);
       }
       const sent = json?.data?.sent ?? 0;
       toast({
@@ -106,7 +102,7 @@ export function NotificationsSection() {
       });
     } catch (err) {
       toast({
-        title: err instanceof Error ? err.message : t('testFailed'),
+        title: errorText(err, t('testFailed')),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -117,7 +113,7 @@ export function NotificationsSection() {
   };
 
   return (
-    <SettingsSectionGate status={status} error={profileError} onRetry={reload}>
+    <SettingsSectionGate status={status} onRetry={reload}>
       <Card>
         <CardBody>
           <VStack spacing={6} align="stretch">
@@ -201,7 +197,7 @@ export function NotificationsSection() {
                 {error && !isBlocked && (
                   <Alert status="error" borderRadius="md" fontSize="sm">
                     <AlertIcon />
-                    {error}
+                    {t(`pushError_${error}`)}
                   </Alert>
                 )}
 

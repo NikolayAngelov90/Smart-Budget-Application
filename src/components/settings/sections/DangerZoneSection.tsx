@@ -17,6 +17,7 @@ import {
   refusalChangedData,
   type SettingsTranslate,
 } from '@/components/settings/deletionRefusalMessage';
+import { ShownError } from '@/lib/errors/clientErrors';
 
 export function DangerZoneSection() {
   const t = useTranslations('settings');
@@ -44,7 +45,7 @@ export function DangerZoneSection() {
         // Offline or reset: the browser's own English ("Failed to fetch") must
         // not reach the dialog.
         console.error('Error deleting account (no response):', networkError);
-        throw new Error(t('accountDeleteFailed'));
+        throw new ShownError(t('accountDeleteFailed'));
       }
 
       // A non-JSON body (e.g. a platform error page) must not surface as a raw
@@ -55,13 +56,13 @@ export function DangerZoneSection() {
         // A refusal that moved the household or shared objects left the cached
         // household/category/budget/goal data stale: revalidate every key.
         if (refusalChangedData(data)) void mutate(() => true);
-        throw new Error(deletionFailureMessage(translate, response.status, data));
+        throw new ShownError(deletionFailureMessage(translate, response.status, data));
       }
 
       // Only a body that SAYS the account was deleted is a success; a 2xx that
       // cannot be read is not proof of anything.
       if ((data as { data?: { success?: unknown } } | null)?.data?.success !== true) {
-        throw new Error(t('accountDeleteFailed'));
+        throw new ShownError(t('accountDeleteFailed'));
       }
 
       // Account deleted successfully

@@ -34,6 +34,8 @@ import type { BudgetSummary } from '@/types/database.types';
 import { parseDecimalInput } from '@/lib/utils/parseDecimalInput';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 interface BudgetEditorProps {
   categoryId: string;
@@ -63,6 +65,7 @@ export function BudgetEditor({
   const locale = useAppLocale();
   const t = useTranslations('budgets');
   const toast = useToast();
+  const errorText = useErrorText();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [amount, setAmount] = useState('');
   const [inputError, setInputError] = useState('');
@@ -108,8 +111,7 @@ export function BudgetEditor({
         }),
       });
       if (!response.ok) {
-        const result = await response.json().catch(() => null);
-        throw new Error(result?.error?.message || 'Failed to save budget');
+        throw await apiErrorFrom(response);
       }
       toast({
         title: t('savedSuccess', { name: categoryName }),
@@ -122,7 +124,7 @@ export function BudgetEditor({
     } catch (error) {
       toast({
         title: t('saveFailed'),
-        description: error instanceof Error ? error.message : undefined,
+        description: errorText(error),
         status: 'error',
         duration: 4000,
         isClosable: true,

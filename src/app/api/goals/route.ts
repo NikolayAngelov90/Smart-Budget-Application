@@ -15,6 +15,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getGoals, createGoal } from '@/lib/services/goalService';
 import { logger } from '@/lib/utils/logger';
 import { checkName, nameApiMessage } from '@/lib/validation/names';
+import { errorBody } from '@/lib/errors/errorCodes';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -32,14 +33,16 @@ export async function GET() {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
+      return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     const goals = await getGoals(supabase, user.id);
     return NextResponse.json({ goals });
   } catch (error) {
     logger.error('GoalsAPI', 'Error fetching goals:', error);
-    return NextResponse.json({ error: { message: 'Failed to manage goals' } }, { status: 500 });
+    return NextResponse.json(errorBody('INTERNAL_ERROR', 'Failed to manage goals'), {
+      status: 500,
+    });
   }
 }
 
@@ -57,7 +60,7 @@ export async function POST(request: NextRequest) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
+      return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     const body = (await request.json()) as Record<string, unknown>;
@@ -69,19 +72,16 @@ export async function POST(request: NextRequest) {
     // Validate
     if (!nameCheck.ok) {
       return NextResponse.json(
-        {
-          error: {
-            message: nameApiMessage('Goal', nameCheck.problem, nameCheck.max),
-            problem: nameCheck.problem,
-          },
-        },
+        errorBody('INVALID_INPUT', nameApiMessage('Goal', nameCheck.problem, nameCheck.max), {
+          problem: nameCheck.problem,
+        }),
         { status: 400 }
       );
     }
     const name = nameCheck.name;
     if (isNaN(target_amount) || target_amount <= 0) {
       return NextResponse.json(
-        { error: { message: 'target_amount must be greater than 0' } },
+        errorBody('AMOUNT_NOT_POSITIVE', 'target_amount must be greater than 0'),
         { status: 400 }
       );
     }
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
       deadlineDate.setHours(0, 0, 0, 0);
       if (isNaN(deadlineDate.getTime()) || deadlineDate <= today) {
         return NextResponse.json(
-          { error: { message: 'deadline must be a valid future date' } },
+          errorBody('DEADLINE_NOT_FUTURE', 'deadline must be a valid future date'),
           { status: 400 }
         );
       }
@@ -102,6 +102,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(goal, { status: 201 });
   } catch (error) {
     logger.error('GoalsAPI', 'Error creating goal:', error);
-    return NextResponse.json({ error: { message: 'Failed to manage goals' } }, { status: 500 });
+    return NextResponse.json(errorBody('INTERNAL_ERROR', 'Failed to manage goals'), {
+      status: 500,
+    });
   }
 }
