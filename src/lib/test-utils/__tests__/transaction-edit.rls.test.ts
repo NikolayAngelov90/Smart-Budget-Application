@@ -35,7 +35,8 @@ const stamp = Date.now();
 const email = (who: string) => `rls-te-${who}-${stamp}@example.test`;
 
 rlsDescribe('editing a transaction in a household, through the real route', () => {
-  const svc = createServiceClient();
+  // Created in beforeAll: a skipped describe still runs its body, without credentials.
+  let svc: SupabaseClient;
   const ids: Record<'owner' | 'member' | 'outsider', string> = {
     owner: '',
     member: '',
@@ -111,6 +112,7 @@ rlsDescribe('editing a transaction in a household, through the real route', () =
     ((await owner.from('transactions').select('id').eq('id', id)).data ?? []).length === 1;
 
   beforeAll(async () => {
+    svc = createServiceClient();
     ids.owner = await createTestUser(email('owner'), PWD);
     ids.member = await createTestUser(email('member'), PWD);
     ids.outsider = await createTestUser(email('outsider'), PWD);
