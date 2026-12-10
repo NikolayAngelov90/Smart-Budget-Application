@@ -24,6 +24,7 @@ import {
 import { WarningIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import type { ConfirmRevokeSessionModalProps } from '@/types/session.types';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 export function ConfirmRevokeSessionModal({
   isOpen,
@@ -72,6 +73,7 @@ export function ConfirmRevokeSessionModal({
             colorScheme="orange"
             onClick={onConfirm}
             isLoading={isLoading}
+            spinner={<LocalizedSpinner />}
             loadingText={t('revoking')}
           >
             {t('revokeAccess')}

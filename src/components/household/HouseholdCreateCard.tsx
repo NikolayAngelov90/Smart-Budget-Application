@@ -28,6 +28,7 @@ import { useHousehold } from '@/lib/hooks/useHousehold';
 import { PendingInviteBanner } from '@/components/household/PendingInviteBanner';
 import { checkName, type NameProblem } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 export function HouseholdCreateCard() {
   const t = useTranslations('household');
@@ -99,6 +100,7 @@ export function HouseholdCreateCard() {
                 colorScheme="brand"
                 onClick={handleCreate}
                 isLoading={isSubmitting}
+                spinner={<LocalizedSpinner />}
                 loadingText={t('creating')}
                 isDisabled={!name.trim()}
                 flexShrink={0}

@@ -39,6 +39,7 @@ import {
   DEFAULT_CURRENCY,
   SUPPORTED_CURRENCIES,
 } from '@/lib/config/currencies';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 const supportedCodes = SUPPORTED_CURRENCIES.map((c) => c.code) as [string, ...string[]];
 
@@ -219,6 +220,7 @@ export function OnboardingModal({
             minH="44px"
             px={8}
             isLoading={isSubmitting}
+            spinner={<LocalizedSpinner />}
             loadingText={t('saving')}
             aria-label={t('getStarted')}
           >

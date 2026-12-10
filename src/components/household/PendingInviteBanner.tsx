@@ -13,6 +13,7 @@ import { Box, VStack, HStack, Text, Button, useToast } from '@chakra-ui/react';
 import { useSWRConfig } from 'swr';
 import { useTranslations } from 'next-intl';
 import { useMyInvitations } from '@/lib/hooks/useMyInvitations';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 export function PendingInviteBanner() {
   // SCOPED mutate. The global `mutate` from 'swr' binds to SWR's own default
@@ -71,6 +72,7 @@ export function PendingInviteBanner() {
               colorScheme="brand"
               onClick={() => handleAccept(inv.id, inv.token)}
               isLoading={acceptingId === inv.id}
+              spinner={<LocalizedSpinner />}
               loadingText={t('joining')}
               flexShrink={0}
             >

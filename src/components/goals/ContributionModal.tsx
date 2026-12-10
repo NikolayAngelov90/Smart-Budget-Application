@@ -30,6 +30,7 @@ import {
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import type { Goal } from '@/types/database.types';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 // ============================================================================
 // Validation schema
@@ -141,7 +142,12 @@ export function ContributionModal({
             <Button variant="ghost" onClick={onClose} isDisabled={isSubmitting}>
               {t('cancel')}
             </Button>
-            <Button type="submit" colorScheme="brand" isLoading={isSubmitting}>
+            <Button
+              type="submit"
+              colorScheme="brand"
+              isLoading={isSubmitting}
+              spinner={<LocalizedSpinner />}
+            >
               {t('add')}
             </Button>
           </ModalFooter>

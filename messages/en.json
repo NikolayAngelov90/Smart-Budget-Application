@@ -31,7 +31,8 @@
     "trendFlat": "Steady",
     "misaligned": "Over-spending vs priority",
     "unassigned": "Unassigned",
-    "unassignedHelp": "Spending in categories not linked to any value."
+    "unassignedHelp": "Spending in categories not linked to any value.",
+    "removeCategory": "Remove {name}"
   },
   "common": {
     "appName": "Smart Budget Application",
@@ -57,7 +58,13 @@
     "unknownError": "Unknown error",
     "networkTryAgain": "Network error - please try again",
     "somethingWentWrong": "Something went wrong",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "toastRegionTop": "Notifications, top",
+    "toastRegionTopLeft": "Notifications, top left",
+    "toastRegionTopRight": "Notifications, top right",
+    "toastRegionBottom": "Notifications, bottom",
+    "toastRegionBottomLeft": "Notifications, bottom left",
+    "toastRegionBottomRight": "Notifications, bottom right"
   },
   "household": {
     "heading": "Household",

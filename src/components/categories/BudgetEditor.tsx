@@ -33,6 +33,7 @@ import { formatCurrency } from '@/lib/utils/currency';
 import type { BudgetSummary } from '@/types/database.types';
 import { parseDecimalInput } from '@/lib/utils/parseDecimalInput';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 interface BudgetEditorProps {
   categoryId: string;
@@ -202,6 +203,7 @@ export function BudgetEditor({
               size="xs"
               onClick={handleSave}
               isLoading={isSaving}
+              spinner={<LocalizedSpinner />}
               minH={{ base: '44px', md: '32px' }}
             >
               {t('save')}

@@ -6,11 +6,14 @@ import { useTranslations } from 'next-intl';
 /**
  * Chakra's Spinner announces a hard-coded English "Loading..." to screen
  * readers (its `label` defaults inside the component, so no theme setting can
- * change it), and every `<Button isLoading>` renders one. Pass this instead:
- * `<Button isLoading spinner={<LocalizedSpinner />}>`. The Bulgarian render
- * check found it on the sign-in pages (Phase B, PR 2).
+ * change it), and every `<Button isLoading>` renders one. Use this everywhere:
+ *   - on its own, instead of `<Spinner size="xl" />`;
+ *   - in a loading button: `<Button isLoading spinner={<LocalizedSpinner />}>`.
+ * Without a `size` it takes the button's text size, as Chakra's own button
+ * spinner does. The lint rule "Library English" requires it.
  */
-export function LocalizedSpinner(props: SpinnerProps) {
+export function LocalizedSpinner({ size, ...props }: SpinnerProps) {
   const t = useTranslations('common');
-  return <Spinner color="currentColor" width="1em" height="1em" label={t('loading')} {...props} />;
+  const sizing = size ? { size } : { width: '1em', height: '1em' };
+  return <Spinner color="currentColor" label={t('loading')} {...sizing} {...props} />;
 }

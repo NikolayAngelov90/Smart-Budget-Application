@@ -135,6 +135,10 @@ const LIT = (res) =>
   res.flatMap((r) => r.messages).filter((m) => (m.message ?? '').startsWith('Literal text')).length;
 const PF = (res) =>
   res.flatMap((r) => r.messages).filter((m) => (m.message ?? '').startsWith('Bare parseFloat')).length;
+const LE = (res) =>
+  res.flatMap((r) => r.messages).filter((m) => (m.message ?? '').startsWith('Library English')).length;
+const leMustFind = readFileSync(path.join(FIX, 'library-english.must-find.tsx'), 'utf8');
+const leMustNot = readFileSync(path.join(FIX, 'library-english.must-not-find.tsx'), 'utf8');
 const litMustFind = readFileSync(path.join(FIX, 'literal-text.must-find.tsx'), 'utf8');
 const litMustNot = readFileSync(path.join(FIX, 'literal-text.must-not-find.tsx'), 'utf8');
 const litTs = "declare const toast: (o: object) => void;\ntoast({ title: 'Saved' });\nexport const n = parseFloat('1');\n";
@@ -156,6 +160,9 @@ for (const dir of [...productDirs.tsx].sort()) {
   if (LIT(found) !== 11 || PF(found) !== 1 || falsePos !== 0) {
     litBlind.push(`${dir} (.tsx): must-find ${LIT(found)}/11 + parseFloat ${PF(found)}/1, must-not-find ${falsePos}/0`);
   }
+  const le = LE(await eslint.lintText(leMustFind, { filePath }));
+  const leFalse = LE(await eslint.lintText(leMustNot, { filePath }));
+  if (le !== 8 || leFalse !== 0) litBlind.push(`${dir} (.tsx): library English ${le}/8, must-not-find ${leFalse}/0`);
 }
 for (const dir of [...productDirs.ts].sort()) {
   const found = await eslint.lintText(litTs, { filePath: path.join(ROOT, dir, '__literal_rule_selftest__.ts') });
@@ -169,7 +176,7 @@ if (litBlind.length || productDirs.tsx.size === 0) {
   console.error('An override replacing no-restricted-syntax for these paths would explain it.');
   process.exit(2);
 }
-console.log(`literal-text rule self-test: 11/11 shapes + parseFloat caught and 0 look-alikes flagged in all ${productDirs.tsx.size} product .tsx directories; toast + parseFloat in all ${productDirs.ts.size} covered .ts directories`);
+console.log(`literal-text rule self-test: 11/11 shapes + parseFloat + library English 8/8 caught and 0 look-alikes flagged in all ${productDirs.tsx.size} product .tsx directories; toast + parseFloat in all ${productDirs.ts.size} covered .ts directories`);
 
 const results = await eslint.lintFiles(scope);
 const formatter = await eslint.loadFormatter('stylish');

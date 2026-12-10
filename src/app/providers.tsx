@@ -7,6 +7,7 @@ import theme from '@/theme';
 import { localStorageProvider, loadPersistedEntries } from '@/lib/swr/localStorageProvider';
 import { usePWAAnalytics } from '@/hooks/usePWAAnalytics';
 import { detectAndSetLocale } from '@/i18n/detectLocale';
+import { TOAST_OPTIONS, ToastRegionLabels } from '@/components/common/LocalizedToast';
 import { AppearanceSync, appearanceColorModeManager } from '@/lib/hooks/useAppearance';
 
 /**
@@ -75,7 +76,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <ChakraProvider theme={theme} colorModeManager={appearanceColorModeManager}>
+    <ChakraProvider
+      theme={theme}
+      colorModeManager={appearanceColorModeManager}
+      toastOptions={TOAST_OPTIONS}
+    >
+      <ToastRegionLabels />
       <SWRConfig value={SWR_OPTIONS}>
         {/* Applies the stored appearance app-wide. Mounted at the ROOT because
             the System option must keep following the OS on every screen, not

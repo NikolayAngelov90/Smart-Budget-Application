@@ -117,6 +117,18 @@
           {
             "selector": "CallExpression[callee.name=/^(toast|showToast)$/] > ObjectExpression > Property[key.name=/^(title|description)$/] :matches(Literal[value=/[A-Za-z][A-Za-z]/], TemplateElement[value.raw=/[A-Za-z][A-Za-z]/]):not(CallExpression > Literal, BinaryExpression > Literal, MemberExpression > Literal, CallExpression > TemplateLiteral > TemplateElement)",
             "message": "Literal text in a toast. Its title and description come from messages/{en,bg}.json through t()."
+          },
+          {
+            "selector": "JSXOpeningElement[name.name='Spinner']:not(:has(> JSXAttribute[name.name='label']))",
+            "message": "Library English: Chakra's Spinner reads a hard-coded \"Loading...\" to screen readers. Use LocalizedSpinner from '@/components/common/LocalizedSpinner'."
+          },
+          {
+            "selector": "JSXOpeningElement[name.name=/^(Button|IconButton)$/]:has(> JSXAttribute[name.name='isLoading']):not(:has(> JSXAttribute[name.name='spinner']))",
+            "message": "Library English: a loading Button renders Chakra's Spinner, which reads a hard-coded \"Loading...\" to screen readers. Add spinner={<LocalizedSpinner />}."
+          },
+          {
+            "selector": "JSXOpeningElement[name.name=/^(CloseButton|ModalCloseButton|DrawerCloseButton|PopoverCloseButton|TagCloseButton)$/]:not(:has(> JSXAttribute[name.name='aria-label']))",
+            "message": "Library English: Chakra's close buttons are called \"Close\" unless told otherwise. Add aria-label={tCommon('close')}, or a label that says what it removes."
           }
         ]
       }

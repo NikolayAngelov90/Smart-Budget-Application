@@ -42,6 +42,7 @@ import { ConfirmRevokeSessionModal } from './ConfirmRevokeSessionModal';
 import type { DeviceSession } from '@/types/session.types';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 interface SessionsResponse {
   data: DeviceSession[];
@@ -371,6 +372,7 @@ export function ActiveDevicesSection() {
                               colorScheme="green"
                               onClick={() => handleSaveName(session.id)}
                               isLoading={isSaving}
+                              spinner={<LocalizedSpinner />}
                             />
                             <IconButton
                               aria-label={tCommon('cancel')}

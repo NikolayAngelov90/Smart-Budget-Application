@@ -34,6 +34,7 @@ import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
 import type { PDFReportData } from '@/types/export.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 /** Local shape used by the export handlers (the joined row, not the DB row). */
 interface Transaction {
@@ -218,6 +219,7 @@ export function DataSection() {
                   colorScheme="brand"
                   onClick={handleExportPDF}
                   isLoading={isExportingPDF}
+                  spinner={<LocalizedSpinner />}
                   loadingText={t('generatingPdf')}
                   flex={{ base: 'none', sm: '1' }}
                   w={{ base: 'full', sm: 'auto' }}
@@ -237,6 +239,7 @@ export function DataSection() {
                   variant="outline"
                   onClick={handleExportCSV}
                   isLoading={isExportingCSV}
+                  spinner={<LocalizedSpinner />}
                   loadingText={t('generatingCsv')}
                   flex={{ base: 'none', sm: '1' }}
                   w={{ base: 'full', sm: 'auto' }}

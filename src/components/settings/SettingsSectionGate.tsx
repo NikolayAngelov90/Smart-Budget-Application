@@ -15,9 +15,10 @@
  * as their saved settings, and every control silently discards its write.
  */
 
-import { Alert, AlertIcon, Button, Center, Spinner, Text, VStack } from '@chakra-ui/react';
+import { Alert, AlertIcon, Button, Center, Text, VStack } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import type { SettingsProfileStatus } from '@/lib/hooks/useSettingsProfile';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 interface SettingsSectionGateProps {
   status: SettingsProfileStatus;
@@ -41,7 +42,7 @@ export function SettingsSectionGate({
     return (
       <Center py={12}>
         <VStack spacing={4}>
-          <Spinner size="xl" color="accent" />
+          <LocalizedSpinner size="xl" color="accent" />
           <Text color="fg.muted">{tCommon('loading')}</Text>
         </VStack>
       </Center>

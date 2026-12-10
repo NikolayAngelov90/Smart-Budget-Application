@@ -32,6 +32,7 @@ import { useTranslations } from 'next-intl';
 import { nameSchema } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
 import type { Goal } from '@/types/database.types';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 // ============================================================================
 // Validation schema
@@ -150,7 +151,7 @@ export function GoalForm({ isOpen, onClose, onSuccess, existingGoal }: GoalFormP
       <ModalOverlay />
       <ModalContent>
         <ModalHeader>{isEditMode ? t('editGoal') : t('createGoal')}</ModalHeader>
-        <ModalCloseButton />
+        <ModalCloseButton aria-label={tCommon('close')} />
         <form onSubmit={handleSubmit(onSubmit)}>
           <ModalBody>
             <VStack spacing={4}>
@@ -182,7 +183,12 @@ export function GoalForm({ isOpen, onClose, onSuccess, existingGoal }: GoalFormP
             <Button variant="ghost" onClick={onClose} isDisabled={isSubmitting}>
               {t('cancel')}
             </Button>
-            <Button type="submit" colorScheme="brand" isLoading={isSubmitting}>
+            <Button
+              type="submit"
+              colorScheme="brand"
+              isLoading={isSubmitting}
+              spinner={<LocalizedSpinner />}
+            >
               {t('save')}
             </Button>
           </ModalFooter>

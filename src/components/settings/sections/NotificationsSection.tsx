@@ -35,6 +35,7 @@ import { usePushNotifications } from '@/lib/hooks/usePushNotifications';
 import { useSettingsProfile } from '@/lib/hooks/useSettingsProfile';
 import { detectBrowserTimezone, useTimezoneCapture } from '@/lib/hooks/useTimezoneCapture';
 import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 type PushPreferenceField =
   | 'push_nudges_enabled'
@@ -182,6 +183,7 @@ export function NotificationsSection() {
                   colorScheme="brand"
                   variant={isSubscribed ? 'outline' : 'solid'}
                   isLoading={isLoading}
+                  spinner={<LocalizedSpinner />}
                   isDisabled={isBlocked}
                   onClick={isSubscribed ? unsubscribe : subscribe}
                   alignSelf="flex-start"
@@ -211,6 +213,7 @@ export function NotificationsSection() {
                     colorScheme="brand"
                     onClick={handleTest}
                     isLoading={isTesting}
+                    spinner={<LocalizedSpinner />}
                     alignSelf="flex-start"
                   >
                     {t('sendTest')}

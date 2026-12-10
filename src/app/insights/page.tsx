@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
-import { Box, Center, Spinner } from '@chakra-ui/react';
+import { Box, Center } from '@chakra-ui/react';
 import { InsightsPageContent } from '@/components/insights/InsightsPageContent';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 export default function InsightsPage() {
   return (
@@ -10,7 +11,7 @@ export default function InsightsPage() {
         // localized loading state once it mounts.
         <Box maxW="1200px" mx="auto" p={{ base: 4, md: 6 }}>
           <Center w="full" py={12}>
-            <Spinner size="xl" color="accent" />
+            <LocalizedSpinner size="xl" color="accent" />
           </Center>
         </Box>
       }

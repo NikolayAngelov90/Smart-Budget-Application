@@ -24,6 +24,7 @@ import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 export function AccountSection() {
   const locale = useAppLocale();
@@ -100,6 +101,7 @@ export function AccountSection() {
               colorScheme="brand"
               onClick={updateProfile}
               isLoading={isSavingProfile}
+              spinner={<LocalizedSpinner />}
               loadingText={t('saving')}
               isDisabled={displayName === (profile?.display_name || '')}
             >

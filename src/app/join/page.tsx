@@ -26,6 +26,7 @@ import { useTranslations } from 'next-intl';
 import { useSWRConfig } from 'swr';
 import { createClient } from '@/lib/supabase/client';
 import type { InvitationValidation } from '@/lib/services/invitationService';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 function JoinContent() {
   const t = useTranslations('join');
@@ -131,6 +132,7 @@ function JoinContent() {
                   colorScheme="brand"
                   onClick={handleAccept}
                   isLoading={isAccepting}
+                  spinner={<LocalizedSpinner />}
                   loadingText={t('joining')}
                   size="lg"
                 >

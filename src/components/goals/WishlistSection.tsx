@@ -40,6 +40,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { WishlistItem } from './WishlistItem';
 import type { WishlistItemWithImpact, WishlistStatus } from '@/types/database.types';
 import { parseDecimalInput } from '@/lib/utils/parseDecimalInput';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 interface CategoryOption {
   id: string;
@@ -301,6 +302,7 @@ export function WishlistSection() {
               colorScheme="brand"
               onClick={handleAdd}
               isLoading={isSaving}
+              spinner={<LocalizedSpinner />}
               minH={{ base: '44px', md: '40px' }}
             >
               {t('addItem')}

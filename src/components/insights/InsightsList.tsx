@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useRef } from 'react';
-import { VStack, Text, Spinner, Center, Box, HStack, Badge } from '@chakra-ui/react';
+import { VStack, Text, Center, Box, HStack, Badge } from '@chakra-ui/react';
 import { format } from 'date-fns';
 import { useTranslations } from 'next-intl';
 import { AIInsightCard } from './AIInsightCard';
@@ -11,6 +11,7 @@ import { groupInsights, selectLeadInsight } from '@/lib/utils/insightGroups';
 import type { Insight } from '@/types/database.types';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 interface InsightsListProps {
   insights: Insight[];
@@ -85,7 +86,7 @@ export function InsightsList({
     return (
       <Center w="full" py={12}>
         <VStack spacing={4}>
-          <Spinner size="xl" color="accent" />
+          <LocalizedSpinner size="xl" color="accent" />
           <Text color="fg.muted">{t('loading')}</Text>
         </VStack>
       </Center>

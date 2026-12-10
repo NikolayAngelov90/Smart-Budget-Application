@@ -32,7 +32,6 @@ import {
   Badge,
   Grid,
   Select,
-  Spinner,
   useDisclosure,
   useToast,
   Tabs,
@@ -64,6 +63,7 @@ import type { BudgetSummary } from '@/types/database.types';
 import type { Category } from '@/types/category.types';
 import { useDatedParams } from '@/lib/hooks/useClientToday';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 // Throws on HTTP errors so SWR surfaces the error state instead of treating
 // an error payload as a successful (empty) categories response.
@@ -470,7 +470,7 @@ function CategoryList({
   if (isLoading) {
     return (
       <Box textAlign="center" py={10}>
-        <Spinner size="lg" color="accent" />
+        <LocalizedSpinner size="lg" color="accent" />
         <Text mt={4} color="fg.muted">
           {t('loading')}
         </Text>
@@ -782,6 +782,7 @@ function DeleteConfirmationModal({
                 onClick={onConfirm}
                 ml={3}
                 isLoading={isDeleting}
+                spinner={<LocalizedSpinner />}
                 loadingText={t('deleting')}
                 isDisabled={confirmDisabled}
               >

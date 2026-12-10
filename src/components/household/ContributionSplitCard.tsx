@@ -32,6 +32,7 @@ import { useContributions } from '@/lib/hooks/useContributions';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 export function ContributionSplitCard() {
   const locale = useAppLocale();
@@ -159,6 +160,7 @@ export function ContributionSplitCard() {
                 colorScheme="brand"
                 onClick={handleSave}
                 isLoading={isSaving}
+                spinner={<LocalizedSpinner />}
                 loadingText={t('save')}
                 minH={{ base: '44px', sm: '32px' }}
               >
