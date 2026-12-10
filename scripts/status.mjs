@@ -26,8 +26,12 @@
  * only sees runs that happen; a run GitHub never started leaves no trace for it.
  * This is the only place one can show. Each workflow's cron is read from its
  * file, and every time it should have fired after the last scheduled run, and
- * more than GRACE_HOURS ago, counts as missed. GitHub starts scheduled runs late
- * (up to hours here), so the grace keeps an ordinary delay from being an alarm.
+ * longer ago than the grace, counts as missed. GitHub starts scheduled runs late (9 to
+ * 15 h late every day here, 5 to 9 December 2026), so the grace keeps an ordinary
+ * delay from being an alarm. It is GRACE_SHARE of the workflow's own interval, read
+ * from its cron: about 19 h for a daily job, 48 minutes for an hourly one. A fixed
+ * 6 h flagged all four daily jobs every afternoon, and a fixed 20 h would hide
+ * nineteen missed runs of an hourly job.
  * The first version used a fixed 30 h since the last run: it printed "ok" for
  * schema-drift at 29 h, five hours after its run was due (Niki, 2026-12-04).
  *
@@ -41,7 +45,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const GRACE_HOURS = 6; // GitHub starts scheduled runs late; a run this late is missed
+const GRACE_SHARE = 0.8; // of the cron's interval: a run later than this is missed
 const MAX_SCAN_DAYS = 14; // past this, "at least N" is enough to know
 
 class StatusError extends Error {}
@@ -139,6 +143,17 @@ export function firesBetween(crons, fromMs, toMs) {
   return out;
 }
 
+/**
+ * The shortest time between two runs, in ms, from the crons themselves. Measured over
+ * a window that ends at `toMs`; a schedule that fires less than twice in it (monthly)
+ * is treated as firing once per window.
+ */
+export function intervalOf(crons, toMs) {
+  const times = firesBetween(crons, toMs - MAX_SCAN_DAYS * 86_400_000, toMs);
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  return gaps.length ? Math.min(...gaps) : MAX_SCAN_DAYS * 86_400_000;
+}
+
 const field = (body, name) => (body.match(new RegExp(`^- ${name}: *(.+)$`, 'm')) || [])[1]?.trim();
 const hoursSince = (iso, now) => (now - Date.parse(iso)) / 3_600_000;
 
@@ -206,7 +221,8 @@ export function collect(
     const age = hoursSince(r.createdAt, now);
     const verdict = r.status !== 'completed' ? r.status : r.conclusion;
     // Scheduled times after the last run that are past the grace: never started.
-    const missed = firesBetween(crons, Date.parse(r.createdAt), now - GRACE_HOURS * 3_600_000);
+    const grace = GRACE_SHARE * intervalOf(crons, now);
+    const missed = firesBetween(crons, Date.parse(r.createdAt), now - grace);
     const capped = Date.parse(r.createdAt) < now - MAX_SCAN_DAYS * 86_400_000;
     const bad = (r.status === 'completed' && r.conclusion !== 'success') || missed.length > 0;
     if (bad) attention++;
