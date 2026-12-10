@@ -33,6 +33,7 @@ import { formatAmount } from '@/lib/utils/formatAmount';
 import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
 import type { RecoveryTargetProgress } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 function CategoryRow({
   category,
@@ -134,7 +135,13 @@ export function RecoveryPlan() {
           <Text fontSize="sm" color="fg">
             {t('ctaBody')}
           </Text>
-          <Button colorScheme="orange" size="sm" onClick={handleGenerate} isLoading={busy}>
+          <Button
+            colorScheme="orange"
+            size="sm"
+            onClick={handleGenerate}
+            isLoading={busy}
+            spinner={<LocalizedSpinner />}
+          >
             {t('createButton')}
           </Button>
           <FinancialDisclaimer />
@@ -174,6 +181,7 @@ export function RecoveryPlan() {
             colorScheme="gray"
             onClick={handleDismiss}
             isLoading={busy}
+            spinner={<LocalizedSpinner />}
           >
             {t('dismiss')}
           </Button>

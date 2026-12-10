@@ -31,7 +31,8 @@
     "trendFlat": "Без промяна",
     "misaligned": "Преразход спрямо приоритета",
     "unassigned": "Без ценност",
-    "unassignedHelp": "Харчене в категории, които не са свързани с ценност."
+    "unassignedHelp": "Харчене в категории, които не са свързани с ценност.",
+    "removeCategory": "Премахни {name}"
   },
   "common": {
     "appName": "Smart Budget",
@@ -57,7 +58,13 @@
     "unknownError": "Неизвестна грешка",
     "networkTryAgain": "Мрежова грешка. Моля, опитайте отново.",
     "somethingWentWrong": "Нещо се обърка",
-    "saving": "Запазване..."
+    "saving": "Запазване...",
+    "toastRegionTop": "Известия, горе",
+    "toastRegionTopLeft": "Известия, горе вляво",
+    "toastRegionTopRight": "Известия, горе вдясно",
+    "toastRegionBottom": "Известия, долу",
+    "toastRegionBottomLeft": "Известия, долу вляво",
+    "toastRegionBottomRight": "Известия, долу вдясно"
   },
   "household": {
     "heading": "Домакинство",

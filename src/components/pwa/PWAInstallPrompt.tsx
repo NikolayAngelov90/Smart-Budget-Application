@@ -37,6 +37,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function PWAInstallPrompt() {
   const t = useTranslations('pwa');
+  const tCommon = useTranslations('common');
   const [showPrompt, setShowPrompt] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const engagementTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -165,7 +166,7 @@ export function PWAInstallPrompt() {
             >
               {t('install')}
             </Button>
-            <CloseButton size="sm" onClick={handleDismiss} />
+            <CloseButton size="sm" onClick={handleDismiss} aria-label={tCommon('close')} />
           </Flex>
         </Flex>
       </Box>

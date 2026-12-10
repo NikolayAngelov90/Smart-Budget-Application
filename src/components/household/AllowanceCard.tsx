@@ -34,6 +34,7 @@ import { useAllowance } from '@/lib/hooks/useAllowance';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 export function AllowanceCard() {
   const locale = useAppLocale();
@@ -155,6 +156,7 @@ export function AllowanceCard() {
               colorScheme="brand"
               onClick={handleSave}
               isLoading={isSaving}
+              spinner={<LocalizedSpinner />}
               loadingText={t('save')}
               minH={{ base: '44px', sm: '32px' }}
             >

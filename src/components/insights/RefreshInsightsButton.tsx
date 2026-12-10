@@ -23,6 +23,7 @@ import { useTranslations } from 'next-intl';
 import { Button, useToast } from '@chakra-ui/react';
 import { RepeatIcon } from '@chakra-ui/icons';
 import { useSWRConfig } from 'swr';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 interface RefreshInsightsButtonProps {
   /**
@@ -163,6 +164,7 @@ export function RefreshInsightsButton({
       leftIcon={<RepeatIcon />}
       onClick={handleRefresh}
       isLoading={isLoading}
+      spinner={<LocalizedSpinner />}
       loadingText={t('refreshing')}
       size={size}
       variant={variant}

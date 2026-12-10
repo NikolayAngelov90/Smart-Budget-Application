@@ -24,6 +24,7 @@ export function OfflineBanner() {
   const locale = useAppLocale();
   const { isOnline, cachedDataTimestamp, syncStatus } = useOnlineStatus();
   const t = useTranslations('offline');
+  const tCommon = useTranslations('common');
   const [showReconnectionBanner, setShowReconnectionBanner] = useState(false);
   const [wasOffline, setWasOffline] = useState(false);
 
@@ -67,6 +68,7 @@ export function OfflineBanner() {
           right={-1}
           top={-1}
           onClick={() => setShowReconnectionBanner(false)}
+          aria-label={tCommon('close')}
         />
       </Alert>
     );

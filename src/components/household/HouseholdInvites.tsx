@@ -26,6 +26,7 @@ import {
 import { CopyIcon, CloseIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import { useInvitations } from '@/lib/hooks/useInvitations';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 export function HouseholdInvites() {
   const t = useTranslations('invitations');
@@ -111,6 +112,7 @@ export function HouseholdInvites() {
           colorScheme="brand"
           onClick={handleInvite}
           isLoading={isSubmitting}
+          spinner={<LocalizedSpinner />}
           loadingText={t('sending')}
           isDisabled={!email.trim()}
           flexShrink={0}

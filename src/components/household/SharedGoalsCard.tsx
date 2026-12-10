@@ -35,6 +35,7 @@ import { formatAmount } from '@/lib/utils/formatAmount';
 import { checkName, type NameProblem } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 export function SharedGoalsCard() {
   const locale = useAppLocale();
@@ -200,6 +201,7 @@ export function SharedGoalsCard() {
                   colorScheme="brand"
                   onClick={handleCreate}
                   isLoading={busy}
+                  spinner={<LocalizedSpinner />}
                   loadingText={t('create')}
                   minH={{ base: '44px', sm: '32px' }}
                 >
@@ -267,6 +269,7 @@ export function SharedGoalsCard() {
                         colorScheme="brand"
                         onClick={() => handleContribute(goal.id)}
                         isLoading={busy}
+                        spinner={<LocalizedSpinner />}
                         loadingText={t('save')}
                         minH={{ base: '44px', sm: '32px' }}
                       >

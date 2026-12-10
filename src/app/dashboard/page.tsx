@@ -14,16 +14,7 @@
  */
 
 import { useEffect, useCallback, useState } from 'react';
-import {
-  Box,
-  Heading,
-  Grid,
-  Flex,
-  Spinner,
-  Button,
-  Divider,
-  VisuallyHidden,
-} from '@chakra-ui/react';
+import { Box, Heading, Grid, Flex, Button, Divider, VisuallyHidden } from '@chakra-ui/react';
 import { ChevronDownIcon, ChevronUpIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 // useSWRConfig().mutate is scoped to the app's localStorage cache provider —
@@ -68,6 +59,7 @@ import { useSpendingByCategory } from '@/lib/hooks/useSpendingByCategory';
 import { isDashboardPeriod, type DashboardPeriod } from '@/lib/utils/dashboardPeriod';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import TransactionEntryModal from '@/components/transactions/TransactionEntryModal';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 /** Section eyebrow per period — a lookup, because Bulgarian inflects these. */
 const PERIOD_EYEBROW: Record<DashboardPeriod, string> = {
@@ -223,7 +215,7 @@ export default function DashboardPage() {
       {/* AC-10.8.4: Pull-to-refresh indicator */}
       {isRefreshing && (
         <Flex justify="center" py={3}>
-          <Spinner size="sm" color="accent" />
+          <LocalizedSpinner size="sm" color="accent" />
         </Flex>
       )}
 

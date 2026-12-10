@@ -21,6 +21,7 @@ import { useToast } from '@chakra-ui/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import bg from '../../../messages/bg.json';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
+import { latinWords as scan } from '@/test-utils/latinWords';
 
 // The real provider and t(), not the English stub in jest.setup.js.
 jest.unmock('next-intl');
@@ -55,10 +56,6 @@ import { InsightErrorBoundary } from '@/components/insights/InsightErrorBoundary
 import { ContributionModal } from '@/components/goals/ContributionModal';
 /* eslint-enable import/first */
 
-/** Latin words that are Latin in Bulgarian too (glossary rule 9, brands). */
-const ALLOWED = new Set(['Smart', 'Budget', 'Google', 'GitHub', 'AI']);
-const READABLE_ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
-
 type Messages = typeof bg;
 
 const toasts: Array<{ title?: unknown; description?: unknown }> = [];
@@ -71,24 +68,12 @@ function renderBg(ui: React.ReactElement, messages: Messages = bg) {
   );
 }
 
-/** Every Latin word a person could read or hear, outside the allowlist. */
-function latinWords(root: HTMLElement): string[] {
-  const texts = [root.textContent ?? ''];
-  root.querySelectorAll('*').forEach((el) => {
-    READABLE_ATTRS.forEach((a) => {
-      const v = el.getAttribute(a);
-      if (v) texts.push(v);
-    });
-  });
-  toasts.forEach((t) => texts.push(String(t.title ?? ''), String(t.description ?? '')));
-  return (
-    texts
-      .join(' ')
-      .replace(/\S+@\S+\.\S+/g, ' ') // an email address is not a word
-      .match(/[A-Za-z]{2,}/g)
-      ?.filter((w) => !ALLOWED.has(w)) ?? []
+/** Every Latin word on the page, its readable attributes and its toasts. */
+const latinWords = (root: HTMLElement): string[] =>
+  scan(
+    root,
+    toasts.flatMap((t) => [String(t.title ?? ''), String(t.description ?? '')])
   );
-}
 
 function input(container: HTMLElement, id: string): HTMLInputElement {
   const el = container.querySelector<HTMLInputElement>(`#${id}`);

@@ -36,7 +36,6 @@ import {
   IconButton,
   Flex,
   SimpleGrid,
-  Spinner,
   useDisclosure,
   AlertDialog,
   AlertDialogBody,
@@ -83,6 +82,7 @@ import { getEnabledCurrencies } from '@/lib/config/currencies';
 import { useTranslations } from 'next-intl';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 // Types
 interface Category {
@@ -774,6 +774,7 @@ function TransactionsContent() {
             onClick={handleExportCSV}
             size={{ base: 'sm', md: 'md' }}
             isLoading={isExporting}
+            spinner={<LocalizedSpinner />}
             loadingText={t('exporting')}
           >
             {t('exportTransactionsCSV')}
@@ -966,7 +967,7 @@ function TransactionsContent() {
         {/* AC-10.8.4: Pull-to-refresh indicator */}
         {isRefreshing && (
           <Flex justify="center" py={3}>
-            <Spinner size="sm" color="accent" />
+            <LocalizedSpinner size="sm" color="accent" />
           </Flex>
         )}
 
@@ -1134,6 +1135,7 @@ function TransactionsContent() {
                 onClick={confirmDelete}
                 ml={3}
                 isLoading={isDeleting}
+                spinner={<LocalizedSpinner />}
                 loadingText={t('deleting')}
               >
                 {tCommon('delete')}

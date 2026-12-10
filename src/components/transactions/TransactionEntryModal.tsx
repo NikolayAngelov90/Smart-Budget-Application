@@ -61,7 +61,6 @@ import {
   useMediaQuery,
   Box,
   Text,
-  Spinner,
   Tooltip,
   Checkbox,
   Collapse,
@@ -81,6 +80,7 @@ import { parseDecimalInput } from '@/lib/utils/parseDecimalInput';
 import { localDayKey } from '@/lib/ai/streakEngine';
 import { useAchievementToast } from '@/lib/hooks/useAchievementToast';
 import type { AchievementKey, NudgePayload } from '@/types/database.types';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 // Transaction type
 type TransactionType = 'expense' | 'income';
@@ -669,7 +669,7 @@ export default function TransactionEntryModal({
           </FormLabel>
           {isLoadingCategories ? (
             <Box display="flex" alignItems="center" justifyContent="center" py={4}>
-              <Spinner size="md" color="accent" />
+              <LocalizedSpinner size="md" color="accent" />
               <Text ml={3} color="fg.muted">
                 {tCommon('loading')}
               </Text>
@@ -849,6 +849,7 @@ export default function TransactionEntryModal({
             _hover={{ bg: isOnline ? 'accent.emphasis' : 'accent' }}
             _active={{ bg: isOnline ? 'accent.emphasis' : 'accent' }}
             isLoading={isSubmitting}
+            spinner={<LocalizedSpinner />}
             isDisabled={!isValid || isSubmitting || !isOnline}
             loadingText={tCommon('saving')}
             minH="48px"
@@ -892,6 +893,7 @@ export default function TransactionEntryModal({
             {mode === 'edit' ? t('editTransaction') : t('addTransaction')}
             {/* Absolutely-positioned close button needs its own safe-area offset. */}
             <DrawerCloseButton
+              aria-label={tCommon('close')}
               top="calc(env(safe-area-inset-top) + 0.75rem)"
               minW="44px"
               minH="44px"
@@ -917,7 +919,7 @@ export default function TransactionEntryModal({
       <ModalOverlay />
       <ModalContent>
         <ModalHeader>{mode === 'edit' ? t('editTransaction') : t('addTransaction')}</ModalHeader>
-        <ModalCloseButton />
+        <ModalCloseButton aria-label={tCommon('close')} />
         <ModalBody>{formContent}</ModalBody>
         <ModalFooter />
       </ModalContent>

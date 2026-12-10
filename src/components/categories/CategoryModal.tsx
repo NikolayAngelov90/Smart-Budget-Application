@@ -49,6 +49,7 @@ import { nameSchema } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
 import type { Category } from '@/types/category.types';
 import { useHousehold } from '@/lib/hooks/useHousehold';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 // Validation schema (used for both create and edit). The name follows the
 // shared rule - any script, normalised - and its error is a problem code that
@@ -257,6 +258,7 @@ export function CategoryModal({
           {editMode ? t('editCategory') : t('addCategory')}
         </ModalHeader>
         <ModalCloseButton
+          aria-label={tCommon('close')}
           minW="44px"
           minH="44px"
           top={{ base: 'calc(env(safe-area-inset-top) + 0.5rem)', md: 2 }}
@@ -414,6 +416,7 @@ export function CategoryModal({
               colorScheme="brand"
               type="submit"
               isLoading={isSubmitting}
+              spinner={<LocalizedSpinner />}
               isDisabled={!isValid || isSubmitting}
             >
               {tCommon('save')}

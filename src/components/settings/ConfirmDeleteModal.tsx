@@ -32,6 +32,7 @@ import {
 } from '@chakra-ui/react';
 import { WarningIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 interface ConfirmDeleteModalProps {
   isOpen: boolean;
@@ -80,7 +81,7 @@ export function ConfirmDeleteModal({
           <WarningIcon />
           {t('deleteAccountPermanently')}
         </ModalHeader>
-        <ModalCloseButton />
+        <ModalCloseButton aria-label={tCommon('close')} />
 
         <ModalBody>
           <VStack spacing={4} align="stretch">
@@ -123,6 +124,7 @@ export function ConfirmDeleteModal({
             colorScheme="red"
             onClick={handleConfirm}
             isLoading={isDeleting}
+            spinner={<LocalizedSpinner />}
             loadingText={t('deletingAccount')}
           >
             {t('confirmDeletion')}

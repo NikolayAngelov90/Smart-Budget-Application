@@ -27,7 +27,6 @@ import {
   TagCloseButton,
   Box,
   Divider,
-  Spinner,
   Menu,
   MenuButton,
   MenuList,
@@ -50,6 +49,7 @@ import { useNameMessage } from '@/lib/validation/useNameMessage';
 import { useValues } from '@/lib/hooks/useValues';
 import type { ValueWithCategories } from '@/types/database.types';
 import type { Category } from '@/types/category.types';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 const categoriesFetcher = async (url: string) => {
   const res = await fetch(url);
@@ -209,6 +209,7 @@ export function ValuesPlanSection() {
               colorScheme="brand"
               onClick={handleAdd}
               isLoading={isAdding}
+              spinner={<LocalizedSpinner />}
               isDisabled={!newName.trim()}
               flexShrink={0}
             >
@@ -220,7 +221,7 @@ export function ValuesPlanSection() {
 
           {isLoading ? (
             <HStack justify="center" py={4}>
-              <Spinner size="sm" />
+              <LocalizedSpinner size="sm" />
               <Text color="fg.subtle">{t('loading')}</Text>
             </HStack>
           ) : values.length === 0 ? (
@@ -392,7 +393,10 @@ function ValueRow({
                 <Tag borderRadius="full" variant="subtle" colorScheme="gray">
                   {cat && <Box w={2} h={2} borderRadius="full" bg={cat.color} mr={2} />}
                   <TagLabel>{cat?.name ?? '—'}</TagLabel>
-                  <TagCloseButton onClick={() => removeCategory(categoryId)} />
+                  <TagCloseButton
+                    onClick={() => removeCategory(categoryId)}
+                    aria-label={t('removeCategory', { name: cat?.name ?? '—' })}
+                  />
                 </Tag>
               </WrapItem>
             );

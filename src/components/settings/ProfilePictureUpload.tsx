@@ -17,6 +17,7 @@ import {
 } from '@/lib/services/uploadService';
 import { useTranslations } from 'next-intl';
 import { refreshProfile } from '@/hooks/useUserProfile';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 interface ProfilePictureUploadProps {
   currentPictureUrl: string | null;
@@ -301,6 +302,7 @@ export function ProfilePictureUpload({
               colorScheme="red"
               onClick={handleDelete}
               isLoading={isDeleting}
+              spinner={<LocalizedSpinner />}
             >
               {t('removePicture')}
             </Button>

@@ -29,6 +29,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useHouseholdMembers } from '@/lib/hooks/useHouseholdMembers';
 import type { HouseholdMemberListEntry } from '@/types/database.types';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
 export function HouseholdMembers({ isAdmin }: { isAdmin: boolean }) {
   const t = useTranslations('household');
@@ -124,6 +125,7 @@ export function HouseholdMembers({ isAdmin }: { isAdmin: boolean }) {
                 onClick={confirmRemove}
                 ml={3}
                 isLoading={isRemoving}
+                spinner={<LocalizedSpinner />}
                 loadingText={t('removeCta')}
               >
                 {t('removeCta')}
