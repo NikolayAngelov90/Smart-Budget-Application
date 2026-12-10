@@ -1,45 +1,15 @@
 # Supabase email templates (bilingual)
 
-> **NOT for the default Supabase email service: requires custom SMTP.**
-> Do not paste these into the dashboard while the project sends through Supabase's
-> built-in email service. Since 2026-12-04 the dashboard runs Supabase's **default
-> English templates** again (Niki's decision). These files stay ready for the day
-> the project has custom SMTP (board item: "custom SMTP", in
-> `_bmad-output/implementation-artifacts/deferred-work.md`).
-
-## What happened on 2026-12-04
-
-The bilingual templates were pasted, and the first real password reset reached
-abv.bg as one run-on paragraph **with no link**: our headings, paragraphs and
-link were gone, while Supabase's own footer ("powered by Supabase", "Opt out")
-rendered with working links. The saved source holds the headers only, not the
-body: one part, `text/html; charset=UTF-8`, quoted-printable, sent through
-Supabase's default service (Postmark). The same templates rendered with the link
-intact through the local Supabase Auth.
-
-**Most likely cause, NOT proven:** Supabase's default email service. Its changelog
-of 3 June 2026 ("Changes to Email Template Customisation on Free Tier") describes
-phishing through customised templates, automated detection and blocklists against
-"suspicious template content", and no customisation at all for new free
-projects. This project predates that, so the paste was accepted, but our markup
-and link were stripped and their footer kept, which fits. Supabase's docs also
-call the default service best-effort, not for production, and limited to about 2
-emails an hour.
-
-**Narrowed the same day: the receiving side is ruled out.** The hardened reset
-email (complete document, inline styles, button plus the visible address) was sent
-straight to the same abv.bg inbox, NOT through Supabase. abv.bg rendered it
-properly: both headings, the green buttons, the visible address under each, the
-divider, separate paragraphs, both languages (Niki's screenshot, 2026-12-04). So
-the stripping happens on the default Supabase email service's side. That is still
-inferred (nobody has observed it inside Supabase), but it is now narrowed to one
-place. **Custom SMTP is the fix,** and these templates are confirmed to render in
-abv.bg, the most used Bulgarian webmail.
-
 **The source of truth for the emails Supabase Auth sends.** Nothing in the repo can
 apply them: Niki pastes them into the dashboard. Change them HERE first, then paste.
 
-Until 2026-12-03 every template in the dashboard was English only.
+All three are live on Supabase's default email service. Confirm signup and Reset
+password were pasted again from source on 2026-12-10, after the incident described
+at the end of this file, and Password changed was pasted the same day.
+
+**Copy the SOURCE of a template, never the page a browser shows.** A browser shows
+the rendered email, and copying that drops every tag, the link included. The steps
+below name the tools that show the source.
 
 ## Which emails this app sends
 
@@ -51,7 +21,7 @@ Until 2026-12-03 every template in the dashboard was English only.
 | Change email address | an email change | no: the app never changes the email |
 | Invite user | Supabase's own invitations | no: household invitations are the app's own (in-app link and push) |
 | Reauthentication | a sensitive operation needs a code | no |
-| **Password changed** (security notification) | after any password change (the reset-password page) | **yes**: enabled in the dashboard (Niki, 2026-12-04), with Supabase's DEFAULT template for now. `password-changed.subject.txt` + `password-changed.html` are for custom SMTP. It has no link: Supabase gives notifications no `{{ .ConfirmationURL }}`, so it points to „Забравена парола?“ on the sign-in page instead |
+| **Password changed** (security notification) | after any password change (the reset-password page) | **yes**: enabled in the dashboard (Niki, 2026-12-04). It has no link: Supabase gives notifications no `{{ .ConfirmationURL }}`, so it points to „Забравена парола?“ on the sign-in page instead |
 
 Google sign-in sends no Supabase email.
 
@@ -74,9 +44,7 @@ Bulgarian one.
 
 ## How the HTML is built, and why
 
-On 2026-12-04 the first real reset reached abv.bg as one run-on paragraph with no
-working link: our headings, paragraphs and link were gone, while Supabase's own
-footer rendered fine. So every template is now:
+Every template is:
 
 - **a complete HTML document** (`<!DOCTYPE html>`, `<head>` with
   `<meta charset="utf-8">`, `<body>`), whose first character is markup. The
@@ -86,6 +54,10 @@ footer rendered fine. So every template is now:
   it, the raw address as visible text („Ако бутонът не работи, копирайте този
   адрес в браузъра си:“ / "If the button doesn't work, copy this address into your
   browser:"). A mail client that strips links still shows a usable address.
+
+This shape was introduced during the 2026-12-04 incident, for a cause that turned
+out to be wrong. It was not the fix. It stays because it is good practice for email
+HTML, and abv.bg, the inbox we test with, renders it correctly.
 
 `email-templates.test.ts` fails a template that is not a complete document, has a
 `<style>` block, or lacks the link as an href or as visible text.
@@ -113,19 +85,75 @@ To stay well under it, aim for **240 or less**:
 | `reset-password.subject.txt` | 229 |
 | `password-changed.subject.txt` | 226 |
 
-## Steps for Niki (Supabase dashboard): ONLY WITH CUSTOM SMTP
+## Steps for Niki (Supabase dashboard)
 
-**Do not follow these steps on the default email service** (see the top of this
-file). With custom SMTP configured:
+**1. Copy the source**, one file at a time, in one of these two ways:
 
-1. Open the project → **Authentication** → **Emails** → **Templates**.
-2. **Confirm signup**:
-   - **Subject**: paste the whole content of `confirm-signup.subject.txt` (one line).
-   - **Message body** (the source / HTML view): replace everything with the content of `confirm-signup.html`.
-   - **Save**.
-3. **Reset password**: the same, with `reset-password.subject.txt` and `reset-password.html`. **Save**.
-3a. **Password changed** (under the security notifications on the same page): the same, with
-   `password-changed.subject.txt` and `password-changed.html`. **Save**. Leave it enabled.
-4. Tell Claude when they are pasted. Claude then sends ONE real password-reset email to
-   the QA account, which is safe (it changes nothing unless the link is used), and says
-   where to look. You confirm it arrived in the right language.
+- **Notepad:** right-click the file → **Open with** → **Notepad**, then Ctrl+A, Ctrl+C.
+  Do not double-click an `.html` file: it opens in a browser.
+- **PowerShell**, from this folder (change the file name each time):
+
+  ```powershell
+  Get-Content -Raw -Encoding UTF8 reset-password.html | Set-Clipboard
+  ```
+
+  Keep `-Encoding UTF8`. Without it, Windows PowerShell 5.1 garbles the Bulgarian.
+
+**2. Paste it.** Open the project → **Authentication** → **Emails** → **Templates**:
+
+| Template | Subject | Message body (the source view; replace everything) |
+|---|---|---|
+| **Confirm signup** | `confirm-signup.subject.txt` | `confirm-signup.html` |
+| **Reset password** | `reset-password.subject.txt` | `reset-password.html` |
+| **Password changed** (security notifications, same page; leave it enabled) | `password-changed.subject.txt` | `password-changed.html` |
+
+**3. Before Save, check that the tags are visible.** The message body must start with
+`<!DOCTYPE html>` and contain `<a href="{{ .ConfirmationURL }}"` (Password changed has
+no link, so look for `<h2` there). If you see plain sentences with no `<` and `>`, it
+is a rendered copy: do not save it, go back to step 1.
+
+**4. Save, then tell Claude.** Claude sends ONE real password-reset email to the QA
+account, which changes nothing unless the link is used. You check that it arrived in
+the right language, with the button, the visible address and a link.
+
+## Incident, 2026-12-04 to 2026-12-10: reset emails with no link
+
+**What happened.** The templates saved in the dashboard were a rendered copy, without
+any tags. Every password-reset email sent in that time had no link to click.
+
+**Impact.** 0 sign-ups and 0 confirmation emails. Two accounts asked for a reset, both
+ours (measured in production on 2026-12-10).
+
+**Cause.** Ours. The steps said "replace everything with the content of
+`confirm-signup.html`" and did not say how to open it. An `.html` file opens in a
+browser, and the copy was taken from there. Supabase's default email service does not
+strip templates, and abv.bg does not either.
+
+| When (UTC) | What |
+|---|---|
+| 4 Dec, 11:58 to 13:06 | The bilingual templates are pasted for the first time, as a rendered copy. |
+| 4 Dec, 13:06 | The first QA reset arrives as one paragraph, with no link. We blame the receiver and rebuild the templates as complete documents. |
+| 4 Dec, afternoon | The rebuilt email, sent straight to abv.bg without Supabase, renders correctly. That clears the receiver, so we blame Supabase's default service and go back to its English templates, pasted the same way. |
+| 4 Dec, 15:02 | The second QA reset, on the English templates, has no link either. |
+| 10 Dec, morning | The full source of the email (`.eml`) shows that the tags are missing. We first read that as proof that Supabase removes them. |
+| 10 Dec, morning | The line breaks settle it. The body matches, character for character, what Chrome copies from the opened `.html` file. It does not match the source with its tags removed. |
+| 10 Dec | Niki looks at the saved template: no tags. Cause confirmed. He pastes the bilingual templates again, from Notepad. |
+| 10 Dec, 10:17 | The next QA reset has both languages, the button, the visible address, and a link to `…supabase.co/auth/v1/verify`. Fixed, still on the default service. |
+
+**Not checked:** that the reset page accepts the link (nobody has clicked one since the
+fix), and a real Password changed email (none has been sent since its paste).
+
+**Lessons, for both of us.**
+
+- An instruction to copy a file must name the tool that shows its source.
+- Three times we named a cause (the receiver, then Supabase as "most likely", then
+  Supabase as "decided") before anyone looked at what was saved. Check the input first:
+  here it took ten seconds.
+
+**Not needed: our own `token_hash` link.** We considered replacing Supabase's link with
+one to our own site, plus a new route to accept it, in case something was removing links
+to `supabase.co`. Nothing was, so there is nothing for it to fix.
+
+**Still on the board: custom SMTP**, only because the default service sends about 2
+emails an hour and from a Supabase address (`deferred-work.md`). The templates do not
+depend on it.
