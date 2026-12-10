@@ -33,6 +33,7 @@ import {
 import { WarningIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 interface ConfirmDeleteModalProps {
   isOpen: boolean;
@@ -51,6 +52,7 @@ export function ConfirmDeleteModal({
   const tCommon = useTranslations('common');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const errorText = useErrorText();
 
   const handleConfirm = async () => {
     if (!password) {
@@ -63,7 +65,7 @@ export function ConfirmDeleteModal({
     try {
       await onConfirm(password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('accountDeleteFailed'));
+      setError(errorText(err, t('accountDeleteFailed')));
     }
   };
 

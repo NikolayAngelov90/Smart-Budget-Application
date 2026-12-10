@@ -13,11 +13,14 @@ import { nameApiMessage, nameProblemOf, nameSchema } from '@/lib/validation/name
 /** A refused NAME says so, with its code (spec-cyrillic-names); other failures keep the generic message. */
 function nameFailure(error: z.ZodError) {
   const problem = nameProblemOf(error);
-  return problem ? { error: { message: nameApiMessage('Value', problem, 50), problem } } : null;
+  return problem
+    ? errorBody('INVALID_INPUT', nameApiMessage('Value', problem, 50), { problem })
+    : null;
 }
 import { createClient } from '@/lib/supabase/server';
 import { updateValue, deleteValue } from '@/lib/services/valuesService';
 import { logger } from '@/lib/utils/logger';
+import { errorBody } from '@/lib/errors/errorCodes';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,7 +41,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       error: authError,
     } = await supabase.auth.getUser();
     if (authError || !user) {
-      return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
+      return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     const { id } = await params;
@@ -46,7 +49,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const parsed = updateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        nameFailure(parsed.error) ?? { error: { message: 'A valid name or priority is required' } },
+        nameFailure(parsed.error) ??
+          errorBody('INVALID_INPUT', 'A valid name or priority is required'),
         { status: 400 }
       );
     }
@@ -55,13 +59,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ data: { success: true } });
   } catch (error) {
     if (error instanceof Error && error.message.includes('already exists')) {
-      return NextResponse.json({ error: { message: error.message } }, { status: 409 });
+      return NextResponse.json(errorBody('VALUE_NAME_TAKEN', error.message), { status: 409 });
     }
     if (error instanceof Error && error.message.includes('characters')) {
-      return NextResponse.json({ error: { message: error.message } }, { status: 400 });
+      return NextResponse.json(errorBody('INVALID_INPUT', error.message), { status: 400 });
     }
     logger.error('Values', 'PATCH failed:', error);
-    return NextResponse.json({ error: { message: 'Failed to update value' } }, { status: 500 });
+    return NextResponse.json(errorBody('INTERNAL_ERROR', 'Failed to update value'), {
+      status: 500,
+    });
   }
 }
 
@@ -76,7 +82,7 @@ export async function DELETE(
       error: authError,
     } = await supabase.auth.getUser();
     if (authError || !user) {
-      return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
+      return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     const { id } = await params;
@@ -84,6 +90,8 @@ export async function DELETE(
     return NextResponse.json({ data: { success: true } });
   } catch (error) {
     logger.error('Values', 'DELETE failed:', error);
-    return NextResponse.json({ error: { message: 'Failed to delete value' } }, { status: 500 });
+    return NextResponse.json(errorBody('INTERNAL_ERROR', 'Failed to delete value'), {
+      status: 500,
+    });
   }
 }

@@ -10,6 +10,7 @@ import { updateUserProfile } from '@/lib/services/settingsService';
 import { deleteProfilePicture, isValidSupabaseStorageUrl } from '@/lib/services/uploadService';
 import type { UserProfile } from '@/types/user.types';
 import { logger } from '@/lib/utils/logger';
+import type { ErrorCode } from '@/lib/errors/errorCodes';
 
 interface UpdateProfilePictureRequest {
   profile_picture_url: string;
@@ -18,7 +19,7 @@ interface UpdateProfilePictureRequest {
 interface UpdateProfilePictureResponse {
   data?: UserProfile;
   error?: {
-    code: string;
+    code: ErrorCode;
     message: string;
   };
 }

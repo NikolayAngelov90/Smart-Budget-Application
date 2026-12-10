@@ -18,7 +18,7 @@ import { nameApiMessage, nameProblemOf, nameSchema } from '@/lib/validation/name
 function nameFailure(error: z.ZodError) {
   const problem = nameProblemOf(error);
   return problem
-    ? { error: { message: nameApiMessage('Wishlist item', problem, 100), problem } }
+    ? errorBody('INVALID_INPUT', nameApiMessage('Wishlist item', problem, 100), { problem })
     : null;
 }
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -35,6 +35,7 @@ import type {
 } from '@/types/database.types';
 import { buildLiveRateMap, convertToPreferred } from '@/lib/services/currencyConversion';
 import { resolvePreferredCurrency } from '@/lib/services/preferredCurrency';
+import { errorBody } from '@/lib/errors/errorCodes';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,7 +69,7 @@ export async function GET(request: NextRequest) {
       error: authError,
     } = await supabase.auth.getUser();
     if (authError || !user) {
-      return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
+      return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     const items = await listWishlist(user.id);
@@ -271,7 +272,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(response);
   } catch (error) {
     logger.error('Wishlist', 'GET failed:', error);
-    return NextResponse.json({ error: { message: 'Failed to load wishlist' } }, { status: 500 });
+    return NextResponse.json(errorBody('INTERNAL_ERROR', 'Failed to load wishlist'), {
+      status: 500,
+    });
   }
 }
 
@@ -283,18 +286,18 @@ export async function POST(request: NextRequest) {
       error: authError,
     } = await supabase.auth.getUser();
     if (authError || !user) {
-      return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
+      return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     const body = await request.json().catch(() => null);
     const parsed = createSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        nameFailure(parsed.error) ?? {
-          error: {
-            message: 'A name (1–100 chars) and a positive price (max 2 decimals) are required',
-          },
-        },
+        nameFailure(parsed.error) ??
+          errorBody(
+            'INVALID_INPUT',
+            'A name (1–100 chars) and a positive price (max 2 decimals) are required'
+          ),
         { status: 400 }
       );
     }
@@ -308,12 +311,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ data: item }, { status: 201 });
   } catch (error) {
     if (error instanceof WishlistCategoryError) {
-      return NextResponse.json({ error: { message: error.message } }, { status: 400 });
+      return NextResponse.json(errorBody(error.code, error.message), { status: 400 });
     }
     logger.error('Wishlist', 'POST failed:', error);
-    return NextResponse.json(
-      { error: { message: 'Failed to save wishlist item' } },
-      { status: 500 }
-    );
+    return NextResponse.json(errorBody('INTERNAL_ERROR', 'Failed to save wishlist item'), {
+      status: 500,
+    });
   }
 }

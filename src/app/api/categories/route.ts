@@ -39,6 +39,7 @@ import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { nameProblemOf, nameSchema } from '@/lib/validation/names';
 import { logger } from '@/lib/utils/logger';
+import { flatErrorBody } from '@/lib/errors/errorCodes';
 
 /**
  * GET /api/categories
@@ -63,7 +64,7 @@ export async function GET(request: NextRequest) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(flatErrorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     // Get query parameters
@@ -104,7 +105,9 @@ export async function GET(request: NextRequest) {
 
     if (categoriesError) {
       logger.error('Categories', 'Error fetching categories:', categoriesError);
-      return NextResponse.json({ error: 'Failed to fetch categories' }, { status: 500 });
+      return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Failed to fetch categories'), {
+        status: 500,
+      });
     }
 
     // Fetch transaction usage stats for each category
@@ -168,7 +171,9 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     logger.error('Categories', 'Unexpected error in GET /api/categories:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Internal server error'), {
+      status: 500,
+    });
   }
 }
 
@@ -208,7 +213,7 @@ export async function POST(request: NextRequest) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(flatErrorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     // Parse and validate request body
@@ -217,12 +222,11 @@ export async function POST(request: NextRequest) {
 
     if (!validation.success) {
       return NextResponse.json(
-        {
-          error: 'Validation error',
+        flatErrorBody('INVALID_INPUT', 'Validation error', {
           details: validation.error.flatten().fieldErrors,
           // The name rule's code (spec-cyrillic-names), when the name is what failed.
           problem: nameProblemOf(validation.error),
-        },
+        }),
         { status: 400 }
       );
     }
@@ -239,7 +243,10 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
       if (!membership?.household_id) {
         return NextResponse.json(
-          { error: 'You must belong to a household to create a shared category' },
+          flatErrorBody(
+            'HOUSEHOLD_REQUIRED',
+            'You must belong to a household to create a shared category'
+          ),
           { status: 403 }
         );
       }
@@ -258,12 +265,14 @@ export async function POST(request: NextRequest) {
 
     if (checkError) {
       logger.error('Categories', 'Error checking duplicate category:', checkError);
-      return NextResponse.json({ error: 'Failed to validate category' }, { status: 500 });
+      return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Failed to validate category'), {
+        status: 500,
+      });
     }
 
     if (existing) {
       return NextResponse.json(
-        { error: 'Category name already exists for this type' },
+        flatErrorBody('CATEGORY_NAME_TAKEN', 'Category name already exists for this type'),
         { status: 409 }
       );
     }
@@ -288,17 +297,21 @@ export async function POST(request: NextRequest) {
       // Check if it's a unique constraint violation (fallback in case pre-check missed it)
       if (insertError.code === '23505') {
         return NextResponse.json(
-          { error: 'Category name already exists for this type' },
+          flatErrorBody('CATEGORY_NAME_TAKEN', 'Category name already exists for this type'),
           { status: 409 }
         );
       }
 
-      return NextResponse.json({ error: 'Failed to create category' }, { status: 500 });
+      return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Failed to create category'), {
+        status: 500,
+      });
     }
 
     return NextResponse.json({ data: newCategory }, { status: 201 });
   } catch (error) {
     logger.error('Categories', 'Unexpected error in POST /api/categories:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Internal server error'), {
+      status: 500,
+    });
   }
 }

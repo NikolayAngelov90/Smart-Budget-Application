@@ -33,30 +33,35 @@ import { nameSchema } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
 import type { Goal } from '@/types/database.types';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 // ============================================================================
 // Validation schema
 // ============================================================================
 
-const goalSchema = z
-  .object({
-    name: nameSchema('goal'), // the shared rule: any script, normalised (spec-cyrillic-names)
-    target_amount: z.number({ error: 'Amount is required' }).positive('Must be greater than 0'),
-    deadline: z.string().optional().nullable(),
-  })
-  .refine(
-    (val) => {
-      if (!val.deadline) return true;
-      const d = new Date(val.deadline);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      d.setHours(0, 0, 0, 0);
-      return d > today;
-    },
-    { message: 'Deadline must be in the future', path: ['deadline'] }
-  );
+// Built with the form's translator, so every message comes from
+// messages/{en,bg}.json ("validation"). The name's is a problem code instead.
+const buildGoalSchema = (t: (key: string) => string) =>
+  z
+    .object({
+      name: nameSchema('goal'), // the shared rule: any script, normalised (spec-cyrillic-names)
+      target_amount: z.number({ error: t('amountRequired') }).positive(t('amountPositive')),
+      deadline: z.string().optional().nullable(),
+    })
+    .refine(
+      (val) => {
+        if (!val.deadline) return true;
+        const d = new Date(val.deadline);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        d.setHours(0, 0, 0, 0);
+        return d > today;
+      },
+      { message: t('deadlineFuture'), path: ['deadline'] }
+    );
 
-type GoalFormValues = z.infer<typeof goalSchema>;
+type GoalFormValues = z.infer<ReturnType<typeof buildGoalSchema>>;
 
 // ============================================================================
 // Component
@@ -73,8 +78,10 @@ interface GoalFormProps {
 export function GoalForm({ isOpen, onClose, onSuccess, existingGoal }: GoalFormProps) {
   const t = useTranslations('goals');
   const tCommon = useTranslations('common');
+  const tValidation = useTranslations('validation');
   const nameMessage = useNameMessage();
   const toast = useToast();
+  const errorText = useErrorText();
   const isEditMode = existingGoal !== undefined;
 
   const {
@@ -83,7 +90,7 @@ export function GoalForm({ isOpen, onClose, onSuccess, existingGoal }: GoalFormP
     reset,
     formState: { errors, isSubmitting },
   } = useForm<GoalFormValues>({
-    resolver: zodResolver(goalSchema),
+    resolver: zodResolver(buildGoalSchema(tValidation)),
     defaultValues: {
       name: '',
       target_amount: undefined,
@@ -124,8 +131,7 @@ export function GoalForm({ isOpen, onClose, onSuccess, existingGoal }: GoalFormP
       });
 
       if (!response.ok) {
-        const data = (await response.json()) as { error?: { message?: string } };
-        throw new Error(data.error?.message ?? 'Request failed');
+        throw await apiErrorFrom(response);
       }
 
       const goal = (await response.json()) as Goal;
@@ -138,7 +144,7 @@ export function GoalForm({ isOpen, onClose, onSuccess, existingGoal }: GoalFormP
       onSuccess(goal);
     } catch (err) {
       toast({
-        title: err instanceof Error ? err.message : tCommon('somethingWentWrong'),
+        title: errorText(err),
         status: 'error',
         duration: 5000,
         isClosable: true,

@@ -41,6 +41,8 @@ import { WishlistItem } from './WishlistItem';
 import type { WishlistItemWithImpact, WishlistStatus } from '@/types/database.types';
 import { parseDecimalInput } from '@/lib/utils/parseDecimalInput';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 interface CategoryOption {
   id: string;
@@ -60,6 +62,7 @@ export function WishlistSection() {
   const t = useTranslations('wishlist');
   const nameMessage = useNameMessage();
   const toast = useToast();
+  const errorText = useErrorText();
   const { data, error, isLoading, mutate } = useWishlist();
   const { preferences } = useUserPreferences();
   const currencyCode = preferences?.currency_format || 'EUR';
@@ -91,9 +94,8 @@ export function WishlistSection() {
     if (categoriesError) {
       logger.warn(
         'WishlistSection',
-        `category list unavailable (${categories.length} cached): ${
-          categoriesError instanceof Error ? categoriesError.message : 'unknown'
-        }`
+        `category list unavailable (${categories.length} cached):`,
+        categoriesError
       );
     }
   }, [categoriesError, categories.length]);
@@ -150,8 +152,7 @@ export function WishlistSection() {
         }),
       });
       if (!response.ok) {
-        const result = await response.json().catch(() => null);
-        throw new Error(result?.error?.message || 'Failed to save wishlist item');
+        throw await apiErrorFrom(response);
       }
       setName('');
       setPrice('');
@@ -168,7 +169,7 @@ export function WishlistSection() {
     } catch (err) {
       toast({
         title: t('addFailed'),
-        description: err instanceof Error ? err.message : undefined,
+        description: errorText(err),
         status: 'error',
         duration: 4000,
         isClosable: true,

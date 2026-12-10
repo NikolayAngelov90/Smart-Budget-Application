@@ -15,6 +15,7 @@ import { createClient } from '@/lib/supabase/server';
 import { generateInsights } from '@/lib/services/insightService';
 import { checkRateLimit } from '@/lib/services/rateLimitService';
 import { logger } from '@/lib/utils/logger';
+import { flatErrorBody } from '@/lib/errors/errorCodes';
 
 /**
  * POST handler for insight generation
@@ -39,7 +40,9 @@ export async function POST(request: NextRequest) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(flatErrorBody('UNAUTHORIZED', 'Unauthorized', { success: false }), {
+        status: 401,
+      });
     }
 
     // Parse query parameters
@@ -58,11 +61,10 @@ export async function POST(request: NextRequest) {
         );
 
         return NextResponse.json(
-          {
+          flatErrorBody('RATE_LIMITED', 'Rate limit exceeded', {
             success: false,
-            error: 'Rate limit exceeded',
             remainingSeconds: rateLimitCheck.remainingSeconds,
-          },
+          }),
           { status: 429 }
         );
       }
@@ -90,11 +92,10 @@ export async function POST(request: NextRequest) {
     logger.error('Insights', 'Error generating insights:', error);
 
     return NextResponse.json(
-      {
+      flatErrorBody('INTERNAL_ERROR', 'Failed to generate insights', {
         success: false,
-        error: 'Failed to generate insights',
         details: error instanceof Error ? error.message : 'Unknown error',
-      },
+      }),
       { status: 500 }
     );
   }

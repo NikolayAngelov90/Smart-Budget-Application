@@ -53,7 +53,96 @@ describe('usePushNotifications — AC4 never re-prompt', () => {
     });
 
     expect(requestPermission).not.toHaveBeenCalled();
-    expect(result.current.error).toBe('Notification permission denied');
+    expect(result.current.error).toBe('permissionDenied');
     expect(result.current.isSubscribed).toBe(false);
+  });
+
+  // The settings page shows `notifications.pushError_<code>`: each failure must
+  // give its own code, and never the browser's English (Phase B, PR 3).
+  describe('each failure gives its code', () => {
+    const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    const subscription = {
+      endpoint: 'https://push.example/1',
+      unsubscribe: jest.fn(async () => true),
+      toJSON: () => ({ endpoint: 'https://push.example/1', keys: { p256dh: 'a', auth: 'b' } }),
+    };
+    beforeEach(() => {
+      process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = 'AAAA';
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      if (KEY === undefined) delete process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+      else process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = KEY;
+      jest.useRealTimers();
+    });
+
+    function setup(answer: 'granted' | 'default', pushManager: object, ready?: Promise<unknown>) {
+      setupDenied();
+      (global as Record<string, unknown>).Notification = {
+        permission: 'default',
+        requestPermission: jest.fn().mockResolvedValue(answer),
+      };
+      Object.defineProperty(global.navigator, 'serviceWorker', {
+        configurable: true,
+        value: {
+          ready: ready ?? Promise.resolve({ pushManager }),
+          register: jest.fn(async () => {}),
+        },
+      });
+      return renderHook(() => usePushNotifications()).result;
+    }
+    const pm = (over: object = {}) => ({
+      getSubscription: async () => null,
+      subscribe: async () => subscription,
+      ...over,
+    });
+
+    it('the question was closed without an answer', async () => {
+      const result = setup('default', pm());
+      await act(() => result.current.subscribe());
+      expect(result.current.error).toBe('permissionDenied');
+    });
+
+    it('no server key', async () => {
+      delete process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+      const result = setup('granted', pm());
+      await act(() => result.current.subscribe());
+      expect(result.current.error).toBe('notConfigured');
+    });
+
+    it('the service worker never becomes ready', async () => {
+      jest.useFakeTimers();
+      const result = setup('granted', pm(), new Promise(() => {}));
+      await act(async () => {
+        const done = result.current.subscribe();
+        await jest.advanceTimersByTimeAsync(10_000);
+        await done;
+      });
+      expect(result.current.error).toBe('notReady');
+    });
+
+    it('the browser refuses, or the server does not save it', async () => {
+      const refused = setup(
+        'granted',
+        pm({ subscribe: async () => Promise.reject(new Error('Registration failed')) })
+      );
+      await act(() => refused.current.subscribe());
+      expect(refused.current.error).toBe('turnOnFailed');
+
+      global.fetch = jest.fn(async () => ({ ok: false, status: 500 })) as unknown as typeof fetch;
+      const unsaved = setup('granted', pm());
+      await act(() => unsaved.current.subscribe());
+      expect(unsaved.current.error).toBe('turnOnFailed');
+      expect(unsaved.current.isSubscribed).toBe(false);
+    });
+
+    it('turning off fails', async () => {
+      global.fetch = jest.fn(async () =>
+        Promise.reject(new TypeError('Failed to fetch'))
+      ) as unknown as typeof fetch;
+      const result = setup('granted', pm({ getSubscription: async () => subscription }));
+      await act(() => result.current.unsubscribe());
+      expect(result.current.error).toBe('turnOffFailed');
+    });
   });
 });

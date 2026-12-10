@@ -18,6 +18,8 @@ import {
 import { useTranslations } from 'next-intl';
 import { refreshProfile } from '@/hooks/useUserProfile';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { ApiError, apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 interface ProfilePictureUploadProps {
   currentPictureUrl: string | null;
@@ -40,6 +42,7 @@ export function ProfilePictureUpload({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
+  const errorText = useErrorText();
   const t = useTranslations('profile');
   const tCommon = useTranslations('common');
   // Cleanup preview URL when component unmounts or file changes
@@ -66,7 +69,8 @@ export function ProfilePictureUpload({
     if (!validation.valid) {
       toast({
         title: t('previewFailed'),
-        description: validation.error,
+        // Every refusal is about the type or the size, and this names both limits.
+        description: t('fileRequirements', { maxMb: MAX_FILE_SIZE / (1024 * 1024) }),
         status: 'error',
         duration: 5000,
         isClosable: true,
@@ -114,7 +118,7 @@ export function ProfilePictureUpload({
       } = await supabase.auth.getUser();
 
       if (!user) {
-        throw new Error('Not authenticated');
+        throw new ApiError(401, 'UNAUTHORIZED');
       }
 
       // Upload to Supabase Storage
@@ -134,8 +138,7 @@ export function ProfilePictureUpload({
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error?.message || 'Upload failed');
+        throw await apiErrorFrom(response);
       }
 
       await response.json();
@@ -170,7 +173,7 @@ export function ProfilePictureUpload({
 
       toast({
         title: t('uploadFailed'),
-        description: error instanceof Error ? error.message : t('uploadFailedBody'),
+        description: errorText(error, t('uploadFailedBody')),
         status: 'error',
         duration: 5000,
         isClosable: true,

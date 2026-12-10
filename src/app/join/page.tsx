@@ -27,6 +27,8 @@ import { useSWRConfig } from 'swr';
 import { createClient } from '@/lib/supabase/client';
 import type { InvitationValidation } from '@/lib/services/invitationService';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 function JoinContent() {
   const t = useTranslations('join');
@@ -42,6 +44,7 @@ function JoinContent() {
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [validation, setValidation] = useState<InvitationValidation | null>(null);
   const [isAccepting, setIsAccepting] = useState(false);
+  const errorText = useErrorText();
 
   // Require auth; send to login and return to this exact link afterward.
   useEffect(() => {
@@ -80,22 +83,21 @@ function JoinContent() {
         body: JSON.stringify({ token }),
       });
       if (!response.ok) {
-        const json = await response.json().catch(() => null);
-        throw new Error(json?.error?.message || t('acceptFailed'));
+        throw await apiErrorFrom(response);
       }
       await mutate('/api/households');
       toast({ title: t('joined'), status: 'success', duration: 3000, isClosable: true });
       router.push('/settings');
     } catch (error) {
       toast({
-        title: error instanceof Error ? error.message : t('acceptFailed'),
+        title: errorText(error, t('acceptFailed')),
         status: 'error',
         duration: 5000,
         isClosable: true,
       });
       setIsAccepting(false);
     }
-  }, [token, router, toast, t, mutate]);
+  }, [token, router, toast, t, mutate, errorText]);
 
   const reasonMessage = (reason: InvitationValidation['reason']): string => {
     switch (reason) {

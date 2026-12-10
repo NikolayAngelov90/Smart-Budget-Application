@@ -132,7 +132,10 @@ jest.mock('next-intl', () => {
   const messages = jest.requireActual('./messages/en.json');
   return {
     useTranslations: jest.fn((namespace) => {
-      const nsMessages = messages[namespace] || {};
+      // No namespace: the key is the full path ("errors.generic"), like next-intl.
+      const nsMessages = namespace
+        ? messages[namespace] || {}
+        : new Proxy({}, { get: (_, path) => String(path).split('.').reduce((m, k) => m?.[k], messages) });
       const t = (key, params) => {
         const value = nsMessages[key];
         if (value === undefined) return `${namespace}.${key}`;

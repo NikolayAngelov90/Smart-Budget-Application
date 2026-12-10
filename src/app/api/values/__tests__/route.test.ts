@@ -217,10 +217,18 @@ describe('values - names in any script', () => {
       mockCreateClient.mockResolvedValue(authClient({ id: 'user-1' }) as never);
       const posted = await POST(req({ name }));
       expect(posted.status).toBe(400);
-      expect((await posted.json()).error).toEqual({ message: MESSAGES[problem], problem });
+      expect((await posted.json()).error).toEqual({
+        message: MESSAGES[problem],
+        code: 'INVALID_INPUT',
+        problem,
+      });
       const patched = await PATCH_ID(req({ name }), params('v1'));
       expect(patched.status).toBe(400);
-      expect((await patched.json()).error).toEqual({ message: MESSAGES[problem], problem });
+      expect((await patched.json()).error).toEqual({
+        message: MESSAGES[problem],
+        code: 'INVALID_INPUT',
+        problem,
+      });
       expect(svc.createValue).not.toHaveBeenCalled();
       expect(svc.updateValue).not.toHaveBeenCalled();
     }
@@ -230,6 +238,9 @@ describe('values - names in any script', () => {
     mockCreateClient.mockResolvedValue(authClient({ id: 'user-1' }) as never);
     const res = await PATCH_ID(req({}), params('v1'));
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toEqual({ message: 'A valid name or priority is required' });
+    expect((await res.json()).error).toEqual({
+      message: 'A valid name or priority is required',
+      code: 'INVALID_INPUT',
+    });
   });
 });

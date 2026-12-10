@@ -128,7 +128,35 @@ describe('renaming a shared category', () => {
     const res = await PUT(req({ name: 'Food' }), params);
 
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toMatch(/admin/i);
+    const body = await res.json();
+    expect(body.error).toMatch(/admin/i);
+    expect(body.code).toBe('CATEGORY_ADMIN_ONLY');
+  });
+
+  // The edit form used to say "predefined" for EVERY 403; the code is what tells
+  // the three refusals apart (Phase B, PR 3).
+  it.each([
+    [
+      'a built-in category',
+      { ...PERSONAL, is_predefined: true },
+      { name: 'Food' },
+      'CATEGORY_PREDEFINED',
+    ],
+    [
+      "another member's visibility",
+      { ...SHARED, user_id: 'user-2' },
+      { visibility_level: 'private' },
+      'CATEGORY_OWNER_ONLY',
+    ],
+  ])('names its own reason when refusing %s', async (_what, category, body, code) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    mockCreateClient.mockResolvedValue(makeClient(category) as any);
+    asRole('admin');
+
+    const res = await PUT(req(body), params);
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe(code);
   });
 
   it('is allowed for an admin', async () => {
@@ -174,7 +202,9 @@ describe('deleting a shared category', () => {
     const res = await DELETE(req(), params);
 
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toMatch(/admin/i);
+    const body = await res.json();
+    expect(body.error).toMatch(/admin/i);
+    expect(body.code).toBe('CATEGORY_ADMIN_ONLY');
   });
 
   it('refuses with a reason while other members still use it', async () => {

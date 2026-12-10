@@ -35,6 +35,8 @@ function InsightErrorFallback({ error, onReset }: { error: Error | null; onReset
         </Text>
         {error && process.env.NODE_ENV === 'development' && (
           <Text fontSize="xs" color="danger.fg" fontFamily="mono">
+            {/* Development only: the raw message is for the developer. */}
+            {/* eslint-disable-next-line no-restricted-syntax */}
             {error.message}
           </Text>
         )}

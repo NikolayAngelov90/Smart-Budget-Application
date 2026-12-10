@@ -114,7 +114,7 @@ describe('GET /api/goals', () => {
     mockAuthUnauthorized();
     await GET();
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message: 'Unauthorized' } }),
+      expect.objectContaining({ error: { message: 'Unauthorized', code: 'UNAUTHORIZED' } }),
       expect.objectContaining({ status: 401 })
     );
   });
@@ -145,7 +145,9 @@ describe('GET /api/goals', () => {
     await GET();
 
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message: 'Failed to manage goals' } }),
+      expect.objectContaining({
+        error: { message: 'Failed to manage goals', code: 'INTERNAL_ERROR' },
+      }),
       expect.objectContaining({ status: 500 })
     );
   });
@@ -167,7 +169,7 @@ describe('POST /api/goals', () => {
     await POST(req);
 
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message: 'Unauthorized' } }),
+      expect.objectContaining({ error: { message: 'Unauthorized', code: 'UNAUTHORIZED' } }),
       expect.objectContaining({ status: 401 })
     );
   });
@@ -179,7 +181,9 @@ describe('POST /api/goals', () => {
     await POST(req);
 
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message: 'Goal name is required', problem: 'empty' } }),
+      expect.objectContaining({
+        error: { message: 'Goal name is required', code: 'INVALID_INPUT', problem: 'empty' },
+      }),
       expect.objectContaining({ status: 400 })
     );
   });
@@ -192,7 +196,11 @@ describe('POST /api/goals', () => {
 
     expect(mockJsonResponse).toHaveBeenCalledWith(
       expect.objectContaining({
-        error: { message: 'Goal name must be 200 characters or fewer', problem: 'tooLong' },
+        error: {
+          message: 'Goal name must be 200 characters or fewer',
+          code: 'INVALID_INPUT',
+          problem: 'tooLong',
+        },
       }),
       expect.objectContaining({ status: 400 })
     );
@@ -205,7 +213,9 @@ describe('POST /api/goals', () => {
     await POST(req);
 
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message: 'target_amount must be greater than 0' } }),
+      expect.objectContaining({
+        error: { message: 'target_amount must be greater than 0', code: 'AMOUNT_NOT_POSITIVE' },
+      }),
       expect.objectContaining({ status: 400 })
     );
   });
@@ -217,7 +227,9 @@ describe('POST /api/goals', () => {
     await POST(req);
 
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message: 'deadline must be a valid future date' } }),
+      expect.objectContaining({
+        error: { message: 'deadline must be a valid future date', code: 'DEADLINE_NOT_FUTURE' },
+      }),
       expect.objectContaining({ status: 400 })
     );
   });
@@ -248,7 +260,9 @@ describe('POST /api/goals', () => {
     await POST(req);
 
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message: 'Failed to manage goals' } }),
+      expect.objectContaining({
+        error: { message: 'Failed to manage goals', code: 'INTERNAL_ERROR' },
+      }),
       expect.objectContaining({ status: 500 })
     );
   });
@@ -279,7 +293,7 @@ describe('POST /api/goals - names in any script', () => {
     await POST(buildRequest({ name, target_amount: 100 }));
     expect(mockCreateGoal).not.toHaveBeenCalled();
     expect(mockJsonResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ error: { message, problem } }),
+      expect.objectContaining({ error: { message, code: 'INVALID_INPUT', problem } }),
       expect.objectContaining({ status: 400 })
     );
   });

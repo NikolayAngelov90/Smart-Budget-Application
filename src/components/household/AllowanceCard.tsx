@@ -35,11 +35,14 @@ import { formatAmount } from '@/lib/utils/formatAmount';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function AllowanceCard() {
   const locale = useAppLocale();
   const t = useTranslations('allowance');
   const toast = useToast();
+  const errorText = useErrorText();
   const { status, isLoading, mutate } = useAllowance();
 
   const [isEditing, setIsEditing] = useState(false);
@@ -70,13 +73,13 @@ export function AllowanceCard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ monthly_amount: value, currency }),
       });
-      if (!response.ok) throw new Error(t('saveFailed'));
+      if (!response.ok) throw await apiErrorFrom(response);
       await mutate();
       setIsEditing(false);
       toast({ title: t('saved'), status: 'success', duration: 3000, isClosable: true });
     } catch (error) {
       toast({
-        title: error instanceof Error ? error.message : t('saveFailed'),
+        title: errorText(error, t('saveFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,

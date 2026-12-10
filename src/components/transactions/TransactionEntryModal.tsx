@@ -81,6 +81,8 @@ import { localDayKey } from '@/lib/ai/streakEngine';
 import { useAchievementToast } from '@/lib/hooks/useAchievementToast';
 import type { AchievementKey, NudgePayload } from '@/types/database.types';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFromBody } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 // Transaction type
 type TransactionType = 'expense' | 'income';
@@ -96,39 +98,44 @@ interface Category {
   household_id?: string | null; // Story 13.6: shared categories can't be tagged to an allowance
 }
 
-// Form validation schema
-const transactionSchema = z.object({
-  amount: z
-    .string()
-    .min(1, 'Amount is required')
-    .refine(
-      (val) => {
-        // parseDecimalInput, not parseFloat. A bg-locale iPhone keypad emits ','
-        // for the decimal key and `parseFloat("12,50")` is 12, so this check
-        // passed while the amount was ALREADY wrong — it never saw the defect.
-        const num = parseDecimalInput(val);
-        return num !== null && num > 0;
-      },
-      { message: 'Amount must be a positive number' }
-    )
-    .refine(
-      (val) => {
-        // EITHER separator. Splitting on '.' alone meant "12,505" had no
-        // fractional part as far as this rule was concerned, so the 2-decimal
-        // limit silently did not apply to comma input at all.
-        const decimals = val.split(/[.,]/).slice(1).pop();
-        return !decimals || decimals.length <= 2;
-      },
-      { message: 'Amount can have maximum 2 decimal places' }
-    ),
-  type: z.enum(['expense', 'income']),
-  category_id: z.string().min(1, 'Please select a category'),
-  date: z.string().min(1, 'Date is required'),
-  notes: z.string().max(100, 'Notes must be 100 characters or less').optional(),
-  currency: z.string().min(1).optional(), // Story 10-6
-});
+// Form validation schema, built with the form's translator so every message
+// comes from messages/{en,bg}.json ("validation").
+const buildTransactionSchema = (t: (key: string, values?: Record<string, number>) => string) =>
+  z.object({
+    amount: z
+      .string()
+      .min(1, t('amountRequired'))
+      .refine(
+        (val) => {
+          // parseDecimalInput, not parseFloat. A bg-locale iPhone keypad emits ','
+          // for the decimal key and `parseFloat("12,50")` is 12, so this check
+          // passed while the amount was ALREADY wrong — it never saw the defect.
+          const num = parseDecimalInput(val);
+          return num !== null && num > 0;
+        },
+        { message: t('amountPositive') }
+      )
+      .refine(
+        (val) => {
+          // EITHER separator. Splitting on '.' alone meant "12,505" had no
+          // fractional part as far as this rule was concerned, so the 2-decimal
+          // limit silently did not apply to comma input at all.
+          const decimals = val.split(/[.,]/).slice(1).pop();
+          return !decimals || decimals.length <= 2;
+        },
+        { message: t('amountMaxDecimals') }
+      ),
+    type: z.enum(['expense', 'income']),
+    category_id: z.string().min(1, t('categoryRequired')),
+    date: z.string().min(1, t('dateRequired')),
+    notes: z
+      .string()
+      .max(100, t('notesMaxLength', { max: 100 }))
+      .optional(),
+    currency: z.string().min(1).optional(), // Story 10-6
+  });
 
-type TransactionFormData = z.infer<typeof transactionSchema>;
+type TransactionFormData = z.infer<ReturnType<typeof buildTransactionSchema>>;
 
 // Transaction interface for edit mode
 interface Transaction {
@@ -164,9 +171,11 @@ export default function TransactionEntryModal({
   transaction = null,
 }: TransactionEntryModalProps) {
   const toast = useToast();
+  const errorText = useErrorText();
   const toastAchievements = useAchievementToast();
   const t = useTranslations('transactions');
   const tCommon = useTranslations('common');
+  const tValidation = useTranslations('validation');
   const { nudge, showNudge, dismissNudge } = useSmartNudge();
   // AC-10.8.8: Use bottom sheet Drawer on mobile, centered Modal on desktop
   const isMobile = useBreakpointValue({ base: true, md: false }) ?? false;
@@ -219,7 +228,7 @@ export default function TransactionEntryModal({
     reset,
     formState: { errors, isValid },
   } = useForm<TransactionFormData>({
-    resolver: zodResolver(transactionSchema),
+    resolver: zodResolver(buildTransactionSchema(tValidation)),
     mode: 'onChange',
     defaultValues: {
       type: 'expense',
@@ -442,10 +451,7 @@ export default function TransactionEntryModal({
       const responseData = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          (responseData as { error?: string }).error ||
-            `Failed to ${mode === 'edit' ? 'update' : 'create'} transaction`
-        );
+        throw apiErrorFromBody(response.status, responseData);
       }
 
       // Story 12.3: Surface spending nudge if one fired (expense creates only)
@@ -502,7 +508,7 @@ export default function TransactionEntryModal({
       console.error(`Error ${mode === 'edit' ? 'updating' : 'creating'} transaction:`, error);
       toast({
         title: t('failedToSave'),
-        description: error instanceof Error ? error.message : tCommon('networkTryAgain'),
+        description: errorText(error),
         status: 'error',
         duration: 5000,
         isClosable: true,

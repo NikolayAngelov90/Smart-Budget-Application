@@ -16,6 +16,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getGoal, updateGoal, deleteGoal } from '@/lib/services/goalService';
 import { logger } from '@/lib/utils/logger';
 import { checkName, nameApiMessage } from '@/lib/validation/names';
+import { errorBody } from '@/lib/errors/errorCodes';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -35,18 +36,20 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
+      return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     const goal = await getGoal(supabase, user.id, id);
     if (!goal) {
-      return NextResponse.json({ error: { message: 'Not found' } }, { status: 404 });
+      return NextResponse.json(errorBody('GOAL_NOT_FOUND', 'Not found'), { status: 404 });
     }
 
     return NextResponse.json(goal);
   } catch (error) {
     logger.error('GoalsAPI', 'Error fetching goal:', error);
-    return NextResponse.json({ error: { message: 'Failed to manage goals' } }, { status: 500 });
+    return NextResponse.json(errorBody('INTERNAL_ERROR', 'Failed to manage goals'), {
+      status: 500,
+    });
   }
 }
 
@@ -64,7 +67,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
+      return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     const body = (await request.json()) as Record<string, unknown>;
@@ -79,7 +82,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
             ? 'Goal name cannot be empty'
             : nameApiMessage('Goal', nameCheck.problem, nameCheck.max);
         return NextResponse.json(
-          { error: { message, problem: nameCheck.problem } },
+          errorBody('INVALID_INPUT', message, { problem: nameCheck.problem }),
           { status: 400 }
         );
       }
@@ -90,7 +93,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       const target_amount = Number(body.target_amount);
       if (isNaN(target_amount) || target_amount <= 0) {
         return NextResponse.json(
-          { error: { message: 'target_amount must be greater than 0' } },
+          errorBody('AMOUNT_NOT_POSITIVE', 'target_amount must be greater than 0'),
           { status: 400 }
         );
       }
@@ -106,7 +109,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
         deadlineDate.setHours(0, 0, 0, 0);
         if (isNaN(deadlineDate.getTime()) || deadlineDate <= today) {
           return NextResponse.json(
-            { error: { message: 'deadline must be a valid future date' } },
+            errorBody('DEADLINE_NOT_FUTURE', 'deadline must be a valid future date'),
             { status: 400 }
           );
         }
@@ -119,10 +122,12 @@ export async function PUT(request: NextRequest, context: RouteContext) {
   } catch (error) {
     const msg = error instanceof Error ? error.message : '';
     if (msg === 'Goal not found') {
-      return NextResponse.json({ error: { message: 'Not found' } }, { status: 404 });
+      return NextResponse.json(errorBody('GOAL_NOT_FOUND', 'Not found'), { status: 404 });
     }
     logger.error('GoalsAPI', 'Error updating goal:', error);
-    return NextResponse.json({ error: { message: 'Failed to manage goals' } }, { status: 500 });
+    return NextResponse.json(errorBody('INTERNAL_ERROR', 'Failed to manage goals'), {
+      status: 500,
+    });
   }
 }
 
@@ -139,13 +144,15 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
+      return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     await deleteGoal(supabase, user.id, id);
     return NextResponse.json({ success: true });
   } catch (error) {
     logger.error('GoalsAPI', 'Error deleting goal:', error);
-    return NextResponse.json({ error: { message: 'Failed to manage goals' } }, { status: 500 });
+    return NextResponse.json(errorBody('INTERNAL_ERROR', 'Failed to manage goals'), {
+      status: 500,
+    });
   }
 }

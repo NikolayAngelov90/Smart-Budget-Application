@@ -50,6 +50,8 @@ import { useValues } from '@/lib/hooks/useValues';
 import type { ValueWithCategories } from '@/types/database.types';
 import type { Category } from '@/types/category.types';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 const categoriesFetcher = async (url: string) => {
   const res = await fetch(url);
@@ -61,6 +63,7 @@ export function ValuesPlanSection() {
   const t = useTranslations('values');
   const nameMessage = useNameMessage();
   const toast = useToast();
+  const errorText = useErrorText();
   const { values, isLoading, mutate } = useValues();
   const { data: categoriesData } = useSWR('/api/categories', categoriesFetcher);
   const categories: Category[] = categoriesData?.data ?? [];
@@ -90,13 +93,12 @@ export function ValuesPlanSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
       });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(res.status === 409 ? t('duplicateName') : json?.error?.message);
+      if (!res.ok) throw await apiErrorFrom(res);
       setNewName('');
       await mutate();
       ok(t('created'));
     } catch (e) {
-      fail(e instanceof Error ? e.message : undefined);
+      fail(errorText(e));
     } finally {
       setIsAdding(false);
     }
@@ -116,13 +118,12 @@ export function ValuesPlanSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
       });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(res.status === 409 ? t('duplicateName') : json?.error?.message);
+      if (!res.ok) throw await apiErrorFrom(res);
       await mutate();
       ok(t('updated'));
       return true;
     } catch (e) {
-      fail(e instanceof Error ? e.message : undefined);
+      fail(errorText(e));
       return false;
     }
   };

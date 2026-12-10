@@ -31,7 +31,6 @@ export function AccountSection() {
   const t = useTranslations('settings');
   const {
     status,
-    error,
     reload,
     profile,
     displayName,
@@ -43,7 +42,7 @@ export function AccountSection() {
   const nameMessage = useNameMessage();
 
   return (
-    <SettingsSectionGate status={status} error={error} onRetry={reload}>
+    <SettingsSectionGate status={status} onRetry={reload}>
       <Card>
         <CardBody>
           <VStack spacing={6} align="stretch">

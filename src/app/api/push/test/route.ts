@@ -9,6 +9,7 @@ import { NextResponse } from 'next/server';
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import { sendPushToUser } from '@/lib/services/pushService';
 import { logger } from '@/lib/utils/logger';
+import { errorBody } from '@/lib/errors/errorCodes';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,13 +21,13 @@ export async function POST() {
       error: authError,
     } = await supabase.auth.getUser();
     if (authError || !user) {
-      return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
+      return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     // Server-side guard: clear signal when push isn't configured for the deployment.
     if (!process.env.VAPID_PRIVATE_KEY || !process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) {
       return NextResponse.json(
-        { error: { message: 'Push notifications are not configured on the server' } },
+        errorBody('PUSH_NOT_CONFIGURED', 'Push notifications are not configured on the server'),
         { status: 503 }
       );
     }
@@ -52,9 +53,8 @@ export async function POST() {
     return NextResponse.json({ data: { sent: deviceCount } });
   } catch (error) {
     logger.error('PushTest', 'POST failed:', error);
-    return NextResponse.json(
-      { error: { message: 'Failed to send test notification' } },
-      { status: 500 }
-    );
+    return NextResponse.json(errorBody('INTERNAL_ERROR', 'Failed to send test notification'), {
+      status: 500,
+    });
   }
 }

@@ -19,6 +19,7 @@ import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { logger } from '@/lib/utils/logger';
+import { flatErrorBody } from '@/lib/errors/errorCodes';
 
 // Type definitions
 interface UpdateTransactionRequest {
@@ -59,7 +60,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(flatErrorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     // Parse request body
@@ -68,7 +69,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     // Validate at least one field is being updated
     if (!body.amount && !body.type && !body.category_id && !body.date && body.notes === undefined) {
       return NextResponse.json(
-        { error: 'At least one field must be provided for update' },
+        flatErrorBody('INVALID_INPUT', 'At least one field must be provided for update'),
         { status: 400 }
       );
     }
@@ -80,7 +81,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       // `null <= 0` is true in JavaScript, so this also rejects a null amount —
       // which the client's parseDecimalInput can in principle return.
       if (body.amount === null || body.amount <= 0) {
-        return NextResponse.json({ error: 'Amount must be a positive number' }, { status: 400 });
+        return NextResponse.json(
+          flatErrorBody('AMOUNT_NOT_POSITIVE', 'Amount must be a positive number'),
+          { status: 400 }
+        );
       }
       // The 2-decimal limit, which nothing enforced on the server. See the POST
       // route for why the guard is a toFixed(2) round trip rather than an
@@ -88,7 +92,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       // this reachable in the first place.
       if (Number(body.amount.toFixed(2)) !== body.amount) {
         return NextResponse.json(
-          { error: 'Amount can have maximum 2 decimal places' },
+          flatErrorBody('AMOUNT_TOO_PRECISE', 'Amount can have maximum 2 decimal places'),
           { status: 400 }
         );
       }
@@ -98,7 +102,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (body.type !== undefined) {
       if (!['income', 'expense'].includes(body.type)) {
         return NextResponse.json(
-          { error: 'Type must be either "income" or "expense"' },
+          flatErrorBody('INVALID_INPUT', 'Type must be either "income" or "expense"'),
           { status: 400 }
         );
       }
@@ -116,7 +120,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
       if (categoryError || !category) {
         return NextResponse.json(
-          { error: 'Invalid category or category does not exist' },
+          flatErrorBody('CATEGORY_NOT_FOUND', 'Invalid category or category does not exist'),
           { status: 400 }
         );
       }
@@ -125,9 +129,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       const transactionType = body.type || null;
       if (transactionType && category.type !== transactionType) {
         return NextResponse.json(
-          {
-            error: `Category "${category.name}" is for ${category.type} transactions, but you're updating to ${transactionType}`,
-          },
+          flatErrorBody(
+            'CATEGORY_TYPE_MISMATCH',
+            `Category "${category.name}" is for ${category.type} transactions, but you're updating to ${transactionType}`
+          ),
           { status: 400 }
         );
       }
@@ -142,7 +147,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       today.setHours(23, 59, 59, 999);
 
       if (transactionDate > today) {
-        return NextResponse.json({ error: 'Date cannot be in the future' }, { status: 400 });
+        return NextResponse.json(flatErrorBody('DATE_IN_FUTURE', 'Date cannot be in the future'), {
+          status: 400,
+        });
       }
 
       updateData.date = body.date;
@@ -151,7 +158,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (body.notes !== undefined) {
       if (body.notes && body.notes.length > 100) {
         return NextResponse.json(
-          { error: 'Notes must be 100 characters or less' },
+          flatErrorBody('INVALID_INPUT', 'Notes must be 100 characters or less'),
           { status: 400 }
         );
       }
@@ -162,7 +169,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (body.currency !== undefined) {
       const validCurrencies = ['EUR', 'USD', 'GBP'];
       if (!validCurrencies.includes(body.currency)) {
-        return NextResponse.json({ error: 'Invalid currency code' }, { status: 400 });
+        return NextResponse.json(flatErrorBody('INVALID_INPUT', 'Invalid currency code'), {
+          status: 400,
+        });
       }
       updateData.currency = body.currency;
     }
@@ -207,16 +216,22 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         .single();
 
       if (!checkExists) {
-        return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
+        return NextResponse.json(flatErrorBody('TRANSACTION_NOT_FOUND', 'Transaction not found'), {
+          status: 404,
+        });
       }
 
-      return NextResponse.json({ error: 'Failed to update transaction' }, { status: 500 });
+      return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Failed to update transaction'), {
+        status: 500,
+      });
     }
 
     return NextResponse.json({ data: transaction }, { status: 200 });
   } catch (error) {
     logger.error('Transactions', 'Unexpected error in PUT /api/transactions/[id]:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Internal server error'), {
+      status: 500,
+    });
   }
 }
 
@@ -248,7 +263,7 @@ export async function DELETE(
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(flatErrorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     // Fetch transaction before deleting (for response data)
@@ -273,7 +288,9 @@ export async function DELETE(
       .single();
 
     if (fetchError || !transaction) {
-      return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
+      return NextResponse.json(flatErrorBody('TRANSACTION_NOT_FOUND', 'Transaction not found'), {
+        status: 404,
+      });
     }
 
     // Delete transaction (RLS will enforce user_id match)
@@ -285,7 +302,9 @@ export async function DELETE(
 
     if (deleteError) {
       logger.error('Transactions', 'Error deleting transaction:', deleteError);
-      return NextResponse.json({ error: 'Failed to delete transaction' }, { status: 500 });
+      return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Failed to delete transaction'), {
+        status: 500,
+      });
     }
 
     return NextResponse.json(
@@ -297,6 +316,8 @@ export async function DELETE(
     );
   } catch (error) {
     logger.error('Transactions', 'Unexpected error in DELETE /api/transactions/[id]:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Internal server error'), {
+      status: 500,
+    });
   }
 }

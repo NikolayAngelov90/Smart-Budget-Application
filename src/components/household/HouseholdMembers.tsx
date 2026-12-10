@@ -30,10 +30,13 @@ import { useTranslations } from 'next-intl';
 import { useHouseholdMembers } from '@/lib/hooks/useHouseholdMembers';
 import type { HouseholdMemberListEntry } from '@/types/database.types';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function HouseholdMembers({ isAdmin }: { isAdmin: boolean }) {
   const t = useTranslations('household');
   const toast = useToast();
+  const errorText = useErrorText();
   const { members, isLoading, mutate } = useHouseholdMembers();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -52,14 +55,14 @@ export function HouseholdMembers({ isAdmin }: { isAdmin: boolean }) {
     setIsRemoving(true);
     try {
       const res = await fetch(`/api/households/members/${target.user_id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error(t('removeFailed'));
+      if (!res.ok) throw await apiErrorFrom(res);
       await mutate();
       toast({ title: t('removed'), status: 'success', duration: 3000, isClosable: true });
       onClose();
       setTarget(null);
     } catch (e) {
       toast({
-        title: e instanceof Error ? e.message : t('removeFailed'),
+        title: errorText(e, t('removeFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,

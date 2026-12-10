@@ -22,10 +22,13 @@ import { useSWRConfig } from 'swr';
 import { useTranslations } from 'next-intl';
 import { useHousehold } from '@/lib/hooks/useHousehold';
 import type { HouseholdPreset } from '@/types/database.types';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function TransparencyPresetCard() {
   const t = useTranslations('household');
   const toast = useToast();
+  const errorText = useErrorText();
   const { mutate: globalMutate } = useSWRConfig();
   const { household, mutate } = useHousehold();
   const [isApplyingPreset, setIsApplyingPreset] = useState(false);
@@ -38,13 +41,13 @@ export function TransparencyPresetCard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ preset }),
       });
-      if (!response.ok) throw new Error(t('presetFailed'));
+      if (!response.ok) throw await apiErrorFrom(response);
       await globalMutate('/api/categories'); // visibility of the caller's shared categories changed
       await mutate(); // refresh household so the picker reflects the now-saved preset
       toast({ title: t('presetApplied'), status: 'success', duration: 3000, isClosable: true });
     } catch (presetError) {
       toast({
-        title: presetError instanceof Error ? presetError.message : t('presetFailed'),
+        title: errorText(presetError, t('presetFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,

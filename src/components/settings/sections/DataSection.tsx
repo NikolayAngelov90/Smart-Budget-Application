@@ -56,7 +56,7 @@ export function DataSection() {
   const locale = useAppLocale();
   const t = useTranslations('settings');
   const toast = useToast();
-  const { status, error: profileError, reload, currencyFormat } = useSettingsProfile();
+  const { status, reload, currencyFormat } = useSettingsProfile();
 
   const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
   const [isExportingPDF, setIsExportingPDF] = useState(false);
@@ -189,7 +189,7 @@ export function DataSection() {
     // the hardcoded 'EUR' until the profile lands. Ungated, a user on USD
     // who exported during that window got a report with € symbols over USD
     // amounts and spurious conversion columns computed against EUR.
-    <SettingsSectionGate status={status} error={profileError} onRetry={reload}>
+    <SettingsSectionGate status={status} onRetry={reload}>
       <VStack spacing={6} align="stretch">
         <Card>
           <CardBody>

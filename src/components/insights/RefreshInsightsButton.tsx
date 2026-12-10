@@ -24,6 +24,8 @@ import { Button, useToast } from '@chakra-ui/react';
 import { RepeatIcon } from '@chakra-ui/icons';
 import { useSWRConfig } from 'swr';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFromBody } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 interface RefreshInsightsButtonProps {
   /**
@@ -56,6 +58,7 @@ export function RefreshInsightsButton({
   const [isLoading, setIsLoading] = useState(false);
   const [lastRefreshTime, setLastRefreshTime] = useState<number | null>(null);
   const toast = useToast();
+  const errorText = useErrorText();
   // Story 16.4: the label was a hardcoded English default, so it stayed
   // "Refresh Insights" in the Bulgarian UI.
   const t = useTranslations('insights');
@@ -107,7 +110,7 @@ export function RefreshInsightsButton({
 
       // Handle other errors
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to refresh insights');
+        throw apiErrorFromBody(response.status, data);
       }
 
       // Success handling
@@ -148,7 +151,7 @@ export function RefreshInsightsButton({
 
       toast({
         title: t('refreshFailed'),
-        description: error instanceof Error ? error.message : t('refreshFailedBody'),
+        description: errorText(error, t('refreshFailedBody')),
         status: 'error',
         duration: 5000,
         isClosable: true,

@@ -43,6 +43,7 @@ import type { DeviceSession } from '@/types/session.types';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
 
 interface SessionsResponse {
   data: DeviceSession[];
@@ -51,8 +52,8 @@ interface SessionsResponse {
 
 const fetcher = async (url: string): Promise<SessionsResponse> => {
   const res = await fetch(url);
+  if (!res.ok) throw await apiErrorFrom(res);
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Failed to fetch');
   return { data: data.data, current_session_token: data.current_session_token };
 };
 

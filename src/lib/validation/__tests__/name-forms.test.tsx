@@ -11,6 +11,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import en from '../../../../messages/en.json';
+import { errorBody } from '@/lib/errors/errorCodes';
 import { HouseholdCreateCard } from '@/components/household/HouseholdCreateCard';
 import { SharedGoalsCard } from '@/components/household/SharedGoalsCard';
 import { ValuesPlanSection } from '@/components/values/ValuesPlanSection';
@@ -193,7 +194,12 @@ describe('ValuesPlanSection', () => {
   });
 
   test('renaming: a name the server refuses (duplicate) also keeps the editor open', async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 409, json: async () => ({}) });
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 409,
+      // The route's real body (src/app/api/values/[id]/route.ts).
+      json: async () => errorBody('VALUE_NAME_TAKEN', 'A value with that name already exists'),
+    });
     renderIt(<ValuesPlanSection />);
     startRename();
     fireEvent.change(screen.getByDisplayValue('Здраве'), { target: { value: 'Семейство' } });

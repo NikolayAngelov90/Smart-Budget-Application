@@ -29,11 +29,11 @@ import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
 
 export function PersonalizationSection() {
   const t = useTranslations('settings');
-  const { status, error, reload, gamificationEnabled, showAllFeatures, updatePreference } =
+  const { status, reload, gamificationEnabled, showAllFeatures, updatePreference } =
     useSettingsProfile();
 
   return (
-    <SettingsSectionGate status={status} error={error} onRetry={reload}>
+    <SettingsSectionGate status={status} onRetry={reload}>
       <VStack spacing={6} align="stretch">
         <Card>
           <CardBody>

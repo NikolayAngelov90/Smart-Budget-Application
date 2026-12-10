@@ -64,6 +64,8 @@ import type { Category } from '@/types/category.types';
 import { useDatedParams } from '@/lib/hooks/useClientToday';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { useErrorText } from '@/lib/errors/useErrorText';
 
 // Throws on HTTP errors so SWR surfaces the error state instead of treating
 // an error payload as a successful (empty) categories response.
@@ -83,6 +85,7 @@ export default function CategoriesPage() {
 
   const t = useTranslations('categories');
   const tToast = useTranslations('toast');
+  const errorText = useErrorText();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const { isOpen: isDeleteOpen, onOpen: onDeleteOpen, onClose: onDeleteClose } = useDisclosure();
   const toast = useToast();
@@ -277,8 +280,7 @@ export default function CategoriesPage() {
       }
 
       if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
-        throw new Error(result.error || 'Failed to delete category');
+        throw await apiErrorFrom(response);
       }
 
       // Optimistic list update; refresh spend + budgets since reassigning moved
@@ -308,7 +310,7 @@ export default function CategoriesPage() {
       console.error('Delete category error:', error);
       toast({
         title: tToast('error'),
-        description: error instanceof Error ? error.message : t('failedToDelete'),
+        description: errorText(error, t('failedToDelete')),
         status: 'error',
         duration: 5000,
         isClosable: true,

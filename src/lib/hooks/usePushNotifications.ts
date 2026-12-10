@@ -20,6 +20,19 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 /** Browser notification permission, or 'unsupported' when the API is unavailable. */
 export type NotificationPermissionState = 'granted' | 'denied' | 'default' | 'unsupported';
 
+/**
+ * Why the last attempt failed. A code, not a text: the settings page shows
+ * `notifications.pushError_<code>` in the reader's language.
+ */
+export type PushError =
+  | 'permissionDenied'
+  | 'notConfigured'
+  | 'notReady'
+  | 'turnOnFailed'
+  | 'turnOffFailed';
+
+class ServiceWorkerTimeout extends Error {}
+
 export interface UsePushNotificationsResult {
   isSupported: boolean;
   isSubscribed: boolean;
@@ -28,7 +41,7 @@ export interface UsePushNotificationsResult {
   permission: NotificationPermissionState;
   subscribe: () => Promise<void>;
   unsubscribe: () => Promise<void>;
-  error: string | null;
+  error: PushError | null;
 }
 
 export function usePushNotifications(): UsePushNotificationsResult {
@@ -39,7 +52,7 @@ export function usePushNotifications(): UsePushNotificationsResult {
 
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PushError | null>(null);
   const [permission, setPermission] = useState<NotificationPermissionState>(
     typeof window !== 'undefined' && 'Notification' in window
       ? Notification.permission
@@ -72,7 +85,7 @@ export function usePushNotifications(): UsePushNotificationsResult {
     // no-op requestPermission when denied and the Settings button is disabled,
     // but guard here too so no future code path can re-prompt.
     if (permission === 'denied') {
-      setError('Notification permission denied');
+      setError('permissionDenied');
       return;
     }
     setError(null);
@@ -81,13 +94,13 @@ export function usePushNotifications(): UsePushNotificationsResult {
       const result = await Notification.requestPermission();
       setPermission(result as NotificationPermissionState);
       if (result !== 'granted') {
-        setError('Notification permission denied');
+        setError('permissionDenied');
         return;
       }
 
       const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
       if (!vapidKey) {
-        setError('Push notifications are not configured');
+        setError('notConfigured');
         return;
       }
 
@@ -98,8 +111,7 @@ export function usePushNotifications(): UsePushNotificationsResult {
         navigator.serviceWorker.ready,
         new Promise<ServiceWorkerRegistration>((_, reject) =>
           setTimeout(
-            () =>
-              reject(new Error('Service worker did not activate. Reload the app and try again.')),
+            () => reject(new ServiceWorkerTimeout('Service worker did not activate in 10 s')),
             10000
           )
         ),
@@ -128,7 +140,8 @@ export function usePushNotifications(): UsePushNotificationsResult {
 
       setIsSubscribed(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to subscribe');
+      console.error('Push subscribe failed:', err);
+      setError(err instanceof ServiceWorkerTimeout ? 'notReady' : 'turnOnFailed');
     } finally {
       setIsLoading(false);
     }
@@ -154,7 +167,8 @@ export function usePushNotifications(): UsePushNotificationsResult {
 
       setIsSubscribed(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to unsubscribe');
+      console.error('Push unsubscribe failed:', err);
+      setError('turnOffFailed');
     } finally {
       setIsLoading(false);
     }

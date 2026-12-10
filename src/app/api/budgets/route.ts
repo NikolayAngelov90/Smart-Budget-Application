@@ -20,6 +20,7 @@ import { logger } from '@/lib/utils/logger';
 import type { BudgetsResponse, BudgetSummary } from '@/types/database.types';
 import { buildLiveRateMap, convertToPreferred } from '@/lib/services/currencyConversion';
 import { resolvePreferredCurrency } from '@/lib/services/preferredCurrency';
+import { errorBody } from '@/lib/errors/errorCodes';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest) {
       error: authError,
     } = await supabase.auth.getUser();
     if (authError || !user) {
-      return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
+      return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     const budgets = await listBudgets(user.id);
@@ -144,7 +145,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(response);
   } catch (error) {
     logger.error('Budgets', 'GET failed:', error);
-    return NextResponse.json({ error: { message: 'Failed to load budgets' } }, { status: 500 });
+    return NextResponse.json(errorBody('INTERNAL_ERROR', 'Failed to load budgets'), {
+      status: 500,
+    });
   }
 }
 
@@ -156,19 +159,17 @@ export async function PUT(request: NextRequest) {
       error: authError,
     } = await supabase.auth.getUser();
     if (authError || !user) {
-      return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
+      return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     const body = await request.json().catch(() => null);
     const parsed = upsertSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        {
-          error: {
-            message:
-              'A valid category_id and a positive limit_amount (max 2 decimals) are required',
-          },
-        },
+        errorBody(
+          'INVALID_INPUT',
+          'A valid category_id and a positive limit_amount (max 2 decimals) are required'
+        ),
         { status: 400 }
       );
     }
@@ -177,12 +178,14 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ data: budget });
   } catch (error) {
     if (error instanceof BudgetNotFoundError) {
-      return NextResponse.json({ error: { message: 'Category not found' } }, { status: 404 });
+      return NextResponse.json(errorBody('CATEGORY_NOT_FOUND', 'Category not found'), {
+        status: 404,
+      });
     }
     if (error instanceof CategoryNotBudgetableError) {
-      return NextResponse.json({ error: { message: error.message } }, { status: 400 });
+      return NextResponse.json(errorBody('EXPENSE_CATEGORY_ONLY', error.message), { status: 400 });
     }
     logger.error('Budgets', 'PUT failed:', error);
-    return NextResponse.json({ error: { message: 'Failed to save budget' } }, { status: 500 });
+    return NextResponse.json(errorBody('INTERNAL_ERROR', 'Failed to save budget'), { status: 500 });
   }
 }
