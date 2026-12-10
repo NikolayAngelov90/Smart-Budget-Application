@@ -138,7 +138,8 @@ describe('GET /api/gamification/score', () => {
     expect(currentChain!.lte).toHaveBeenCalledWith('date', CURRENT_MONTH_END);
     expect(historicalChain!.gte).toHaveBeenCalledWith('date', THREE_MONTHS_AGO);
     expect(historicalChain!.lt).toHaveBeenCalledWith('date', CURRENT_MONTH_START);
-    expect(supabase.chains['categories']![0]!.eq).toHaveBeenCalledWith('user_id', 'user-1');
+    // The categories are whatever the policies let the caller see, shared ones too.
+    expect(supabase.chains['categories']![0]!.eq).not.toHaveBeenCalled();
     const budgetsChain = supabase.chains['category_budgets']![0]!;
     expect(budgetsChain.eq).toHaveBeenCalledWith('user_id', 'user-1');
     expect(budgetsChain.eq).toHaveBeenCalledWith('period', 'monthly');

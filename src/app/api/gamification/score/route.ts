@@ -58,9 +58,10 @@ export async function GET(request: NextRequest) {
       new Date(today.getFullYear(), today.getMonth() - AVERAGE_WINDOW_MONTHS, 1)
     );
 
-    // Own-scoped queries mirroring /api/dashboard/budget-forecast EXACTLY —
+    // Queries mirroring /api/dashboard/budget-forecast EXACTLY —
     // the score's adherence must agree with BudgetHealthCard/BudgetForecast
-    // (deliberately NOT the what-if RLS-visible widening; see story Data scope)
+    // (Story 15-2 kept both own-only for that reason; since 2026-12-10 both read
+    // the caller's own spending in every category they can see)
     const [
       currentResult,
       historicalResult,
@@ -86,7 +87,9 @@ export async function GET(request: NextRequest) {
         .gte('date', threeMonthsAgo)
         .lt('date', currentMonthStart),
 
-      supabase.from('categories').select('*').eq('user_id', user.id),
+      // Every category the caller can SEE, as in budget-forecast: own spending in a
+      // category somebody else shared counts in both, so the two still agree.
+      supabase.from('categories').select('*'),
 
       // ADR-025 explicit limits — enrichment, degrade on error
       supabase

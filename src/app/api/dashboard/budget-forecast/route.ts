@@ -68,7 +68,10 @@ export async function GET(request: NextRequest) {
         .gte('date', threeMonthsAgo)
         .lt('date', currentMonthStart),
 
-      supabase.from('categories').select('*').eq('user_id', user.id),
+      // Every category the caller can SEE, not only their own: they may spend in one
+      // somebody else shared, and that spending is theirs (the transactions above are
+      // own-only, and a category without any is skipped).
+      supabase.from('categories').select('*'),
 
       // ADR-025: explicit personal budget limits (fallback to averages when absent)
       supabase

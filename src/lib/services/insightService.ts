@@ -228,11 +228,10 @@ export async function generateInsights(
     throw new Error(`Failed to fetch transactions: ${txError.message}`);
   }
 
-  // Fetch user categories
-  const { data: categories, error: catError } = await supabase
-    .from('categories')
-    .select('*')
-    .eq('user_id', userId);
+  // Every category the person can SEE (RLS), not only their own: they may spend in
+  // one somebody else shared. The transactions above are own-only, and a category
+  // without any is skipped.
+  const { data: categories, error: catError } = await supabase.from('categories').select('*');
 
   if (catError) {
     logger.error('Insight Service', 'Error fetching categories:', catError);
@@ -289,15 +288,20 @@ export async function generateInsights(
       currency,
     });
 
-    const budgetRecommendation = recommendBudgetLimit({
-      userId,
-      categoryId: category.id,
-      categoryName: category.name,
-      transactions: categoryTransactions,
-      currentMonth,
-      currentBudget,
-      currency,
-    });
+    // Only for the person's own categories: the app refuses a budget on a category
+    // somebody else shared, so it must not suggest one.
+    const budgetRecommendation =
+      category.user_id === userId
+        ? recommendBudgetLimit({
+            userId,
+            categoryId: category.id,
+            categoryName: category.name,
+            transactions: categoryTransactions,
+            currentMonth,
+            currentBudget,
+            currency,
+          })
+        : null;
 
     const unusualExpense = flagUnusualExpense({
       userId,
