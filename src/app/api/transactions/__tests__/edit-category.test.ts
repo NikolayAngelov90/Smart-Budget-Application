@@ -1,0 +1,112 @@
+/**
+ * @jest-environment node
+ *
+ * The edit route's category rules, without a database: what it asks, and what it
+ * writes. The same rules through the real policies, including who can then SEE the
+ * row, are in src/lib/test-utils/__tests__/transaction-edit.rls.test.ts.
+ */
+jest.mock('@/lib/supabase/server', () => ({ createClient: jest.fn() }));
+jest.mock('@/lib/utils/logger', () => ({
+  logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
+
+import type { NextRequest } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+import { createSupabaseMock, type SupabaseMock } from '@/test-utils/supabaseChain';
+import { PUT } from '../[id]/route';
+
+const USER = 'member';
+const SHARED = { id: 'shared', name: 'Храна', type: 'expense', household_id: 'hh-1' };
+const PERSONAL = { id: 'mine', name: 'Кафе', type: 'expense', household_id: null };
+const STORED = { category_id: 'mine', type: 'expense', allowance_id: null };
+
+let db: SupabaseMock;
+/** `current`: the stored transaction, or null/an error. `category`: what the policies let the caller see. */
+async function edit(
+  body: object,
+  current: object | null,
+  category: object | null = null,
+  currentError: unknown = null
+) {
+  db = createSupabaseMock({
+    user: { id: USER },
+    tables: {
+      transactions: [
+        { data: current, error: currentError },
+        { data: { id: 't1' }, error: null },
+      ],
+      categories: { data: category, error: null },
+    },
+  });
+  (createClient as jest.Mock).mockResolvedValue(db.client);
+  const res = await PUT({ json: async () => ({ amount: 5, ...body }) } as unknown as NextRequest, {
+    params: Promise.resolve({ id: 't1' }),
+  });
+  return res.status;
+}
+const written = () => db.allCallsTo('transactions', 'update')[0]?.[0];
+
+test('the category lookup is left to the policies; the transaction stays the caller’s own', async () => {
+  expect(await edit({ category_id: 'shared' }, STORED, SHARED)).toBe(200);
+  expect(db.allCallsTo('categories', 'eq')).toEqual([['id', 'shared']]);
+  expect(db.allCallsTo('transactions', 'eq')).toEqual([
+    ['id', 't1'],
+    ['user_id', USER],
+    ['id', 't1'],
+    ['user_id', USER],
+  ]);
+});
+
+test('household_id follows a move, both ways', async () => {
+  await edit({ category_id: 'shared' }, STORED, SHARED);
+  expect(written()).toMatchObject({ category_id: 'shared', household_id: 'hh-1' });
+  await edit({ category_id: 'mine' }, { ...STORED, category_id: 'shared' }, PERSONAL);
+  expect(written()).toMatchObject({ category_id: 'mine', household_id: null });
+});
+
+test('no move: household_id is not written, and the category is not even looked up', async () => {
+  const inShared = { ...STORED, category_id: 'shared' };
+  expect(await edit({ category_id: 'shared', type: 'expense' }, inShared)).toBe(200);
+  expect(written()).not.toHaveProperty('household_id');
+  expect(db.allCallsTo('categories', 'eq')).toEqual([]);
+});
+
+test.each([
+  ['a category the caller cannot see', { category_id: 'x' }, STORED, null, 400],
+  ['a category of the other type', { category_id: 'shared', type: 'income' }, STORED, SHARED, 400],
+  [
+    'the type changed, the category not',
+    { category_id: 'mine', type: 'income' },
+    STORED,
+    PERSONAL,
+    400,
+  ],
+  [
+    'a move to a category that does not fit the stored type',
+    { category_id: 'shared' },
+    { ...STORED, type: 'income' },
+    SHARED,
+    400,
+  ],
+  [
+    'allowance spending into a shared category',
+    { category_id: 'shared' },
+    { ...STORED, allowance_id: 'a1' },
+    SHARED,
+    400,
+  ],
+  ['a transaction that is not theirs', { category_id: 'shared' }, null, SHARED, 404],
+])('refused, and nothing is written: %s', async (_what, body, current, category, status) => {
+  expect(await edit(body, current, category)).toBe(status);
+  expect(written()).toBeUndefined();
+});
+
+test('allowance spending may move between personal categories', async () => {
+  const stored = { ...STORED, category_id: 'other', allowance_id: 'a1' };
+  expect(await edit({ category_id: 'mine' }, stored, PERSONAL)).toBe(200);
+});
+
+test('a failed read is a 500, not "not found"', async () => {
+  expect(await edit({ category_id: 'mine' }, null, null, { message: 'timeout' })).toBe(500);
+  expect(written()).toBeUndefined();
+});
