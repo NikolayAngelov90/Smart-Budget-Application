@@ -42,7 +42,8 @@ async function edit(
   const res = await PUT({ json: async () => ({ amount: 5, ...body }) } as unknown as NextRequest, {
     params: Promise.resolve({ id: 't1' }),
   });
-  return res.status;
+  const { code } = await res.json();
+  return code === undefined ? res.status : `${res.status} ${code}`;
 }
 const written = () => db.allCallsTo('transactions', 'update')[0]?.[0];
 
@@ -72,30 +73,48 @@ test('no move: household_id is not written, and the category is not even looked 
 });
 
 test.each([
-  ['a category the caller cannot see', { category_id: 'x' }, STORED, null, 400],
-  ['a category of the other type', { category_id: 'shared', type: 'income' }, STORED, SHARED, 400],
+  [
+    'a category the caller cannot see',
+    { category_id: 'x' },
+    STORED,
+    null,
+    '400 CATEGORY_NOT_FOUND',
+  ],
+  [
+    'a category of the other type',
+    { category_id: 'shared', type: 'income' },
+    STORED,
+    SHARED,
+    '400 CATEGORY_TYPE_MISMATCH',
+  ],
   [
     'the type changed, the category not',
     { category_id: 'mine', type: 'income' },
     STORED,
     PERSONAL,
-    400,
+    '400 CATEGORY_TYPE_MISMATCH',
   ],
   [
     'a move to a category that does not fit the stored type',
     { category_id: 'shared' },
     { ...STORED, type: 'income' },
     SHARED,
-    400,
+    '400 CATEGORY_TYPE_MISMATCH',
   ],
   [
     'allowance spending into a shared category',
     { category_id: 'shared' },
     { ...STORED, allowance_id: 'a1' },
     SHARED,
-    400,
+    '400 ALLOWANCE_NOT_ALLOWED',
   ],
-  ['a transaction that is not theirs', { category_id: 'shared' }, null, SHARED, 404],
+  [
+    'a transaction that is not theirs',
+    { category_id: 'shared' },
+    null,
+    SHARED,
+    '404 TRANSACTION_NOT_FOUND',
+  ],
 ])('refused, and nothing is written: %s', async (_what, body, current, category, status) => {
   expect(await edit(body, current, category)).toBe(status);
   expect(written()).toBeUndefined();
@@ -107,6 +126,8 @@ test('allowance spending may move between personal categories', async () => {
 });
 
 test('a failed read is a 500, not "not found"', async () => {
-  expect(await edit({ category_id: 'mine' }, null, null, { message: 'timeout' })).toBe(500);
+  expect(await edit({ category_id: 'mine' }, null, null, { message: 'timeout' })).toBe(
+    '500 INTERNAL_ERROR'
+  );
   expect(written()).toBeUndefined();
 });

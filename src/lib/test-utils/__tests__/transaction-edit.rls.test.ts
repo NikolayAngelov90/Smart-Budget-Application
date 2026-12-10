@@ -98,7 +98,8 @@ rlsDescribe('editing a transaction in a household, through the real route', () =
       }),
       { params: Promise.resolve({ id }) }
     );
-    return res.status;
+    const { code } = await res.json();
+    return code === undefined ? res.status : `${res.status} ${code}`;
   }
   const stored = async (id: string) =>
     (
@@ -196,7 +197,7 @@ rlsDescribe('editing a transaction in a household, through the real route', () =
 
   test('allowance spending cannot be moved into a shared category (the create route refuses it too)', async () => {
     const id = await addTx('Member personal', { allowance_id: allowanceId });
-    expect(await edit(id, 'Shared by owner')).toBe(400);
+    expect(await edit(id, 'Shared by owner')).toBe('400 ALLOWANCE_NOT_ALLOWED');
     expect(await stored(id)).toMatchObject({ amount: 10, category_id: cat['Member personal'] });
     expect(await ownerSees(id)).toBe(false);
   });
@@ -205,14 +206,14 @@ rlsDescribe('editing a transaction in a household, through the real route', () =
     'still refused: a category the member cannot see (%s)',
     async (category) => {
       const id = await addTx('Member personal');
-      expect(await edit(id, category)).toBe(400);
+      expect(await edit(id, category)).toBe('400 CATEGORY_NOT_FOUND');
       expect(await stored(id)).toMatchObject({ amount: 10, category_id: cat['Member personal'] });
     }
   );
 
   test("still refused: somebody else's transaction in a shared category", async () => {
     const id = await addTx('Shared by owner', { user_id: ids.owner, household_id: householdId });
-    expect(await edit(id, 'Shared by owner')).toBe(404);
+    expect(await edit(id, 'Shared by owner')).toBe('404 TRANSACTION_NOT_FOUND');
     expect(await stored(id)).toMatchObject({ amount: 10 });
   });
 });
