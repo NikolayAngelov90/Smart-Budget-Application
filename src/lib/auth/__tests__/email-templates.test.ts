@@ -9,7 +9,8 @@
  *   - each has its three branches (bg, en, and both when no language is stored);
  *   - every branch carries the link (the security notification has none, and must not);
  *   - no English is left in the Bulgarian branch, no Cyrillic in the English one;
- *   - every subject fits the dashboard's 255-character limit.
+ *   - every subject fits the dashboard's 255-character limit;
+ *   - the README's paste steps name a tool that shows the SOURCE of a template.
  */
 
 export {};
@@ -86,27 +87,74 @@ describe.each(TEMPLATES)('%s', (name) => {
   });
 });
 
-test('the README names both templates and their dashboard fields', () => {
+// =============================================================================
+// THE PASTE STEPS NAME THE TOOL THAT SHOWS THE SOURCE.
+//
+// 2026-12-04 to 2026-12-10: the dashboard held a RENDERED copy of these
+// templates, with no tags, so every reset email arrived with no link. The steps
+// said "replace everything with the content of confirm-signup.html", and an
+// .html file opens in a browser. The steps must name a tool that shows the
+// source, and must ask for a look at the tags before Save.
+// =============================================================================
+
+/** What is wrong with the README's paste steps (empty = nothing). */
+function pasteStepProblems(readme: string): string[] {
+  const steps = readme.split(/^## Steps for Niki/m)[1]?.split(/^## /m)[0];
+  if (!steps) return ['no "Steps for Niki" section'];
+  const problems: string[] = [];
+  if (!/Open with[^\n]*Notepad/.test(steps)) problems.push('does not say: Open with Notepad');
+  // Windows PowerShell 5.1 reads UTF-8 as ANSI without -Encoding, and garbles Bulgarian.
+  const clipboard = steps.split('\n').filter((l) => l.includes('| Set-Clipboard'));
+  if (clipboard.length === 0) problems.push('no Set-Clipboard command');
+  if (clipboard.some((l) => !/Get-Content -Raw -Encoding UTF8 /.test(l)))
+    problems.push('a Set-Clipboard command without -Raw -Encoding UTF8');
+  const check = steps.search(/Before Save, check that the tags are visible/);
+  const save = steps.search(/^\*\*\d+\. Save/m);
+  if (check < 0) problems.push('no check that the tags are visible');
+  else if (save < check) problems.push('the tag check does not come before Save');
+  for (const name of TEMPLATES)
+    for (const file of [`${name}.subject.txt`, `${name}.html`])
+      if (!steps.includes(`\`${file}\``)) problems.push(`does not name ${file}`);
+  return problems;
+}
+
+describe("the README's paste steps", () => {
   const readme = read('README.md');
-  // Niki, 2026-12-04: the default Supabase email service stripped these
-  // templates' markup and link, so they must not be pasted there again. The
-  // warning is the first thing in the README, and it stays.
-  expect(readme.slice(0, 300)).toContain(
-    '**NOT for the default Supabase email service: requires custom SMTP.**'
-  );
-  for (const name of TEMPLATES) {
-    expect(readme).toContain(`${name}.subject.txt`);
-    expect(readme).toContain(`${name}.html`);
-  }
+
+  test('name the source tools, the tag check before Save, and every file', () => {
+    expect(pasteStepProblems(readme)).toEqual([]);
+  });
+
+  test('MUST-FIND: the steps that caused the incident', () => {
+    const old = [
+      '## Steps for Niki (Supabase dashboard)',
+      '- **Subject**: paste the whole content of `confirm-signup.subject.txt` (one line).',
+      '- **Message body**: replace everything with the content of `confirm-signup.html`.',
+      '- **Save**.',
+    ].join('\n');
+    expect(pasteStepProblems(old)).toEqual(
+      expect.arrayContaining([
+        'does not say: Open with Notepad',
+        'no Set-Clipboard command',
+        'no check that the tags are visible',
+      ])
+    );
+  });
+
+  test('MUST-FIND: a clipboard command that garbles the Bulgarian', () => {
+    expect(
+      pasteStepProblems(readme.replace('Get-Content -Raw -Encoding UTF8', 'Get-Content -Raw'))
+    ).toEqual(['a Set-Clipboard command without -Raw -Encoding UTF8']);
+  });
 });
 
 // =============================================================================
 // A COMPLETE DOCUMENT, AND A LINK THAT SURVIVES A SANITISER (2026-12-04).
 //
-// The first QA reset reached abv.bg as one run-on paragraph with NO link: our
-// <h2>, <p> and <a> were gone while Supabase's own footer rendered with working
-// links. The template then began with a template action and bare fragments.
-// So every template is now a full HTML document whose first character is
+// Written during the no-link incident, for a cause that turned out to be wrong
+// (the real one: a rendered copy had been pasted, see the README). It was not
+// the fix, but it is good practice for email HTML, so it stays.
+// Every template is a full HTML document whose first character is
 // markup, styled inline only (no <style> block), and every link appears twice:
 // as an href, and as the raw address in visible text, so even a sanitiser that
 // strips anchors leaves a usable address.

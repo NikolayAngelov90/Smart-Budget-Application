@@ -233,7 +233,7 @@ Once Epic 2 login/signup UI is implemented, complete these tests:
 
 ### Email not sending
 - **Issue:** Test signup doesn't receive email
-- **Fix:** Check Supabase → **Authentication** → **Settings** → **SMTP Settings**. For development, Supabase provides default email service. For production, configure custom SMTP.
+- **Fix:** Check Supabase → **Authentication** → **Settings** → **SMTP Settings**. Supabase's default email service sends only about 2 emails an hour; custom SMTP lifts that limit. If an email arrives without its link, check the saved template instead: see `docs/email-templates/README.md`.
 
 ### Session not persisting
 - **Issue:** Logged in but session lost on refresh
