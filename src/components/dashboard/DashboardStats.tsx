@@ -17,6 +17,7 @@ import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency, formatCurrencyWithSign, calculateTrend } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { formatPercent } from '@/lib/utils/formatAmount';
 
 /** Savings rate = (income - expenses) / income, as a percentage. Null when there is no income. */
 function savingsRateFor(income: number, expenses: number): number | null {
@@ -109,7 +110,7 @@ export function DashboardStats() {
       {/* Savings Rate Card */}
       <StatCard
         label={t('savingsRate')}
-        value={savingsRate !== null ? `${savingsRate.toFixed(1)}%` : '—'}
+        value={savingsRate !== null ? formatPercent(savingsRate, locale) : '—'}
         trend={savingsRateTrend}
         trendLabel={
           savingsRate === null

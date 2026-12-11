@@ -27,6 +27,7 @@ import { useUserProfile } from '@/hooks/useUserProfile';
 import { formatCurrency, calculateTrend } from '@/lib/utils/currency';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { formatPercent } from '@/lib/utils/formatAmount';
 
 const MotionBox = motion(Box);
 
@@ -366,7 +367,9 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
                     {trendUp ? '↑' : '↓'}
                   </Text>
                   <Text className="tnum" fontSize="sm" fontWeight={600} lineHeight={1}>
-                    {Math.abs(balanceTrend) > 999 ? '999+' : Math.abs(balanceTrend).toFixed(1)}%
+                    {Math.abs(balanceTrend) > 999
+                      ? '999+%'
+                      : formatPercent(Math.abs(balanceTrend), locale)}
                   </Text>
                   <Text
                     fontSize="xs"

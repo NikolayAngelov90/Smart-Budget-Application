@@ -295,22 +295,26 @@ describe('exchangeRateService', () => {
   // ============================================================
   describe('formatExchangeRate', () => {
     test('formats EUR to USD rate correctly', () => {
-      const result = formatExchangeRate('EUR', 'USD', 1.0834);
+      const result = formatExchangeRate('EUR', 'USD', 1.0834, 'en');
       expect(result).toBe('1 EUR = 1.0834 USD');
     });
 
     test('formats EUR to GBP rate correctly', () => {
-      const result = formatExchangeRate('EUR', 'GBP', 0.8612);
+      const result = formatExchangeRate('EUR', 'GBP', 0.8612, 'en');
       expect(result).toBe('1 EUR = 0.8612 GBP');
     });
 
     test('formats rate with 4 decimal places', () => {
-      const result = formatExchangeRate('USD', 'EUR', 0.925925925);
+      const result = formatExchangeRate('USD', 'EUR', 0.925925925, 'en');
       expect(result).toBe('1 USD = 0.9259 EUR');
     });
 
+    test('in Bulgarian, with a decimal comma', () => {
+      expect(formatExchangeRate('EUR', 'USD', 1.0834, 'bg')).toBe('1 EUR = 1,0834 USD');
+    });
+
     test('formats rate of 1 (same currency)', () => {
-      const result = formatExchangeRate('EUR', 'EUR', 1);
+      const result = formatExchangeRate('EUR', 'EUR', 1, 'en');
       expect(result).toBe('1 EUR = 1.0000 EUR');
     });
   });

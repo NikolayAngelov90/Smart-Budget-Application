@@ -15,6 +15,7 @@ import type { SupportedLocale } from '@/i18n/config';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import { formatPercent, formatNumber } from '@/lib/utils/formatAmount';
 
 interface InsightMetadataProps {
   insight: Insight;
@@ -75,11 +76,6 @@ const formatMonth = (monthStr: string, locale: SupportedLocale): string => {
   } catch {
     return monthStr;
   }
-};
-
-// Format percentage helper
-const formatPercent = (percent: number): string => {
-  return `${percent > 0 ? '+' : ''}${percent.toFixed(1)}%`;
 };
 
 // Build transaction link URL with query params
@@ -213,7 +209,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
               />
               <MetadataField
                 label={t('meta_percentage_change')}
-                value={formatPercent(meta.percent_change ?? 0)}
+                value={formatPercent(meta.percent_change ?? 0, locale, { sign: true })}
                 highlight
                 highlightColor={toneFg}
               />
@@ -349,7 +345,9 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
               />
               <MetadataField
                 label={t('meta_deviation')}
-                value={`${(meta.std_devs_from_mean ?? 0).toFixed(1)} σ above average`}
+                value={t('meta_deviation_value', {
+                  value: formatNumber(meta.std_devs_from_mean ?? 0, locale, 1),
+                })}
                 highlight
                 highlightColor={toneFg}
               />
@@ -418,7 +416,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
               />
               <MetadataField
                 label={t('meta_under_budget')}
-                value={formatPercent(meta.percent_under_budget ?? 0)}
+                value={formatPercent(meta.percent_under_budget ?? 0, locale, { sign: true })}
                 highlight
                 highlightColor={toneFg}
               />

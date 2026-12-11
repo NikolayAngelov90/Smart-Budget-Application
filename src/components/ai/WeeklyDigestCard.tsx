@@ -25,13 +25,13 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import { ArrowDownIcon, ArrowUpIcon } from '@chakra-ui/icons';
-import { format, parseISO } from 'date-fns';
+import { parseISO } from 'date-fns';
 import { useTranslations } from 'next-intl';
 import { useWeeklyDigest } from '@/lib/hooks/useWeeklyDigest';
 import type { DigestTopCategory } from '@/types/database.types';
-import { formatAmount } from '@/lib/utils/formatAmount';
+import { formatAmount, formatPercent } from '@/lib/utils/formatAmount';
 import { useAppLocale } from '@/i18n/useAppLocale';
-import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { formatDay } from '@/lib/utils/dateFormatter';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 // ============================================================================
@@ -82,17 +82,13 @@ export function WeeklyDigestCard() {
 
   if (!digest) return null;
 
-  const weekStartFormatted = format(parseISO(digest.week_start), 'MMM d', {
-    locale: getDateLocale(locale),
-  });
-  const weekEndFormatted = format(parseISO(digest.week_end), 'MMM d', {
-    locale: getDateLocale(locale),
-  });
+  const weekStartFormatted = formatDay(parseISO(digest.week_start), locale);
+  const weekEndFormatted = formatDay(parseISO(digest.week_end), locale);
   const pct = digest.spending_change_pct;
   const isIncrease = pct > 0;
   const isDecrease = pct < 0;
   const changeColor = isDecrease ? 'income' : isIncrease ? 'expense' : 'fg.subtle';
-  const changeLabel = `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
+  const changeLabel = formatPercent(pct, locale, { sign: true });
 
   const totalForBar = digest.top_categories.reduce(
     (sum: number, c: DigestTopCategory) => sum + c.total,
@@ -172,7 +168,7 @@ export function WeeklyDigestCard() {
                           value={barPct}
                           size="xs"
                           colorScheme="brand"
-                          aria-label={`${shownName(cat, digest.top_categories)}: ${barPct.toFixed(0)}%`}
+                          aria-label={`${shownName(cat, digest.top_categories)}: ${formatPercent(barPct, locale, { digits: 0 })}`}
                         />
                       </Box>
                     );

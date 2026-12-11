@@ -96,10 +96,20 @@ export function formatCurrencyWithSign(
  * @param fromCurrency - Base currency
  * @param toCurrency - Target currency
  * @param rate - Exchange rate
+ * @param locale - App language
  * @returns Formatted rate string
  */
-export function formatExchangeRate(fromCurrency: string, toCurrency: string, rate: number): string {
-  return `1 ${fromCurrency} = ${rate.toFixed(4)} ${toCurrency}`;
+export function formatExchangeRate(
+  fromCurrency: string,
+  toCurrency: string,
+  rate: number,
+  locale: SupportedLocale
+): string {
+  const shown = new Intl.NumberFormat(intlLocale(locale), {
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 4,
+  }).format(rate);
+  return `1 ${fromCurrency} = ${shown} ${toCurrency}`;
 }
 
 export function calculateTrend(current: number, previous: number): number {
