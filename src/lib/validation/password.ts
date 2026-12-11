@@ -8,9 +8,9 @@
  * character, so „Парола123“ passed for "special" and failed for "upper case".
  *
  * THE SERVER: Supabase Auth checks its own policy. Production, read through the
- * Management API on 2026-12-11: at least 6 characters, no required character types,
- * leaked-password check off. Every password this rule accepts is longer than 6, so the
- * server cannot refuse one the app calls valid; the local stack has the same policy, and
+ * Management API on 2026-12-11: at least 8 characters (Niki raised it from 6), no
+ * required character types, leaked-password check off. The same length as this rule, so
+ * the server cannot refuse a password the app calls valid; the local stack has the same policy, and
  * password-policy.rls.test.ts proves it with real sign-ups. If required character types
  * are ever switched on in the dashboard, note that Supabase counts ONLY ASCII letters:
  * this rule would then have to require ASCII ones too, and say so in the hint.

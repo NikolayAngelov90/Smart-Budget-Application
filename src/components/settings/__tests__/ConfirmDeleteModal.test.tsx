@@ -83,9 +83,14 @@ describe('ConfirmDeleteModal', () => {
         />
       );
 
-      expect(
-        screen.getByText(/before proceeding, please make sure you have exported your data/i)
-      ).toBeInTheDocument();
+      // The export is on the Data page, linked; the button is named as it is there.
+      expect(screen.getByText(/before you go on, export your data/i)).toHaveTextContent(
+        '"Export All Transactions (CSV)"'
+      );
+      expect(screen.getByRole('link', { name: 'Export Data' })).toHaveAttribute(
+        'href',
+        '/settings/data'
+      );
     });
   });
 
