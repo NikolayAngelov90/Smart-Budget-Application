@@ -176,7 +176,7 @@ rlsDescribe('the stored language of a new account', () => {
     const sent = (webpush.sendNotification as jest.Mock).mock.calls
       .filter(([subscription]) => subscription.endpoint === endpoint)
       .map(([, body]) => JSON.parse(body as string).title);
-    expect(sent).toEqual(['Домакинството Вкъщи вече е ваше']);
+    expect(sent).toEqual(['Домакинството „Вкъщи“ вече е ваше']);
   });
 
   test('a sign-up without a language we have stores none, instead of claiming English', async () => {
