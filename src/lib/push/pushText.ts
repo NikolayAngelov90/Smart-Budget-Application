@@ -15,13 +15,11 @@ import { createTranslator } from 'next-intl';
 import en from '../../../messages/en.json';
 import bg from '../../../messages/bg.json';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/config';
+import { APP_SHORT_NAME } from '@/lib/pwa/manifest';
 import { nudgeText } from '@/lib/nudges/nudgeText';
 import type { NudgePayload } from '@/types/database.types';
 
 const MESSAGES = { en, bg } as const;
-
-/** The same in every language (docs/bg-glossary-and-style.md, fixed words). */
-const APP_NAME = 'Smart Budget';
 
 /** Web push payloads are small (about 4 KB); a long name or list must not exceed it. */
 const TITLE_MAX = 120;
@@ -122,7 +120,7 @@ export function renderPushMessage(
             : t('push.removedBodyNoName'),
         };
       case 'test':
-        return { title: APP_NAME, body: t('push.testBody') };
+        return { title: APP_SHORT_NAME, body: t('push.testBody') };
     }
   });
 }
