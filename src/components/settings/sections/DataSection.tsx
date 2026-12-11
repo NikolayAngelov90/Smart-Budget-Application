@@ -35,6 +35,12 @@ import type { PDFReportData } from '@/types/export.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import {
+  categoryName,
+  uniqueCategories,
+  type StoredCategoryName,
+} from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 /** Local shape used by the export handlers (the joined row, not the DB row). */
 interface Transaction {
@@ -46,7 +52,9 @@ interface Transaction {
   created_at: string;
   category: {
     id: string;
-    name: string;
+    name: StoredCategoryName;
+    system_key?: SystemCategoryKey | null;
+    isOwn?: boolean;
     color: string;
     type: 'income' | 'expense';
   } | null;
@@ -97,22 +105,28 @@ export function DataSection() {
         .filter((t) => t.type === 'expense')
         .reduce((sum, t) => sum + t.amount, 0);
 
-      const categoryMap = new Map<string, { amount: number; color: string }>();
+      // By category, not by name: two categories can have one name.
+      type ReportCategory = NonNullable<Transaction['category']>;
+      const categoryMap = new Map<
+        string | undefined,
+        { category: ReportCategory | null; amount: number }
+      >();
+      const among = uniqueCategories(transactions);
+      const nameOf = (category: ReportCategory | null) =>
+        category ? categoryName(category, locale, among) : tExports('unknownCategory');
       transactions
         .filter((t) => t.type === 'expense')
         .forEach((t) => {
-          const catName = t.category?.name || tExports('unknownCategory');
-          const catColor = t.category?.color || '#gray';
-          const existing = categoryMap.get(catName) || { amount: 0, color: catColor };
-          categoryMap.set(catName, { amount: existing.amount + t.amount, color: catColor });
+          const amount = (categoryMap.get(t.category?.id)?.amount ?? 0) + t.amount;
+          categoryMap.set(t.category?.id, { category: t.category, amount });
         });
 
-      const categories = Array.from(categoryMap.entries())
-        .map(([name, data]) => ({
-          name,
-          amount: data.amount,
-          percentage: totalExpenses > 0 ? (data.amount / totalExpenses) * 100 : 0,
-          color: data.color,
+      const categories = Array.from(categoryMap.values())
+        .map(({ category, amount }) => ({
+          name: nameOf(category),
+          amount,
+          percentage: totalExpenses > 0 ? (amount / totalExpenses) * 100 : 0,
+          color: category?.color || '#gray',
         }))
         .sort((a, b) => b.amount - a.amount);
 
@@ -122,7 +136,7 @@ export function DataSection() {
         .slice(0, 5)
         .map((t) => ({
           date: t.date,
-          category: t.category?.name || tExports('unknownCategory'),
+          category: nameOf(t.category),
           amount: t.amount,
           notes: t.notes || '',
         }));

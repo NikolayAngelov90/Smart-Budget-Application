@@ -10,6 +10,7 @@ import { ChakraProvider } from '@chakra-ui/react';
 import { WhatIfSimulator } from '@/components/goals/WhatIfSimulator';
 import { useWhatIf } from '@/lib/hooks/useWhatIf';
 import type { WhatIfContextResponse } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 jest.mock('@/lib/hooks/useWhatIf', () => ({
   useWhatIf: jest.fn(),
@@ -55,7 +56,9 @@ const renderWithChakra = (ui: React.ReactElement) => render(<ChakraProvider>{ui}
 
 const CONTEXT: WhatIfContextResponse = {
   hasData: true,
-  categories: [{ category_id: 'cat-1', name: 'Dining', color: '#aaa', avg_monthly: 400 }],
+  categories: [
+    { category_id: 'cat-1', name: asStoredName('Dining'), color: '#aaa', avg_monthly: 400 },
+  ],
   subscriptions: [{ id: 's-1', name: 'Netflix', monthly_amount: 10 }],
   goal: { name: 'Vacation', target_amount: 1300, current_amount: 1000, deadline: '2199-08-01' },
 };

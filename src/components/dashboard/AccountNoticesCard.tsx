@@ -21,7 +21,8 @@
 
 import { useEffect, useRef } from 'react';
 import { Box, Button, Flex, Heading, Text, VisuallyHidden, VStack } from '@chakra-ui/react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
+import { useAppLocale } from '@/i18n/useAppLocale';
 import { useAccountNotices } from '@/lib/hooks/useAccountNotices';
 import { noticeMessage } from '@/lib/accountNotices/noticeMessage';
 
@@ -29,7 +30,7 @@ export const MAX_VISIBLE_NOTICES = 3;
 
 export function AccountNoticesCard() {
   const t = useTranslations('accountNotices');
-  const locale = useLocale();
+  const locale = useAppLocale();
   const { notices, dismiss } = useAccountNotices();
   const sectionRef = useRef<HTMLElement>(null);
   /** Where focus goes after a dismissal: the index of the notice that was dismissed. */

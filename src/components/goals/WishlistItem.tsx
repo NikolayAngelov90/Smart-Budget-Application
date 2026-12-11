@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { WishlistItemWithImpact, WishlistStatus } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 interface WishlistItemProps {
   item: WishlistItemWithImpact;
@@ -29,6 +30,7 @@ export function WishlistItem({
 }: WishlistItemProps) {
   const locale = useAppLocale();
   const t = useTranslations('wishlist');
+  const shownName = useCategoryName();
   const { impact } = item;
   const isActive = item.status === 'active';
 
@@ -53,7 +55,10 @@ export function WishlistItem({
             </Text>
             {item.category_name && (
               <Badge colorScheme="paper" fontSize="xs">
-                {item.category_name}
+                {shownName({
+                  category_name: item.category_name,
+                  category_key: item.category_key,
+                })}
               </Badge>
             )}
             {impact.aligned_value && (
@@ -83,12 +88,12 @@ export function WishlistItem({
                 >
                   {impact.category_budget.exceeds_budget
                     ? t('exceedsBudget', {
-                        category: impact.category_budget.category_name,
+                        category: shownName(impact.category_budget),
                         amount: fmt(Math.abs(impact.category_budget.remaining_after)),
                       })
                     : t('leavesBudget', {
                         amount: fmt(impact.category_budget.remaining_after),
-                        category: impact.category_budget.category_name,
+                        category: shownName(impact.category_budget),
                         limit: fmt(impact.category_budget.limit_amount),
                       })}
                 </Text>

@@ -83,6 +83,9 @@ import type { AchievementKey, NudgePayload } from '@/types/database.types';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { apiErrorFromBody } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 // Transaction type
 type TransactionType = 'expense' | 'income';
@@ -90,7 +93,8 @@ type TransactionType = 'expense' | 'income';
 // Category interface
 interface Category {
   id: string;
-  name: string;
+  name: StoredCategoryName;
+  system_key?: SystemCategoryKey | null;
   color: string;
   type: TransactionType;
   last_used_at?: string | null;
@@ -149,7 +153,8 @@ interface Transaction {
   exchange_rate?: number | null; // Story 10-6
   category: {
     id: string;
-    name: string;
+    name: StoredCategoryName;
+    system_key?: SystemCategoryKey | null;
     color: string;
     type: TransactionType;
   };
@@ -171,6 +176,7 @@ export default function TransactionEntryModal({
   transaction = null,
 }: TransactionEntryModalProps) {
   const toast = useToast();
+  const shownName = useCategoryName();
   const errorText = useErrorText();
   const toastAchievements = useAchievementToast();
   const t = useTranslations('transactions');
@@ -720,7 +726,7 @@ export default function TransactionEntryModal({
                             overflow="hidden"
                             textOverflow="ellipsis"
                           >
-                            {cat.name}
+                            {shownName(cat, categories)}
                           </Text>
                         </HStack>
                       </Button>

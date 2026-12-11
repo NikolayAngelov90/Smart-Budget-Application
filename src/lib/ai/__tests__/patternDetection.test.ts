@@ -9,6 +9,7 @@
 
 import { detectSpendingAnomalies, detectNewHighSpendCategories } from '../patternDetection';
 import type { Category, InsightMetadata, Transaction } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 // ============================================================================
 // FIXTURES
@@ -20,7 +21,7 @@ function makeCategory(id: string, name: string): Category {
   return {
     id,
     user_id: 'user-1',
-    name,
+    name: asStoredName(name),
     color: '#000000',
     type: 'expense',
     is_predefined: false,

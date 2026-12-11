@@ -12,6 +12,7 @@ import { startOfMonth, addMonths, format } from 'date-fns';
 import { createClient } from '@/lib/supabase/server';
 import { logger } from '@/lib/utils/logger';
 import type { HouseholdCategoryTotal } from '@/types/database.types';
+import { currentCategories } from '@/lib/categories/currentCategories';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,19 @@ export async function GET() {
       return NextResponse.json({ error: { message: 'Failed to load totals' } }, { status: 500 });
     }
 
-    return NextResponse.json({ data: (data ?? []) as HouseholdCategoryTotal[] });
+    // The totals come from a database function that has no marker and no owner.
+    const totals = (data ?? []) as HouseholdCategoryTotal[];
+    const categories = await currentCategories(
+      supabase,
+      totals.map((total) => total.category_id)
+    );
+    return NextResponse.json({
+      data: totals.map((total) => {
+        const category = categories.get(total.category_id);
+        if (!category) return total;
+        return { ...total, category_key: category.system_key, isOwn: category.user_id === user.id };
+      }),
+    });
   } catch (error) {
     logger.error('HouseholdCategoryTotals', 'GET failed:', error);
     return NextResponse.json({ error: { message: 'Failed to load totals' } }, { status: 500 });

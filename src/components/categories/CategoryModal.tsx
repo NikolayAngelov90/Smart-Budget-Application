@@ -52,6 +52,8 @@ import { useHousehold } from '@/lib/hooks/useHousehold';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { apiErrorFromBody } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
+import { useAppLocale } from '@/i18n/useAppLocale';
+import { categoryName } from '@/lib/categories/categoryName';
 
 // Validation schema (used for both create and edit). The name follows the
 // shared rule - any script, normalised - and its error is a problem code that
@@ -113,6 +115,7 @@ export function CategoryModal({
   const tValidation = useTranslations('validation');
   const tTransactions = useTranslations('transactions');
   const nameMessage = useNameMessage();
+  const locale = useAppLocale();
 
   const {
     register,
@@ -135,7 +138,7 @@ export function CategoryModal({
   // Pre-fill form when in edit mode
   useEffect(() => {
     if (editMode && category && isOpen) {
-      setValue('name', category.name);
+      setValue('name', categoryName(category, locale));
       setValue('color', category.color);
       setValue('type', category.type);
       setSelectedColor(category.color);
@@ -146,7 +149,7 @@ export function CategoryModal({
       setSelectedColor(DEFAULT_COLOR);
       setShared(false);
     }
-  }, [editMode, category, isOpen, setValue, reset]);
+  }, [editMode, category, isOpen, setValue, reset, locale]);
 
   const handleColorSelect = (color: string) => {
     setSelectedColor(color);
@@ -174,7 +177,9 @@ export function CategoryModal({
                 // admin) and to change visibility (the owner) whenever the field
                 // is present, so sending both unchanged refused an admin's rename
                 // and a member's new colour.
-                ...(data.name !== category.name && { name: data.name }),
+                // The form holds the name as it is shown. Left alone, it is not a
+                // rename: "Спестявания" must not replace the stored "Savings".
+                ...(data.name !== categoryName(category, locale) && { name: data.name }),
                 ...(category.household_id && // Story 13.4: visibility on shared categories
                   visibilityLevel !== (category.visibility_level ?? 'shared') && {
                     visibility_level: visibilityLevel,

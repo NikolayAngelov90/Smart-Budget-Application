@@ -51,6 +51,7 @@ jest.mock('next-intl', () => ({
 import { useAnnualizedProjections } from '@/lib/hooks/useAnnualizedProjections';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { useFeatureDisclosure } from '@/lib/hooks/useFeatureDisclosure';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const mockUseAnnualizedProjections = useAnnualizedProjections as jest.MockedFunction<
   typeof useAnnualizedProjections
@@ -81,7 +82,7 @@ function buildHookResult(overrides: Partial<ReturnType<typeof useAnnualizedProje
 
 const sampleProjection: CategoryProjection = {
   category_id: 'cat-food',
-  category_name: 'Food',
+  category_name: asStoredName('Food'),
   category_color: '#ff0000',
   monthly_avg: 150,
   annual_projection: 1800,
@@ -94,7 +95,7 @@ const sampleProjection: CategoryProjection = {
 const recurringProjection: CategoryProjection = {
   ...sampleProjection,
   category_id: 'cat-streaming',
-  category_name: 'Streaming',
+  category_name: asStoredName('Streaming'),
   is_recurring: true,
 };
 
@@ -281,7 +282,7 @@ describe('AnnualizedProjections', () => {
     const proj2 = {
       ...sampleProjection,
       category_id: 'cat-2',
-      category_name: 'Transport',
+      category_name: asStoredName('Transport'),
       annual_projection: 600,
     };
     mockUseAnnualizedProjections.mockReturnValue(

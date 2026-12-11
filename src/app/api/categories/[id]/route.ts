@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { nameProblemOf, nameSchema } from '@/lib/validation/names';
 import { logger } from '@/lib/utils/logger';
 import { flatErrorBody } from '@/lib/errors/errorCodes';
+import { asStoredName, storedName } from '@/lib/categories/categoryName';
 
 // Validation schema for update
 const updateCategorySchema = z.object({
@@ -115,12 +116,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     // Check for duplicate name (if name is being updated)
-    if (name && name !== existingCategory.name) {
+    if (name && name !== storedName(existingCategory.name)) {
       const { data: duplicate } = await supabase
         .from('categories')
         .select('id')
         .eq('user_id', user.id)
-        .eq('name', name)
+        .eq('name', asStoredName(name))
         .eq('type', existingCategory.type)
         .neq('id', id)
         .maybeSingle();

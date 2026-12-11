@@ -523,6 +523,22 @@
     "colorGray": "Gray",
     "colorEmerald": "Emerald"
   },
+  "categoryNames": {
+    "dining": "Dining",
+    "transport": "Transport",
+    "entertainment": "Entertainment",
+    "utilities": "Utilities",
+    "shopping": "Shopping",
+    "healthcare": "Healthcare",
+    "rent": "Rent",
+    "salary": "Salary",
+    "freelance": "Freelance",
+    "investment": "Investment",
+    "gift": "Gift",
+    "savings": "Savings",
+    "default": "{name} (default)",
+    "shared": "{name} (shared)"
+  },
   "insights": {
     "title": "Insights",
     "aiBudgetCoach": "AI Budget Coach",

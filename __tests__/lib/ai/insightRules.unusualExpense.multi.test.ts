@@ -34,6 +34,7 @@
 
 import { flagUnusualExpense } from '@/lib/ai/insightRules';
 import type { InsightInsert, InsightMetadata, Transaction } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const USER = 'user-1';
 const CATEGORY = 'cat-shopping';
@@ -62,7 +63,7 @@ const run = (transactions: Transaction[]) =>
   flagUnusualExpense({
     userId: USER,
     categoryId: CATEGORY,
-    categoryName: 'Shopping',
+    categoryName: asStoredName('Shopping'),
     transactions,
     currency: 'EUR',
   });

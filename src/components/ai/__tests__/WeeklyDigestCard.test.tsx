@@ -42,6 +42,7 @@ jest.mock('next-intl', () => ({
 }));
 
 import { useWeeklyDigest } from '@/lib/hooks/useWeeklyDigest';
+import { asStoredName } from '@/lib/categories/categoryName';
 const mockUseWeeklyDigest = useWeeklyDigest as jest.MockedFunction<typeof useWeeklyDigest>;
 
 // ============================================================================
@@ -59,9 +60,9 @@ const baseDigest: WeeklyDigest = {
   previous_week_spending: 200,
   spending_change_pct: 25,
   top_categories: [
-    { category_id: 'c1', name: 'Groceries', color: '#48BB78', total: 120 },
-    { category_id: 'c2', name: 'Transport', color: '#4299E1', total: 80 },
-    { category_id: 'c3', name: 'Dining', color: '#F6AD55', total: 50 },
+    { category_id: 'c1', name: asStoredName('Groceries'), color: '#48BB78', total: 120 },
+    { category_id: 'c2', name: asStoredName('Transport'), color: '#4299E1', total: 80 },
+    { category_id: 'c3', name: asStoredName('Dining'), color: '#F6AD55', total: 50 },
   ],
   actionable_highlight: 'Your spending increased by 25% — check your Groceries category.',
   currency: 'EUR',

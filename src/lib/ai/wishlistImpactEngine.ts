@@ -13,6 +13,8 @@
  */
 
 import type { WishlistItemImpact } from '@/types/database.types';
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 export interface WishlistImpactInput {
   price: number;
@@ -22,7 +24,8 @@ export interface WishlistImpactInput {
   monthExpenses: number;
   /** Explicit budget of the linked category, if any */
   categoryBudget?: {
-    categoryName: string;
+    categoryName: StoredCategoryName;
+    categoryKey?: SystemCategoryKey | null;
     limitAmount: number;
     /** Current-month spend already recorded against the category */
     spent: number;
@@ -86,6 +89,7 @@ export function computeWishlistImpact(input: WishlistImpactInput): WishlistItemI
     const remainingAfter = round2(categoryBudget.limitAmount - categoryBudget.spent - price);
     budgetImpact = {
       category_name: categoryBudget.categoryName,
+      category_key: categoryBudget.categoryKey,
       limit_amount: categoryBudget.limitAmount,
       remaining_after: remainingAfter,
       exceeds_budget: remainingAfter < 0,

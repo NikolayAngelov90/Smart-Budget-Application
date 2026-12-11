@@ -15,6 +15,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CategoryProjection, ProjectionsResponse } from '@/types/database.types';
 import { toLocalISODate } from '@/lib/utils/date';
+import type { Category } from '@/types/database.types';
+
+type ProjectedCategory = Pick<Category, 'id' | 'name' | 'color' | 'system_key' | 'user_id'>;
 
 // ============================================================================
 // PUBLIC API
@@ -75,7 +78,7 @@ export async function getAnnualizedProjections(
   const [currentResult, prevResult] = await Promise.all([
     supabase
       .from('transactions')
-      .select('amount, category_id, date, categories(id, name, color)')
+      .select('amount, category_id, date, categories(id, name, color, system_key, user_id)')
       .eq('user_id', userId)
       .eq('type', 'expense')
       .gte('date', toLocalISODate(currentPeriodStart))
@@ -84,7 +87,7 @@ export async function getAnnualizedProjections(
 
     supabase
       .from('transactions')
-      .select('amount, category_id, date, categories(id, name, color)')
+      .select('amount, category_id, date, categories(id, name, color, system_key, user_id)')
       .eq('user_id', userId)
       .eq('type', 'expense')
       .gte('date', toLocalISODate(prevPeriodStart))
@@ -103,16 +106,15 @@ export async function getAnnualizedProjections(
   const months_analyzed = Math.max(1, distinctMonths.size);
 
   // Aggregate current period by category
-  type CatAgg = { total: number; count: number; name: string; color: string };
+  type CatAgg = { total: number; count: number; category: ProjectedCategory };
   const currMap = new Map<string, CatAgg>();
   for (const tx of currentTxns) {
-    const cat = tx.categories as unknown as { id: string; name: string; color: string } | null;
+    const cat = tx.categories as unknown as ProjectedCategory | null;
     if (!cat || !tx.category_id) continue;
     const entry = currMap.get(tx.category_id) ?? {
       total: 0,
       count: 0,
-      name: cat.name,
-      color: cat.color,
+      category: cat,
     };
     entry.total += Number(tx.amount);
     entry.count += 1;
@@ -135,7 +137,7 @@ export async function getAnnualizedProjections(
 
   // Build projections array
   const projections: CategoryProjection[] = [];
-  for (const [catId, { total, count, name, color }] of currMap) {
+  for (const [catId, { total, count, category }] of currMap) {
     const monthly_avg = Math.round((total / months_analyzed) * 100) / 100;
     const annual_projection = Math.round(monthly_avg * 12 * 100) / 100;
 
@@ -158,8 +160,10 @@ export async function getAnnualizedProjections(
 
     projections.push({
       category_id: catId,
-      category_name: name,
-      category_color: color,
+      category_name: category.name,
+      category_key: category.system_key,
+      isOwn: category.user_id === userId,
+      category_color: category.color,
       monthly_avg,
       annual_projection,
       transaction_count: count,

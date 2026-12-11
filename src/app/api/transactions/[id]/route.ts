@@ -18,6 +18,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { categoryName } from '@/lib/categories/categoryName';
+import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 import { logger } from '@/lib/utils/logger';
 import { flatErrorBody } from '@/lib/errors/errorCodes';
 
@@ -154,7 +156,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           return NextResponse.json(
             flatErrorBody(
               'CATEGORY_TYPE_MISMATCH',
-              `Category "${category.name}" is for ${category.type} transactions, but you're updating to ${transactionType}`
+              `Category "${categoryName(category, ENGLISH_SERVER_COPY)}" is for ${category.type} transactions, but you're updating to ${transactionType}`
             ),
             { status: 400 }
           );
@@ -242,7 +244,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         exchange_rate,
         created_at,
         updated_at,
-        category:categories(id, name, color, type)
+        category:categories(id, name, system_key, color, type)
       `
       )
       .single();
@@ -322,7 +324,7 @@ export async function DELETE(
         exchange_rate,
         created_at,
         updated_at,
-        category:categories(id, name, color, type)
+        category:categories(id, name, system_key, color, type)
       `
       )
       .eq('id', id)

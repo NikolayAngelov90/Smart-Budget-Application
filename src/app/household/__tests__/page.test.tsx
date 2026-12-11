@@ -19,6 +19,7 @@ import { useHousehold } from '@/lib/hooks/useHousehold';
 import { useHouseholdCategoryTotals } from '@/lib/hooks/useHouseholdCategoryTotals';
 import { useContributions } from '@/lib/hooks/useContributions';
 import HouseholdDashboardPage from '../page';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 jest.mock('@/lib/hooks/useHousehold', () => ({ useHousehold: jest.fn() }));
 jest.mock('@/lib/hooks/useHouseholdCategoryTotals', () => ({
@@ -100,8 +101,18 @@ it('renders the three sections with combined spending + category_only tag for a 
   asMember();
   mockTotals.mockReturnValue({
     totals: [
-      { category_id: 'c1', category_name: 'Groceries', visibility_level: 'shared', total: 100 },
-      { category_id: 'c2', category_name: 'Hidden', visibility_level: 'category_only', total: 50 },
+      {
+        category_id: 'c1',
+        category_name: asStoredName('Groceries'),
+        visibility_level: 'shared',
+        total: 100,
+      },
+      {
+        category_id: 'c2',
+        category_name: asStoredName('Hidden'),
+        visibility_level: 'category_only',
+        total: 50,
+      },
     ],
     isLoading: false,
     error: undefined,

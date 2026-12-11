@@ -43,10 +43,15 @@ import { parseDecimalInput } from '@/lib/utils/parseDecimalInput';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { apiErrorFrom } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import { sortByCategoryName, type StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 interface CategoryOption {
   id: string;
-  name: string;
+  name: StoredCategoryName;
+  system_key?: SystemCategoryKey | null;
   isOwn?: boolean;
 }
 
@@ -60,6 +65,7 @@ const PRICE_PATTERN = /^\d+([.,]\d{1,2})?$/;
 
 export function WishlistSection() {
   const t = useTranslations('wishlist');
+  const locale = useAppLocale();
   const nameMessage = useNameMessage();
   const toast = useToast();
   const errorText = useErrorText();
@@ -76,7 +82,11 @@ export function WishlistSection() {
     '/api/categories?type=expense',
     categoriesFetcher
   );
-  const categories = (categoriesData?.data ?? []).filter((c) => c.isOwn !== false);
+  const shownName = useCategoryName();
+  const categories = sortByCategoryName(
+    (categoriesData?.data ?? []).filter((c) => c.isOwn !== false),
+    locale
+  );
 
   // Stale-THROUGH-error, not stale-hidden.
   //
@@ -288,7 +298,7 @@ export function WishlistSection() {
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {shownName(c, categories)}
                   </option>
                 ))}
               </Select>

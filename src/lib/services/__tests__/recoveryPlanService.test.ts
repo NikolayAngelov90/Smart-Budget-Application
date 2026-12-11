@@ -15,12 +15,13 @@ jest.mock('@/lib/utils/date', () => ({
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import { getActivePlanWithProgress, generatePlan, updatePlanStatus } from '../recoveryPlanService';
 import type { RecoveryTarget } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const TODAY = new Date('2026-06-15T12:00:00');
 
 const SAMPLE_TARGET: RecoveryTarget = {
   category_id: 'cat-d',
-  category_name: 'Dining',
+  category_name: asStoredName('Dining'),
   category_color: '#abc',
   historical_avg: 300,
   historical_min: 200,

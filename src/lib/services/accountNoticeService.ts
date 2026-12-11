@@ -30,6 +30,7 @@ import type { SupportedLocale } from '@/i18n/config';
 import { localise, toSupportedLocale, type LocalisedText } from '@/lib/push/pushText';
 import { byPriority, noticeMessage, type AccountNotice } from '@/lib/accountNotices/noticeMessage';
 import { logger } from '@/lib/utils/logger';
+import { withCategoryKeys } from '@/lib/accountNotices/noticeCategories';
 
 /** A push older than this is noise; the in-app notice stays until dismissed. */
 export const PUSH_RETRY_DAYS = 7;
@@ -110,8 +111,9 @@ export async function deliverAccountNoticePushes(
       logger.error('AccountNotices', `owed-notice lookup failed: ${error.message}`);
       return result;
     }
-    const notices = (rows ?? []) as NoticeRow[];
-    if (notices.length === 0) return result;
+    const found = (rows ?? []) as NoticeRow[];
+    if (found.length === 0) return result;
+    const notices = await withCategoryKeys(supabase, found, (notice) => notice.recipient_id);
 
     // Already delivered: skip without claiming. (A claim would also refuse them;
     // this keeps the run from making a write per delivered notice.)

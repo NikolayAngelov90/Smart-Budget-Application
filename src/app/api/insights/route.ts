@@ -16,6 +16,8 @@ import { createClient } from '@/lib/supabase/server';
 import { sanitizeSearchQuery } from '@/lib/utils/sanitize';
 import type { InsightType } from '@/types/database.types';
 import { logger } from '@/lib/utils/logger';
+import { currentCategories } from '@/lib/categories/currentCategories';
+import type { InsightMetadata } from '@/types/database.types';
 
 // Valid insight types
 const VALID_INSIGHT_TYPES: InsightType[] = [
@@ -150,10 +152,30 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // An insight keeps the name its category had. Show the one it has now.
+    const metadataOf = (insight: { metadata: unknown }) =>
+      (insight.metadata ?? {}) as InsightMetadata;
+    const current = await currentCategories(
+      supabase,
+      (insights ?? []).map((insight) => metadataOf(insight).category_id)
+    );
+    const withCurrentNames = (insights ?? []).map((insight) => {
+      const category = current.get(metadataOf(insight).category_id ?? '');
+      if (!category) return insight;
+      return {
+        ...insight,
+        metadata: {
+          ...metadataOf(insight),
+          category_name: category.name,
+          category_key: category.system_key,
+        },
+      };
+    });
+
     // Return response
     return NextResponse.json(
       {
-        insights: insights || [],
+        insights: withCurrentNames,
         total: count || 0,
       },
       { status: 200 }

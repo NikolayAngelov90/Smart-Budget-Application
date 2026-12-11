@@ -17,8 +17,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ChakraProvider } from '@chakra-ui/react';
 import { CategoryModal } from '../CategoryModal';
+import { asStoredName } from '@/lib/categories/categoryName';
 
+let mockLocale = 'en';
 jest.mock('next-intl', () => ({
+  useLocale: () => mockLocale,
   useTranslations: () => (key: string, params?: Record<string, unknown>) => {
     const t: Record<string, string> = {
       addCategory: 'Add Category',
@@ -155,7 +158,7 @@ describe('editing a shared category sends only what changed', () => {
     user_id: 'someone-else',
     household_id: 'hh-1',
     visibility_level: 'category_only',
-    name: 'Groceries',
+    name: asStoredName('Groceries'),
     color: '#4299e1',
     type: 'expense',
     is_predefined: false,
@@ -192,5 +195,43 @@ describe('editing a shared category sends only what changed', () => {
     fireEvent.change(select, { target: { value: 'private' } });
     fireEvent.submit(document.querySelector('form')!);
     expect(await sent()).toEqual({ color: '#4299e1', visibility_level: 'private' });
+  });
+});
+
+// "Savings" that our code made is shown translated (Phase D). The form holds what the
+// person sees; saving it untouched must not store the translation.
+describe('editing a category whose name is shown translated', () => {
+  const SAVINGS = {
+    id: 'cat-2',
+    user_id: 'me',
+    name: asStoredName('Savings'),
+    system_key: 'savings',
+    color: '#4299e1',
+    type: 'expense',
+    is_predefined: false,
+    created_at: '2026-01-01',
+  } as NonNullable<React.ComponentProps<typeof CategoryModal>['category']>;
+  beforeEach(() => {
+    mockLocale = 'bg';
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: SAVINGS }),
+    })) as unknown as typeof fetch;
+    renderModal({ editMode: true, category: SAVINGS });
+  });
+  afterEach(() => {
+    mockLocale = 'en';
+  });
+
+  it.each([
+    ['only the colour is sent when the name is left alone', null, { color: '#4299e1' }],
+    ['a name the person types is sent', 'Пенсия', { color: '#4299e1', name: 'Пенсия' }],
+  ])('%s', async (_what, typed, expected) => {
+    const field = screen.getByDisplayValue('Спестявания');
+    if (typed) fireEvent.change(field, { target: { value: typed } });
+    fireEvent.submit(document.querySelector('form')!);
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+    expect(JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body)).toEqual(expected);
   });
 });

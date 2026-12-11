@@ -10,6 +10,7 @@
 
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import { hasEnoughDataForProjections, getAnnualizedProjections } from '../projectionsService';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 // ============================================================================
 // HELPERS
@@ -124,8 +125,8 @@ describe('getAnnualizedProjections', () => {
     expect(result.hasEnoughData).toBe(true);
     expect(result.projections).toHaveLength(2);
 
-    const food = result.projections.find((p) => p.category_name === 'Food');
-    const transport = result.projections.find((p) => p.category_name === 'Transport');
+    const food = result.projections.find((p) => p.category_name === asStoredName('Food'));
+    const transport = result.projections.find((p) => p.category_name === asStoredName('Transport'));
 
     expect(food).toBeDefined();
     expect(food?.transaction_count).toBe(2);

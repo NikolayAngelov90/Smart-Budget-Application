@@ -21,6 +21,7 @@ import type {
   HouseholdPreset,
   VisibilityLevel,
 } from '@/types/database.types';
+import { storedName } from '@/lib/categories/categoryName';
 
 /** Thrown when a user who already belongs to a household tries to create another. */
 export class HouseholdExistsError extends Error {
@@ -65,11 +66,11 @@ function isBillCategory(name: string): boolean {
   return BILL_KEYWORDS.some((k) => n.includes(k));
 }
 
-function presetVisibility(preset: HouseholdPreset, categoryName: string): VisibilityLevel {
+function presetVisibility(preset: HouseholdPreset, name: string): VisibilityLevel {
   if (preset === 'newlyweds') return 'shared';
   if (preset === 'partners') return 'category_only';
   // roommates: bills shared, everything else private
-  return isBillCategory(categoryName) ? 'shared' : 'private';
+  return isBillCategory(name) ? 'shared' : 'private';
 }
 
 /**
@@ -220,7 +221,7 @@ export async function applyPreset(
       throw new Error('Failed to apply preset to categories');
     }
     for (const cat of cats ?? []) {
-      const level = presetVisibility(preset, cat.name);
+      const level = presetVisibility(preset, storedName(cat.name));
       const { error: updateError } = await admin
         .from('categories')
         .update({ visibility_level: level })

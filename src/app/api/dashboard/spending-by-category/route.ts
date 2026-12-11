@@ -23,6 +23,9 @@ import {
   type ConvertibleRow,
 } from '@/lib/services/currencyConversion';
 import { resolvePreferredCurrency } from '@/lib/services/preferredCurrency';
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import type { Category } from '@/types/database.types';
 
 // Force dynamic rendering and disable caching for real-time data
 export const dynamic = 'force-dynamic';
@@ -47,7 +50,10 @@ export interface SpendingByCategoryResponse {
   total: number; // Total expenses for the window
   categories: Array<{
     category_id: string;
-    category_name: string;
+    category_name: StoredCategoryName;
+    category_key?: SystemCategoryKey | null;
+    /** False when another member shares it. */
+    isOwn?: boolean;
     category_color: string;
     amount: number;
     percentage: number; // 0-100
@@ -127,7 +133,9 @@ export async function GET(request: NextRequest) {
         categories (
           id,
           name,
-          color
+          color,
+          system_key,
+          user_id
         )
       `
       )
@@ -149,7 +157,9 @@ export async function GET(request: NextRequest) {
       string,
       {
         category_id: string;
-        category_name: string;
+        category_name: StoredCategoryName;
+        category_key: SystemCategoryKey | null;
+        isOwn: boolean;
         category_color: string;
         amount: number;
         transaction_count: number;
@@ -164,7 +174,7 @@ export async function GET(request: NextRequest) {
     const rows = (transactions ?? []) as unknown as Array<
       ConvertibleRow & {
         category_id: string;
-        categories: { id: string; name: string; color: string } | null;
+        categories: Pick<Category, 'id' | 'name' | 'color' | 'system_key' | 'user_id'> | null;
       }
     >;
     const preferredCurrency = await resolvePreferredCurrency(supabase, user.id);
@@ -189,6 +199,8 @@ export async function GET(request: NextRequest) {
         categoryMap.set(categoryId, {
           category_id: categoryId,
           category_name: category.name,
+          category_key: category.system_key,
+          isOwn: category.user_id === user.id,
           category_color: category.color,
           amount,
           transaction_count: 1,

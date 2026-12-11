@@ -18,6 +18,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { CategoryForecast } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 // ============================================================================
 // SUB-COMPONENTS
@@ -25,21 +26,16 @@ import { useAppLocale } from '@/i18n/useAppLocale';
 
 interface ForecastRowProps {
   forecast: CategoryForecast;
+  among: CategoryForecast[];
   currency: string;
 }
 
-function ForecastRow({ forecast, currency }: ForecastRowProps) {
+function ForecastRow({ forecast, among, currency }: ForecastRowProps) {
   const locale = useAppLocale();
   const t = useTranslations('budgetForecast');
-  const {
-    category_name,
-    category_color,
-    spent_so_far,
-    projected_eom,
-    is_at_risk,
-    budget_amount,
-    budget_source,
-  } = forecast;
+  const shownName = useCategoryName();
+  const { category_color, spent_so_far, projected_eom, is_at_risk, budget_amount, budget_source } =
+    forecast;
 
   // ADR-025 honesty: name the comparison target when it's a user-set budget.
   // Average-baseline rows keep today's exact copy (zero-config must stay unchanged),
@@ -69,7 +65,7 @@ function ForecastRow({ forecast, currency }: ForecastRowProps) {
           aria-hidden="true"
         />
         <Text fontWeight="medium" noOfLines={1}>
-          {category_name}
+          {shownName(forecast, among)}
         </Text>
         {is_at_risk ? (
           <Badge colorScheme="orange" flexShrink={0}>
@@ -155,7 +151,7 @@ export function BudgetForecast() {
 
         <Box borderRadius="md" border="1px solid" borderColor="border" overflow="hidden">
           {forecasts.map((f) => (
-            <ForecastRow key={f.category_id} forecast={f} currency={currency} />
+            <ForecastRow key={f.category_id} forecast={f} among={forecasts} currency={currency} />
           ))}
         </Box>
       </VStack>

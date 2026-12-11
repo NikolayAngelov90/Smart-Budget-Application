@@ -42,6 +42,7 @@ import {
   hasEnoughDataForProjections,
   getAnnualizedProjections,
 } from '@/lib/services/projectionsService';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>;
 const mockHasEnoughData = hasEnoughDataForProjections as jest.MockedFunction<
@@ -119,7 +120,7 @@ describe('GET /api/dashboard/annualized-projections', () => {
       projections: [
         {
           category_id: 'cat-1',
-          category_name: 'Food',
+          category_name: asStoredName('Food'),
           category_color: '#ff0000',
           monthly_avg: 100,
           annual_projection: 1200,

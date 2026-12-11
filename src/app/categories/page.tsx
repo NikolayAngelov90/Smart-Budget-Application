@@ -66,6 +66,8 @@ import { useAppLocale } from '@/i18n/useAppLocale';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { apiErrorFrom } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import { sortByCategoryName } from '@/lib/categories/categoryName';
 
 // Throws on HTTP errors so SWR surfaces the error state instead of treating
 // an error payload as a successful (empty) categories response.
@@ -84,6 +86,8 @@ export default function CategoriesPage() {
   const { mutate: globalMutate } = useSWRConfig();
 
   const t = useTranslations('categories');
+  const locale = useAppLocale();
+  const shownName = useCategoryName();
   const tToast = useTranslations('toast');
   const errorText = useErrorText();
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -169,8 +173,8 @@ export default function CategoriesPage() {
       await mutate();
       toast({
         title: next
-          ? t('sharedToHousehold', { name: category.name })
-          : t('unsharedFromHousehold', { name: category.name }),
+          ? t('sharedToHousehold', { name: shownName(category) })
+          : t('unsharedFromHousehold', { name: shownName(category) }),
         status: 'success',
         duration: 2500,
         isClosable: true,
@@ -181,8 +185,10 @@ export default function CategoriesPage() {
   };
 
   // Filter categories by type
-  const filteredCategories =
-    selectedType === 'all' ? categories : categories.filter((cat) => cat.type === selectedType);
+  const filteredCategories = sortByCategoryName(
+    selectedType === 'all' ? categories : categories.filter((cat) => cat.type === selectedType),
+    locale
+  );
 
   const handleCategoryCreated = (newCategory: Category) => {
     // Optimistic UI update
@@ -195,7 +201,7 @@ export default function CategoriesPage() {
     );
 
     toast({
-      title: t('createdSuccess', { name: newCategory.name }),
+      title: t('createdSuccess', { name: shownName(newCategory) }),
       status: 'success',
       duration: 3000,
       isClosable: true,
@@ -215,7 +221,7 @@ export default function CategoriesPage() {
     );
 
     toast({
-      title: t('updatedSuccess', { name: updatedCategory.name }),
+      title: t('updatedSuccess', { name: shownName(updatedCategory) }),
       status: 'success',
       duration: 3000,
       isClosable: true,
@@ -296,7 +302,7 @@ export default function CategoriesPage() {
       mutateBudgets();
 
       toast({
-        title: t('deletedSuccessNamed', { name: categoryToDelete.name }),
+        title: t('deletedSuccessNamed', { name: shownName(categoryToDelete) }),
         status: 'success',
         duration: 3000,
         isClosable: true,
@@ -518,6 +524,7 @@ function CategoryList({
         <CategoryCard
           key={category.id}
           category={category}
+          among={categories}
           onEdit={onEdit}
           onDelete={onDelete}
           canShare={canShare}
@@ -535,6 +542,8 @@ function CategoryList({
 
 interface CategoryCardProps {
   category: Category;
+  /** The list it is shown in. */
+  among: Category[];
   onEdit: (category: Category) => void;
   onDelete: (category: Category) => void;
   canShare: boolean;
@@ -548,6 +557,7 @@ interface CategoryCardProps {
 
 function CategoryCard({
   category,
+  among,
   onEdit,
   onDelete,
   canShare,
@@ -560,6 +570,7 @@ function CategoryCard({
 }: CategoryCardProps) {
   const locale = useAppLocale();
   const t = useTranslations('categories');
+  const shownName = useCategoryName();
   const isShared = !!category.household_id;
   // You can share/un-share your OWN categories (predefined included) when in a household.
   const showShareToggle = canShare && category.isOwn !== false;
@@ -583,7 +594,7 @@ function CategoryCard({
             wrap row made the badges sit inline on short-named cards but stack under
             on long-named ones (ragged). Stacking keeps every card consistent. */}
         <VStack spacing={2} align="flex-start" flex={1} minW={0}>
-          <CategoryBadge category={category} variant="badge" size="md" />
+          <CategoryBadge category={category} among={among} variant="badge" size="md" />
 
           <HStack spacing={1} flexWrap="wrap">
             <Badge
@@ -689,7 +700,7 @@ function CategoryCard({
       {canBudget && (
         <BudgetEditor
           categoryId={category.id}
-          categoryName={category.name}
+          categoryName={shownName(category, among)}
           budget={budget}
           currencyCode={currencyCode}
           onChanged={onBudgetChanged}
@@ -726,6 +737,9 @@ function DeleteConfirmationModal({
 }: DeleteConfirmationModalProps) {
   const t = useTranslations('categories');
   const tCommon = useTranslations('common');
+  const locale = useAppLocale();
+  const shownName = useCategoryName();
+  const among = [category, ...reassignOptions];
   const cancelRef = React.useRef<HTMLButtonElement>(null);
 
   const inUse = reassignCount !== null;
@@ -744,7 +758,7 @@ function DeleteConfirmationModal({
           <AlertDialogBody>
             {!inUse && (
               <>
-                {t('deleteConfirmMessage', { name: category.name })}
+                {t('deleteConfirmMessage', { name: shownName(category, among) })}
                 <br />
                 <br />
                 {t('deleteConfirmWarning')}
@@ -756,7 +770,10 @@ function DeleteConfirmationModal({
             {inUse && !noTarget && (
               <>
                 <Text mb={3}>
-                  {t('reassignPrompt', { name: category.name, count: reassignCount })}
+                  {t('reassignPrompt', {
+                    name: shownName(category, among),
+                    count: reassignCount,
+                  })}
                 </Text>
                 <Select
                   placeholder={t('reassignPlaceholder')}
@@ -764,9 +781,9 @@ function DeleteConfirmationModal({
                   onChange={(e) => onSelectTarget(e.target.value)}
                   aria-label={t('reassignPlaceholder')}
                 >
-                  {reassignOptions.map((c) => (
+                  {sortByCategoryName(reassignOptions, locale).map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {shownName(c, among)}
                     </option>
                   ))}
                 </Select>

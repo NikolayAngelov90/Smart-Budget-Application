@@ -32,6 +32,7 @@ import type { DigestTopCategory } from '@/types/database.types';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 // ============================================================================
 // HELPERS
@@ -44,6 +45,7 @@ import { getDateLocale } from '@/lib/utils/dateFormatter';
 export function WeeklyDigestCard() {
   const locale = useAppLocale();
   const t = useTranslations('digest');
+  const shownName = useCategoryName();
   const { digest, isLoading, error } = useWeeklyDigest();
 
   // Progressive disclosure: render nothing when no digest exists yet,
@@ -160,7 +162,7 @@ export function WeeklyDigestCard() {
                               p={0}
                               aria-hidden="true"
                             />
-                            <Text fontSize="sm">{cat.name}</Text>
+                            <Text fontSize="sm">{shownName(cat, digest.top_categories)}</Text>
                           </HStack>
                           <Text fontSize="sm" color="fg.muted">
                             {formatAmount(cat.total, digest.currency, locale)}
@@ -170,7 +172,7 @@ export function WeeklyDigestCard() {
                           value={barPct}
                           size="xs"
                           colorScheme="brand"
-                          aria-label={`${cat.name}: ${barPct.toFixed(0)}%`}
+                          aria-label={`${shownName(cat, digest.top_categories)}: ${barPct.toFixed(0)}%`}
                         />
                       </Box>
                     );

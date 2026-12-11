@@ -85,6 +85,7 @@ export function buildRecoveryPlanTargets(input: RecoveryPlannerInput): RecoveryT
       target: {
         category_id: category.id,
         category_name: category.name,
+        category_key: category.system_key,
         category_color: category.color,
         historical_avg: round2(historicalAvg),
         historical_min: round2(historicalMin),

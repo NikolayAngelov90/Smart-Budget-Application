@@ -31,6 +31,7 @@ import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 /**
  * Component props
@@ -44,15 +45,18 @@ export interface MonthOverMonthProps {
  */
 function ChangeItem({
   change,
+  among,
   onClick,
   currencyCode,
 }: {
   change: CategoryChangeData;
+  among: CategoryChangeData[];
   onClick: () => void;
   currencyCode?: string;
 }) {
   const locale = useAppLocale();
   const t = useTranslations('dashboard');
+  const shownName = useCategoryName();
   const isIncrease = change.direction === 'increase';
   const ArrowIcon = isIncrease ? MdTrendingUp : MdTrendingDown;
   const colorScheme = isIncrease ? 'red' : 'green';
@@ -85,7 +89,7 @@ function ChangeItem({
         <Flex align="center" gap={2} flex={1} minW="0">
           <Icon as={ArrowIcon} boxSize={5} color={`${colorScheme}.500`} flexShrink={0} />
           <Text fontWeight="medium" fontSize={{ base: '0.875rem', lg: '1rem' }} noOfLines={1}>
-            {change.categoryName}
+            {shownName(change, among)}
           </Text>
         </Flex>
 
@@ -212,6 +216,7 @@ export function MonthOverMonth({ month }: MonthOverMonthProps) {
           <ChangeItem
             key={change.categoryId}
             change={change}
+            among={data.changes}
             onClick={() => handleCategoryClick(change.categoryId, data.currentMonth)}
             currencyCode={currencyCode}
           />

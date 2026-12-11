@@ -9,6 +9,7 @@
 import Papa from 'papaparse';
 import { exportTransactionsToCSV } from '@/lib/services/exportService';
 import enMessages from '../../../../messages/en.json';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const t = (key: string, values: Record<string, string> = {}) =>
   Object.entries(values).reduce(
@@ -87,7 +88,7 @@ describe('exportTransactionsToCSV', () => {
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-1',
-          name: 'Groceries',
+          name: asStoredName('Groceries'),
           color: '#FF0000',
           type: 'expense' as const,
         },
@@ -125,7 +126,7 @@ describe('exportTransactionsToCSV', () => {
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-1',
-          name: 'Groceries',
+          name: asStoredName('Groceries'),
           color: '#FF0000',
           type: 'expense' as const,
         },
@@ -149,7 +150,7 @@ describe('exportTransactionsToCSV', () => {
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-1',
-          name: 'Храна',
+          name: asStoredName('Храна'),
           color: '#FF0000',
           type: 'expense' as const,
         },
@@ -175,7 +176,7 @@ describe('exportTransactionsToCSV', () => {
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-1',
-          name: 'Salary',
+          name: asStoredName('Salary'),
           color: '#00FF00',
           type: 'income' as const,
         },
@@ -201,7 +202,7 @@ describe('exportTransactionsToCSV', () => {
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-1',
-          name: 'Shopping',
+          name: asStoredName('Shopping'),
           color: '#FF0000',
           type: 'expense' as const,
         },
@@ -245,7 +246,12 @@ describe('exportTransactionsToCSV', () => {
         date: '2025-12-15', // Newest
         notes: null,
         created_at: '2025-12-15T10:30:00Z',
-        category: { id: 'cat-1', name: 'Food', color: '#FF0000', type: 'expense' as const },
+        category: {
+          id: 'cat-1',
+          name: asStoredName('Food'),
+          color: '#FF0000',
+          type: 'expense' as const,
+        },
       },
       {
         id: '2',
@@ -254,7 +260,12 @@ describe('exportTransactionsToCSV', () => {
         date: '2025-12-14',
         notes: null,
         created_at: '2025-12-14T10:30:00Z',
-        category: { id: 'cat-1', name: 'Food', color: '#FF0000', type: 'expense' as const },
+        category: {
+          id: 'cat-1',
+          name: asStoredName('Food'),
+          color: '#FF0000',
+          type: 'expense' as const,
+        },
       },
       {
         id: '1',
@@ -263,7 +274,12 @@ describe('exportTransactionsToCSV', () => {
         date: '2025-12-13', // Oldest
         notes: null,
         created_at: '2025-12-13T10:30:00Z',
-        category: { id: 'cat-1', name: 'Food', color: '#FF0000', type: 'expense' as const },
+        category: {
+          id: 'cat-1',
+          name: asStoredName('Food'),
+          color: '#FF0000',
+          type: 'expense' as const,
+        },
       },
     ];
 
@@ -287,7 +303,12 @@ describe('exportTransactionsToCSV', () => {
         date: '2025-12-14',
         notes: null,
         created_at: '2025-12-14T10:30:00Z',
-        category: { id: 'cat-1', name: 'Food', color: '#FF0000', type: 'expense' as const },
+        category: {
+          id: 'cat-1',
+          name: asStoredName('Food'),
+          color: '#FF0000',
+          type: 'expense' as const,
+        },
       },
     ];
 
@@ -326,7 +347,12 @@ describe('exportTransactionsToCSV', () => {
         date: '2025-12-14',
         notes: null,
         created_at: '2025-12-14T10:30:00Z',
-        category: { id: 'cat-1', name: 'Food', color: '#FF0000', type: 'expense' as const },
+        category: {
+          id: 'cat-1',
+          name: asStoredName('Food'),
+          color: '#FF0000',
+          type: 'expense' as const,
+        },
       },
     ];
 
@@ -349,7 +375,12 @@ describe('exportTransactionsToCSV', () => {
         date: '2025-12-14',
         notes: null,
         created_at: '2025-12-14T10:30:00Z',
-        category: { id: 'cat-1', name: 'Food', color: '#FF0000', type: 'expense' as const },
+        category: {
+          id: 'cat-1',
+          name: asStoredName('Food'),
+          color: '#FF0000',
+          type: 'expense' as const,
+        },
       },
     ];
 
@@ -378,7 +409,12 @@ describe('exportTransactionsToCSV', () => {
         date: '2025-12-14',
         notes: 'Salary',
         created_at: '2025-12-14T10:30:00Z',
-        category: { id: 'cat-1', name: 'Salary', color: '#00FF00', type: 'income' as const },
+        category: {
+          id: 'cat-1',
+          name: asStoredName('Salary'),
+          color: '#00FF00',
+          type: 'income' as const,
+        },
       },
       {
         id: '2',
@@ -387,7 +423,12 @@ describe('exportTransactionsToCSV', () => {
         date: '2025-12-13',
         notes: 'Lunch',
         created_at: '2025-12-13T12:00:00Z',
-        category: { id: 'cat-2', name: 'Food', color: '#FF0000', type: 'expense' as const },
+        category: {
+          id: 'cat-2',
+          name: asStoredName('Food'),
+          color: '#FF0000',
+          type: 'expense' as const,
+        },
       },
     ];
 

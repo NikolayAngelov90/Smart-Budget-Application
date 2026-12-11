@@ -34,16 +34,20 @@ import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
 import type { RecoveryTargetProgress } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 function CategoryRow({
   category,
+  among,
   currency,
 }: {
   category: RecoveryTargetProgress;
+  among: RecoveryTargetProgress[];
   currency: string;
 }) {
   const locale = useAppLocale();
   const t = useTranslations('recoveryPlan');
+  const name = useCategoryName()(category, among);
   const pct = Math.min(category.pct_of_target, 100);
 
   return (
@@ -59,7 +63,7 @@ function CategoryRow({
             aria-hidden="true"
           />
           <Text fontWeight="medium" noOfLines={1}>
-            {category.category_name}
+            {name}
           </Text>
           {category.on_track ? (
             <Badge colorScheme="green" flexShrink={0}>
@@ -85,7 +89,7 @@ function CategoryRow({
         size="sm"
         borderRadius="full"
         colorScheme={category.on_track ? 'green' : 'orange'}
-        aria-label={`${category.category_name} ${category.pct_of_target}% ${t('monthlyTarget')}`}
+        aria-label={`${name} ${category.pct_of_target}% ${t('monthlyTarget')}`}
       />
     </Box>
   );
@@ -189,7 +193,12 @@ export function RecoveryPlan() {
 
         <Box borderRadius="md" border="1px solid" borderColor="border" overflow="hidden">
           {plan.categories.map((c) => (
-            <CategoryRow key={c.category_id} category={c} currency={currency} />
+            <CategoryRow
+              key={c.category_id}
+              category={c}
+              among={plan.categories}
+              currency={currency}
+            />
           ))}
         </Box>
 

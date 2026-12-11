@@ -43,6 +43,7 @@ jest.mock('next-intl', () => ({
 
 import { useBudgetForecast } from '@/lib/hooks/useBudgetForecast';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const mockUseBudgetForecast = useBudgetForecast as jest.MockedFunction<typeof useBudgetForecast>;
 const mockUseUserPreferences = useUserPreferences as jest.MockedFunction<typeof useUserPreferences>;
@@ -60,7 +61,7 @@ const PREFS_MOCK = { preferences: { currency_format: 'USD' } } as ReturnType<
 function makeForecast(overrides: Partial<CategoryForecast> = {}): CategoryForecast {
   return {
     category_id: 'cat-1',
-    category_name: 'Dining',
+    category_name: asStoredName('Dining'),
     category_color: '#aabbcc',
     spent_so_far: 100,
     projected_eom: 300,
@@ -157,7 +158,7 @@ describe('BudgetForecast', () => {
             makeForecast({ budget_source: 'explicit', budget_amount: 250 }),
             makeForecast({
               category_id: 'cat-2',
-              category_name: 'Transport',
+              category_name: asStoredName('Transport'),
               budget_source: 'historical_average',
               budget_amount: 200,
             }),

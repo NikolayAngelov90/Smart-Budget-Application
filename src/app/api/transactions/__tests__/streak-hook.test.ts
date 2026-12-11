@@ -67,6 +67,7 @@ import {
   getLatestChallenge,
 } from '@/lib/services/comebackService';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const mockGetLatestChallenge = getLatestChallenge as jest.MockedFunction<typeof getLatestChallenge>;
 const mockCreateChallenge = createChallenge as jest.MockedFunction<typeof createChallenge>;
@@ -348,7 +349,11 @@ it('create-on-log: a returning user whose FIRST action is a log still gets the c
 it("nudge push goes THROUGH the gate with category 'nudges' (Story 15.5 review — was untested)", async () => {
   const mockEvaluateNudge = evaluateNudge as jest.MockedFunction<typeof evaluateNudge>;
   const mockGate = dispatchCategorizedPush as jest.MockedFunction<typeof dispatchCategorizedPush>;
-  const nudge = { categoryName: 'Snacks', severity: 'approaching', pctOfAvg: 85 } as NudgePayload;
+  const nudge = {
+    categoryName: asStoredName('Snacks'),
+    severity: 'approaching',
+    pctOfAvg: 85,
+  } as NudgePayload;
   mockEvaluateNudge.mockReturnValueOnce(nudge);
   // Vercel can freeze a push still in flight once the response is sent (15-5).
   let pushFinished = false;

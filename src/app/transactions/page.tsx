@@ -83,11 +83,15 @@ import { useTranslations } from 'next-intl';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import { sortByCategoryName, type StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 // Types
 interface Category {
   id: string;
-  name: string;
+  name: StoredCategoryName;
+  system_key?: SystemCategoryKey | null;
   color: string;
   type: 'income' | 'expense';
 }
@@ -126,6 +130,7 @@ function TransactionsContent() {
   const t = useTranslations('transactions');
   const tCommon = useTranslations('common');
   const tExports = useTranslations('exports');
+  const shownName = useCategoryName();
 
   // Get URL search params for drill-down navigation (Story 5.5)
   const searchParams = useSearchParams();
@@ -870,9 +875,9 @@ function TransactionsContent() {
                       placeholder={t('allCategories')}
                       size="md"
                     >
-                      {categories.map((category) => (
+                      {sortByCategoryName(categories, locale).map((category) => (
                         <option key={category.id} value={category.id}>
-                          {category.name}
+                          {shownName(category, categories)}
                         </option>
                       ))}
                     </Select>

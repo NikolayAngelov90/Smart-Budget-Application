@@ -9,6 +9,7 @@
 
 import { computeEndOfMonthForecasts } from '../forecastEngine';
 import type { Category, Transaction } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 // ============================================================================
 // FIXTURES
@@ -20,7 +21,7 @@ function makeCat(id: string, name: string): Category {
   return {
     id,
     user_id: 'u1',
-    name,
+    name: asStoredName(name),
     color: '#aaa',
     type: 'expense',
     is_predefined: false,

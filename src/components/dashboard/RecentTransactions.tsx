@@ -31,6 +31,8 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatTransactionDate } from '@/lib/utils/dateFormatter';
 import { formatCurrencyWithSign } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 export const RECENT_TRANSACTIONS_KEY = '/api/transactions?limit=5&offset=0';
 
@@ -43,7 +45,9 @@ interface RecentTransaction {
   currency?: string;
   category: {
     id: string;
-    name: string;
+    name: StoredCategoryName;
+    system_key?: SystemCategoryKey | null;
+    isOwn?: boolean;
     color: string;
     type: 'income' | 'expense';
   };

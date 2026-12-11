@@ -14,6 +14,7 @@
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { HouseholdPeriodTotal, HouseholdInsight } from '@/types/database.types';
 import { ENGLISH_SERVER_COPY } from '@/i18n/config';
+import { categoryName } from '@/lib/categories/categoryName';
 
 export interface HouseholdInsightInput {
   /** ISO 4217 currency code used to format amounts (the viewer's preference). */
@@ -65,13 +66,14 @@ export function detectHouseholdCategoryChanges(input: HouseholdInsightInput): Ho
       const cur = Number(c.total);
       const prev = prevById.get(c.category_id) ?? 0;
       const pct = prev >= BASELINE_FLOOR ? ((cur - prev) / prev) * 100 : 0;
-      return { id: c.category_id, name: c.category_name, cur, prev, pct };
+      return { id: c.category_id, category: c, cur, prev, pct };
     })
     .filter((c) => c.prev >= BASELINE_FLOOR && Math.abs(c.pct) >= THRESHOLD_PCT)
     .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))
     .slice(0, MAX_CATEGORY_INSIGHTS);
 
-  return changes.map(({ id, name, cur, prev, pct }) => {
+  return changes.map(({ id, category, cur, prev, pct }) => {
+    const name = categoryName(category, ENGLISH_SERVER_COPY);
     const rounded = Math.round(Math.abs(pct));
     const direction = pct > 0 ? 'more' : 'less';
     const tail =
@@ -84,7 +86,8 @@ export function detectHouseholdCategoryChanges(input: HouseholdInsightInput): Ho
       description: `Your household spent ${formatAmount(Math.round(cur), currency, ENGLISH_SERVER_COPY)} on ${name} this month — about ${rounded}% ${direction} than last month (${formatAmount(Math.round(prev), currency, ENGLISH_SERVER_COPY)}). ${tail}`,
       metadata: {
         category_id: id,
-        category_name: name,
+        category_name: category.category_name,
+        category_key: category.category_key,
         current_amount: Math.round(cur),
         previous_amount: Math.round(prev),
         percent_change: Math.round(pct),

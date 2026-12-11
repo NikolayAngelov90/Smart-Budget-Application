@@ -31,6 +31,7 @@ import { formatCurrency } from '@/lib/utils/currency';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { isDashboardPeriod, type DashboardPeriod } from '@/lib/utils/dashboardPeriod';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 export interface CategorySpendingChartProps {
   month?: string; // YYYY-MM format, defaults to current month
@@ -78,6 +79,7 @@ const EMPTY_COPY: Record<DashboardPeriod, string> = {
 };
 
 interface ChartDataPoint {
+  /** The name as it is shown. */
   name: string;
   value: number;
   color: string;
@@ -94,6 +96,7 @@ export function CategorySpendingChart({
 }: CategorySpendingChartProps) {
   const locale = useAppLocale();
   const t = useTranslations('dashboard');
+  const shownName = useCategoryName();
   const chart = useChartColors();
   const { data, error, isLoading, mutate } = useSpendingByCategory(month, period);
   const { preferences } = useUserPreferences();
@@ -190,7 +193,7 @@ export function CategorySpendingChart({
 
   // Prepare chart data
   const chartData: ChartDataPoint[] = data.categories.map((cat) => ({
-    name: cat.category_name,
+    name: shownName(cat, data.categories),
     value: cat.amount,
     color: cat.category_color,
     percentage: cat.percentage,
@@ -306,7 +309,7 @@ export function CategorySpendingChart({
           <tbody>
             {data?.categories.map((cat) => (
               <tr key={cat.category_id}>
-                <td>{cat.category_name}</td>
+                <td>{shownName(cat, data.categories)}</td>
                 <td>{formatCurrency(cat.amount, locale, currencyCode)}</td>
                 <td>{cat.percentage.toFixed(1)}%</td>
               </tr>

@@ -22,6 +22,7 @@ jest.mock('next-intl', () => ({
 
 import { renderPushMessage, type PushMessage } from '@/lib/push/pushText';
 import type { SupportedLocale } from '@/i18n/config';
+import { asStoredName } from '@/lib/categories/categoryName';
 import type { NudgePayload } from '@/types/database.types';
 
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -38,7 +39,7 @@ const nudge = (extra: Partial<NudgePayload>): PushMessage => ({
   event: 'nudge',
   nudge: {
     categoryId: 'c',
-    categoryName: 'Храна',
+    categoryName: asStoredName('Храна'),
     severity: 'approaching',
     currentMonthTotal: 212.5,
     historicalAvg: 250,
@@ -57,6 +58,7 @@ const PUSHES: Record<string, PushMessage> = {
   'near the usual spend, with a goal': nudge({ ...usual, affectedGoalName: 'Море' }),
   'over the budget': nudge(over),
   'over the usual spend': nudge({ ...over, ...usual }),
+  'a default category': nudge({ categoryName: asStoredName('Dining'), categoryKey: 'dining' }),
   'goal milestone': { event: 'goal_milestone', percent: 50, goal: 'Море' },
   'welcome back': { event: 'welcome_back' },
   'one badge': { event: 'achievements', count: 1 },
@@ -95,8 +97,21 @@ function render(locale: SupportedLocale): Record<string, string[]> {
   );
 }
 
+/** All but the one that has its own test. */
+const rest = (texts: Record<string, string[]>) =>
+  Object.fromEntries(Object.entries(texts).filter(([name]) => name !== 'a default category'));
+
+test('a default category has the name the recipient sees in the app', () => {
+  const name = 'a default category';
+  expect(render('bg')[name]).toEqual([
+    'Разходи за „Храна“: 85%',
+    'Използвали сте 85% от месечния си бюджет за „Храна“ (212,50 € от 250,00 €).',
+  ]);
+  expect(render('en')[name]![0]).toBe('Dining spending at 85%');
+});
+
 test('English', () => {
-  expect(render('en')).toMatchInlineSnapshot(`
+  expect(rest(render('en'))).toMatchInlineSnapshot(`
     {
       "goal milestone": [
         "50% reached!",
@@ -163,7 +178,7 @@ test('English', () => {
 });
 
 test('Bulgarian', () => {
-  expect(render('bg')).toMatchInlineSnapshot(`
+  expect(rest(render('bg'))).toMatchInlineSnapshot(`
     {
       "goal milestone": [
         "Достигнати 50%!",

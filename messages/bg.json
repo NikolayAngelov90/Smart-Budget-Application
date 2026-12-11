@@ -523,6 +523,22 @@
     "colorGray": "сиво",
     "colorEmerald": "изумрудено"
   },
+  "categoryNames": {
+    "dining": "Храна",
+    "transport": "Транспорт",
+    "entertainment": "Забавления",
+    "utilities": "Битови сметки",
+    "shopping": "Пазаруване",
+    "healthcare": "Здраве",
+    "rent": "Наем",
+    "salary": "Заплата",
+    "freelance": "Свободна практика",
+    "investment": "Инвестиции",
+    "gift": "Подаръци",
+    "savings": "Спестявания",
+    "default": "{name} (стандартна)",
+    "shared": "{name} (обща)"
+  },
   "insights": {
     "title": "Анализи",
     "aiBudgetCoach": "AI Бюджетен съветник",

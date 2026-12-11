@@ -11,6 +11,7 @@ import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import { createServiceRoleClient } from '@/lib/supabase/server';
 import { generateDigestForUser, getLatestDigest, buildHighlight } from '../digestService';
 import type { DigestTopCategory } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 // ============================================================================
 // MOCKS
@@ -103,8 +104,8 @@ function makeTransactionRows(
 
 describe('buildHighlight', () => {
   const cats: DigestTopCategory[] = [
-    { category_id: '1', name: 'Groceries', color: '#green', total: 120 },
-    { category_id: '2', name: 'Transport', color: '#blue', total: 80 },
+    { category_id: '1', name: asStoredName('Groceries'), color: '#green', total: 120 },
+    { category_id: '2', name: asStoredName('Transport'), color: '#blue', total: 80 },
   ];
 
   it('returns increase message when changePct > 15', () => {
@@ -127,8 +128,8 @@ describe('buildHighlight', () => {
 
   it('returns dominant category message when top cat > 50% of total', () => {
     const dominantCats: DigestTopCategory[] = [
-      { category_id: '1', name: 'Rent', color: '#red', total: 80 },
-      { category_id: '2', name: 'Other', color: '#blue', total: 10 },
+      { category_id: '1', name: asStoredName('Rent'), color: '#red', total: 80 },
+      { category_id: '2', name: asStoredName('Other'), color: '#blue', total: 10 },
     ];
     // pct change = 0 (no change), but total=90, Rent=80 → 88% > 50%
     const result = buildHighlight(90, 0, dominantCats, 'EUR');
@@ -138,8 +139,8 @@ describe('buildHighlight', () => {
   it('returns generic message when change is neutral and no dominant category', () => {
     // 50/100 = 50% — not strictly > 50%, so falls to generic
     const evenCats: DigestTopCategory[] = [
-      { category_id: '1', name: 'Groceries', color: '#green', total: 50 },
-      { category_id: '2', name: 'Transport', color: '#blue', total: 50 },
+      { category_id: '1', name: asStoredName('Groceries'), color: '#green', total: 50 },
+      { category_id: '2', name: asStoredName('Transport'), color: '#blue', total: 50 },
     ];
     const result = buildHighlight(100, 0, evenCats, 'EUR');
     expect(result).toMatch(/2 categories/);
@@ -262,9 +263,33 @@ describe('getLatestDigest', () => {
     createSupabaseMock({ tables: { weekly_digests: result as never } }).client;
 
   it('returns the digest when found', async () => {
-    const digest = { id: 'd-1', user_id: 'user-1', week_start: '2026-03-23' };
-    const result = await getLatestDigest(latest({ data: digest, error: null }), 'user-1');
-    expect(result).toEqual(digest);
+    const digest = {
+      id: 'd-1',
+      user_id: 'user-1',
+      week_start: '2026-03-23',
+      top_categories: [
+        { category_id: 'c1', name: 'Savings', color: '#1', total: 5 },
+        { category_id: 'gone', name: 'Old', color: '#2', total: 3 },
+      ],
+    };
+    const db = createSupabaseMock({
+      tables: {
+        weekly_digests: { data: digest, error: null },
+        // Renamed since the digest was made; the other one no longer exists.
+        categories: {
+          data: [{ id: 'c1', name: 'Пенсия', system_key: 'savings', user_id: 'user-1' }],
+          error: null,
+        },
+      },
+    });
+    expect(await getLatestDigest(db.client, 'user-1')).toEqual({
+      ...digest,
+      top_categories: [
+        { category_id: 'c1', name: 'Пенсия', system_key: 'savings', color: '#1', total: 5 },
+        { category_id: 'gone', name: 'Old', color: '#2', total: 3 },
+      ],
+    });
+    expect(db.callsTo('categories', 'in')).toEqual([['id', ['c1', 'gone']]]);
   });
 
   it('returns null when no digest found (PGRST116)', async () => {

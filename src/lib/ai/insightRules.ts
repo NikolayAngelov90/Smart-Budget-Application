@@ -20,8 +20,10 @@ import {
   isOutlier,
 } from './spendingAnalysis';
 import { formatAmount } from '@/lib/utils/formatAmount';
-import type { Transaction, InsightInsert, InsightMetadata } from '@/types/database.types';
+import type { Transaction, InsightInsert, InsightMetadata, Json } from '@/types/database.types';
 import { ENGLISH_SERVER_COPY } from '@/i18n/config';
+import { categoryName as shownName, type StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 // ============================================================================
 // TYPES
@@ -30,7 +32,8 @@ import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 export interface RuleInput {
   userId: string;
   categoryId: string;
-  categoryName: string;
+  categoryName: StoredCategoryName;
+  categoryKey?: SystemCategoryKey | null;
   transactions: Transaction[];
   currentMonth?: Date;
   /** ISO 4217 currency code from the user's preferences (used to format amounts). */
@@ -60,6 +63,7 @@ export function detectSpendingIncrease(input: RuleInput): InsightInsert | null {
     userId,
     categoryId,
     categoryName,
+    categoryKey,
     transactions,
     currentMonth = new Date(),
     currency,
@@ -104,6 +108,7 @@ export function detectSpendingIncrease(input: RuleInput): InsightInsert | null {
   const metadata: InsightMetadata = {
     category_id: categoryId,
     category_name: categoryName,
+    category_key: categoryKey,
     current_amount: currentAmount,
     previous_amount: previousAmount,
     percent_change: Math.round(percentChange * 10) / 10,
@@ -113,13 +118,16 @@ export function detectSpendingIncrease(input: RuleInput): InsightInsert | null {
     previous_month: format(subMonths(currentMonth, 1), 'yyyy-MM'),
   };
 
+  // These stored sentences are English (Phase B, PR 7 moves them to messages).
+  const name = shownName({ categoryName, categoryKey }, ENGLISH_SERVER_COPY);
+
   return {
     user_id: userId,
     type: 'spending_increase',
     priority: 4, // High priority
-    title: `${categoryName} spending increased ${Math.round(percentChange)}%`,
-    description: `Your ${categoryName} spending increased by ${Math.round(percentChange)}% this month (${formatAmount(currentAmount, currency, ENGLISH_SERVER_COPY)} vs ${formatAmount(previousAmount, currency, ENGLISH_SERVER_COPY)} last month). Consider reviewing recent expenses to see if this aligns with your goals.`,
-    metadata,
+    title: `${name} spending increased ${Math.round(percentChange)}%`,
+    description: `Your ${name} spending increased by ${Math.round(percentChange)}% this month (${formatAmount(currentAmount, currency, ENGLISH_SERVER_COPY)} vs ${formatAmount(previousAmount, currency, ENGLISH_SERVER_COPY)} last month). Consider reviewing recent expenses to see if this aligns with your goals.`,
+    metadata: metadata as Json,
     is_dismissed: false,
   };
 }
@@ -143,6 +151,7 @@ export function recommendBudgetLimit(input: BudgetRuleInput): InsightInsert | nu
     userId,
     categoryId,
     categoryName,
+    categoryKey,
     transactions,
     currentMonth = new Date(),
     currentBudget,
@@ -239,19 +248,23 @@ export function recommendBudgetLimit(input: BudgetRuleInput): InsightInsert | nu
   const metadata: InsightMetadata = {
     category_id: categoryId,
     category_name: categoryName,
+    category_key: categoryKey,
     three_month_average: Math.round(averageMonthly),
     recommended_budget: recommendedBudget,
     calculation_explanation: `Based on 3-month average of ${formatAmount(averageMonthly, currency, ENGLISH_SERVER_COPY)} + 10% buffer`,
     months_analyzed: monthsAnalyzed,
   };
 
+  // These stored sentences are English (Phase B, PR 7 moves them to messages).
+  const name = shownName({ categoryName, categoryKey }, ENGLISH_SERVER_COPY);
+
   return {
     user_id: userId,
     type: 'budget_recommendation',
     priority: 3, // Medium priority
-    title: `Consider a ${formatAmount(recommendedBudget, currency, ENGLISH_SERVER_COPY)} budget for ${categoryName}`,
-    description: `Based on your 3-month average of ${formatAmount(averageMonthly, currency, ENGLISH_SERVER_COPY)}, consider setting a ${formatAmount(recommendedBudget, currency, ENGLISH_SERVER_COPY)} budget for ${categoryName}. This gives you a comfortable 10% buffer while keeping spending mindful.`,
-    metadata,
+    title: `Consider a ${formatAmount(recommendedBudget, currency, ENGLISH_SERVER_COPY)} budget for ${name}`,
+    description: `Based on your 3-month average of ${formatAmount(averageMonthly, currency, ENGLISH_SERVER_COPY)}, consider setting a ${formatAmount(recommendedBudget, currency, ENGLISH_SERVER_COPY)} budget for ${name}. This gives you a comfortable 10% buffer while keeping spending mindful.`,
+    metadata: metadata as Json,
     is_dismissed: false,
   };
 }
@@ -341,11 +354,12 @@ function buildUnusualExpenseInsight(
   mean: number,
   stdDev: number
 ): InsightInsert {
-  const { userId, categoryId, categoryName, currency } = input;
+  const { userId, categoryId, categoryName, categoryKey, currency } = input;
 
   const metadata: InsightMetadata = {
     category_id: categoryId,
     category_name: categoryName,
+    category_key: categoryKey,
     transaction_amount: mostSignificantOutlier.amount,
     category_average: Math.round(mean),
     standard_deviation: Math.round(stdDev),
@@ -356,13 +370,16 @@ function buildUnusualExpenseInsight(
 
   const typicalAmount = Math.round(mean);
 
+  // These stored sentences are English (Phase B, PR 7 moves them to messages).
+  const name = shownName({ categoryName, categoryKey }, ENGLISH_SERVER_COPY);
+
   return {
     user_id: userId,
     type: 'unusual_expense',
     priority: 5, // Critical priority
-    title: `Unusual ${categoryName} expense: ${formatAmount(mostSignificantOutlier.amount, currency, ENGLISH_SERVER_COPY)}`,
-    description: `We noticed an unusual ${categoryName} expense of ${formatAmount(mostSignificantOutlier.amount, currency, ENGLISH_SERVER_COPY)} - much higher than your typical ${formatAmount(typicalAmount, currency, ENGLISH_SERVER_COPY)}. You might want to review this transaction to make sure everything looks right.`,
-    metadata,
+    title: `Unusual ${name} expense: ${formatAmount(mostSignificantOutlier.amount, currency, ENGLISH_SERVER_COPY)}`,
+    description: `We noticed an unusual ${name} expense of ${formatAmount(mostSignificantOutlier.amount, currency, ENGLISH_SERVER_COPY)} - much higher than your typical ${formatAmount(typicalAmount, currency, ENGLISH_SERVER_COPY)}. You might want to review this transaction to make sure everything looks right.`,
+    metadata: metadata as Json,
     is_dismissed: false,
   };
 }
@@ -386,6 +403,7 @@ export function generatePositiveReinforcement(input: BudgetRuleInput): InsightIn
     userId,
     categoryId,
     categoryName,
+    categoryKey,
     transactions,
     currentMonth = new Date(),
     currentBudget,
@@ -428,6 +446,7 @@ export function generatePositiveReinforcement(input: BudgetRuleInput): InsightIn
   const metadata: InsightMetadata = {
     category_id: categoryId,
     category_name: categoryName,
+    category_key: categoryKey,
     budget_amount: currentBudget,
     actual_spending: Math.round(currentSpending),
     savings_amount: Math.round(savings),
@@ -435,13 +454,16 @@ export function generatePositiveReinforcement(input: BudgetRuleInput): InsightIn
     current_month: format(currentMonth, 'yyyy-MM'),
   };
 
+  // These stored sentences are English (Phase B, PR 7 moves them to messages).
+  const name = shownName({ categoryName, categoryKey }, ENGLISH_SERVER_COPY);
+
   return {
     user_id: userId,
     type: 'positive_reinforcement',
     priority: 2, // Low priority (positive message)
-    title: `Great job on ${categoryName}!`,
-    description: `Great job on ${categoryName}! You're ${Math.round(percentUnder)}% under budget this month, saving ${formatAmount(savings, currency, ENGLISH_SERVER_COPY)}. Keep up the excellent work!`,
-    metadata,
+    title: `Great job on ${name}!`,
+    description: `Great job on ${name}! You're ${Math.round(percentUnder)}% under budget this month, saving ${formatAmount(savings, currency, ENGLISH_SERVER_COPY)}. Keep up the excellent work!`,
+    metadata: metadata as Json,
     is_dismissed: false,
   };
 }

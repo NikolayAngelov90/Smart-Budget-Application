@@ -10,6 +10,7 @@
 import Papa from 'papaparse';
 import { exportTransactionsToCSV } from '@/lib/services/exportService';
 import enMessages from '../../../../messages/en.json';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const t = (key: string, values: Record<string, string> = {}) =>
   Object.entries(values).reduce(
@@ -85,7 +86,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-1',
-          name: 'Groceries',
+          name: asStoredName('Groceries'),
           color: '#FF0000',
           type: 'expense' as const,
         },
@@ -112,7 +113,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-1',
-          name: 'Shopping',
+          name: asStoredName('Shopping'),
           color: '#FF0000',
           type: 'expense' as const,
         },
@@ -139,7 +140,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-1',
-          name: 'Shopping',
+          name: asStoredName('Shopping'),
           color: '#FF0000',
           type: 'expense' as const,
         },
@@ -166,7 +167,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-1',
-          name: 'Groceries',
+          name: asStoredName('Groceries'),
           color: '#FF0000',
           type: 'expense' as const,
         },
@@ -192,7 +193,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-1',
-          name: 'Groceries',
+          name: asStoredName('Groceries'),
           color: '#FF0000',
           type: 'expense' as const,
         },
@@ -220,7 +221,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-1',
-          name: 'Groceries',
+          name: asStoredName('Groceries'),
           color: '#FF0000',
           type: 'expense' as const,
         },
@@ -236,7 +237,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-2',
-          name: 'Shopping',
+          name: asStoredName('Shopping'),
           color: '#0000FF',
           type: 'expense' as const,
         },

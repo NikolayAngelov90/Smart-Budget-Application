@@ -16,6 +16,7 @@ import { createClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/utils/logger';
 import type { AccountNotice } from '@/lib/accountNotices/noticeMessage';
+import { withCategoryKeys } from '@/lib/accountNotices/noticeCategories';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,5 +42,10 @@ export async function GET() {
     return NextResponse.json({ error: { message: 'Failed to load notices' } }, { status: 500 });
   }
 
-  return NextResponse.json({ data: (data ?? []) as AccountNotice[] });
+  const notices = await withCategoryKeys(
+    supabase as unknown as SupabaseClient,
+    (data ?? []) as AccountNotice[],
+    () => user.id
+  );
+  return NextResponse.json({ data: notices });
 }

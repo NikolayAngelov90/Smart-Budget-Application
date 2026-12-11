@@ -30,6 +30,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { BudgetSummary } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 const STATUS_COLOR: Record<BudgetSummary['status'], string> = {
   ok: 'green',
@@ -40,6 +41,7 @@ const STATUS_COLOR: Record<BudgetSummary['status'], string> = {
 export function BudgetHealthCard() {
   const locale = useAppLocale();
   const t = useTranslations('budgets');
+  const shownName = useCategoryName();
   const { data } = useBudgets();
   const { preferences } = useUserPreferences();
   const currencyCode = preferences?.currency_format || 'EUR';
@@ -92,7 +94,7 @@ export function BudgetHealthCard() {
                       aria-hidden="true"
                     />
                     <Text fontSize="sm" fontWeight="medium" noOfLines={1}>
-                      {budget.category_name}
+                      {shownName(budget, data.budgets)}
                     </Text>
                   </Flex>
                   <Text
@@ -112,7 +114,7 @@ export function BudgetHealthCard() {
                   borderRadius="full"
                   colorScheme={STATUS_COLOR[budget.status]}
                   aria-label={t('progressAriaLabel', {
-                    name: budget.category_name,
+                    name: shownName(budget, data.budgets),
                     pct: budget.pct_used,
                   })}
                 />

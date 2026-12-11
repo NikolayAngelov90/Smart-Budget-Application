@@ -6,7 +6,7 @@ import { Providers } from './providers';
 import './globals.css';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Analytics } from '@vercel/analytics/next';
-import { APP_SHORT_NAME } from '@/lib/pwa/manifest';
+import { APP_SHORT_NAME } from '@/lib/pwa/appName';
 import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
 
 /**

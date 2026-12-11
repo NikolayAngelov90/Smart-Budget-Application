@@ -5,12 +5,13 @@
 
 import { buildRecoveryPlanTargets } from '../recoveryPlanner';
 import type { Category, Transaction } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 function makeCat(id: string, name: string): Category {
   return {
     id,
     user_id: 'u1',
-    name,
+    name: asStoredName(name),
     color: '#abc',
     type: 'expense',
     is_predefined: false,
