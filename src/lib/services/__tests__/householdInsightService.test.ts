@@ -44,6 +44,10 @@ it('generates household insights from current vs previous month totals', async (
   const db = createSupabaseMock({
     tables: {
       household_members: { data: { household_id: 'h-1' }, error: null },
+      categories: {
+        data: [{ id: 'c1', name: 'Groceries', system_key: null, user_id: 'u' }],
+        error: null,
+      },
     },
   });
   // The factory's client carries `rpc` precisely so it can be overridden per

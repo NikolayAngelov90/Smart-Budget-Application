@@ -36,7 +36,7 @@ export function HouseholdInsightsCard() {
             </Text>
           ) : (
             insights.map((insight, i) => {
-              const text = householdInsightText(insight, t, currency, locale);
+              const text = householdInsightText(insight, t, currency, locale, insights);
               return (
                 <Box
                   key={`${insight.type}-${insight.metadata.category_id ?? i}`}

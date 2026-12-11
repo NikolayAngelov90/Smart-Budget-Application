@@ -224,3 +224,14 @@ test('no percentage against a week without spending', () => {
     expect(texts['digest, up']!.join()).toContain('25%'); // control
   }
 });
+
+test('two shared categories with one name are told apart', () => {
+  const say: T = (_key, values) => String(values?.category);
+  const both = [true, false].map((isOwn) =>
+    household('household_category_change', 20, { ...dining, isOwn })
+  );
+  expect(both.map((i) => householdInsightText(i, say, 'EUR', 'bg', both).title)).toEqual([
+    'Храна',
+    'Храна (обща)',
+  ]);
+});

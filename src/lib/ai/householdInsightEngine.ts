@@ -74,7 +74,6 @@ export function detectHouseholdCategoryChanges(input: HouseholdInsightInput): Ho
     metadata: {
       category_id: id,
       category_name: category.category_name,
-      category_key: category.category_key,
       current_amount: Math.round(cur),
       previous_amount: Math.round(prev),
       percent_change: Math.round(pct),

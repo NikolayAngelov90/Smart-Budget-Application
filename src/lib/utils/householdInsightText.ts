@@ -10,12 +10,17 @@ import { categoryName } from '@/lib/categories/categoryName';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { HouseholdInsight } from '@/types/database.types';
 
+const named = ({ category_name, category_key, isOwn }: HouseholdInsight['metadata']) =>
+  category_name ? { category_name, category_key, isOwn } : null;
+
 export function householdInsightText(
   { type, metadata: m }: HouseholdInsight,
   /** useTranslations('householdInsights') */
   t: (key: string, values?: Record<string, string | number>) => string,
   currency: string,
-  locale: SupportedLocale
+  locale: SupportedLocale,
+  /** The insights it is shown next to: two members can each share a category called Dining. */
+  among: readonly HouseholdInsight[] = []
 ): { title: string; description: string } {
   const change = m.percent_change ?? 0;
   const values = {
@@ -23,15 +28,17 @@ export function householdInsightText(
     current: formatAmount(m.current_amount ?? 0, currency, locale),
     previous: formatAmount(m.previous_amount ?? 0, currency, locale),
   };
-  if (type === 'household_spend_change' || !m.category_name) {
+  const own = named(m);
+  if (type === 'household_spend_change' || !own) {
     return {
       title: t(change > 0 ? 'spendHigherTitle' : 'spendLowerTitle', values),
       description: t('spendDesc', values),
     };
   }
   const category = categoryName(
-    { category_name: m.category_name, category_key: m.category_key },
-    locale
+    own,
+    locale,
+    among.flatMap((i) => named(i.metadata) ?? [])
   );
   return {
     title: t(change > 0 ? 'categoryMoreTitle' : 'categoryLessTitle', { ...values, category }),

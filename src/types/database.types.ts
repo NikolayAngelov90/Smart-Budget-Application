@@ -1230,11 +1230,13 @@ export interface ValuesSpendingView {
 }
 
 // Story 13.10: Household-level AI insights
-/** Per-category aggregate total for a date window (from household_category_period_totals). */
+/**
+ * Per-category aggregate total for a date window, exactly as
+ * household_category_period_totals gives it: no marker and no owner.
+ */
 export interface HouseholdPeriodTotal {
   category_id: string;
   category_name: StoredCategoryName;
-  category_key?: SystemCategoryKey | null;
   total: number;
 }
 
@@ -1246,6 +1248,8 @@ export interface HouseholdInsight {
     category_id?: string;
     category_name?: StoredCategoryName;
     category_key?: SystemCategoryKey | null;
+    /** False when another member shares it; unknown when the category was not found. */
+    isOwn?: boolean;
     current_amount?: number;
     previous_amount?: number;
     percent_change?: number;

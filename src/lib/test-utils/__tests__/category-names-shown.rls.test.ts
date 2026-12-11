@@ -34,9 +34,12 @@ import { GET as forecast } from '@/app/api/dashboard/budget-forecast/route';
 import { GET as changes } from '@/app/api/dashboard/month-over-month/route';
 import { GET as spending } from '@/app/api/dashboard/spending-by-category/route';
 import { GET as householdTotals } from '@/app/api/households/category-totals/route';
+import { GET as householdInsights } from '@/app/api/households/insights/route';
 import { GET as insights } from '@/app/api/insights/route';
 import { GET as notices } from '@/app/api/notices/route';
 import { GET as transactions } from '@/app/api/transactions/route';
+import { householdInsightText } from '@/lib/utils/householdInsightText';
+import type { HouseholdInsight } from '@/types/database.types';
 import { noticeMessage, type AccountNotice } from '@/lib/accountNotices/noticeMessage';
 import { getLatestDigest } from '@/lib/services/digestService';
 import { removeMember } from '@/lib/services/householdMemberService';
@@ -187,6 +190,50 @@ rlsDescribe('what the screens need to show a category name', () => {
     expect(await seen(clients.me)).toMatchObject([{ category_key: 'dining', isOwn: false }]);
     expect(await seen(clients.partner)).toMatchObject([{ category_key: 'dining', isOwn: true }]);
     caller = clients.me;
+  });
+
+  test("the household's insights name categories in the reader's language", async () => {
+    // Enough of a past to compare with: before last month, and the same days of it.
+    const now = new Date();
+    const past = [subMonths(now, 1), subMonths(now, 2)].map((day) => format(day, 'yyyy-MM-01'));
+    const twin = await category(ids.me, 'Dining 2', {
+      system_key: 'dining',
+      household_id: household,
+    });
+    const added = await Promise.all(
+      [shared, twin].flatMap((id) => [
+        ...past.map((date) => spend(id, 100, { date, household_id: household })),
+        spend(id, 400, { household_id: household }),
+      ])
+    );
+    const read = async (client: SupabaseClient, language: 'bg' | 'en') => {
+      caller = client;
+      const list = (await (await householdInsights()).json()).data as HouseholdInsight[];
+      const byCategory = list.filter((i) => i.type === 'household_category_change');
+      return Object.fromEntries(
+        byCategory.map((i) => [
+          i.metadata.category_id,
+          [householdInsightText(i, sayCategory, 'EUR', language, list).title, i.metadata.isOwn],
+        ])
+      );
+    };
+    // `t` gives back the category: the sentences have their own test (writtenInsights).
+    const sayCategory = (_key: string, values?: Record<string, string | number>) =>
+      String(values?.category);
+    try {
+      expect(await read(clients.me, 'bg')).toEqual({
+        [shared]: ['Храна', false],
+        [twin]: ['Храна 2', true],
+      });
+      expect(await read(clients.partner, 'en')).toEqual({
+        [shared]: ['Dining', true],
+        [twin]: ['Dining 2', false],
+      });
+    } finally {
+      caller = clients.me;
+      await svc.from('transactions').delete().in('id', added);
+      await svc.from('categories').delete().eq('id', twin);
+    }
   });
 
   test('insights and digests show the name the category has now', async () => {
