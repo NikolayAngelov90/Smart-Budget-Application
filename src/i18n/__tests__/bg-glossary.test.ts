@@ -33,6 +33,7 @@ const RULES: Record<string, { pattern: RegExp; instead: string }> = {
   '…': { pattern: /…/, instead: '...' },
   // '' is how ICU writes one straight quote, so both spellings are covered.
   'прави кавички': { pattern: /"|'[^']*\{\w+\}[^']*'/, instead: '„…“' },
+  σ: { pattern: /σ/, instead: 'стандартни отклонения' },
 };
 
 /** The form is correct here: it means something else. */
@@ -102,6 +103,7 @@ describe('MUST-FIND: a planted rejected form', () => {
     ['…', 'Зареждане…'],
     ['прави кавички', "Категория ''{name}'' е създадена"],
     ['прави кавички', 'Бутонът "Запази"'],
+    ['σ', '{value} σ над средното'],
   ])('%s', (rule, text) => {
     expect(rejected({ planted: { key: text } })).toEqual([
       `planted.key: „${rule}“ -> „${RULES[rule]!.instead}“`,
@@ -125,4 +127,75 @@ test('MUST-NOT-FIND: the right forms, and words that only look similar', () => {
       f: 'Седмичен обзор. Обобщение на разходите',
     })
   ).toEqual([]);
+});
+
+/**
+ * Rule 3 (Niki, 2026-12-11): the name of a category, a goal or a household is always in
+ * „…“ where a sentence names it. Every placeholder is on one of these lists, so a new one
+ * has to be thought about.
+ */
+describe('names are in quotes', () => {
+  const NAMES = 'category categoryName from goal goalName household name to value'.split(' ');
+  /** Not a name; or, for `categories`, a list that gets its quotes in noticeMessage.ts. */
+  const NOT_NAMES = (
+    'amount average baseline budget categories color count current currentAmount date ' +
+    'day days daysInMonth daysRemaining device email end level limit ' +
+    'longest max maxMb minutes month months newOwner owner page ' +
+    'pct percent percentage preset previous previousAmount progress savings score ' +
+    'seconds spent start target time total txWord typical weeks ' +
+    'year'
+  ).split(' ');
+  /** The name stands alone, or the value is not a name. */
+  const ALONE: Record<string, string> = {
+    'categoryNames.default': 'a label in a list or a chart, not a sentence',
+    'categoryNames.shared': 'a label in a list or a chart, not a sentence',
+    'insights.meta_period': 'the value is a month',
+    'insights.meta_compared_to': 'the value is a month',
+    'insights.meta_transaction_date': 'the value is a date',
+    'insights.meta_deviation_value': 'the value is a number',
+  };
+  const bare = (text: string) =>
+    [...text.replace(/„[^„“]*“/g, '').matchAll(/\{([a-z]\w*)\}/gi)]
+      .map((match) => match[1]!)
+      .filter((placeholder) => NAMES.includes(placeholder));
+  const unquoted = (messages: Messages) =>
+    flatten(messages).flatMap(([key, text]) =>
+      key in ALONE ? [] : bare(text).map((placeholder) => `${key}: {${placeholder}}`)
+    );
+
+  test('in messages/bg.json', () => {
+    expect(unquoted(bg)).toEqual([]);
+  });
+
+  test('every placeholder is known to be a name or not', () => {
+    const used = new Set(
+      flatten(bg).flatMap(([, text]) =>
+        [...text.matchAll(/\{([a-z]\w*)\s*[},]/gi)].map((match) => match[1]!)
+      )
+    );
+    const known = [...NAMES, ...NOT_NAMES];
+    expect([...used].filter((placeholder) => !known.includes(placeholder))).toEqual([]);
+    expect(known.filter((placeholder) => !used.has(placeholder))).toEqual([]); // none is stale
+  });
+
+  test('every excused key still needs it', () => {
+    const texts = new Map(flatten(bg));
+    expect(Object.keys(ALONE).filter((key) => bare(texts.get(key) ?? '').length === 0)).toEqual([]);
+  });
+
+  test('MUST-FIND: a planted name without quotes', () => {
+    expect(
+      unquoted({
+        a: 'Поканени сте в {household}.',
+        b: '„{goal}“ и {category}',
+        c: 'Целта "{goal}"',
+      })
+    ).toEqual(['a: {household}', 'b: {category}', 'c: {goal}']);
+  });
+
+  test('MUST-NOT-FIND: quoted names, and values that are not names', () => {
+    expect(
+      unquoted({ a: 'Вкъщи е „{household}“: {amount}, {percent}%', b: '„{from}“ → „{to}“' })
+    ).toEqual([]);
+  });
 });

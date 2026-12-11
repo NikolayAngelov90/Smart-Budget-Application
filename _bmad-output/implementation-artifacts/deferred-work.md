@@ -641,7 +641,7 @@ widen before the silent 89 are touched at all.
   status: DONE in the small style batch (branch `i18n/small-style`, 2026-12-11), with rule 5 of `locale-formatting.guard.test.ts` so that a point or an English date order cannot come back in a component.
 
 - source_spec: the same check, seen while doing the batch
-  summary: (1) Two dates in the insight details are read with `new Date('2026-12-02')`, which is midnight UTC: west of Greenwich they show the day, or the month, before. (2) The heatmap's table for screen readers says "2026-12-02" in both languages. (3) A household's name has quotes in some sentences („Вкъщи“) and not in others; those texts are approved, so one rule for all is Niki's choice.
+  summary: (1) Two dates in the insight details are read with `new Date('2026-12-02')`, which is midnight UTC: west of Greenwich they show the day, or the month, before. (2) The heatmap's table for screen readers says "2026-12-02" in both languages.
   evidence: `InsightMetadata.tsx` (formatMonth, meta_transaction_date); the app on the local database, 2026-12-11. Nobody in Bulgaria is affected by (1).
   status: OPEN.
 

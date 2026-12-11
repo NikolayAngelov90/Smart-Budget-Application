@@ -107,20 +107,20 @@ const NEUTRAL: Record<'en' | 'bg', Record<string, [title: string, body: string]>
   },
   bg: {
     household_now_yours: [
-      'Домакинството Вкъщи вече е ваше',
+      'Домакинството „Вкъщи“ вече е ваше',
       'Сега вие сте собственик и администратор.',
     ],
     category_copies_made: [
       'Вече имате собствени копия на категории',
-      'Използвахте чужди категории (Храна и Сметки). Записите ви са прехвърлени към копията.',
+      'Използвахте чужди категории („Храна“ и „Сметки“). Записите ви са прехвърлени към копията.',
     ],
     shared_category_renamed: [
       'Обща категория беше преименувана: „Храна“ → „Храна 2“',
-      'Принадлежеше на друг член на домакинството Вкъщи, а сега е ваша. Вече имахте категория с първоначалното име.',
+      'Принадлежеше на друг член на домакинството „Вкъщи“, а сега е ваша. Вече имахте категория с първоначалното име.',
     ],
     shared_plans_now_yours: [
       'Общи цели или бюджети вече са ваши',
-      'Принадлежаха на друг член на домакинството Вкъщи.',
+      'Принадлежаха на друг член на домакинството „Вкъщи“.',
     ],
   },
 };
@@ -160,7 +160,7 @@ describe.each(['en', 'bg'] as const)('account-notice texts under real ICU (%s)',
     expect(`${title}. ${body}`).toBe(
       locale === 'en'
         ? 'Вкъщи is now yours. You are its owner and admin.'
-        : 'Домакинството Вкъщи вече е ваше. Сега вие сте собственик и администратор.'
+        : 'Домакинството „Вкъщи“ вече е ваше. Сега вие сте собственик и администратор.'
     );
   });
 
@@ -188,7 +188,7 @@ describe.each(['en', 'bg'] as const)('account-notice texts under real ICU (%s)',
   test('the list of copied categories reads naturally in this language', () => {
     const message = noticeMessage(CASES.find((c) => c.kind === 'categories_copied')!, locale)!;
     const [body] = render(locale, [[message.bodyKey, message.values]]);
-    expect(body).toContain(locale === 'en' ? 'Храна and Сметки' : 'Храна и Сметки');
+    expect(body).toContain(locale === 'en' ? 'Храна and Сметки' : '„Храна“ и „Сметки“');
   });
 
   test('"N more" pluralises', () => {
