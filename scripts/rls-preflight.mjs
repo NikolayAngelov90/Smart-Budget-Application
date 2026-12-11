@@ -29,18 +29,15 @@
  * ran first, so its less informative message is the one anybody would have seen.
  */
 
+// Local addresses only: one list for every script. `[::1]` carries its brackets because
+// that is what `new URL('http://[::1]:54321').hostname` returns.
+import { LOCAL_HOSTS } from './local-only/guard.mjs';
+
 const REQUIRED = [
   'RLS_TEST_SUPABASE_URL',
   'RLS_TEST_SUPABASE_ANON_KEY',
   'RLS_TEST_SUPABASE_SERVICE_KEY',
 ];
-
-/**
- * Local addresses only. `[::1]` carries its brackets because that is what
- * `new URL('http://[::1]:54321').hostname` returns — the allowlist is compared
- * against the PARSED hostname, so it has to match the parser's spelling.
- */
-const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
 
 const START_HINT = 'Start the local stack and re-export them with: npx supabase start';
 

@@ -30,6 +30,7 @@
  * waiting to happen.
  */
 import { chromium, type Browser, type Page } from '@playwright/test';
+import { assertLocalApp, isLocal } from './local-only/guard.mjs';
 
 const BASE_URL = (process.env.SMOKE_BASE_URL || '').replace(/\/$/, '');
 const EMAIL = process.env.QA_EMAIL;
@@ -178,6 +179,17 @@ async function main(): Promise<void> {
   required('SMOKE_BASE_URL', BASE_URL);
   const email = required('QA_EMAIL', EMAIL);
   const password = required('QA_PASSWORD', PASSWORD);
+
+  // Against the LIVE site this is what it is for. A LOCAL address means a local app,
+  // and one that was built for production would sign the QA account in on production.
+  if (isLocal(BASE_URL)) {
+    try {
+      await assertLocalApp(BASE_URL);
+    } catch (error) {
+      console.error(`[smoke] ${(error as Error).message}`);
+      process.exit(1);
+    }
+  }
 
   console.log(`[smoke] target: ${BASE_URL}`);
   console.log(`[smoke] ${ROUTES.length} routes, authenticated, read-only\n`);
