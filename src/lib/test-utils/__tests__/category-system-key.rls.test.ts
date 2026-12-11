@@ -17,7 +17,6 @@ import {
   assertAppPinnedToLocalStack,
   createServiceClient,
   createTestUser,
-  deleteTestUser,
   pinAppServiceRoleToLocalStack,
   rlsDescribe,
   seedSingle,
@@ -182,7 +181,13 @@ rlsDescribe('categories.system_key', () => {
     })).sort((a, b) => a.name.localeCompare(b.name));
     const seeded = async (id: string) =>
       (await categoriesOf(id))
-        .map(({ id: _id, ...c }) => c)
+        .map(({ name, color, type, is_predefined, system_key }) => ({
+          name,
+          color,
+          type,
+          is_predefined,
+          system_key,
+        }))
         .sort((a, b) => a.name.localeCompare(b.name));
 
     test('the database function (the first sign-in)', async () => {
@@ -351,8 +356,8 @@ rlsDescribe('categories.system_key', () => {
       );
     try {
       await pg.query('BEGIN'); // rolled back below: the backfill reads the whole table
-      for (const { key: _key, ...c } of DEFAULT_CATEGORIES) {
-        const made = { ...c, is_predefined: true };
+      for (const c of DEFAULT_CATEGORIES) {
+        const made = { color: c.color, type: c.type, is_predefined: true };
         await add(seeded, c.name, { ...made, created_at: '2026-01-01T10:00:00Z' });
         // Not one seeding: ten of them together, and Gift later.
         const at = c.name === 'Gift' ? '2026-02-01T10:00:00Z' : '2026-01-01T10:00:00Z';
