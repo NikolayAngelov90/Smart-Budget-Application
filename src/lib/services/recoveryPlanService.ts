@@ -60,7 +60,9 @@ async function fetchPlanDataset(
       .eq('type', 'expense')
       .gte('date', threeMonthsAgo)
       .lt('date', currentMonthStart),
-    supabase.from('categories').select('*').eq('user_id', userId),
+    // Every category the person can SEE (RLS): their own spending in one somebody
+    // else shared is theirs to recover. The transactions above are own-only.
+    supabase.from('categories').select('*'),
   ]);
 
   if (currentResult.error) throw currentResult.error;
