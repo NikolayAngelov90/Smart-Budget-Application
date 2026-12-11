@@ -123,8 +123,29 @@ describe('PUT /api/transactions/[id]', () => {
     ['a long note', { notes: 'x'.repeat(101) }, FOOD, 'INVALID_INPUT'],
     ['an unknown currency', { amount: 1, currency: 'XYZ' }, FOOD, 'INVALID_INPUT'],
   ])('%s', async (_what, body, category, code) => {
-    db({ categories: row(category) });
+    // The route compares with the stored transaction before it looks the category up.
+    const stored = { category_id: 'c1', type: 'expense', allowance_id: null };
+    db({ categories: row(category), transactions: row(stored) });
     expect(await refusal(await updateTransaction(req(body), ctx))).toEqual([400, code]);
+  });
+
+  test('allowance spending into a shared category', async () => {
+    db({
+      categories: row({ ...FOOD, id: 'c2', household_id: 'hh-1' }),
+      transactions: row({ category_id: 'c1', type: 'expense', allowance_id: 'a1' }),
+    });
+    expect(await refusal(await updateTransaction(req({ category_id: 'c2' }), ctx))).toEqual([
+      400,
+      'ALLOWANCE_NOT_ALLOWED',
+    ]);
+  });
+
+  test('a transaction that is not there, found when the category is checked', async () => {
+    db({ transactions: row(null) });
+    expect(await refusal(await updateTransaction(req({ category_id: 'c1' }), ctx))).toEqual([
+      404,
+      'TRANSACTION_NOT_FOUND',
+    ]);
   });
 
   test('a transaction that is not there', async () => {

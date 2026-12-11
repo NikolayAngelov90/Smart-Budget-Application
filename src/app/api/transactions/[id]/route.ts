@@ -110,31 +110,73 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     if (body.category_id !== undefined) {
-      // Verify category exists and belongs to user
-      const { data: category, error: categoryError } = await supabase
-        .from('categories')
-        .select('id, name, type')
-        .eq('id', body.category_id)
+      // The form sends every field, changed or not, so compare with what is stored.
+      const { data: current, error: currentError } = await supabase
+        .from('transactions')
+        .select('category_id, type, allowance_id')
+        .eq('id', id)
         .eq('user_id', user.id)
-        .single();
+        .maybeSingle();
 
-      if (categoryError || !category) {
-        return NextResponse.json(
-          flatErrorBody('CATEGORY_NOT_FOUND', 'Invalid category or category does not exist'),
-          { status: 400 }
-        );
+      if (currentError) {
+        logger.error('Transactions', 'Error reading transaction:', currentError);
+        return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Failed to update transaction'), {
+          status: 500,
+        });
+      }
+      if (!current) {
+        return NextResponse.json(flatErrorBody('TRANSACTION_NOT_FOUND', 'Transaction not found'), {
+          status: 404,
+        });
       }
 
-      // If type is being updated, verify category type matches
-      const transactionType = body.type || null;
-      if (transactionType && category.type !== transactionType) {
-        return NextResponse.json(
-          flatErrorBody(
-            'CATEGORY_TYPE_MISMATCH',
-            `Category "${category.name}" is for ${category.type} transactions, but you're updating to ${transactionType}`
-          ),
-          { status: 400 }
-        );
+      const moves = body.category_id !== current.category_id;
+      const transactionType = body.type ?? current.type;
+
+      if (moves || transactionType !== current.type) {
+        // Usable by the caller: their own category OR one shared in their household.
+        // RLS decides, as in the create route: a user_id filter here refused members
+        // their own transactions in a category somebody else shared.
+        const { data: category, error: categoryError } = await supabase
+          .from('categories')
+          .select('id, name, type, household_id')
+          .eq('id', body.category_id)
+          .single();
+
+        if (categoryError || !category) {
+          return NextResponse.json(
+            flatErrorBody('CATEGORY_NOT_FOUND', 'Invalid category or category does not exist'),
+            { status: 400 }
+          );
+        }
+
+        if (category.type !== transactionType) {
+          return NextResponse.json(
+            flatErrorBody(
+              'CATEGORY_TYPE_MISMATCH',
+              `Category "${category.name}" is for ${category.type} transactions, but you're updating to ${transactionType}`
+            ),
+            { status: 400 }
+          );
+        }
+
+        if (moves) {
+          // Allowance spending is private, so it never goes into a shared category
+          // (Story 13.6; the create route refuses it too).
+          if (current.allowance_id && category.household_id) {
+            return NextResponse.json(
+              flatErrorBody(
+                'ALLOWANCE_NOT_ALLOWED',
+                'Allowance spending cannot be tagged to a shared category'
+              ),
+              { status: 400 }
+            );
+          }
+          // household_id is what shows a transaction to the household, so it follows
+          // the category. Only on a move: a transaction written before its category
+          // was shared is private, and editing its note must not reveal it.
+          updateData.household_id = category.household_id ?? null;
+        }
       }
 
       updateData.category_id = body.category_id;
