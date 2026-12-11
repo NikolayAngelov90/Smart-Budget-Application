@@ -83,6 +83,7 @@
     "presetChoose": "Choose a preset…",
     "presetNewlyweds": "Newlyweds — share everything",
     "presetRoommates": "Roommates — share bills, keep the rest private",
+    "presetRoommatesHelp": "With Roommates, the others see only categories whose name has a word for a bill, such as \"rent\", \"power\" or \"internet\". A category called \"Bills\" stays private until you share it yourself.",
     "presetPartners": "Partners — share totals only",
     "presetCustom": "Custom",
     "presetActive": "Active preset: {preset}",
@@ -146,7 +147,14 @@
   },
   "householdInsights": {
     "heading": "Household insights",
-    "none": "No household insights yet — they appear once there's enough shared spending to compare month to month."
+    "none": "No household insights yet — they appear once there's enough shared spending to compare month to month.",
+    "spendHigherTitle": "Your household's shared spending is {percent}% higher than at this point last month",
+    "spendLowerTitle": "Your household's shared spending is {percent}% lower than at this point last month",
+    "spendDesc": "{current} so far this month, against {previous} in the same days of last month.",
+    "categoryMoreTitle": "Your household spent {percent}% more on {category} this month",
+    "categoryLessTitle": "Your household spent {percent}% less on {category} this month",
+    "categoryMoreDesc": "{current} so far this month, against {previous} in the same days of last month. Worth a quick chat about whether that fits the plan.",
+    "categoryLessDesc": "{current} so far this month, against {previous} in the same days of last month. Nice, keep it up!"
   },
   "allowance": {
     "heading": "Personal allowance",
@@ -201,7 +209,8 @@
     "acceptCta": "Accept",
     "joining": "Joining...",
     "joinedSuccess": "You've joined the household",
-    "acceptFailed": "Couldn't accept the invitation. Please try again."
+    "acceptFailed": "Couldn't accept the invitation. Please try again.",
+    "invitedToJoinNoName": "You've been invited to join a household."
   },
   "join": {
     "title": "Join household",
@@ -652,7 +661,12 @@
     "refreshWaitBody": "Please wait before refreshing again. ({time} remaining)",
     "refreshWaitMinSec": "{minutes}m {seconds}s",
     "refreshWaitSec": "{seconds}s",
-    "refreshFailedBody": "Failed to refresh insights. Please try again."
+    "refreshFailedBody": "Failed to refresh insights. Please try again.",
+    "spending_anomaly_title": "{categoryName} spending is {percent}% above your recent average",
+    "spending_anomaly_desc": "{amount} this month, against an average of {average} in the two months before. Worth keeping an eye on; there's nothing you need to do yet.",
+    "new_high_spend_category_title": "{categoryName} is now one of your top spending categories",
+    "new_high_spend_category_desc": "You've spent {amount} on it this month. In the two months before, it wasn't in your top five.",
+    "meta_calculation": "An average of {average} a month over 3 full months, plus 10%"
   },
   "settings": {
     "title": "Settings",
@@ -1241,7 +1255,11 @@
     "vsLastWeek": "{pct} vs last week",
     "topCategories": "Top Categories",
     "highlight": "This Week's Highlight",
-    "loading": "Loading weekly digest..."
+    "loading": "Loading weekly digest...",
+    "highlightUp": "Spending went up by {percent}% against the week before. Take a look at {category}, your biggest category.",
+    "highlightDown": "Spending went down by {percent}% against the week before. Well done!",
+    "highlightOne": "{category} made up more than half of your spending that week.",
+    "highlightTotal": "You spent {amount} that week."
   },
   "accountNotices": {
     "cardLabel": "What changed for you",

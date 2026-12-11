@@ -46,9 +46,7 @@ it('401 when unauthenticated', async () => {
 
 it('returns the insights list', async () => {
   mockCreateClient.mockResolvedValue(authClient({ id: 'u' }) as never);
-  mockInsights.mockResolvedValue([
-    { type: 'household_spend_change', title: 'T', description: 'D', metadata: {} },
-  ]);
+  mockInsights.mockResolvedValue([{ type: 'household_spend_change', metadata: {} }]);
   const res = await GET();
   expect(res.status).toBe(200);
   expect((await res.json()).data).toHaveLength(1);

@@ -1088,7 +1088,8 @@ export type HouseholdInvitationWithState = HouseholdInvitation & {
 export interface MyInvitation {
   id: string;
   token: string;
-  householdName: string;
+  /** Null when its name could not be read. */
+  householdName: string | null;
 }
 
 // Story 13.4: aggregate result from household_category_totals() (sums, never rows)
@@ -1229,23 +1230,26 @@ export interface ValuesSpendingView {
 }
 
 // Story 13.10: Household-level AI insights
-/** Per-category aggregate total for a date window (from household_category_period_totals). */
+/**
+ * Per-category aggregate total for a date window, exactly as
+ * household_category_period_totals gives it: no marker and no owner.
+ */
 export interface HouseholdPeriodTotal {
   category_id: string;
   category_name: StoredCategoryName;
-  category_key?: SystemCategoryKey | null;
   total: number;
 }
 
 /** A generated household insight (computed on-demand; not persisted). */
 export interface HouseholdInsight {
   type: 'household_category_change' | 'household_spend_change';
-  title: string;
-  description: string;
+  /** Facts only: householdInsightText.ts writes the sentences. */
   metadata: {
     category_id?: string;
     category_name?: StoredCategoryName;
     category_key?: SystemCategoryKey | null;
+    /** False when another member shares it; unknown when the category was not found. */
+    isOwn?: boolean;
     current_amount?: number;
     previous_amount?: number;
     percent_change?: number;

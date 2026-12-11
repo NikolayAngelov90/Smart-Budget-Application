@@ -142,7 +142,7 @@ export function detectSpendingAnomalies(input: PatternDetectionInput): InsightIn
       current_month: currentMonthLabel,
     };
 
-    // These stored sentences are English (Phase B, PR 7 moves them to messages).
+    // Stored in English, as a fallback; people read insightText.ts in their language.
     const name = shownName({ categoryName, categoryKey }, ENGLISH_SERVER_COPY);
     return {
       user_id: userId,

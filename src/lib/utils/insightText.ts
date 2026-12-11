@@ -104,6 +104,38 @@ export function getLocalizedInsightText(
       }
       break;
     }
+    case 'spending_anomaly': {
+      if (
+        meta?.percent_above_baseline != null &&
+        meta?.current_amount != null &&
+        meta?.two_month_average != null
+      ) {
+        return {
+          title: t('spending_anomaly_title', {
+            categoryName,
+            percent: Math.round(meta.percent_above_baseline),
+          }),
+          description: t('spending_anomaly_desc', {
+            amount: fmt(meta.current_amount),
+            average: fmt(meta.two_month_average),
+          }),
+        };
+      }
+      break;
+    }
+    case 'new_high_spend_category': {
+      if (meta?.current_amount != null) {
+        return {
+          title: t('new_high_spend_category_title', { categoryName }),
+          description: t('new_high_spend_category_desc', { amount: fmt(meta.current_amount) }),
+        };
+      }
+      break;
+    }
+    default:
+      // A new type of insight without a sentence here does not compile: it would be
+      // shown in the stored English.
+      insight.type satisfies never;
   }
   // Fallback to stored values if metadata is missing
   return { title: insight.title ?? '', description: insight.description ?? '' };

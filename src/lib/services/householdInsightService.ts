@@ -10,8 +10,8 @@
 import { startOfMonth, subMonths, addDays, min as minDate, format } from 'date-fns';
 import { createClient } from '@/lib/supabase/server';
 import { generateHouseholdInsights } from '@/lib/ai/householdInsightEngine';
+import { currentCategories } from '@/lib/categories/currentCategories';
 import { logger } from '@/lib/utils/logger';
-import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import type { HouseholdInsight, HouseholdPeriodTotal } from '@/types/database.types';
 
 /** Earlier than any transaction: the start of the "before last month" window. */
@@ -72,19 +72,29 @@ export async function getHouseholdInsights(
     throw new Error('Failed to load household spending');
   }
 
-  const { data: profile } = await supabase
-    .from('user_profiles')
-    .select('preferences')
-    .eq('id', userId)
-    .maybeSingle();
-  const prefs = (profile?.preferences ?? {}) as { currency_format?: unknown };
-  const currency =
-    typeof prefs.currency_format === 'string' ? prefs.currency_format : DEFAULT_CURRENCY;
-
-  return generateHouseholdInsights({
-    currency,
+  const insights = generateHouseholdInsights({
     current: (currentRes.data ?? []) as HouseholdPeriodTotal[],
     previous: (previousRes.data ?? []) as HouseholdPeriodTotal[],
     earlier: (earlierRes.data ?? []) as HouseholdPeriodTotal[],
+  });
+
+  // The totals have no marker and no owner, and the card needs both to name a category.
+  const categories = await currentCategories(
+    supabase,
+    insights.map((insight) => insight.metadata.category_id)
+  );
+  return insights.map((insight) => {
+    const category = categories.get(insight.metadata.category_id ?? '');
+    if (!category) return insight;
+    const { name, system_key, user_id } = category;
+    return {
+      ...insight,
+      metadata: {
+        ...insight.metadata,
+        category_name: name,
+        category_key: system_key,
+        isOwn: user_id === userId,
+      },
+    };
   });
 }

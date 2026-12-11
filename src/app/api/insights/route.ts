@@ -8,16 +8,23 @@
  * - dismissed: boolean (filter by dismissed status)
  * - orderBy: string (e.g., "priority", "created_at")
  * - type: InsightType (filter by insight type)
- * - search: string (search in title/description)
+ * - search: string (search in the title and description the reader sees)
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { sanitizeSearchQuery } from '@/lib/utils/sanitize';
 import type { InsightType } from '@/types/database.types';
 import { logger } from '@/lib/utils/logger';
 import { currentCategories } from '@/lib/categories/currentCategories';
-import type { InsightMetadata } from '@/types/database.types';
+import type { Insight, InsightMetadata } from '@/types/database.types';
+import { DEFAULT_LOCALE } from '@/i18n/config';
+import { serverTranslator } from '@/i18n/serverTranslator';
+import { localeFromCookieHeader } from '@/lib/auth/emailLocale';
+import { resolvePreferredCurrency } from '@/lib/services/preferredCurrency';
+import { getLocalizedInsightText } from '@/lib/utils/insightText';
+
+/** Any capitals, and any space: amounts are written with no-break spaces. */
+const forSearch = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim();
 
 // Valid insight types
 const VALID_INSIGHT_TYPES: InsightType[] = [
@@ -100,14 +107,6 @@ export async function GET(request: NextRequest) {
       query = query.eq('type', typeParam);
     }
 
-    // Search in title and description (sanitized to prevent filter injection)
-    if (searchQuery) {
-      const sanitized = sanitizeSearchQuery(searchQuery);
-      if (sanitized) {
-        query = query.or(`title.ilike.%${sanitized}%,description.ilike.%${sanitized}%`);
-      }
-    }
-
     // Order by (default: priority DESC, created_at DESC)
     if (orderByParam) {
       // Parse orderBy parameter (e.g., "priority" or "created_at DESC")
@@ -138,8 +137,11 @@ export async function GET(request: NextRequest) {
       query = query.order('created_at', { ascending: false });
     }
 
-    // Apply pagination (limit and offset)
-    query = query.range(offset, offset + limit - 1);
+    // The stored title and description are English; a person searches for what they
+    // SEE. So with a search, all of them are read, written in the reader's language
+    // and matched here. (A person has a few dozen; the database stops at 1000.)
+    const wanted = forSearch(searchQuery ?? '');
+    query = wanted ? query.range(0, 999) : query.range(offset, offset + limit - 1);
 
     // Execute query
     const { data: insights, error, count } = await query;
@@ -172,11 +174,30 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    let page = withCurrentNames;
+    let total = count || 0;
+    if (wanted) {
+      const locale = localeFromCookieHeader(request.headers.get('cookie')) ?? DEFAULT_LOCALE;
+      const t = serverTranslator(locale);
+      const currency = await resolvePreferredCurrency(supabase, user.id);
+      const matching = withCurrentNames.filter((insight) => {
+        const { title, description } = getLocalizedInsightText(
+          insight as Insight,
+          (key, values) => t(`insights.${key}`, values),
+          currency,
+          locale
+        );
+        return forSearch(`${title} ${description}`).includes(wanted);
+      });
+      page = matching.slice(offset, offset + limit);
+      total = matching.length;
+    }
+
     // Return response
     return NextResponse.json(
       {
-        insights: withCurrentNames,
-        total: count || 0,
+        insights: page,
+        total,
       },
       { status: 200 }
     );

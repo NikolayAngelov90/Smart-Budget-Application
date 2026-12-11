@@ -17,31 +17,32 @@ function cat(id: string, name: string, total: number): HouseholdPeriodTotal {
 const sharedBefore = (...ids: string[]) => ids.map((id) => cat(id, id, 50));
 
 describe('detectHouseholdCategoryChanges', () => {
-  it('frames a spend increase as "more" with the right percentage', () => {
+  it('gives an increase as a positive percentage, with both amounts', () => {
     const insights = detectHouseholdCategoryChanges({
-      currency: 'EUR',
       current: [cat('c1', 'Groceries', 120)],
       previous: [cat('c1', 'Groceries', 100)],
       earlier: sharedBefore('c1'),
     });
     expect(insights).toHaveLength(1);
-    expect(insights[0]!.title).toBe('Your household spent 20% more on Groceries this month');
-    expect(insights[0]!.metadata.percent_change).toBe(20);
+    expect(insights[0]!.metadata).toMatchObject({
+      category_name: 'Groceries',
+      current_amount: 120,
+      previous_amount: 100,
+      percent_change: 20,
+    });
   });
 
-  it('frames a decrease as "less"', () => {
+  it('gives a decrease as a negative percentage', () => {
     const insights = detectHouseholdCategoryChanges({
-      currency: 'EUR',
       current: [cat('c1', 'Dining', 70)],
       previous: [cat('c1', 'Dining', 100)],
       earlier: sharedBefore('c1'),
     });
-    expect(insights[0]!.title).toBe('Your household spent 30% less on Dining this month');
+    expect(insights[0]!.metadata.percent_change).toBe(-30);
   });
 
   it('suppresses changes below the 15% threshold', () => {
     const insights = detectHouseholdCategoryChanges({
-      currency: 'EUR',
       current: [cat('c1', 'Groceries', 105)],
       previous: [cat('c1', 'Groceries', 100)],
       earlier: sharedBefore('c1'),
@@ -51,7 +52,6 @@ describe('detectHouseholdCategoryChanges', () => {
 
   it('suppresses categories below the baseline floor (avoids noise / divide-by-near-zero)', () => {
     const insights = detectHouseholdCategoryChanges({
-      currency: 'EUR',
       current: [cat('c1', 'Tiny', 50)],
       previous: [cat('c1', 'Tiny', 5)],
       earlier: sharedBefore('c1'), // below BASELINE_FLOOR (20)
@@ -61,7 +61,6 @@ describe('detectHouseholdCategoryChanges', () => {
 
   it('does not divide by zero when previous is absent', () => {
     const insights = detectHouseholdCategoryChanges({
-      currency: 'EUR',
       current: [cat('c1', 'New', 200)],
       previous: [],
       earlier: sharedBefore('c1'),
@@ -71,7 +70,6 @@ describe('detectHouseholdCategoryChanges', () => {
 
   it('caps at 3 and sorts by largest swing first', () => {
     const insights = detectHouseholdCategoryChanges({
-      currency: 'EUR',
       current: [cat('a', 'A', 200), cat('b', 'B', 300), cat('c', 'C', 130), cat('d', 'D', 125)],
       previous: [cat('a', 'A', 100), cat('b', 'B', 100), cat('c', 'C', 100), cat('d', 'D', 100)],
       earlier: sharedBefore('a', 'b', 'c', 'd'),
@@ -84,19 +82,17 @@ describe('detectHouseholdCategoryChanges', () => {
 describe('detectHouseholdSpendChange', () => {
   it('reports overall higher spend', () => {
     const insights = detectHouseholdSpendChange({
-      currency: 'EUR',
       current: [cat('a', 'A', 150), cat('b', 'B', 150)],
       previous: [cat('a', 'A', 100), cat('b', 'B', 100)],
       earlier: sharedBefore('a', 'b'),
     });
     expect(insights).toHaveLength(1);
-    expect(insights[0]!.title).toContain('50% higher');
+    expect(insights[0]!.metadata.percent_change).toBe(50);
   });
 
   it('returns nothing below threshold', () => {
     expect(
       detectHouseholdSpendChange({
-        currency: 'EUR',
         current: [cat('a', 'A', 105)],
         previous: [cat('a', 'A', 100)],
         earlier: sharedBefore('a'),
@@ -108,7 +104,6 @@ describe('detectHouseholdSpendChange', () => {
 describe('a category with no shared spending from before last month', () => {
   // Shared halfway through last month: its total then is only a part of what was spent.
   const recentlyShared = {
-    currency: 'EUR',
     current: [cat('old', 'Groceries', 240), cat('new', 'Fuel', 240)],
     previous: [cat('old', 'Groceries', 100), cat('new', 'Fuel', 40)],
   };
@@ -133,7 +128,6 @@ describe('a category with no shared spending from before last month', () => {
   it('also when its only spending was last month', () => {
     expect(
       detectHouseholdSpendChange({
-        currency: 'EUR',
         current: [cat('old', 'Groceries', 240), cat('new', 'Fuel', 0)],
         previous: [cat('old', 'Groceries', 100), cat('new', 'Fuel', 40)],
         earlier: sharedBefore('old'),
@@ -144,7 +138,6 @@ describe('a category with no shared spending from before last month', () => {
   it('does not matter while nothing was spent in it in either month', () => {
     expect(
       detectHouseholdSpendChange({
-        currency: 'EUR',
         current: [cat('old', 'Groceries', 240), cat('new', 'Fuel', 0)],
         previous: [cat('old', 'Groceries', 100), cat('new', 'Fuel', 0)],
         earlier: sharedBefore('old'),
@@ -155,14 +148,11 @@ describe('a category with no shared spending from before last month', () => {
 
 describe('generateHouseholdInsights', () => {
   it('returns [] for empty inputs', () => {
-    expect(
-      generateHouseholdInsights({ currency: 'EUR', current: [], previous: [], earlier: [] })
-    ).toEqual([]);
+    expect(generateHouseholdInsights({ current: [], previous: [], earlier: [] })).toEqual([]);
   });
 
   it('combines overall + per-category insights (overall first)', () => {
     const insights = generateHouseholdInsights({
-      currency: 'EUR',
       current: [cat('c1', 'Groceries', 200)],
       previous: [cat('c1', 'Groceries', 100)],
       earlier: sharedBefore('c1'),
