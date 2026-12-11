@@ -78,7 +78,7 @@ A moved or copied Savings keeps its key only if it is still called "Savings" and
 
 **When is a marked category translated?** Only while its stored name is the one our code wrote:
 - exactly the English name of its key; or
-- for a default (`is_predefined`, so a person cannot rename it) the English name and a number. Our own code writes "Dining 2" when a category moves to somebody who already has "Dining". It is shown as „Храна 2“.
+- for every key except `savings`: the English name and a number. Our own code writes "Dining 2" when a category moves to somebody who already has "Dining". It is shown as „Храна 2“.
 
 Any other name means that a person renamed it, and it is shown as it is.
 
@@ -101,7 +101,7 @@ The migration carries out these rules, not a list of ids, and reports both count
 categoryName(category, locale, among?)
 ```
 
-- `category`: `{ name, system_key, is_predefined, user_id }`.
+- `category`: its name, its `system_key`, and whether it is the reader's own.
 - `among`: the other categories in the same list, where the person chooses or compares. It only decides the additions from point 3.
 - The texts are in the message files (`categoryNames`), so the parity and glossary tests cover them.
 
@@ -154,7 +154,7 @@ All of these keep using the stored name.
 | `householdService.ts`, `BILL_KEYWORDS` | the Roommates preset shares "bills": a name CONTAINING rent, utilities, gas, power... | unchanged for names people typed. `rent` and `utilities` are also recognised by key, with the same result. |
 | `savingsTransactionService.ts` | finds "Savings" by name, or creates it | first by marker, then by name as today. A reused category of the person is NOT marked. |
 | `categories/route.ts`, `categories/[id]/route.ts` | is the name taken? | unchanged (exact stored name) |
-| `transactions/route.ts`, search | finds transactions by category name | finds the stored name AND the shown one. Otherwise a Bulgarian user who types „храна“ finds nothing. |
+| `transactions/route.ts`, search | promised to find transactions by category name, but only looked in notes and amounts | finds the stored name AND the shown one. Otherwise a Bulgarian user who types „храна“ finds nothing. |
 | `categories/route.ts`, `CategoryMenu.tsx` | sort by name | by the shown name |
 | `DataSection.tsx` (PDF) | adds up by name | by category |
 | SQL: `private.move_member_shared_objects`, `prepare_account_deletion` | "Name 2" when the name is taken; reuse a category of the same name | unchanged |
