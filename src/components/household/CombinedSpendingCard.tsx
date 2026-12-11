@@ -4,7 +4,7 @@
  * CombinedSpendingCard — Story 13.8
  *
  * Combined household spending per shared category (the shared pot). Data comes from the
- * membership-gated household_category_totals RPC (Story 13.4) — aggregates only, private
+ * membership-gated household_category_period_totals RPC (Story 13.4) — aggregates only, private
  * categories already excluded server-side. category_only rows are tagged "total only".
  */
 

@@ -22,6 +22,8 @@ export interface HouseholdInsightInput {
   current: HouseholdPeriodTotal[];
   /** Per-category totals for the previous month window. */
   previous: HouseholdPeriodTotal[];
+  /** Per-category totals for everything BEFORE the previous window (see comparableIds). */
+  earlier: HouseholdPeriodTotal[];
 }
 
 /** Previous-period total must be at least this to compute a meaningful % change. */
@@ -36,14 +38,29 @@ function sum(totals: HouseholdPeriodTotal[]): number {
 }
 
 /**
+ * The categories whose two months can be compared fairly.
+ *
+ * The totals count only spending saved while a category was shared. For one shared
+ * halfway through last month, last month's total is a part of what was spent, and
+ * the comparison would report a rise that never happened. The household cannot see
+ * when the sharing began, but shared spending from before last month proves that it
+ * began earlier. Without that proof, nothing is claimed.
+ */
+function comparableIds(earlier: HouseholdPeriodTotal[]): Set<string> {
+  return new Set(earlier.filter((e) => Number(e.total) > 0).map((e) => e.category_id));
+}
+
+/**
  * Per-category insights: shared categories whose household spend changed ≥ THRESHOLD_PCT
  * vs last month (with a baseline floor to avoid noise). Largest swing first, capped.
  */
 export function detectHouseholdCategoryChanges(input: HouseholdInsightInput): HouseholdInsight[] {
-  const { currency, current, previous } = input;
+  const { currency, current, previous, earlier } = input;
   const prevById = new Map(previous.map((p) => [p.category_id, Number(p.total)]));
+  const comparable = comparableIds(earlier);
 
   const changes = current
+    .filter((c) => comparable.has(c.category_id))
     .map((c) => {
       const cur = Number(c.total);
       const prev = prevById.get(c.category_id) ?? 0;
@@ -78,9 +95,15 @@ export function detectHouseholdCategoryChanges(input: HouseholdInsightInput): Ho
 
 /**
  * Overall household shared-spend change vs last month (single insight when meaningful).
+ * It names the household's whole shared spending, so one category that cannot be
+ * compared is enough to leave it out.
  */
 export function detectHouseholdSpendChange(input: HouseholdInsightInput): HouseholdInsight[] {
-  const { currency, current, previous } = input;
+  const { currency, current, previous, earlier } = input;
+  const comparable = comparableIds(earlier);
+  const spentIn = [...current, ...previous].filter((t) => Number(t.total) > 0);
+  if (spentIn.some((t) => !comparable.has(t.category_id))) return [];
+
   const cur = sum(current);
   const prev = sum(previous);
   if (prev < BASELINE_FLOOR) return [];

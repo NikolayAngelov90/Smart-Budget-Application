@@ -1005,7 +1005,8 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
 - source_spec: `supabase/migrations/20261210150000_household_visibility_follows_category.sql`
   summary: The household TOTAL of a shared category includes amounts whose rows members cannot see. `household_category_totals()` and `household_category_period_totals()` add up every transaction in the category, including ones saved before it was shared (`household_id` NULL), while the rows themselves stay hidden. `household_contributions()` counts only rows saved while it was shared, so the two numbers can disagree.
   evidence: Read from the function bodies on 2026-12-10, not reproduced. A product question for Niki: when a category becomes shared, does its past spending count in the household's totals?
-  status: OPEN.
+  decision: Niki, 2026-12-11: NO. The total counts only what members can see.
+  status: FIXED by `supabase/migrations/20261211100000_household_totals_count_visible.sql` (the merge applies it).
 - source_spec: the same migration
   summary: `private.category_visibility(uuid)` has no caller left once the migration is applied (the SELECT policy on transactions was its only use). Kept so that a rollback of the policy needs no second step.
   status: OPEN, drop it in a later migration.
@@ -1015,3 +1016,18 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
 - source_spec: the same review
   summary: When an admin renames a category another member owns, the duplicate check (`PUT /api/categories/[id]`) looks at the ADMIN's names, not the owner's. Names are unique per owner, so it can refuse a free name, and a name the owner already uses fails later as a 500. The admin cannot see the owner's personal names, so the right answer for that case needs care: it must not reveal them.
   status: OPEN.
+
+## ON THE BOARD: left over from the household-totals migration (2026-12-11)
+
+- source_spec: `supabase/migrations/20261211100000_household_totals_count_visible.sql`
+  summary: The household total adds amounts of different currencies as if they were one, and the screen then labels the sum with the viewer's currency. Same in `household_contributions()` and in the household insights.
+  evidence: Both functions sum `transactions.amount` and never read `currency` or `exchange_rate`. Production, read-only, 2026-12-11: 182 of the 183 household expenses are in EUR and 1 is in USD (12.00, not this month), so the figure on the screen is right today.
+  status: OPEN, low. The same class as the live-rate items at the top of this file.
+- source_spec: the password-reset check after the email templates (#123 to #127)
+  summary: NOT PROVEN: the password reset from start to finish on Niki's own account (ask for the email, open it, follow the link, save a new password, sign in with it). The QA account must not be used for it: its password feeds the smoke test.
+  decision: Niki: NOT NOW (decided 2026-12-10, confirmed 2026-12-11). Do not ask again; he will say when.
+  status: OPEN, waiting for Niki.
+- source_spec: the Schema Drift run of #130's merge, 2026-12-11 (run 48745840261)
+  summary: When a migration PR is merged seconds after another PR, the first merge's drift run goes red although nothing is wrong: it compares production, where the integration has already applied the migration, with a checkout from before it. The next run on main is green.
+  evidence: Merged 08:33:05 (#130) and 08:33:21 (#131). The first run read production at 08:34:41 and failed on exactly #131's three objects; the runs of the two later merges passed.
+  status: OPEN, low. Idea: before failing, check whether main has moved on since the checkout, and if so say "superseded" instead of "drift".

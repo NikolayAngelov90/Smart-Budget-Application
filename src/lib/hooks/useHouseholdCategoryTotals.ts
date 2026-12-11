@@ -3,7 +3,7 @@
  * Custom Hook: useHouseholdCategoryTotals
  *
  * Combined spending per shared household category (shared + category_only; private
- * excluded). Backed by the membership-gated household_category_totals RPC (Story 13.4)
+ * excluded). Backed by the membership-gated household_category_period_totals RPC (Story 13.4)
  * via GET /api/households/category-totals — aggregates only, never individual rows.
  */
 

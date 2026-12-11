@@ -58,7 +58,11 @@ it('generates household insights from current vs previous month totals', async (
     .mockResolvedValueOnce({
       data: [{ category_id: 'c1', category_name: 'Groceries', total: 100 }],
       error: null,
-    }); // previous
+    }) // previous
+    .mockResolvedValueOnce({
+      data: [{ category_id: 'c1', category_name: 'Groceries', total: 50 }],
+      error: null,
+    }); // everything before the previous month
 
   mockCreateClient.mockResolvedValue(db.client as never);
 
@@ -66,7 +70,26 @@ it('generates household insights from current vs previous month totals', async (
   expect(insights.length).toBeGreaterThan(0);
   expect(insights.some((i) => i.title.includes('100% more on Groceries'))).toBe(true);
   // Equal-length windows: current MTD (June 1–15) vs previous same span (May 1–15).
-  expect(rpc).toHaveBeenCalledTimes(2);
+  expect(rpc).toHaveBeenCalledTimes(3);
   expect(rpc.mock.calls[0]![1]).toMatchObject({ p_start: '2026-06-01', p_end: '2026-06-16' });
   expect(rpc.mock.calls[1]![1]).toMatchObject({ p_start: '2026-05-01', p_end: '2026-05-16' });
+  // Was the category shared before last month? Without that, the two are not compared.
+  expect(rpc.mock.calls[2]![1]).toMatchObject({ p_start: '1970-01-01', p_end: '2026-05-01' });
 });
+
+it.each([0, 1, 2])(
+  'reports an error, not an empty answer, when total query %i fails',
+  async (i) => {
+    const db = createSupabaseMock({
+      tables: { household_members: { data: { household_id: 'h-1' }, error: null } },
+    });
+    const rpc = db.client.rpc as jest.Mock;
+    for (let call = 0; call < 3; call++) {
+      rpc.mockResolvedValueOnce(
+        call === i ? { data: null, error: { message: 'down' } } : { data: [], error: null }
+      );
+    }
+    mockCreateClient.mockResolvedValue(db.client as never);
+    await expect(getHouseholdInsights('u')).rejects.toThrow('Failed to load household spending');
+  }
+);
