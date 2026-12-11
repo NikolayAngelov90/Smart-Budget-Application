@@ -462,9 +462,14 @@ describe('Settings Page - PDF Export Integration Tests', () => {
           ]),
         }),
         'USD', // the profile's currency, not the hook's EUR default
-        'en' // the app language (Phase B): amounts and dates in the export follow it
+        'en', // the app language (Phase B): amounts and dates in the export follow it
+        expect.any(Function)
       );
     });
+    // The report's own texts, not the settings page's.
+    expect(mockExportMonthlyReportToPDF.mock.calls[0]![3]('byCategory')).toBe(
+      'Spending by Category'
+    );
 
     // AC-8.2.12: Verify success toast displays
     await waitFor(() => {
@@ -657,7 +662,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
           topTransactions: [],
         }),
         'USD', // the profile's currency, not the hook's EUR default
-        'en' // the app language (Phase B): amounts and dates in the export follow it
+        'en', // the app language (Phase B): amounts and dates in the export follow it
+        expect.any(Function)
       );
     });
 
@@ -749,7 +755,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
           ]),
         }),
         'USD', // the profile's currency, not the hook's EUR default
-        'en' // the app language (Phase B): amounts and dates in the export follow it
+        'en', // the app language (Phase B): amounts and dates in the export follow it
+        expect.any(Function)
       );
     });
   });
@@ -818,7 +825,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
           ],
         }),
         'USD', // the profile's currency, not the hook's EUR default
-        'en' // the app language (Phase B): amounts and dates in the export follow it
+        'en', // the app language (Phase B): amounts and dates in the export follow it
+        expect.any(Function)
       );
     });
   });
