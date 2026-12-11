@@ -20,6 +20,9 @@ import type { NudgePayload } from '@/types/database.types';
 
 const MESSAGES = { en, bg } as const;
 
+/** The same in every language (docs/bg-glossary-and-style.md, fixed words). */
+const APP_NAME = 'Smart Budget';
+
 /** Web push payloads are small (about 4 KB); a long name or list must not exceed it. */
 const TITLE_MAX = 120;
 const BODY_MAX = 400;
@@ -119,7 +122,7 @@ export function renderPushMessage(
             : t('push.removedBodyNoName'),
         };
       case 'test':
-        return { title: t('common.appName'), body: t('push.testBody') };
+        return { title: APP_NAME, body: t('push.testBody') };
     }
   });
 }
