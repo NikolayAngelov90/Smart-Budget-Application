@@ -86,11 +86,9 @@ appears in `messages/bg.json`.
 
 <!-- rejected-forms -->
 
-The test keeps two lists of message keys, never of words:
-
-- **allowed:** the form is right there because it means something else, with the reason;
-- **pending:** older texts waiting for Phase C's first batch. A key comes off the list when
-  its text is fixed, and the list cannot grow unnoticed.
+The test keeps one list of message keys, never of words: **allowed**, where the form is
+right because it means something else, with the reason („преглед“ for an overview or a
+view). There is no list of texts to fix later: the last 55 were fixed on 2026-12-11.
 
 ## 4. Adding a decision
 
