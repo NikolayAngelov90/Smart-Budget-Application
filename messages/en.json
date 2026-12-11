@@ -637,6 +637,7 @@
     "meta_category_average": "Category Average",
     "meta_standard_deviation": "Standard Deviation",
     "meta_deviation": "Deviation",
+    "meta_deviation_value": "{value} standard deviations above average",
     "meta_budget_limit": "Budget Limit",
     "meta_actual_spending": "Actual Spending",
     "meta_savings": "Savings",

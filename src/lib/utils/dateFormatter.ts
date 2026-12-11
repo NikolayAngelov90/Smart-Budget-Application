@@ -23,6 +23,22 @@ export function getDateLocale(locale: SupportedLocale): Locale {
 }
 
 /**
+ * A day as each language writes it: "Dec 9" / "9 декември", "Dec 9, 2026" /
+ * "9 декември 2026" (docs/bg-glossary-and-style.md, rule 8). The order of the parts
+ * belongs to the language, so a pattern must not be written where a date is shown.
+ */
+const DAY: Record<SupportedLocale, { short: string; withYear: string }> = {
+  en: { short: 'MMM d', withYear: 'MMM d, yyyy' },
+  bg: { short: 'd MMMM', withYear: 'd MMMM yyyy' },
+};
+
+export const formatDay = (date: Date, locale: SupportedLocale): string =>
+  format(date, DAY[locale].short, { locale: getDateLocale(locale) });
+
+export const formatDayWithYear = (date: Date, locale: SupportedLocale): string =>
+  format(date, DAY[locale].withYear, { locale: getDateLocale(locale) });
+
+/**
  * Map user date format preference to date-fns format string
  */
 const DATE_FORMAT_MAP: Record<UserPreferences['date_format'], string> = {
@@ -58,6 +74,11 @@ export function formatDate(
 
   if (isNaN(dateObj.getTime())) {
     return 'Invalid date';
+  }
+
+  // With the month as a word, Bulgarian has one order, whatever the preference.
+  if (short && locale === 'bg' && dateFormat !== 'YYYY-MM-DD') {
+    return formatDayWithYear(dateObj, locale);
   }
 
   const formatString = short ? SHORT_DATE_FORMAT_MAP[dateFormat] : DATE_FORMAT_MAP[dateFormat];

@@ -32,6 +32,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import { formatPercent } from '@/lib/utils/formatAmount';
 
 /**
  * Component props
@@ -101,7 +102,7 @@ function ChangeItem({
             py={1}
             borderRadius="md"
           >
-            {arrow} {Math.abs(change.percentChange).toFixed(0)}%
+            {arrow} {formatPercent(Math.abs(change.percentChange), locale, { digits: 0 })}
           </Badge>
           <Text
             fontSize={{ base: '0.625rem', md: '0.75rem' }}

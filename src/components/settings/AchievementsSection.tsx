@@ -12,12 +12,11 @@
 
 import { Badge, Box, Heading, SimpleGrid, Text, VStack } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
-import { format } from 'date-fns';
 import { ACHIEVEMENTS } from '@/lib/ai/achievementCatalog';
 import { useAchievements } from '@/lib/hooks/useAchievements';
 import { useGamification } from '@/lib/hooks/useGamification';
 import type { UserAchievement } from '@/types/database.types';
-import { getDateLocale } from '@/lib/utils/dateFormatter';
+import { formatDayWithYear } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
 
 const ACHIEVEMENT_GOLD = '#D69E2E';
@@ -26,7 +25,6 @@ export function AchievementsSection() {
   const t = useTranslations('achievements');
   // Locale-aware unlock dates — "Отключено на Jul 1, 2026" is not a sentence (15-3 review)
   const locale = useAppLocale();
-  const dateLocale = getDateLocale(locale);
   const { enabled } = useGamification();
   const { data } = useAchievements();
 
@@ -49,7 +47,7 @@ export function AchievementsSection() {
           const name = t(`names.${key}`);
           const unlockedLabel = unlock
             ? t('unlockedOn', {
-                date: format(new Date(unlock.unlocked_at), 'MMM d, yyyy', { locale: dateLocale }),
+                date: formatDayWithYear(new Date(unlock.unlocked_at), locale),
               })
             : null;
           return (

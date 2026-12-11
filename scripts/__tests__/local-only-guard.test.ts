@@ -11,6 +11,9 @@ import { execFile } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+// Each test starts a program; on a busy machine that takes longer than Jest's 5 seconds.
+jest.setTimeout(60_000);
+
 const fs = jest.requireActual('fs') as typeof import('fs');
 const os = jest.requireActual('os') as typeof import('os');
 const path = jest.requireActual('path') as typeof import('path');

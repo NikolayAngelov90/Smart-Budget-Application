@@ -96,8 +96,13 @@ const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ?
 const copiedNames = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((n): n is string => text(n) !== null) : [];
 
-/** "A, B and C" for the locale; a plain join where Intl.ListFormat is missing (old Safari). */
-function formatList(names: string[], locale: string): string {
+/**
+ * "A, B and C" for the locale; a plain join where Intl.ListFormat is missing (old Safari).
+ * Bulgarian names are always in quotes (docs/bg-glossary-and-style.md, rule 3). The
+ * message has one place for the whole list, so here each name gets its own.
+ */
+function formatList(plain: string[], locale: SupportedLocale): string {
+  const names = locale === 'bg' ? plain.map((name) => `„${name}“`) : plain;
   return typeof Intl.ListFormat === 'function'
     ? new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names)
     : names.join(', ');

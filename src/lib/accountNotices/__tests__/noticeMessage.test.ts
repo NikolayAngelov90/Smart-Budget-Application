@@ -75,7 +75,7 @@ describe('noticeMessage', () => {
       shared_household: true,
     });
     expect(noticeMessage(n, 'en')?.values.categories).toBe('Храна, Транспорт, and Сметки');
-    expect(noticeMessage(n, 'bg')?.values.categories).toBe('Храна, Транспорт и Сметки');
+    expect(noticeMessage(n, 'bg')?.values.categories).toBe('„Храна“, „Транспорт“ и „Сметки“');
     expect(noticeMessage(n, 'bg')).toMatchObject({
       titleKey: 'categoriesCopiedTitle',
       bodyKey: 'categoriesCopiedBody',
@@ -154,7 +154,7 @@ describe('noticeMessage', () => {
       ).toEqual({
         titleKey: 'categoryCopiesMadeTitle',
         bodyKey: 'categoryCopiesMadeBody',
-        values: { categories: 'Храна и Сметки' },
+        values: { categories: '„Храна“ и „Сметки“' },
       });
     }
     expect(

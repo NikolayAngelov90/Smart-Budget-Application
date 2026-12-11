@@ -17,6 +17,8 @@ import {
   Skeleton,
   Icon as ChakraIcon,
 } from '@chakra-ui/react';
+import { useAppLocale } from '@/i18n/useAppLocale';
+import { formatPercent } from '@/lib/utils/formatAmount';
 
 export interface StatCardProps {
   label: string;
@@ -49,6 +51,7 @@ export function StatCard({
   trendIsPositiveGood = true,
   showTrend = true,
 }: StatCardProps) {
+  const locale = useAppLocale();
   // Determine trend type for arrow direction
   const trendType = trend >= 0 ? 'increase' : 'decrease';
   const trendIsGood = trendIsPositiveGood ? trend >= 0 : trend <= 0;
@@ -111,7 +114,7 @@ export function StatCard({
 
         <StatHelpText fontSize={{ base: '0.75rem', md: '0.875rem' }} color="fg.muted" mb={0}>
           {showTrend && <StatArrow type={trendType} color={trendColor} />}
-          {showTrend ? `${Math.abs(trend).toFixed(1)}% ${trendLabel}` : trendLabel}
+          {showTrend ? `${formatPercent(Math.abs(trend), locale)} ${trendLabel}` : trendLabel}
         </StatHelpText>
       </Stat>
     </Box>

@@ -638,7 +638,12 @@ widen before the silent 89 are touched at all.
 - source_spec: `docs/bg-glossary-and-style.md`, section 2
   summary: Three older texts do not follow the style yet. The dashboard's recent transactions show the date as "дек 09, 2026" (rule 8: 09.12.2026 or 9 декември 2026; `formatDate(short)` uses the English order). The dashboard's change against last month shows "4.1%" with a point. The dashboard card is titled "AI Бюджетен съветник" (rule 4: no Title Case).
   evidence: Screenshots of the app on the local database, in Bulgarian.
-  status: OPEN, for Phase C's next batch.
+  status: DONE in the small style batch (branch `i18n/small-style`, 2026-12-11), with rule 5 of `locale-formatting.guard.test.ts` so that a point or an English date order cannot come back in a component.
+
+- source_spec: the same check, seen while doing the batch
+  summary: (1) Two dates in the insight details are read with `new Date('2026-12-02')`, which is midnight UTC: west of Greenwich they show the day, or the month, before. (2) The heatmap's table for screen readers says "2026-12-02" in both languages.
+  evidence: `InsightMetadata.tsx` (formatMonth, meta_transaction_date); the app on the local database, 2026-12-11. Nobody in Bulgaria is affected by (1).
+  status: OPEN.
 
 ## ON THE BOARD: left over from the exports, Phase B PR 6 (2026-12-11)
 

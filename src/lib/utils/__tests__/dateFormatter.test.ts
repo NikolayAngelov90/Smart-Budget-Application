@@ -6,7 +6,13 @@
  */
 
 import { formatDistance } from 'date-fns';
-import { formatDate, formatTransactionDate, getDateLocale } from '../dateFormatter';
+import {
+  formatDate,
+  formatDay,
+  formatDayWithYear,
+  formatTransactionDate,
+  getDateLocale,
+} from '../dateFormatter';
 
 describe('formatDate', () => {
   const testDate = new Date('2025-03-15T12:00:00Z');
@@ -18,8 +24,9 @@ describe('formatDate', () => {
     ['MM/DD/YYYY', true, 'en', 'Mar 15, 2025'],
     ['DD/MM/YYYY', true, 'en', '15 Mar 2025'],
     ['MM/DD/YYYY', false, 'bg', '03/15/2025'],
-    ['MM/DD/YYYY', true, 'bg', 'мар 15, 2025'],
-    ['DD/MM/YYYY', true, 'bg', '15 мар 2025'],
+    ['MM/DD/YYYY', true, 'bg', '15 март 2025'],
+    ['DD/MM/YYYY', true, 'bg', '15 март 2025'],
+    ['YYYY-MM-DD', true, 'bg', '2025-03-15'],
   ] as const)('%s (short %s, %s) -> %j', (fmt, short, locale, expected) => {
     expect(formatDate(testDate, fmt, short, locale)).toBe(expected);
   });
@@ -31,6 +38,15 @@ describe('formatDate', () => {
   test('accepts string date input', () => {
     expect(formatDate('2025-03-15', 'YYYY-MM-DD', false, 'bg')).toBe('2025-03-15');
   });
+});
+
+test('a day, in the order of each language', () => {
+  const day = new Date(2026, 11, 9);
+  expect([formatDay(day, 'en'), formatDay(day, 'bg')]).toEqual(['Dec 9', '9 декември']);
+  expect([formatDayWithYear(day, 'en'), formatDayWithYear(day, 'bg')]).toEqual([
+    'Dec 9, 2026',
+    '9 декември 2026',
+  ]);
 });
 
 describe('formatTransactionDate', () => {

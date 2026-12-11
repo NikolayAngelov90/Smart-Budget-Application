@@ -20,3 +20,20 @@ export function formatAmount(amount: number, currency: string, locale: Supported
     return `${currency} ${amount.toFixed(2)}`;
   }
 }
+
+/** "4,1" in Bulgarian, "4.1" in English: always exactly `digits` decimals. */
+export function formatNumber(value: number, locale: SupportedLocale, digits: number): string {
+  return new Intl.NumberFormat(intlLocale(locale), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
+}
+
+/** "4,1%" / "4.1%". With `sign`, an increase has a plus. */
+export function formatPercent(
+  value: number,
+  locale: SupportedLocale,
+  { digits = 1, sign = false }: { digits?: number; sign?: boolean } = {}
+): string {
+  return `${sign && value > 0 ? '+' : ''}${formatNumber(value, locale, digits)}%`;
+}

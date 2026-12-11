@@ -47,14 +47,20 @@ appears in `messages/bg.json`.
 1. **Address:** formal „вие“, always lower case („вашите“, „ви“).
 2. **Gender:** never assume the reader's. Use the polite plural („Сигурни ли сте?“) or
    rephrase.
-3. **Quotes:** „…“.
+3. **Quotes:** „…“. The name of a category, a goal or a household is ALWAYS in quotes
+   wherever a sentence names it: „Разходите за „Храна“ нараснаха“, „Поканени сте в
+   „Вкъщи““ (2026-12-11). So are the names of wishes and values. Not in quotes: a name
+   that stands alone, such as a label in a list or a chart. The test checks every
+   placeholder of `messages/bg.json`; where a text takes a whole list of names, the code
+   that writes the list adds the quotes.
 4. **No English Title Case** in headings.
 5. **Feature names inside a sentence** are lower case.
 6. **Buttons:** the short imperative („Запази“, „Добави“, „Отказ“). Dialog titles are noun
    phrases („Изтриване на категория?“). States in progress are a noun and an ellipsis
    („Запазване...“). Texts to the reader stay formal („Опитайте отново“).
 7. **Ellipsis:** three dots (`...`).
-8. **Numbers, money and dates** are formatted by code for `bg-BG`, never written by hand.
+8. **Numbers, money and dates** (no symbols a reader may not know: „стандартни отклонения“,
+   not σ) are formatted by code for `bg-BG`, never written by hand.
    - Numbers: a decimal comma. Digits are grouped, with a no-break space, only from five
      digits up: 1234,56 but 12 345,60 (2026-12-03). Pinned in
      `src/lib/utils/__tests__/currency.test.ts`.
@@ -83,6 +89,7 @@ appears in `messages/bg.json`.
 | „дайджест“ | „обзор“ | one form for the digest |
 | „…“ | „...“ | one form of ellipsis |
 | „прави кавички“ | „„…““ | straight quotes; Bulgarian ones are „…“ |
+| „σ“ | „стандартни отклонения“ | a symbol a reader may not know |
 
 <!-- rejected-forms -->
 

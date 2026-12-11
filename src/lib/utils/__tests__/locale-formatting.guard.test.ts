@@ -12,7 +12,10 @@
  *   3. date-fns `format` with a pattern that renders month or day NAMES
  *      (MMM, EEE, LLL, PP, do, ...) and no `locale` option;
  *   4. date-fns relative times (formatDistance*, formatRelative, formatDuration)
- *      with no `locale`.
+ *      with no `locale`;
+ *   5. in a component: `toFixed` (a point, where Bulgarian has a comma) and a date
+ *      pattern with the month before the day ("дек 9"); formatPercent, formatNumber
+ *      and formatDay know both languages.
  * Machine formats (yyyy-MM-dd keys, a timezone lookup, an hour parsed as a
  * number) are not user-visible; the few that use Intl are listed below, each
  * with its reason, and an entry that no longer matches fails (no stale passes).
@@ -96,6 +99,11 @@ export function scan(file: string, source: string): string[] {
         if (NAME_TOKENS.test(text) && !hasLocale(node.arguments.slice(2)))
           at(node, `format(…, '${text}') - names without a locale`);
       }
+      if (file.endsWith('x') && callee.endsWith('.toFixed')) at(node, `${callee}()`);
+      if (file.endsWith('x') && usesDateFns && callee === 'format') {
+        const pattern = node.arguments[1]?.getText(sf) ?? '';
+        if (/MMM+ d/.test(pattern)) at(node, `format(…, ${pattern}) - the English order`);
+      }
       if (usesDateFns && RELATIVE.test(callee) && !hasLocale(node.arguments))
         at(node, `${callee}() - relative time without a locale`);
     }
@@ -111,6 +119,14 @@ const ALLOWED: Record<string, string> = {
     "en-CA only to produce yyyy-mm-dd (a machine date in the person's time zone)",
   "src/lib/services/pushService.ts  Intl.DateTimeFormat('en-US') - no app locale":
     'reads the local HOUR as a number for quiet hours; nothing is shown',
+  'src/components/categories/BudgetEditor.tsx  budget.limit_amount.toFixed()':
+    'the value of an input, which reads both a comma and a point',
+  'src/components/transactions/TransactionEntryModal.tsx  parsed.toFixed()':
+    'the value of an input, which reads both a comma and a point',
+  'src/components/transactions/TransactionEntryModal.tsx  transaction.amount.toFixed()':
+    'the value of an input, which reads both a comma and a point',
+  'src/components/goals/MilestoneOverlay.tsx  (Math.random() * 1.2).toFixed()':
+    'the delay of an animation; nothing is shown',
 };
 const key = (v: string) => v.replace(/:\d+ {2}/, '  ');
 
@@ -153,6 +169,20 @@ describe('every user-visible number and date takes the app locale', () => {
       '5  toLocaleDateString() - no app locale',
       "6  format(…, 'MMMM yyyy') - names without a locale",
       '7  formatDistanceToNow() - relative time without a locale',
+    ]);
+
+    const component = [
+      "import { format } from 'date-fns';",
+      'const a = `${rate.toFixed(1)}%`;',
+      "const b = format(day, 'MMM d, yyyy', { locale: dateLocale });",
+      // the right forms:
+      'const c = formatPercent(rate, locale);',
+      'const d = formatDay(day, locale);',
+      "const e = format(day, 'd MMM', { locale: dateLocale });",
+    ].join('\n');
+    expect(scan('src/fixture.tsx', component)).toEqual([
+      'src/fixture.tsx:2  rate.toFixed()',
+      "src/fixture.tsx:3  format(…, 'MMM d, yyyy') - the English order",
     ]);
   });
 });

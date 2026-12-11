@@ -32,6 +32,7 @@ import { useChartColors } from '@/lib/hooks/useChartColors';
 import { isDashboardPeriod, type DashboardPeriod } from '@/lib/utils/dashboardPeriod';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import { formatNumber, formatPercent } from '@/lib/utils/formatAmount';
 
 export interface CategorySpendingChartProps {
   month?: string; // YYYY-MM format, defaults to current month
@@ -233,7 +234,7 @@ export function CategorySpendingChart({
             {formatCurrency(data.value, locale, currencyCode)}
           </Text>
           <Text fontSize="xs" color="fg.subtle">
-            {t('ofTotal', { percent: data.percentage.toFixed(1) })}
+            {t('ofTotal', { percent: formatNumber(data.percentage, locale, 1) })}
           </Text>
         </Box>
       );
@@ -311,7 +312,7 @@ export function CategorySpendingChart({
               <tr key={cat.category_id}>
                 <td>{shownName(cat, data.categories)}</td>
                 <td>{formatCurrency(cat.amount, locale, currencyCode)}</td>
-                <td>{cat.percentage.toFixed(1)}%</td>
+                <td>{formatPercent(cat.percentage, locale)}</td>
               </tr>
             ))}
           </tbody>

@@ -68,6 +68,7 @@ import {
 import { ChevronDownIcon, ChevronUpIcon } from '@chakra-ui/icons';
 import { format, subDays } from 'date-fns';
 import { useTranslations } from 'next-intl';
+import { useAppLocale } from '@/i18n/useAppLocale';
 import { CategoryMenu } from '@/components/categories/CategoryMenu';
 import { useAllowance } from '@/lib/hooks/useAllowance';
 import { useOnlineStatus } from '@/lib/hooks/useOnlineStatus';
@@ -86,6 +87,7 @@ import { useErrorText } from '@/lib/errors/useErrorText';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import { formatExchangeRate } from '@/lib/utils/currency';
 
 // Transaction type
 type TransactionType = 'expense' | 'income';
@@ -180,6 +182,7 @@ export default function TransactionEntryModal({
   const errorText = useErrorText();
   const toastAchievements = useAchievementToast();
   const t = useTranslations('transactions');
+  const locale = useAppLocale();
   const tCommon = useTranslations('common');
   const tValidation = useTranslations('validation');
   const { nudge, showNudge, dismissNudge } = useSmartNudge();
@@ -619,7 +622,7 @@ export default function TransactionEntryModal({
             </HStack>
             {exchangeRate && selectedCurrency !== preferredCurrency && (
               <Text fontSize="xs" color="accent" mt={1}>
-                1 {selectedCurrency} = {exchangeRate.toFixed(4)} {preferredCurrency}
+                {formatExchangeRate(selectedCurrency, preferredCurrency, exchangeRate, locale)}
               </Text>
             )}
           </FormControl>

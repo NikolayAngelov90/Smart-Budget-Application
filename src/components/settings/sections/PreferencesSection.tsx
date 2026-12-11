@@ -76,7 +76,12 @@ export function PreferencesSection() {
                     .filter((c) => c.code !== 'EUR')
                     .map((c) => (
                       <Text key={c.code} fontSize="xs" color="accent">
-                        {formatExchangeRate('EUR', c.code, exchangeRates.rates[c.code] || 0)}
+                        {formatExchangeRate(
+                          'EUR',
+                          c.code,
+                          exchangeRates.rates[c.code] || 0,
+                          locale
+                        )}
                       </Text>
                     ))}
                   <Text fontSize="xs" color="fg.subtle">
