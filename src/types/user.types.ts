@@ -21,8 +21,11 @@ export interface UserPreferences {
   /** Whether user has completed onboarding tutorial */
   onboarding_completed: boolean;
 
-  /** UI language preference (Story 10-1) */
-  language: 'en' | 'bg';
+  /**
+   * UI language preference (Story 10-1); pushes are written in it. Absent means NOT
+   * KNOWN, never English: a Google account has none until its first sign-in.
+   */
+  language?: 'en' | 'bg';
 
   /**
    * IANA timezone (e.g. 'Europe/Sofia'), captured from the browser (DW-4).

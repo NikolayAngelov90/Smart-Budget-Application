@@ -265,6 +265,46 @@ describe('GET /auth/callback', () => {
       expect(mockSupabase.auth.updateUser).not.toHaveBeenCalled();
     });
 
+    // Push notifications are written in preferences.language. The same cases run
+    // against the real database in signup-language.rls.test.ts.
+    it.each([
+      ['none stored: the app language is', { currency_format: 'EUR' }, 'NEXT_LOCALE=bg', 'bg'],
+      ['English stored: it stays', { language: 'en' }, 'NEXT_LOCALE=bg', null],
+      ['no supported cookie: nothing is', {}, 'NEXT_LOCALE=de', null],
+    ])('push language, %s', async (_what, preferences, cookie, expected) => {
+      const withProfile = createSupabaseMock({
+        tables: {
+          categories: { data: [{ id: 'c' }], error: null },
+          user_profiles: { data: { preferences }, error: null },
+        },
+      });
+      withProfile.client.auth.exchangeCodeForSession = mockSupabase.auth
+        .exchangeCodeForSession as never;
+      mockSupabase = withProfile.client;
+      mockCreateClient.mockResolvedValue(mockSupabase);
+      const response = await signIn({ locale: 'en' }, cookie);
+      expect(mockSupabase.rpc.mock.calls).toEqual(
+        expected ? [['patch_user_preferences', { p_patch: { language: expected } }]] : []
+      );
+      expect(response.headers.get('location')).toBe('http://localhost:3000/');
+    });
+
+    it('a failure to store the push language never blocks the sign-in', async () => {
+      db = createSupabaseMock({
+        tables: {
+          categories: { data: [{ id: 'c' }], error: null },
+          user_profiles: { data: { preferences: {} }, error: null },
+        },
+      });
+      db.client.auth.exchangeCodeForSession = mockSupabase.auth.exchangeCodeForSession as never;
+      mockSupabase = db.client;
+      mockSupabase.rpc.mockResolvedValue({ data: null, error: { message: 'boom' } });
+      mockCreateClient.mockResolvedValue(mockSupabase);
+      const response = await signIn({ locale: 'bg' }, 'NEXT_LOCALE=bg');
+      expect(mockSupabase.rpc).toHaveBeenCalledTimes(1);
+      expect(response.headers.get('location')).toBe('http://localhost:3000/');
+    });
+
     it('a failure to store it never blocks the sign-in', async () => {
       mockSupabase.auth.exchangeCodeForSession.mockResolvedValue({
         data: { user: { id: mockUserId, user_metadata: {} } },

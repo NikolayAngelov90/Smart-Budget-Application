@@ -14,6 +14,7 @@
  * 4. Redirect to dashboard on success, login on failure
  */
 
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
@@ -57,6 +58,30 @@ export async function GET(request: NextRequest) {
         });
         if (localeError) {
           logger.warn('AuthCallback', 'Email language not stored:', localeError.message);
+        }
+      }
+
+      // The language of push notifications: the app's language at this moment, only
+      // while none is stored (a new Google account; email sign-up stores its own).
+      // Never over one that is there. Best-effort too: the next sign-in tries again.
+      if (cookieLocale) {
+        const { data: profile } = await supabase
+          .from('user_profiles')
+          .select('preferences')
+          .eq('id', userId)
+          .maybeSingle();
+        const preferences = profile?.preferences as { language?: unknown } | null | undefined;
+        if (profile && !preferences?.language) {
+          // Not in the typed Database schema, as in settingsService.
+          const { error: languageError } = await (supabase as unknown as SupabaseClient).rpc(
+            'patch_user_preferences',
+            {
+              p_patch: { language: cookieLocale },
+            }
+          );
+          if (languageError) {
+            logger.warn('AuthCallback', 'Language not stored:', languageError.message);
+          }
         }
       }
 
