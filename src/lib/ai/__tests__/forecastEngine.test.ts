@@ -26,6 +26,7 @@ function makeCat(id: string, name: string): Category {
     is_predefined: false,
     household_id: null,
     visibility_level: 'shared',
+    system_key: null,
     created_at: '2026-01-01T00:00:00Z',
   };
 }

@@ -20,6 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { checkName } from '@/lib/validation/names';
+import { SYSTEM_CATEGORY_NAMES } from '@/lib/categories/systemCategories';
 import { DEFAULT_CATEGORIES } from '@/lib/utils/constants';
 
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -198,14 +199,14 @@ describe('one definition of a valid name', () => {
   });
 
   test('the fixed names the app writes itself pass the rule, unchanged', () => {
-    for (const name of [...DEFAULT_CATEGORIES.map((c) => c.name), 'Savings']) {
+    for (const name of Object.values(SYSTEM_CATEGORY_NAMES)) {
       expect({ name, result: checkName(name, 'category') }).toEqual({
         name,
         result: { ok: true, name },
       });
     }
-    expect(read('src/lib/services/savingsTransactionService.ts')).toMatch(
-      /SAVINGS_CATEGORY_NAME = 'Savings'/
+    expect(DEFAULT_CATEGORIES.map((c) => c.name)).toEqual(
+      DEFAULT_CATEGORIES.map((c) => SYSTEM_CATEGORY_NAMES[c.key])
     );
   });
 
