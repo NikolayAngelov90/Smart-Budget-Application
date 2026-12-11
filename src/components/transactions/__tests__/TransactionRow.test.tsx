@@ -1,8 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import { TransactionRow } from '../TransactionRow';
+import { asStoredName } from '@/lib/categories/categoryName';
 
-const category = { id: 'c1', name: 'Groceries', color: '#C4593A', type: 'expense' as const };
+const category = { id: 'c1', name: asStoredName('Groceries'), color: '#C4593A', type: 'expense' as const };
 
 const renderRow = (overrides: Partial<React.ComponentProps<typeof TransactionRow>> = {}) =>
   render(

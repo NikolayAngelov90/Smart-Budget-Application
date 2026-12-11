@@ -8,13 +8,16 @@
  */
 
 import useSWR from 'swr';
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 /**
  * Category change data point
  */
 export interface CategoryChangeData {
   categoryId: string;
-  categoryName: string;
+  categoryName: StoredCategoryName;
+  categoryKey?: SystemCategoryKey | null;
   categoryColor: string;
   currentAmount: number; // Spending this month
   previousAmount: number; // Spending last month

@@ -19,6 +19,7 @@ import { useFeatureDisclosure } from '@/lib/hooks/useFeatureDisclosure';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { CategoryProjection } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 // ============================================================================
 // SUB-COMPONENTS
@@ -56,8 +57,8 @@ interface ProjectionRowProps {
 function ProjectionRow({ projection, currency }: ProjectionRowProps) {
   const locale = useAppLocale();
   const t = useTranslations('projections');
+  const shownName = useCategoryName();
   const {
-    category_name,
     category_color,
     monthly_avg,
     annual_projection,
@@ -89,7 +90,7 @@ function ProjectionRow({ projection, currency }: ProjectionRowProps) {
           aria-hidden="true"
         />
         <Text fontWeight="medium" noOfLines={1}>
-          {category_name}
+          {shownName(projection)}
         </Text>
         {is_recurring && (
           <Badge colorScheme="purple" flexShrink={0}>

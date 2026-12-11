@@ -11,6 +11,8 @@ import useSWR from 'swr';
 import { clientTimeZoneParam } from '@/lib/utils/date';
 import { useClientToday } from '@/lib/hooks/useClientToday';
 import type { DashboardPeriod } from '@/lib/utils/dashboardPeriod';
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 /** PREFIX, not a whole key — requests carry `?today=` and may carry `?period=`. */
 export const SPENDING_BY_CATEGORY_KEY = '/api/dashboard/spending-by-category';
@@ -34,7 +36,10 @@ export interface SpendingByCategoryResponse {
   total: number; // Total expenses for the window
   categories: Array<{
     category_id: string;
-    category_name: string;
+    category_name: StoredCategoryName;
+    category_key?: SystemCategoryKey | null;
+    /** False when another member shares it. */
+    isOwn?: boolean;
     category_color: string;
     amount: number;
     percentage: number; // 0-100

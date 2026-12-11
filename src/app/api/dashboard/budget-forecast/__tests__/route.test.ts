@@ -41,6 +41,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import { computeEndOfMonthForecasts } from '@/lib/ai/forecastEngine';
 import { GET } from '../route';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 /**
  * GET now takes the request so it can read `?today=` — the client's local day,
@@ -137,7 +138,7 @@ describe('GET /api/dashboard/budget-forecast', () => {
     };
     const fakeForecast = {
       category_id: 'cat-1',
-      category_name: 'Dining',
+      category_name: asStoredName('Dining'),
       category_color: '#aaa',
       spent_so_far: 100,
       projected_eom: 300,

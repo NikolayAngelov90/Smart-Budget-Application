@@ -47,6 +47,10 @@ import { evaluateNudge } from '@/lib/ai/nudgeEngine';
 import { dispatchCategorizedPush } from '@/lib/services/pushService';
 import { sanitizeSearchQuery } from '@/lib/utils/sanitize';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } from '@/lib/utils/constants';
+import { categoryName, storedName } from '@/lib/categories/categoryName';
+import { localeFromCookieHeader } from '@/lib/auth/emailLocale';
+import { DEFAULT_LOCALE, ENGLISH_SERVER_COPY } from '@/i18n/config';
+import type { Category } from '@/types/database.types';
 import { logger } from '@/lib/utils/logger';
 
 /** Rows per request when everything is read. At most the API's own limit (max_rows). */
@@ -128,7 +132,7 @@ export async function GET(request: NextRequest) {
         allowance_id,
         created_at,
         updated_at,
-        category:categories(id, name, color, type)
+        category:categories(id, name, system_key, user_id, color, type)
       `,
         { count: 'exact' }
       )
@@ -157,9 +161,7 @@ export async function GET(request: NextRequest) {
       query = query.eq('currency', currencyFilter);
     }
 
-    // Apply search filter (notes or amount)
-    // Note: For category name search, we'll filter client-side after fetching
-    // because Supabase doesn't support searching in joined table columns directly
+    // Apply search filter (notes, amount or category name)
     if (searchQuery) {
       const sanitized = sanitizeSearchQuery(searchQuery);
       if (sanitized) {
@@ -174,7 +176,30 @@ export async function GET(request: NextRequest) {
         // for text.
         const numericAmount = parseDecimalInput(searchQuery);
         const amountFilter = numericAmount !== null ? `,amount.eq.${numericAmount}` : '';
-        query = query.or(`notes.ilike.%${sanitized}%${amountFilter}`);
+        // PostgREST cannot search the joined name, so the matching categories are
+        // looked up first: by the stored name, and by the name this person sees.
+        const locale = localeFromCookieHeader(request.headers.get('cookie')) ?? DEFAULT_LOCALE;
+        const { data: visible, error: categoriesError } = await supabase
+          .from('categories')
+          .select('id, name, system_key');
+        if (categoriesError) {
+          // "No matches" would be a wrong answer, not a smaller one.
+          logger.error('Transactions', 'Error searching categories:', categoriesError);
+          return NextResponse.json(
+            flatErrorBody('INTERNAL_ERROR', 'Failed to fetch transactions'),
+            { status: 500 }
+          );
+        }
+        const wanted = searchQuery.trim().toLocaleLowerCase(locale);
+        const ids = (visible ?? [])
+          .filter((category) =>
+            [storedName(category.name), categoryName(category, locale)].some((name) =>
+              name.toLocaleLowerCase(locale).includes(wanted)
+            )
+          )
+          .map((category) => category.id);
+        const categoryFilter = ids.length > 0 ? `,category_id.in.(${ids.join(',')})` : '';
+        query = query.or(`notes.ilike.%${sanitized}%${amountFilter}${categoryFilter}`);
       }
     }
 
@@ -210,25 +235,13 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // If search query exists and includes text (not just numbers),
-    // filter by category name as well (client-side)
-    let filteredTransactions = transactions;
-    // Text search (category name) applies when the query is NOT an amount.
-    // parseFloat said "12abc" was 12, so an obviously textual query skipped
-    // category filtering entirely.
-    if (searchQuery && parseDecimalInput(searchQuery) === null) {
-      filteredTransactions = filteredTransactions.filter((transaction) => {
-        const category = transaction.category as { name?: string } | null;
-        const categoryName = category?.name?.toLowerCase() || '';
-        const notes = transaction.notes?.toLowerCase() || '';
-        const search = searchQuery.toLowerCase();
-
-        return categoryName.includes(search) || notes.includes(search);
-      });
-    }
-
     return NextResponse.json({
-      data: filteredTransactions,
+      // isOwn instead of the owner's id: it tells two equal names apart (categoryName).
+      data: transactions.map((transaction) => {
+        if (!transaction.category) return transaction;
+        const { user_id, ...category } = transaction.category;
+        return { ...transaction, category: { ...category, isOwn: user_id === user.id } };
+      }),
       count: count || 0,
       limit,
       offset,
@@ -350,7 +363,7 @@ export async function POST(request: NextRequest) {
     // OR shared categories in the caller's household (Story 13.5), so no user_id filter.
     const { data: category, error: categoryError } = await supabase
       .from('categories')
-      .select('id, name, color, type, household_id')
+      .select('id, name, system_key, color, type, household_id')
       .eq('id', body.category_id)
       .single();
 
@@ -366,7 +379,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         flatErrorBody(
           'CATEGORY_TYPE_MISMATCH',
-          `Category "${category.name}" is for ${category.type} transactions, but you're creating a ${body.type} transaction`
+          `Category "${categoryName(category, ENGLISH_SERVER_COPY)}" is for ${category.type} transactions, but you're creating a ${body.type} transaction`
         ),
         { status: 400 }
       );
@@ -447,7 +460,7 @@ export async function POST(request: NextRequest) {
         allowance_id,
         created_at,
         updated_at,
-        category:categories(id, name, color, type)
+        category:categories(id, name, system_key, color, type)
       `
       )
       .single();
@@ -534,7 +547,7 @@ export async function POST(request: NextRequest) {
         supabase,
         user.id,
         body.category_id,
-        category.name
+        category
       ).catch((err) => {
         logger.warn('Transactions', 'Nudge evaluation failed (non-fatal):', err);
         return null;
@@ -735,7 +748,7 @@ async function evaluateNudgeForTransaction(
   supabase: SupabaseClient,
   userId: string,
   categoryId: string,
-  categoryName: string
+  category: Pick<Category, 'name' | 'system_key'>
 ): Promise<NudgePayload | null> {
   const now = new Date();
   const currentMonthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
@@ -812,7 +825,8 @@ async function evaluateNudgeForTransaction(
   return evaluateNudge({
     userId,
     categoryId,
-    categoryName,
+    categoryName: category.name,
+    categoryKey: category.system_key,
     currentMonthTotal,
     historicalAvg: resolved.amount,
     budgetSource: resolved.source,

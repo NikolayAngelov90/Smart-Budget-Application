@@ -8,6 +8,9 @@
  * - Input/output types for category APIs
  */
 
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+
 /**
  * Transaction type enum
  */
@@ -22,7 +25,8 @@ export type TransactionType = 'income' | 'expense';
 export interface Category {
   id: string;
   user_id: string;
-  name: string;
+  name: StoredCategoryName;
+  system_key?: SystemCategoryKey | null; // Phase D: set when our code made it
   color: string; // Hex format: #RRGGBB
   type: TransactionType;
   is_predefined: boolean;

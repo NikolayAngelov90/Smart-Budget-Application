@@ -32,6 +32,7 @@ import {
   fixedWindowMonthlyAverage,
 } from '../spendingAnalysis';
 import type { InsightInsert, InsightMetadata, Transaction } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 /** `metadata` is typed as `Json` on the row, so narrow it once here. */
 const metaOf = (insight: InsightInsert | null): InsightMetadata =>
@@ -86,7 +87,7 @@ const run = (spend: number[], currentBudget?: number, asOf: Date = NOW) =>
   recommendBudgetLimit({
     userId: USER,
     categoryId: CATEGORY,
-    categoryName: 'Groceries',
+    categoryName: asStoredName('Groceries'),
     transactions: transactionsFor(spend),
     currentMonth: asOf,
     currency: 'EUR',

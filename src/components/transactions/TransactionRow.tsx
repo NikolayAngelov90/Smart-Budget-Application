@@ -3,10 +3,13 @@
 import { Flex, HStack, IconButton, Text, VStack, Box, VisuallyHidden } from '@chakra-ui/react';
 import { EditIcon, DeleteIcon } from '@chakra-ui/icons';
 import { CategoryBadge } from '@/components/categories/CategoryBadge';
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 interface RowCategory {
   id: string;
-  name: string;
+  name: StoredCategoryName;
+  system_key?: SystemCategoryKey | null;
   color: string;
   type: 'income' | 'expense';
 }

@@ -15,10 +15,16 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { PDFReportData } from '@/types/export.types';
 import { trackCSVExported, trackPDFExported } from './analyticsService';
-import { APP_SHORT_NAME } from '@/lib/pwa/manifest';
+import { APP_SHORT_NAME } from '@/lib/pwa/appName';
 import { formatCurrency, intlLocale } from '@/lib/utils/currency';
 import type { SupportedLocale } from '@/i18n/config';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
+import {
+  categoryName,
+  uniqueCategories,
+  type StoredCategoryName,
+} from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 const CSV_UTF8_BOM = '\uFEFF';
 const PDF_FONT_FAMILY = 'NotoSans';
@@ -114,7 +120,9 @@ interface TransactionWithCategory {
   created_at: string;
   category: {
     id: string;
-    name: string;
+    name: StoredCategoryName;
+    system_key?: SystemCategoryKey | null;
+    isOwn?: boolean;
     color: string;
     type: 'income' | 'expense';
   } | null;
@@ -164,6 +172,7 @@ export async function exportTransactionsToCSV(
     // AC-8.1.9: For large datasets, process in chunks to avoid freezing
     const CHUNK_SIZE = 1000;
     const totalTransactions = transactions.length;
+    const among = uniqueCategories(transactions);
     const csvData: Record<string, string>[] = [];
     const rate = new Intl.NumberFormat(intlLocale(locale), {
       minimumFractionDigits: 4,
@@ -194,7 +203,9 @@ export async function exportTransactionsToCSV(
           [t('type')]: t(tx.type),
 
           // The category can be one the person no longer sees
-          [t('category')]: tx.category?.name || t('unknownCategory'),
+          [t('category')]: tx.category
+            ? categoryName(tx.category, locale, among)
+            : t('unknownCategory'),
 
           // AC-8.1.7: Amount formatted with transaction's currency
           [t('amount')]: formatCurrency(tx.amount, locale, txCurrency),

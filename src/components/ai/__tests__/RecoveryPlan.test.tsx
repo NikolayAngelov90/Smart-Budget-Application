@@ -38,6 +38,7 @@ jest.mock('next-intl', () => ({
 
 import { useRecoveryPlan } from '@/lib/hooks/useRecoveryPlan';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const mockUseRecoveryPlan = useRecoveryPlan as jest.MockedFunction<typeof useRecoveryPlan>;
 const mockUseUserPreferences = useUserPreferences as jest.MockedFunction<typeof useUserPreferences>;
@@ -76,7 +77,7 @@ function makeActivePlan(): RecoveryPlanProgress {
     categories: [
       {
         category_id: 'cat-d',
-        category_name: 'Dining',
+        category_name: asStoredName('Dining'),
         category_color: '#abc',
         historical_avg: 300,
         historical_min: 200,

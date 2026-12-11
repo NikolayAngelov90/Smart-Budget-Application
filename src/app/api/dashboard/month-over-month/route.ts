@@ -11,6 +11,8 @@ import { createClient } from '@/lib/supabase/server';
 import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { logger } from '@/lib/utils/logger';
 import { toLocalISODate } from '@/lib/utils/date';
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 // Force dynamic rendering and disable caching for real-time data
 export const dynamic = 'force-dynamic';
@@ -18,7 +20,8 @@ export const revalidate = 0;
 
 export interface CategoryChangeData {
   categoryId: string;
-  categoryName: string;
+  categoryName: StoredCategoryName;
+  categoryKey?: SystemCategoryKey | null;
   categoryColor: string;
   currentAmount: number; // Spending this month
   previousAmount: number; // Spending last month
@@ -128,7 +131,7 @@ export async function GET(request: NextRequest) {
     // Fetch category details
     const { data: categories, error: categoriesError } = await supabase
       .from('categories')
-      .select('id, name, color')
+      .select('id, name, color, system_key')
       .in('id', Array.from(categoryIds));
 
     if (categoriesError) {
@@ -166,6 +169,7 @@ export async function GET(request: NextRequest) {
         changes.push({
           categoryId: category.id,
           categoryName: category.name,
+          categoryKey: category.system_key,
           categoryColor: category.color,
           currentAmount,
           previousAmount,

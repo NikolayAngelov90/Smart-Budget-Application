@@ -39,10 +39,15 @@ import {
 import { ChevronDownIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import { CategoryBadge } from './CategoryBadge';
+import { useAppLocale } from '@/i18n/useAppLocale';
+import { sortByCategoryName, type StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 interface Category {
   id: string;
-  name: string;
+  name: StoredCategoryName;
+  system_key?: SystemCategoryKey | null;
+  isOwn?: boolean;
   color: string;
   type: 'income' | 'expense';
 }
@@ -69,6 +74,7 @@ export function CategoryMenu({
   isDisabled = false,
 }: CategoryMenuProps) {
   const t = useTranslations('categories');
+  const locale = useAppLocale();
 
   // Find selected category
   const selectedCategory = categories.find((cat) => cat.id === value);
@@ -78,7 +84,7 @@ export function CategoryMenu({
   const remainingCategories = categories.filter((cat) => !recentCategoryIds.has(cat.id));
 
   // Sort remaining categories alphabetically
-  const sortedCategories = [...remainingCategories].sort((a, b) => a.name.localeCompare(b.name));
+  const sortedCategories = sortByCategoryName(remainingCategories, locale);
 
   const hasRecentCategories = recentCategories.length > 0;
 
@@ -105,7 +111,7 @@ export function CategoryMenu({
         bg="surface"
       >
         {selectedCategory ? (
-          <CategoryBadge category={selectedCategory} variant="dot" size="sm" />
+          <CategoryBadge category={selectedCategory} among={categories} variant="dot" size="sm" />
         ) : (
           <Text color="fg.subtle">{placeholder}</Text>
         )}
@@ -125,7 +131,7 @@ export function CategoryMenu({
                   bg={value === category.id ? 'accent.subtle' : 'transparent'}
                   minH="44px" // Touch-friendly height (WCAG AAA)
                 >
-                  <CategoryBadge category={category} variant="dot" size="sm" />
+                  <CategoryBadge category={category} among={categories} variant="dot" size="sm" />
                 </MenuItem>
               ))}
             </MenuGroup>
@@ -148,7 +154,7 @@ export function CategoryMenu({
               bg={value === category.id ? 'accent.subtle' : 'transparent'}
               minH="44px" // Touch-friendly height
             >
-              <CategoryBadge category={category} variant="dot" size="sm" />
+              <CategoryBadge category={category} among={categories} variant="dot" size="sm" />
             </MenuItem>
           ))}
         </MenuGroup>

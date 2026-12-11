@@ -23,13 +23,16 @@ import { useTranslations } from 'next-intl';
 import { CategoryBadge } from '@/components/categories/CategoryBadge';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 /**
  * Category type (matches CategoryBadge interface)
  */
 interface Category {
   id: string;
-  name: string;
+  name: StoredCategoryName;
+  system_key?: SystemCategoryKey | null;
   color: string;
   type: 'income' | 'expense';
 }

@@ -40,10 +40,12 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { computeWhatIfProjection } from '@/lib/ai/whatIfEngine';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 export function WhatIfSimulator() {
   const locale = useAppLocale();
   const t = useTranslations('whatIf');
+  const shownName = useCategoryName();
   const { data, error, isLoading } = useWhatIf();
   const { preferences } = useUserPreferences();
   const currencyCode = preferences?.currency_format || 'EUR';
@@ -145,7 +147,7 @@ export function WhatIfSimulator() {
                             aria-hidden="true"
                           />
                           <Text fontSize="sm" fontWeight="medium" noOfLines={1}>
-                            {category.name}
+                            {shownName(category, categories)}
                           </Text>
                         </Flex>
                         <Text
@@ -159,7 +161,9 @@ export function WhatIfSimulator() {
                         </Text>
                       </Flex>
                       <Slider
-                        aria-label={t('sliderAriaLabel', { name: category.name })}
+                        aria-label={t('sliderAriaLabel', {
+                          name: shownName(category, categories),
+                        })}
                         value={pct}
                         min={0}
                         max={100}

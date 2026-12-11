@@ -71,8 +71,8 @@ const HISTORY = [
 ];
 
 const CATEGORIES = [
-  { id: 'cat-1', name: 'Dining', color: '#aaa' },
-  { id: 'cat-2', name: 'Transport', color: '#bbb' },
+  { id: 'cat-1', name: 'Dining', system_key: 'dining', user_id: 'user-1', color: '#aaa' },
+  { id: 'cat-2', name: 'Transport', system_key: 'transport', user_id: 'partner', color: '#bbb' },
   { id: 'cat-3', name: 'Never Used', color: '#ccc' },
 ];
 
@@ -98,9 +98,23 @@ describe('GET /api/what-if', () => {
     expect(body.hasData).toBe(true);
     expect(body.categories).toEqual([
       // cat-1: (300 + 500) / FIXED 3-month window = 266.67 (retro ÷3 decision)
-      { category_id: 'cat-1', name: 'Dining', color: '#aaa', avg_monthly: 266.67 },
+      {
+        category_id: 'cat-1',
+        name: 'Dining',
+        system_key: 'dining',
+        isOwn: true,
+        color: '#aaa',
+        avg_monthly: 266.67,
+      },
       // cat-2: 90 / 3 = 30
-      { category_id: 'cat-2', name: 'Transport', color: '#bbb', avg_monthly: 30 },
+      {
+        category_id: 'cat-2',
+        name: 'Transport',
+        system_key: 'transport',
+        isOwn: false, // the partner shares it
+        color: '#bbb',
+        avg_monthly: 30,
+      },
       // cat-3 excluded (no spend)
     ]);
 

@@ -12,8 +12,16 @@
 import { startOfMonth, endOfMonth, subMonths, format, parseISO } from 'date-fns';
 import { calculateMean } from './spendingAnalysis';
 import { formatAmount } from '@/lib/utils/formatAmount';
-import type { Category, InsightInsert, InsightMetadata, Transaction } from '@/types/database.types';
+import type {
+  Category,
+  InsightInsert,
+  InsightMetadata,
+  Json,
+  Transaction,
+} from '@/types/database.types';
 import { ENGLISH_SERVER_COPY } from '@/i18n/config';
+import { categoryName as shownName, type StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 // ============================================================================
 // TYPES
@@ -79,7 +87,8 @@ export function detectSpendingAnomalies(input: PatternDetectionInput): InsightIn
 
   const anomalies: Array<{
     categoryId: string;
-    categoryName: string;
+    categoryName: StoredCategoryName;
+    categoryKey: SystemCategoryKey | null;
     currentTotal: number;
     baseline: number;
     pctAbove: number;
@@ -106,6 +115,7 @@ export function detectSpendingAnomalies(input: PatternDetectionInput): InsightIn
     anomalies.push({
       categoryId: category.id,
       categoryName: category.name,
+      categoryKey: category.system_key,
       currentTotal: m0Total,
       baseline,
       pctAbove,
@@ -116,7 +126,7 @@ export function detectSpendingAnomalies(input: PatternDetectionInput): InsightIn
   anomalies.sort((a, b) => b.pctAbove - a.pctAbove);
   const top = anomalies.slice(0, 3);
 
-  return top.map(({ categoryId, categoryName, currentTotal, baseline, pctAbove }) => {
+  return top.map(({ categoryId, categoryName, categoryKey, currentTotal, baseline, pctAbove }) => {
     const roundedPct = Math.round(pctAbove);
     const roundedBaseline = Math.round(baseline);
     const roundedCurrent = Math.round(currentTotal);
@@ -125,19 +135,22 @@ export function detectSpendingAnomalies(input: PatternDetectionInput): InsightIn
     const metadata: InsightMetadata = {
       category_id: categoryId,
       category_name: categoryName,
+      category_key: categoryKey,
       current_amount: roundedCurrent,
       two_month_average: roundedBaseline,
       percent_above_baseline: roundedPct,
       current_month: currentMonthLabel,
     };
 
+    // These stored sentences are English (Phase B, PR 7 moves them to messages).
+    const name = shownName({ categoryName, categoryKey }, ENGLISH_SERVER_COPY);
     return {
       user_id: userId,
       type: 'spending_anomaly' as const,
       priority: 4,
-      title: `${categoryName} spending is ${roundedPct}% above your recent average`,
-      description: `Your ${categoryName} spending (${formatAmount(roundedCurrent, currency, ENGLISH_SERVER_COPY)}) is running ${roundedPct}% above your recent average (${formatAmount(roundedBaseline, currency, ENGLISH_SERVER_COPY)}). Worth keeping an eye on how this month shapes up — no action needed yet!`,
-      metadata,
+      title: `${name} spending is ${roundedPct}% above your recent average`,
+      description: `Your ${name} spending (${formatAmount(roundedCurrent, currency, ENGLISH_SERVER_COPY)}) is running ${roundedPct}% above your recent average (${formatAmount(roundedBaseline, currency, ENGLISH_SERVER_COPY)}). Worth keeping an eye on how this month shapes up — no action needed yet!`,
+      metadata: metadata as Json,
       is_dismissed: false,
     } satisfies InsightInsert;
   });
@@ -188,6 +201,7 @@ export function detectNewHighSpendCategories(input: PatternDetectionInput): Insi
   const currentTotals = categories.map((cat) => ({
     id: cat.id,
     name: cat.name,
+    system_key: cat.system_key,
     total: categoryTotalForMonth(transactions, cat.id, m0Start, m0End),
   }));
 
@@ -228,18 +242,20 @@ export function detectNewHighSpendCategories(input: PatternDetectionInput): Insi
   const metadata: InsightMetadata = {
     category_id: top.id,
     category_name: top.name,
+    category_key: top.system_key,
     current_amount: Math.round(top.total),
     current_month: currentMonthLabel,
   };
 
+  const name = shownName(top, ENGLISH_SERVER_COPY);
   return [
     {
       user_id: userId,
       type: 'new_high_spend_category' as const,
       priority: 3,
-      title: `${top.name} has jumped into your top spending categories`,
-      description: `${top.name} has jumped into your top spending categories this month — ${formatAmount(Math.round(top.total), currency, ENGLISH_SERVER_COPY)} spent so far. Worth keeping in mind if you have budget targets in this area!`,
-      metadata,
+      title: `${name} has jumped into your top spending categories`,
+      description: `${name} has jumped into your top spending categories this month — ${formatAmount(Math.round(top.total), currency, ENGLISH_SERVER_COPY)} spent so far. Worth keeping in mind if you have budget targets in this area!`,
+      metadata: metadata as Json,
       is_dismissed: false,
     } satisfies InsightInsert,
   ];

@@ -8,9 +8,10 @@ import {
   generateHouseholdInsights,
 } from '@/lib/ai/householdInsightEngine';
 import type { HouseholdPeriodTotal } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 function cat(id: string, name: string, total: number): HouseholdPeriodTotal {
-  return { category_id: id, category_name: name, total };
+  return { category_id: id, category_name: asStoredName(name), total };
 }
 /** These categories already had shared spending before last month, so they can be compared. */
 const sharedBefore = (...ids: string[]) => ids.map((id) => cat(id, id, 50));

@@ -11,6 +11,7 @@ import { WishlistSection } from '@/components/goals/WishlistSection';
 import useSWR from 'swr';
 import { useWishlist } from '@/lib/hooks/useWishlist';
 import type { WishlistItemWithImpact } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 jest.mock('@/lib/hooks/useWishlist', () => ({
   useWishlist: jest.fn(),
@@ -92,11 +93,11 @@ function makeItem(overrides: Partial<WishlistItemWithImpact> = {}): WishlistItem
     status: 'active',
     created_at: '2026-07-01T00:00:00Z',
     updated_at: '2026-07-01T00:00:00Z',
-    category_name: 'Electronics',
+    category_name: asStoredName('Electronics'),
     impact: {
       month_balance_after: 400,
       category_budget: {
-        category_name: 'Electronics',
+        category_name: asStoredName('Electronics'),
         limit_amount: 300,
         remaining_after: 80,
         exceeds_budget: false,
@@ -192,7 +193,7 @@ describe('WishlistSection', () => {
               impact: {
                 month_balance_after: -50,
                 category_budget: {
-                  category_name: 'Electronics',
+                  category_name: asStoredName('Electronics'),
                   limit_amount: 300,
                   remaining_after: -70,
                   exceeds_budget: true,

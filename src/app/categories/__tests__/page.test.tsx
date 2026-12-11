@@ -22,6 +22,7 @@ import { ChakraProvider } from '@chakra-ui/react';
 import { SWRConfig } from 'swr';
 import type { Category } from '@/types/category.types';
 import CategoriesPage from '@/app/categories/page';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 jest.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
@@ -53,7 +54,7 @@ let mockSpendRows: Array<{ category_id: string; amount: number }>;
 const cat = (over: Partial<Category>): Category => ({
   id: 'c',
   user_id: 'u1',
-  name: 'Cat',
+  name: asStoredName('Cat'),
   color: '#0B5E4A',
   type: 'expense',
   is_predefined: false,
@@ -87,7 +88,7 @@ const renderPage = () =>
 
 describe('Categories page — Story 16-3 spend caption', () => {
   it('shows the current-month spend caption for an expense category with recorded spend', async () => {
-    mockCategories = [cat({ id: 'c1', name: 'Groceries', type: 'expense' })];
+    mockCategories = [cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' })];
     mockSpendRows = [{ category_id: 'c1', amount: 42.5 }];
 
     renderPage();
@@ -99,8 +100,8 @@ describe('Categories page — Story 16-3 spend caption', () => {
   it('does NOT zero-fill "€0.00" for an expense category absent from the spend data', async () => {
     // Groceries has spend (proves the spend fetch resolved); Rent has none.
     mockCategories = [
-      cat({ id: 'c1', name: 'Groceries', type: 'expense' }),
-      cat({ id: 'c2', name: 'Rent', type: 'expense' }),
+      cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' }),
+      cat({ id: 'c2', name: asStoredName('Rent'), type: 'expense' }),
     ];
     mockSpendRows = [{ category_id: 'c1', amount: 42.5 }];
 
@@ -115,8 +116,14 @@ describe('Categories page — Story 16-3 spend caption', () => {
   it("suppresses the caption on another household member's shared expense category (isOwn === false)", async () => {
     mockHousehold = { household: { id: 'h1' } };
     mockCategories = [
-      cat({ id: 'c1', name: 'Groceries', type: 'expense', isOwn: true }),
-      cat({ id: 'c4', name: 'SharedRent', type: 'expense', isOwn: false, household_id: 'h1' }),
+      cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense', isOwn: true }),
+      cat({
+        id: 'c4',
+        name: asStoredName('SharedRent'),
+        type: 'expense',
+        isOwn: false,
+        household_id: 'h1',
+      }),
     ];
     // Spend endpoint only ever returns the current user's own transactions, but
     // guard against a stray row for the shared category regardless.
@@ -132,7 +139,7 @@ describe('Categories page — Story 16-3 spend caption', () => {
   });
 
   it('shows BudgetEditor spend-vs-budget (not the plain caption) for a budgeted expense category', async () => {
-    mockCategories = [cat({ id: 'c5', name: 'Dining', type: 'expense' })];
+    mockCategories = [cat({ id: 'c5', name: asStoredName('Dining'), type: 'expense' })];
     mockBudgets = {
       data: {
         budgets: [
@@ -170,7 +177,7 @@ describe('Categories page — "?new=1" quick-add deep-link (mobile More sheet)',
   });
 
   it('opens the create modal on arrival and strips the ?new=1 param', async () => {
-    mockCategories = [cat({ id: 'c1', name: 'Groceries', type: 'expense' })];
+    mockCategories = [cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' })];
     window.history.replaceState(null, '', '/categories?new=1');
 
     renderPage();
@@ -182,7 +189,7 @@ describe('Categories page — "?new=1" quick-add deep-link (mobile More sheet)',
   });
 
   it('does NOT open the create modal on a normal visit', async () => {
-    mockCategories = [cat({ id: 'c1', name: 'Groceries', type: 'expense' })];
+    mockCategories = [cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' })];
     window.history.replaceState(null, '', '/categories');
 
     renderPage();
@@ -196,8 +203,8 @@ describe('Categories page — delete with reassignment (in-use category)', () =>
   it('prompts to reassign transactions on 409, then deletes with the chosen target', async () => {
     // A custom (deletable) expense category + a predefined expense category to move into.
     mockCategories = [
-      cat({ id: 'c1', name: 'Coffee', type: 'expense', is_predefined: false }),
-      cat({ id: 'c2', name: 'Dining', type: 'expense', is_predefined: true }),
+      cat({ id: 'c1', name: asStoredName('Coffee'), type: 'expense', is_predefined: false }),
+      cat({ id: 'c2', name: asStoredName('Dining'), type: 'expense', is_predefined: true }),
     ];
 
     const deleteCalls: Array<{ reassignTo?: string }> = [];

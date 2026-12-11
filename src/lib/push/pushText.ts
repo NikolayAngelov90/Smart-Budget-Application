@@ -15,7 +15,7 @@ import { createTranslator } from 'next-intl';
 import en from '../../../messages/en.json';
 import bg from '../../../messages/bg.json';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/config';
-import { APP_SHORT_NAME } from '@/lib/pwa/manifest';
+import { APP_SHORT_NAME } from '@/lib/pwa/appName';
 import { nudgeText } from '@/lib/nudges/nudgeText';
 import type { NudgePayload } from '@/types/database.types';
 

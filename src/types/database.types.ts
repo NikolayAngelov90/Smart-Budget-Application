@@ -11,6 +11,7 @@
  * 3. Generate types: supabase gen types typescript --linked > src/types/database.types.ts
  */
 
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
@@ -51,7 +52,7 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
-          name: string;
+          name: StoredCategoryName;
           color: string;
           type: TransactionType;
           is_predefined: boolean;
@@ -947,7 +948,7 @@ export interface Database {
         };
         Returns: {
           category_id: string;
-          category_name: string;
+          category_name: StoredCategoryName;
           visibility_level: VisibilityLevel;
           total: number;
         }[];
@@ -991,7 +992,7 @@ export interface Database {
         };
         Returns: {
           category_id: string;
-          category_name: string;
+          category_name: StoredCategoryName;
           visibility_level: VisibilityLevel;
           total: number;
         }[];
@@ -1093,9 +1094,12 @@ export interface MyInvitation {
 // Story 13.4: aggregate result from household_category_totals() (sums, never rows)
 export interface HouseholdCategoryTotal {
   category_id: string;
-  category_name: string;
+  category_name: StoredCategoryName;
+  category_key?: SystemCategoryKey | null;
   visibility_level: VisibilityLevel;
   total: number;
+  /** False when another member shares it. */
+  isOwn?: boolean;
 }
 
 // Story 13.6: Personal allowance (private budget within a household)
@@ -1228,7 +1232,8 @@ export interface ValuesSpendingView {
 /** Per-category aggregate total for a date window (from household_category_period_totals). */
 export interface HouseholdPeriodTotal {
   category_id: string;
-  category_name: string;
+  category_name: StoredCategoryName;
+  category_key?: SystemCategoryKey | null;
   total: number;
 }
 
@@ -1239,7 +1244,8 @@ export interface HouseholdInsight {
   description: string;
   metadata: {
     category_id?: string;
-    category_name?: string;
+    category_name?: StoredCategoryName;
+    category_key?: SystemCategoryKey | null;
     current_amount?: number;
     previous_amount?: number;
     percent_change?: number;
@@ -1285,7 +1291,8 @@ export type IntensityLevel = 0 | 1 | 2 | 3 | 4;
 /** A single category's annualized spending projection */
 export interface CategoryProjection {
   category_id: string;
-  category_name: string;
+  category_name: StoredCategoryName;
+  category_key?: SystemCategoryKey | null;
   category_color: string;
   /** Average monthly spend over analysis window, rounded to 2dp */
   monthly_avg: number;
@@ -1317,7 +1324,8 @@ export interface ProjectionsResponse {
 /** End-of-month spending forecast for a single category */
 export interface CategoryForecast {
   category_id: string;
-  category_name: string;
+  category_name: StoredCategoryName;
+  category_key?: SystemCategoryKey | null;
   category_color: string;
   /** Current month expense total to date */
   spent_so_far: number;
@@ -1366,7 +1374,8 @@ export interface CategoryBudget {
 export interface BudgetSummary {
   id: string;
   category_id: string;
-  category_name: string;
+  category_name: StoredCategoryName;
+  category_key?: SystemCategoryKey | null;
   category_color: string;
   limit_amount: number;
   /** Current-month expense total for the category */
@@ -1412,7 +1421,8 @@ export interface WishlistItemImpact {
   month_balance_after: number | null;
   /** Explicit category budget impact; null when no budget or no category linked */
   category_budget: {
-    category_name: string;
+    category_name: StoredCategoryName;
+    category_key?: SystemCategoryKey | null;
     limit_amount: number;
     /** limit − spent − price (negative = purchase exceeds the budget) */
     remaining_after: number;
@@ -1436,7 +1446,8 @@ export interface WishlistItemImpact {
 
 /** Wishlist item enriched with its computed impact, from GET /api/wishlist */
 export interface WishlistItemWithImpact extends WishlistItem {
-  category_name: string | null;
+  category_name: StoredCategoryName | null;
+  category_key?: SystemCategoryKey | null;
   impact: WishlistItemImpact;
 }
 
@@ -1591,7 +1602,10 @@ export interface AchievementsResponse {
 /** A category eligible for slider adjustment (positive 3-month average spend) */
 export interface WhatIfCategory {
   category_id: string;
-  name: string;
+  name: StoredCategoryName;
+  system_key?: SystemCategoryKey | null;
+  /** False when another member shares it. */
+  isOwn?: boolean;
   color: string;
   /** 3-month average monthly expense (preferred currency, rounded 2dp) */
   avg_monthly: number;
@@ -1642,7 +1656,8 @@ export type RecoveryPlanStatus = 'active' | 'completed' | 'abandoned';
 /** A single category's recovery target within a 30-day plan */
 export interface RecoveryTarget {
   category_id: string;
-  category_name: string;
+  category_name: StoredCategoryName;
+  category_key?: SystemCategoryKey | null;
   category_color: string;
   /** 3-month average monthly spend (the overspend threshold / budget proxy) */
   historical_avg: number;
@@ -1809,7 +1824,8 @@ export type NudgeSeverity = 'approaching' | 'exceeded';
 
 export interface NudgePayload {
   categoryId: string;
-  categoryName: string;
+  categoryName: StoredCategoryName;
+  categoryKey?: SystemCategoryKey | null;
   severity: NudgeSeverity;
   /** Current month total AFTER the triggering transaction */
   currentMonthTotal: number;
@@ -1901,7 +1917,8 @@ export interface GoalsListResponse {
 
 export interface InsightMetadata {
   category_id?: string;
-  category_name?: string;
+  category_name?: StoredCategoryName;
+  category_key?: SystemCategoryKey | null;
   current_amount?: number;
   previous_amount?: number;
   percent_change?: number;
@@ -1926,7 +1943,7 @@ export interface InsightMetadata {
   // Pattern detection fields (Story 12.1)
   two_month_average?: number;
   percent_above_baseline?: number;
-  [key: string]: Json | undefined;
+  [key: string]: Json | StoredCategoryName | undefined;
 }
 
 // ============================================================================
@@ -1935,7 +1952,8 @@ export interface InsightMetadata {
 
 export interface DigestTopCategory {
   category_id: string;
-  name: string;
+  name: StoredCategoryName;
+  system_key?: SystemCategoryKey | null;
   color: string;
   total: number;
 }

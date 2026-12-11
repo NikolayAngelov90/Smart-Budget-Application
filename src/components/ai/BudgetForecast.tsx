@@ -18,6 +18,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { CategoryForecast } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 // ============================================================================
 // SUB-COMPONENTS
@@ -31,15 +32,9 @@ interface ForecastRowProps {
 function ForecastRow({ forecast, currency }: ForecastRowProps) {
   const locale = useAppLocale();
   const t = useTranslations('budgetForecast');
-  const {
-    category_name,
-    category_color,
-    spent_so_far,
-    projected_eom,
-    is_at_risk,
-    budget_amount,
-    budget_source,
-  } = forecast;
+  const shownName = useCategoryName();
+  const { category_color, spent_so_far, projected_eom, is_at_risk, budget_amount, budget_source } =
+    forecast;
 
   // ADR-025 honesty: name the comparison target when it's a user-set budget.
   // Average-baseline rows keep today's exact copy (zero-config must stay unchanged),
@@ -69,7 +64,7 @@ function ForecastRow({ forecast, currency }: ForecastRowProps) {
           aria-hidden="true"
         />
         <Text fontWeight="medium" noOfLines={1}>
-          {category_name}
+          {shownName(forecast)}
         </Text>
         {is_at_risk ? (
           <Badge colorScheme="orange" flexShrink={0}>

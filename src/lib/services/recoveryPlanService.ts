@@ -20,6 +20,7 @@ import type {
   RecoveryTargetProgress,
   Transaction,
 } from '@/types/database.types';
+import { currentCategories } from '@/lib/categories/currentCategories';
 
 const PLAN_DAYS = 30;
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -105,7 +106,13 @@ async function computeProgress(
     spendByCategory.set(tx.category_id, (spendByCategory.get(tx.category_id) ?? 0) + tx.amount);
   }
 
+  // The plan keeps the names its categories had; show the ones they have now.
+  const current = await currentCategories(
+    supabase,
+    plan.targets.map((target: RecoveryTarget) => target.category_id)
+  );
   const categories: RecoveryTargetProgress[] = plan.targets.map((target: RecoveryTarget) => {
+    const category = current.get(target.category_id);
     const currentSpend = round2(spendByCategory.get(target.category_id) ?? 0);
     const proratedTarget = target.monthly_target * (daysElapsed / PLAN_DAYS);
     const onTrack = currentSpend <= proratedTarget;
@@ -113,6 +120,7 @@ async function computeProgress(
       target.monthly_target > 0 ? Math.round((currentSpend / target.monthly_target) * 100) : 0;
     return {
       ...target,
+      ...(category && { category_name: category.name, category_key: category.system_key }),
       current_spend: currentSpend,
       on_track: onTrack,
       pct_of_target: pctOfTarget,

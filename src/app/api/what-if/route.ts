@@ -88,7 +88,10 @@ export async function GET(request: NextRequest) {
       // RLS-visible (dual-path) — NOT own-only: household members legitimately
       // spend into co-members' shared categories, and that history must keep
       // its slider instead of silently vanishing (14-4 review).
-      supabase.from('categories').select('id, name, color').eq('type', 'expense'),
+      supabase
+        .from('categories')
+        .select('id, name, color, system_key, user_id')
+        .eq('type', 'expense'),
       supabase
         .from('detected_subscriptions')
         .select('id, merchant_pattern, estimated_amount, frequency')
@@ -137,7 +140,14 @@ export async function GET(request: NextRequest) {
       .map((c) => {
         const monthlyTotals = Array.from(monthMaps.get(c.id)?.values() ?? []);
         const avg = Math.round(fixedWindowMonthlyAverage(monthlyTotals) * 100) / 100;
-        return { category_id: c.id, name: c.name, color: c.color, avg_monthly: avg };
+        return {
+          category_id: c.id,
+          name: c.name,
+          system_key: c.system_key,
+          isOwn: c.user_id === user.id,
+          color: c.color,
+          avg_monthly: avg,
+        };
       })
       .filter((c) => c.avg_monthly > 0)
       .sort((a, b) => b.avg_monthly - a.avg_monthly);

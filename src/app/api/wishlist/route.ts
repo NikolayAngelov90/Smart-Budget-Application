@@ -118,7 +118,7 @@ export async function GET(request: NextRequest) {
         .gt('deadline', todayKey)
         .order('deadline', { ascending: true })
         .limit(10),
-      supabase.from('categories').select('id, name').eq('user_id', user.id),
+      supabase.from('categories').select('id, name, system_key').eq('user_id', user.id),
       getValuesPlan(user.id).catch((e) => {
         logger.warn('Wishlist', 'values plan unavailable:', e);
         return [] as ValueWithCategories[];
@@ -160,8 +160,8 @@ export async function GET(request: NextRequest) {
     if (categoriesResult.error) {
       logger.warn('Wishlist', 'categories unavailable:', categoriesResult.error);
     }
-    const categoryNames = new Map<string, string>(
-      (categoriesResult.error ? [] : (categoriesResult.data ?? [])).map((c) => [c.id, c.name])
+    const categoriesById = new Map(
+      (categoriesResult.error ? [] : (categoriesResult.data ?? [])).map((c) => [c.id, c])
     );
 
     // Nearest ACTIVE goal: query returned future deadlines only; pick first unmet
@@ -211,7 +211,11 @@ export async function GET(request: NextRequest) {
     }
 
     const enriched: WishlistItemWithImpact[] = items.map((item) => {
-      const categoryName = item.category_id ? (categoryNames.get(item.category_id) ?? null) : null;
+      const category = item.category_id ? (categoriesById.get(item.category_id) ?? null) : null;
+      const categoryFields = {
+        category_name: category?.name ?? null,
+        category_key: category?.system_key ?? null,
+      };
 
       // Highest-priority value mapped to the linked category (plan is priority ASC)
       const alignedValueName = item.category_id
@@ -224,7 +228,7 @@ export async function GET(request: NextRequest) {
       if (item.status !== 'active') {
         return {
           ...item,
-          category_name: categoryName,
+          ...categoryFields,
           impact: {
             month_balance_after: null,
             category_budget: null,
@@ -236,9 +240,10 @@ export async function GET(request: NextRequest) {
 
       const limitAmount = item.category_id ? budgetByCategory.get(item.category_id) : undefined;
       const categoryBudget =
-        item.category_id && limitAmount !== undefined && categoryName && spendKnown
+        item.category_id && limitAmount !== undefined && category && spendKnown
           ? {
-              categoryName,
+              categoryName: category.name,
+              categoryKey: category.system_key,
               limitAmount,
               spent: spendByCategory.get(item.category_id) ?? 0,
             }
@@ -263,7 +268,7 @@ export async function GET(request: NextRequest) {
 
       return {
         ...item,
-        category_name: categoryName,
+        ...categoryFields,
         impact: monthTotalsKnown ? impact : { ...impact, month_balance_after: null },
       };
     });

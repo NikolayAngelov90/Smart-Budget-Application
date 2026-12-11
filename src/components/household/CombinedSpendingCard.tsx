@@ -24,10 +24,12 @@ import { useHouseholdCategoryTotals } from '@/lib/hooks/useHouseholdCategoryTota
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 export function CombinedSpendingCard() {
   const locale = useAppLocale();
   const t = useTranslations('householdDashboard');
+  const shownName = useCategoryName();
   const { totals, isLoading } = useHouseholdCategoryTotals();
   const { preferences } = useUserPreferences();
   const currency = preferences?.currency_format || 'EUR';
@@ -57,7 +59,7 @@ export function CombinedSpendingCard() {
                 <HStack justify="space-between">
                   <HStack spacing={2}>
                     <Text fontSize="sm" color="fg">
-                      {c.category_name}
+                      {shownName(c, totals)}
                     </Text>
                     {c.visibility_level === 'category_only' && (
                       <Badge colorScheme="paper" fontSize="10px">

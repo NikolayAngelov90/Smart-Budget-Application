@@ -7,11 +7,9 @@
  */
 import type { MetadataRoute } from 'next';
 import type { SupportedLocale } from '@/i18n/config';
+import { APP_SHORT_NAME } from '@/lib/pwa/appName';
 import en from '../../../messages/en.json';
 import bg from '../../../messages/bg.json';
-
-/** The brand, never translated (glossary rule 9). */
-export const APP_SHORT_NAME = 'Smart Budget';
 
 const MESSAGES = { en, bg } satisfies Record<SupportedLocale, unknown>;
 

@@ -14,6 +14,9 @@ import { logger } from '@/lib/utils/logger';
 import type { DigestTopCategory, Json, WeeklyDigest } from '@/types/database.types';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { ENGLISH_SERVER_COPY } from '@/i18n/config';
+import { asStoredName, categoryName } from '@/lib/categories/categoryName';
+import type { Category } from '@/types/database.types';
+import { currentCategories } from '@/lib/categories/currentCategories';
 
 // ============================================================================
 // HELPERS
@@ -31,14 +34,16 @@ export function buildHighlight(
   topCats: DigestTopCategory[],
   currency: string
 ): string {
+  // Stored English sentences (Phase B, PR 7 moves them to messages).
+  const top = topCats[0] && categoryName(topCats[0], ENGLISH_SERVER_COPY);
   if (changePct > 15) {
-    return `Your spending increased by ${Math.round(changePct)}% — check your ${topCats[0]?.name ?? 'top'} category.`;
+    return `Your spending increased by ${Math.round(changePct)}% — check your ${top ?? 'top'} category.`;
   }
   if (changePct < -15) {
     return `Great job! Spending dropped ${Math.round(Math.abs(changePct))}% vs last week.`;
   }
   if (topCats[0] && total > 0 && topCats[0].total / total > 0.5) {
-    return `${topCats[0].name} made up over 50% of your spending this week.`;
+    return `${top} made up over 50% of your spending this week.`;
   }
   return `You spent ${formatAmount(total, currency, ENGLISH_SERVER_COPY)} this week across ${topCats.length} categories.`;
 }
@@ -47,11 +52,13 @@ export function buildHighlight(
 // QUERY HELPERS
 // ============================================================================
 
+type DigestCategory = Pick<Category, 'name' | 'color' | 'system_key'>;
+
 interface TransactionRow {
   amount: number;
   category_id: string;
   // Supabase returns joined table as object (singular FK) — may be typed as array internally
-  categories: { name: string; color: string } | { name: string; color: string }[] | null;
+  categories: DigestCategory | DigestCategory[] | null;
 }
 
 async function fetchWeekSpending(
@@ -62,7 +69,7 @@ async function fetchWeekSpending(
 ): Promise<TransactionRow[]> {
   const { data, error } = await supabase
     .from('transactions')
-    .select('amount, category_id, categories(name, color)')
+    .select('amount, category_id, categories(name, color, system_key)')
     .eq('user_id', userId)
     .eq('type', 'expense')
     .gte('date', format(weekStart, 'yyyy-MM-dd'))
@@ -83,7 +90,8 @@ function aggregateByCategory(rows: TransactionRow[]): DigestTopCategory[] {
     } else {
       map.set(row.category_id, {
         category_id: row.category_id,
-        name: cat?.name ?? 'Unknown',
+        name: cat?.name ?? asStoredName('Unknown'),
+        system_key: cat?.system_key ?? null,
         color: cat?.color ?? '#A0AEC0',
         total: row.amount,
       });
@@ -181,5 +189,20 @@ export async function getLatestDigest(
     throw new Error(error.message);
   }
 
-  return (data as WeeklyDigest | null) ?? null;
+  if (!data) return null;
+
+  // The digest keeps the names its categories had; show the ones they have now.
+  const digest = data as WeeklyDigest;
+  const top = digest.top_categories ?? [];
+  const current = await currentCategories(
+    supabase,
+    top.map((category) => category.category_id)
+  );
+  return {
+    ...digest,
+    top_categories: top.map((category) => {
+      const now = current.get(category.category_id);
+      return now ? { ...category, name: now.name, system_key: now.system_key } : category;
+    }),
+  };
 }

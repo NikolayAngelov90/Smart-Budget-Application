@@ -30,6 +30,7 @@ jest.mock('@/lib/services/seedCategoriesService', () => ({
 }));
 
 import { seedDefaultCategories } from '@/lib/services/seedCategoriesService';
+import { asStoredName } from '@/lib/categories/categoryName';
 const mockSeedDefaultCategories = seedDefaultCategories as jest.MockedFunction<
   typeof seedDefaultCategories
 >;
@@ -59,7 +60,7 @@ describe('POST /api/auth/onboarding — Integration Tests (AC-10.9.1)', () => {
       count: 12,
       categories: Array.from({ length: 12 }, (_, i) => ({
         id: `cat-${i}`,
-        name: `Category ${i}`,
+        name: asStoredName(`Category ${i}`),
         color: '#FF0000',
         type: i % 2 === 0 ? 'expense' : 'income',
         is_predefined: true,

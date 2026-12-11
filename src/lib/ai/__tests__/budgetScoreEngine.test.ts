@@ -16,6 +16,7 @@ import {
   type BudgetScoreInput,
 } from '../budgetScoreEngine';
 import type { Category, Goal, StreakState, Transaction } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const TODAY = new Date(2026, 6, 15); // 2026-07-15
 
@@ -24,7 +25,7 @@ function tx(categoryId: string, amount: number, date: string): Transaction {
 }
 
 function cat(id: string): Category {
-  return { id, name: id, type: 'expense' } as Category;
+  return { id, name: asStoredName(id), type: 'expense' } as Category;
 }
 
 function goal(current: number, target: number): Goal {

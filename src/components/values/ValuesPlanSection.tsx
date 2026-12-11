@@ -52,6 +52,9 @@ import type { Category } from '@/types/category.types';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { apiErrorFrom } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import { sortByCategoryName } from '@/lib/categories/categoryName';
+import { useAppLocale } from '@/i18n/useAppLocale';
 
 const categoriesFetcher = async (url: string) => {
   const res = await fetch(url);
@@ -276,6 +279,8 @@ function ValueRow({
   onReorder,
   onSetCategories,
 }: ValueRowProps) {
+  const shownName = useCategoryName();
+  const locale = useAppLocale();
   const t = useTranslations('values');
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(value.name);
@@ -393,10 +398,12 @@ function ValueRow({
               <WrapItem key={categoryId}>
                 <Tag borderRadius="full" variant="subtle" colorScheme="gray">
                   {cat && <Box w={2} h={2} borderRadius="full" bg={cat.color} mr={2} />}
-                  <TagLabel>{cat?.name ?? '—'}</TagLabel>
+                  <TagLabel>{cat ? shownName(cat, categories) : '—'}</TagLabel>
                   <TagCloseButton
                     onClick={() => removeCategory(categoryId)}
-                    aria-label={t('removeCategory', { name: cat?.name ?? '—' })}
+                    aria-label={t('removeCategory', {
+                      name: cat ? shownName(cat, categories) : '—',
+                    })}
                   />
                 </Tag>
               </WrapItem>
@@ -414,10 +421,10 @@ function ValueRow({
                 {value.category_ids.length === 0 ? t('assignFirst') : t('addCategory')}
               </MenuButton>
               <MenuList maxH="240px" overflowY="auto">
-                {unassigned.map((cat) => (
+                {sortByCategoryName(unassigned, locale).map((cat) => (
                   <MenuItem key={cat.id} onClick={() => addCategory(cat.id)}>
                     <Box w={2.5} h={2.5} borderRadius="full" bg={cat.color} mr={2} />
-                    {cat.name}
+                    {shownName(cat, categories)}
                   </MenuItem>
                 ))}
               </MenuList>

@@ -40,6 +40,7 @@ import { z } from 'zod';
 import { nameProblemOf, nameSchema } from '@/lib/validation/names';
 import { logger } from '@/lib/utils/logger';
 import { flatErrorBody } from '@/lib/errors/errorCodes';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 /**
  * GET /api/categories
@@ -86,6 +87,7 @@ export async function GET(request: NextRequest) {
         name,
         color,
         type,
+        system_key,
         is_predefined,
         household_id,
         visibility_level,
@@ -159,13 +161,10 @@ export async function GET(request: NextRequest) {
       })
       .slice(0, 5); // Limit to 5 most recent
 
-    // Sort all categories alphabetically for main list
-    const allCategoriesSorted = [...categoriesWithUsage].sort((a, b) =>
-      a.name.localeCompare(b.name)
-    );
-
     return NextResponse.json({
-      data: allCategoriesSorted,
+      // By the stored name (the query). The screens sort by the shown one: its
+      // language is the reader's, and only they know it.
+      data: categoriesWithUsage,
       recent: recentCategories,
       count: categoriesWithUsage.length,
     });
@@ -259,7 +258,7 @@ export async function POST(request: NextRequest) {
       .from('categories')
       .select('id, name')
       .eq('user_id', user.id)
-      .eq('name', name)
+      .eq('name', asStoredName(name))
       .eq('type', type)
       .maybeSingle();
 

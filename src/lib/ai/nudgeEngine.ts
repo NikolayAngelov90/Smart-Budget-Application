@@ -18,11 +18,14 @@
 
 import type { BudgetSource } from '@/lib/ai/budgetResolver';
 import type { NudgePayload } from '@/types/database.types';
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 export interface NudgeEngineInput {
   userId: string;
   categoryId: string;
-  categoryName: string;
+  categoryName: StoredCategoryName;
+  categoryKey?: SystemCategoryKey | null;
   /** Current month total AFTER the new transaction amount is included */
   currentMonthTotal: number;
   /** Resolved budget baseline: explicit limit if set, else 3-month average (0 = no baseline) */
@@ -45,6 +48,7 @@ export function evaluateNudge(input: NudgeEngineInput): NudgePayload | null {
   const {
     categoryId,
     categoryName,
+    categoryKey,
     currentMonthTotal,
     historicalAvg,
     budgetSource = 'historical_average',
@@ -64,6 +68,7 @@ export function evaluateNudge(input: NudgeEngineInput): NudgePayload | null {
   return {
     categoryId,
     categoryName,
+    categoryKey,
     severity: spentCents > baselineCents ? 'exceeded' : 'approaching',
     currentMonthTotal: spentCents / 100,
     historicalAvg: baselineCents / 100,

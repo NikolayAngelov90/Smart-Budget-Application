@@ -10,6 +10,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import { SmartNudge } from '@/components/ai/SmartNudge';
 import type { NudgePayload } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 // FinancialDisclaimer pulls its own translations — stub it out
 jest.mock('@/components/ai/FinancialDisclaimer', () => ({
@@ -20,7 +21,7 @@ const renderWithChakra = (ui: React.ReactElement) => render(<ChakraProvider>{ui}
 
 const NUDGE: NudgePayload = {
   categoryId: 'c1',
-  categoryName: 'Groceries',
+  categoryName: asStoredName('Groceries'),
   severity: 'approaching',
   currentMonthTotal: 85,
   historicalAvg: 100,

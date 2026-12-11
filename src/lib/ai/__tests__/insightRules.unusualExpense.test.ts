@@ -31,6 +31,7 @@
 import { flagUnusualExpense } from '../insightRules';
 import { calculateMean, calculateStdDev } from '../spendingAnalysis';
 import type { InsightInsert, InsightMetadata, Transaction } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const USER = 'user-1';
 const CATEGORY = 'cat-dining';
@@ -74,7 +75,7 @@ const flagUnusualExpenseAll = (amounts: number[]) =>
   flagUnusualExpense({
     userId: USER,
     categoryId: CATEGORY,
-    categoryName: 'Dining',
+    categoryName: asStoredName('Dining'),
     transactions: txs(amounts),
     currency: 'EUR',
   });

@@ -12,6 +12,9 @@ import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { getInsightToneTokens } from '@/lib/utils/insightGroups';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import type { SupportedLocale } from '@/i18n/config';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 interface InsightMetadataProps {
   insight: Insight;
@@ -20,7 +23,8 @@ interface InsightMetadataProps {
 // Type-safe metadata interfaces for each insight type
 interface SpendingIncreaseMetadata {
   category_id: string;
-  category_name: string;
+  category_name: StoredCategoryName;
+  category_key?: SystemCategoryKey | null;
   current_amount: number;
   previous_amount: number;
   percent_change: number;
@@ -32,7 +36,8 @@ interface SpendingIncreaseMetadata {
 
 interface BudgetRecommendationMetadata {
   category_id: string;
-  category_name: string;
+  category_name: StoredCategoryName;
+  category_key?: SystemCategoryKey | null;
   three_month_average: number;
   recommended_budget: number;
   calculation_explanation: string;
@@ -41,7 +46,8 @@ interface BudgetRecommendationMetadata {
 
 interface UnusualExpenseMetadata {
   category_id: string;
-  category_name: string;
+  category_name: StoredCategoryName;
+  category_key?: SystemCategoryKey | null;
   transaction_amount: number;
   category_average: number;
   standard_deviation: number;
@@ -52,7 +58,8 @@ interface UnusualExpenseMetadata {
 
 interface PositiveReinforcementMetadata {
   category_id: string;
-  category_name: string;
+  category_name: StoredCategoryName;
+  category_key?: SystemCategoryKey | null;
   budget_amount: number;
   actual_spending: number;
   savings_amount: number;
@@ -146,6 +153,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
   // warning, evergreen for recommendations and progress).
   const toneFg = getInsightToneTokens(insight.type).fg;
   const t = useTranslations('insights');
+  const shownName = useCategoryName();
   // Dates in the panel follow the UI language too — the shared helper, not
   // a fifth inlined `locale === 'bg' ? bg : undefined`.
   const locale = useAppLocale();
@@ -162,7 +170,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
           <VStack align="start" spacing={4} w="full">
             <Text fontSize="sm" fontWeight="semibold" color="fg">
               {t('meta_spending_details_for', {
-                category: meta.category_name ?? t('meta_unknown_category'),
+                category: meta.category_name ? shownName(meta) : t('meta_unknown_category'),
               })}
             </Text>
 
@@ -250,7 +258,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
           <VStack align="start" spacing={4} w="full">
             <Text fontSize="sm" fontWeight="semibold" color="fg">
               {t('meta_budget_recommendation_for', {
-                category: meta.category_name ?? t('meta_unknown_category'),
+                category: meta.category_name ? shownName(meta) : t('meta_unknown_category'),
               })}
             </Text>
 
@@ -316,7 +324,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
           <VStack align="start" spacing={4} w="full">
             <Text fontSize="sm" fontWeight="semibold" color="fg">
               {t('meta_unusual_expense_in', {
-                category: meta.category_name ?? t('meta_unknown_category'),
+                category: meta.category_name ? shownName(meta) : t('meta_unknown_category'),
               })}
             </Text>
 
@@ -385,7 +393,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
           <VStack align="start" spacing={4} w="full">
             <Text fontSize="sm" fontWeight="semibold" color="fg">
               {t('meta_budget_performance_for', {
-                category: meta.category_name ?? t('meta_unknown_category'),
+                category: meta.category_name ? shownName(meta) : t('meta_unknown_category'),
               })}
             </Text>
 

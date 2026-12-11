@@ -4,11 +4,12 @@
  */
 
 import { evaluateNudge } from '../nudgeEngine';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const BASE = {
   userId: 'u1',
   categoryId: 'cat-dining',
-  categoryName: 'Dining',
+  categoryName: asStoredName('Dining'),
   affectedGoalName: null,
   currency: 'USD',
 };

@@ -89,6 +89,7 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
     forecasts.push({
       category_id: category.id,
       category_name: category.name,
+      category_key: category.system_key,
       category_color: category.color,
       spent_so_far: Math.round(spentSoFar * 100) / 100,
       projected_eom: projectedEom,

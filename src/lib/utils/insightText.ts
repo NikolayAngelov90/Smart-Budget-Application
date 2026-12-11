@@ -15,6 +15,7 @@
 import type { Insight, InsightMetadata } from '@/types/database.types';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { SupportedLocale } from '@/i18n/config';
+import { categoryName as shownName } from '@/lib/categories/categoryName';
 
 /** The `next-intl` translator for the `insights` namespace. */
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -31,7 +32,9 @@ export function getLocalizedInsightText(
   locale: SupportedLocale
 ): LocalizedInsightText {
   const meta = insight.metadata as InsightMetadata | null;
-  const categoryName = meta?.category_name ?? '';
+  const categoryName = meta?.category_name
+    ? shownName({ category_name: meta.category_name, category_key: meta.category_key }, locale)
+    : '';
   const fmt = (amount?: number) => formatCurrency(amount ?? 0, locale, currencyCode);
 
   switch (insight.type) {

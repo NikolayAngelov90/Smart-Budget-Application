@@ -36,6 +36,7 @@ jest.mock('jspdf', () => {
 import { exportMonthlyReportToPDF, exportTransactionsToCSV } from '@/lib/services/exportService';
 import en from '../../../../messages/en.json';
 import bg from '../../../../messages/bg.json';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const translator =
   (locale: SupportedLocale) =>
@@ -69,7 +70,7 @@ const TRANSACTIONS = [
     currency: 'USD',
     exchange_rate: 0.9215,
     created_at: '2026-12-01T10:30:00',
-    category: { id: 'c', name: 'Храна', color: '#f00', type: 'expense' as const },
+    category: { id: 'c', name: asStoredName('Храна'), color: '#f00', type: 'expense' as const },
   },
   {
     id: '2',
@@ -95,12 +96,15 @@ const pdf = async (locale: SupportedLocale) => {
   await exportMonthlyReportToPDF(REPORT, 'EUR', locale, translator(locale));
   return mockDrawn.map(plain);
 };
-const csv = async (locale: SupportedLocale) => {
+const csv = async (
+  locale: SupportedLocale,
+  transactions: Parameters<typeof exportTransactionsToCSV>[0] = TRANSACTIONS
+) => {
   let blob: Blob | undefined;
   URL.createObjectURL = (b) => ((blob = b as Blob), 'blob:x');
   URL.revokeObjectURL = () => undefined;
   jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-  await exportTransactionsToCSV(TRANSACTIONS, undefined, 'EUR', locale, translator(locale));
+  await exportTransactionsToCSV(transactions, undefined, 'EUR', locale, translator(locale));
   const text = await new Promise<string>((resolve) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
@@ -232,4 +236,30 @@ test('west of Greenwich the days and the month stay the ones that were saved', a
     env.TZ = timeZone;
   }
   expect(new Date(2026, 11, 1).getTimezoneOffset()).toBe(offset);
+});
+
+test('the categories of a file are named as on the screens, two equal names included', async () => {
+  const names = async (locale: SupportedLocale) => {
+    const category = { color: '#f00', type: 'expense' as const };
+    const rows = [
+      { ...category, id: 'c', name: asStoredName('Храна'), isOwn: true },
+      {
+        ...category,
+        id: 'd',
+        name: asStoredName('Dining'),
+        system_key: 'dining' as const,
+        isOwn: true,
+      },
+      {
+        ...category,
+        id: 'e',
+        name: asStoredName('Dining'),
+        system_key: 'dining' as const,
+        isOwn: false,
+      },
+    ].map((c) => ({ ...TRANSACTIONS[0]!, notes: null, category: c }));
+    return (await csv(locale, rows)).slice(1).map((line) => line.split(',')[2]);
+  };
+  expect(await names('bg')).toEqual(['Храна', 'Храна (стандартна)', 'Храна (обща)']);
+  expect(await names('en')).toEqual(['Храна', 'Dining', 'Dining (shared)']);
 });

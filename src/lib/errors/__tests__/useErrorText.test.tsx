@@ -29,6 +29,7 @@ import JoinPage from '@/app/join/page';
 import { CategoryModal } from '@/components/categories/CategoryModal';
 import { GoalForm } from '@/components/goals/GoalForm';
 import { BudgetEditor } from '@/components/categories/BudgetEditor';
+import { asStoredName } from '@/lib/categories/categoryName';
 /* eslint-enable import/first */
 
 const Bg = ({ children }: { children: React.ReactNode }) => (
@@ -122,7 +123,7 @@ describe('on screen, in Bulgarian', () => {
   const CATEGORY = {
     id: 'c1',
     user_id: 'u1',
-    name: 'Храна',
+    name: asStoredName('Храна'),
     color: '#4299e1',
     type: 'expense',
     is_predefined: false,

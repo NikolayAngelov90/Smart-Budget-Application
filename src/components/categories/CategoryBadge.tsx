@@ -22,13 +22,18 @@
 
 import { Box, HStack, Text, Badge } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
+import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 export type CategoryBadgeVariant = 'dot' | 'badge' | 'border';
 export type CategoryBadgeSize = 'sm' | 'md' | 'lg';
 
 interface Category {
   id: string;
-  name: string;
+  name: StoredCategoryName;
+  system_key?: SystemCategoryKey | null;
+  isOwn?: boolean;
   color: string; // Hex format: #RRGGBB
   type: 'income' | 'expense';
 }
@@ -38,6 +43,8 @@ interface CategoryBadgeProps {
   variant?: CategoryBadgeVariant;
   size?: CategoryBadgeSize;
   showType?: boolean; // Optional: display category type
+  /** The categories it is shown next to, where the person chooses or compares. */
+  among?: readonly Category[];
 }
 
 /**
@@ -95,8 +102,10 @@ export function CategoryBadge({
   variant = 'dot',
   size = 'md',
   showType = false,
+  among,
 }: CategoryBadgeProps) {
   const t = useTranslations('categories');
+  const name = useCategoryName()(category, among);
   // Variant: Dot (color circle + name)
   if (variant === 'dot') {
     const dimensions = getDotDimensions(size);
@@ -113,10 +122,10 @@ export function CategoryBadge({
           // inverts with the mode (a fixed light ring vanished on dark cards).
           border="1px solid"
           borderColor="border.onColor"
-          aria-label={t('colorIndicator', { name: category.name })}
+          aria-label={t('colorIndicator', { name })}
         />
         <Text fontSize={dimensions.fontSize} fontWeight="normal" lineHeight="short">
-          {category.name}
+          {name}
         </Text>
         {showType && (
           <Text fontSize="xs" color="fg.subtle" fontStyle="italic">
@@ -145,7 +154,7 @@ export function CategoryBadge({
         border="1px solid"
         borderColor="border.onColor"
       >
-        {category.name}
+        {name}
         {showType && ` (${category.type})`}
       </Badge>
     );
@@ -163,7 +172,7 @@ export function CategoryBadge({
         py={dimensions.py}
       >
         <Text fontSize={dimensions.fontSize} fontWeight="medium">
-          {category.name}
+          {name}
         </Text>
         {showType && (
           <Text fontSize="xs" color="fg.muted" mt={0.5}>

@@ -5,6 +5,7 @@
  */
 
 import { computeWishlistImpact, WISHLIST_MAX_DELAY_DAYS } from '../wishlistImpactEngine';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 const TODAY = new Date(2026, 6, 2); // 2026-07-02 local
 
@@ -67,7 +68,7 @@ describe('computeWishlistImpact', () => {
     it('reports remaining budget after the purchase', () => {
       const impact = computeWishlistImpact({
         ...BASE,
-        categoryBudget: { categoryName: 'Electronics', limitAmount: 300, spent: 120 },
+        categoryBudget: { categoryName: asStoredName('Electronics'), limitAmount: 300, spent: 120 },
       });
       expect(impact.category_budget).toEqual({
         category_name: 'Electronics',
@@ -81,7 +82,7 @@ describe('computeWishlistImpact', () => {
       const impact = computeWishlistImpact({
         ...BASE,
         price: 250,
-        categoryBudget: { categoryName: 'Electronics', limitAmount: 300, spent: 120 },
+        categoryBudget: { categoryName: asStoredName('Electronics'), limitAmount: 300, spent: 120 },
       });
       expect(impact.category_budget!.remaining_after).toBe(-70);
       expect(impact.category_budget!.exceeds_budget).toBe(true);

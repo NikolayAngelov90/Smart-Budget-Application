@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
 
     // One query for names/colors, one for current-month spend — no N+1.
     const [categoriesResult, spendResult] = await Promise.all([
-      supabase.from('categories').select('id, name, color').in('id', categoryIds),
+      supabase.from('categories').select('id, name, color, system_key').in('id', categoryIds),
       supabase
         .from('transactions')
         // `currency` is required to tell a foreign row from a domestic one —
@@ -91,9 +91,7 @@ export async function GET(request: NextRequest) {
     if (categoriesResult.error) throw categoriesResult.error;
     if (spendResult.error) throw spendResult.error;
 
-    const categoryMap = new Map(
-      (categoriesResult.data ?? []).map((c) => [c.id, { name: c.name, color: c.color }])
-    );
+    const categoryMap = new Map((categoriesResult.data ?? []).map((c) => [c.id, c]));
     // DW-1: stored entry-time rate first, live rate as the fallback — the same
     // conversion the dashboard uses. Previously a foreign row with no stored
     // rate was summed RAW, so this page and the dashboard reported different
@@ -126,6 +124,7 @@ export async function GET(request: NextRequest) {
           id: b.id,
           category_id: b.category_id,
           category_name: category.name,
+          category_key: category.system_key,
           category_color: category.color,
           limit_amount: b.limit_amount,
           spent,

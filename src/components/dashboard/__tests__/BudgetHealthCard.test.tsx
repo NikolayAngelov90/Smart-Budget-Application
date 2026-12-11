@@ -10,6 +10,7 @@ import { ChakraProvider } from '@chakra-ui/react';
 import { BudgetHealthCard } from '@/components/dashboard/BudgetHealthCard';
 import { useBudgets } from '@/lib/hooks/useBudgets';
 import type { BudgetSummary } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
 
 jest.mock('@/lib/hooks/useBudgets', () => ({
   useBudgets: jest.fn(),
@@ -57,7 +58,7 @@ function makeBudget(overrides: Partial<BudgetSummary> = {}): BudgetSummary {
   return {
     id: 'b-1',
     category_id: 'cat-1',
-    category_name: 'Dining',
+    category_name: asStoredName('Dining'),
     category_color: '#48BB78',
     limit_amount: 300,
     spent: 120,
@@ -131,7 +132,7 @@ describe('BudgetHealthCard', () => {
           budgets: [
             makeBudget({
               id: 'b-2',
-              category_name: 'Transport',
+              category_name: asStoredName('Transport'),
               spent: 350,
               remaining: -50,
               pct_used: 116.7,

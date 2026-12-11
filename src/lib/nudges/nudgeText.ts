@@ -10,6 +10,7 @@
 import type { SupportedLocale } from '@/i18n/config';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { NudgePayload } from '@/types/database.types';
+import { categoryName } from '@/lib/categories/categoryName';
 
 /** A translator for the `smartNudge` messages. */
 export type NudgeTranslator = (key: string, values?: Record<string, string | number>) => string;
@@ -30,7 +31,7 @@ export function nudgeText(
   locale: SupportedLocale
 ): { title: string; body: string } {
   const values = {
-    category: nudge.categoryName,
+    category: categoryName(nudge, locale),
     percent: nudge.pctOfAvg,
     spent: formatAmount(nudge.currentMonthTotal, nudge.currency, locale),
     baseline: formatAmount(nudge.historicalAvg, nudge.currency, locale),

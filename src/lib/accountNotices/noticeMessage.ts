@@ -10,6 +10,10 @@
  * `accountNotices`.
  */
 
+import type { SupportedLocale } from '@/i18n/config';
+import { asStoredName, categoryName } from '@/lib/categories/categoryName';
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+
 export type AccountNoticeKind =
   | 'household_transferred'
   | 'categories_copied'
@@ -52,6 +56,11 @@ export interface AccountNotice {
   household_id: string | null;
   params: Record<string, unknown>;
   created_at: string;
+  /**
+   * Stored name -> marker, for the reader's own categories that our code made. Added
+   * when the notice is read (noticeCategories.ts); the notice itself has only names.
+   */
+  category_keys?: Record<string, SystemCategoryKey>;
 }
 
 /** Shown and pushed in this order: the biggest change first. */
@@ -100,8 +109,17 @@ function formatList(names: string[], locale: string): string {
  * does not back: a text that says someone deleted their account, or that you
  * removed a member, needs exactly that cause (the database pairs them too).
  */
-export function noticeMessage(notice: AccountNotice, locale: string): NoticeMessage | null {
+export function noticeMessage(
+  notice: AccountNotice,
+  locale: SupportedLocale
+): NoticeMessage | null {
   const p = notice.params ?? {};
+  /** A category's name as the reader sees it everywhere else. */
+  const shown = (name: string, marked = name) =>
+    categoryName(
+      { name: asStoredName(name), system_key: notice.category_keys?.[marked] ?? null },
+      locale
+    );
   switch (notice.kind) {
     case 'household_transferred': {
       const household = text(p.household);
@@ -136,7 +154,12 @@ export function noticeMessage(notice: AccountNotice, locale: string): NoticeMess
         titleKey: 'categoriesCopiedTitle',
         bodyKey:
           p.shared_household === true ? 'categoriesCopiedBody' : 'categoriesCopiedBodyOutside',
-        values: { categories: formatList(copied, locale) },
+        values: {
+          categories: formatList(
+            copied.map((name) => shown(name)),
+            locale
+          ),
+        },
       };
     }
     case 'category_copies_made': {
@@ -146,7 +169,12 @@ export function noticeMessage(notice: AccountNotice, locale: string): NoticeMess
         ? {
             titleKey: 'categoryCopiesMadeTitle',
             bodyKey: 'categoryCopiesMadeBody',
-            values: { categories: formatList(copied, locale) },
+            values: {
+              categories: formatList(
+                copied.map((name) => shown(name)),
+                locale
+              ),
+            },
           }
         : null;
     }
@@ -154,7 +182,12 @@ export function noticeMessage(notice: AccountNotice, locale: string): NoticeMess
       const from = text(p.from);
       const to = text(p.to);
       return from && to
-        ? { titleKey: 'categoryRenamedTitle', bodyKey: 'categoryRenamedBody', values: { from, to } }
+        ? {
+            titleKey: 'categoryRenamedTitle',
+            bodyKey: 'categoryRenamedBody',
+            // `to` is the category itself, so its marker speaks for the old name too.
+            values: { from: shown(from, to), to: shown(to) },
+          }
         : null;
     }
     case 'shared_category_renamed': {
@@ -165,7 +198,7 @@ export function noticeMessage(notice: AccountNotice, locale: string): NoticeMess
         ? {
             titleKey: 'sharedCategoryRenamedTitle',
             bodyKey: 'sharedCategoryRenamedBody',
-            values: { from, to, household },
+            values: { from: shown(from, to), to: shown(to), household },
           }
         : null;
     }
