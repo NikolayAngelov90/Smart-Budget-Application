@@ -138,9 +138,8 @@ describe('library English, through the real providers in Bulgarian', () => {
       )
     );
     expect(await screen.findByRole('button', { name: bg.common.close })).toBeInTheDocument();
-    // DELETE is the typed confirmation word, English in both languages until
-    // Niki decides otherwise (glossary rule 9); CSV is a file format.
-    expect(latinWords(document.body).filter((w) => !['DELETE', 'CSV'].includes(w))).toEqual([]);
+    // CSV is a file format. The typed word is „ИЗТРИЙ“ in Bulgarian (glossary rule 9).
+    expect(latinWords(document.body).filter((w) => w !== 'CSV')).toEqual([]);
   });
 });
 

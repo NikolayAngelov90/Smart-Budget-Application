@@ -34,6 +34,8 @@ import { WarningIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { useErrorText } from '@/lib/errors/useErrorText';
+import { useAppLocale } from '@/i18n/useAppLocale';
+import { confirmsDeletion } from '@/components/settings/deleteConfirmWord';
 
 interface ConfirmDeleteModalProps {
   isOpen: boolean;
@@ -50,7 +52,11 @@ export function ConfirmDeleteModal({
 }: ConfirmDeleteModalProps) {
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
+  const locale = useAppLocale();
+  const word = t('deleteConfirmWord');
   const [password, setPassword] = useState('');
+  const [typedWord, setTypedWord] = useState('');
+  const confirmed = confirmsDeletion(typedWord, word, locale);
   const [error, setError] = useState('');
   const errorText = useErrorText();
 
@@ -71,6 +77,7 @@ export function ConfirmDeleteModal({
 
   const handleClose = () => {
     setPassword('');
+    setTypedWord('');
     setError('');
     onClose();
   };
@@ -109,6 +116,19 @@ export function ConfirmDeleteModal({
               />
             </FormControl>
 
+            <FormControl isRequired>
+              <FormLabel>{t('deleteAccountConfirm', { word })}</FormLabel>
+              <Input
+                value={typedWord}
+                onChange={(e) => setTypedWord(e.target.value)}
+                isDisabled={isDeleting}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                data-testid="delete-confirm-word"
+              />
+            </FormControl>
+
             {error && (
               <Alert status="error">
                 <AlertIcon />
@@ -125,6 +145,7 @@ export function ConfirmDeleteModal({
           <Button
             colorScheme="red"
             onClick={handleConfirm}
+            isDisabled={!confirmed}
             isLoading={isDeleting}
             spinner={<LocalizedSpinner />}
             loadingText={t('deletingAccount')}
