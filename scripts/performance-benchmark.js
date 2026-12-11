@@ -213,6 +213,10 @@ async function main() {
   console.log(`Target URL: ${BENCHMARK_URL}`);
   console.log(`Current Date: ${new Date().toISOString()}\n`);
 
+  // It runs the insights cron, which WRITES for every user of the app's database.
+  const { assertLocalApp } = await import('./local-only/guard.mjs');
+  await assertLocalApp(BENCHMARK_URL);
+
   const results = [];
 
   try {

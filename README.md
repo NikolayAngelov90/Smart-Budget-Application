@@ -109,6 +109,16 @@ To get a local copy up and running, follow these simple steps.
     ```
     It serves on **port 3001**, not 3000.
 
+    > **`.env.local` points at a real project.** `npm run dev`, `npm run build` and
+    > `npm start` all read it, so whatever you do in that app happens there. To try
+    > something out, use the local stack instead:
+    > ```sh
+    > npx supabase@2.105.0 start   # needs Docker
+    > npm run dev:local            # the app on that stack, port 3013
+    > npm run look -- steps.mjs    # a browser that cannot leave this machine
+    > ```
+    > See [Local means local](docs/testing-guidelines.md#local-means-local).
+
 ## Testing
 
 ```bash

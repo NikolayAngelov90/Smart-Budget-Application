@@ -38,6 +38,7 @@ This document outlines testing standards, patterns, and best practices for the S
 - [Test File Organization](#test-file-organization)
 - [Testing Tools and Setup](#testing-tools-and-setup)
 - [Mocking Strategies](#mocking-strategies)
+- [Local means local](#local-means-local)
 - [Browser Tests (Playwright)](#browser-tests-playwright)
 - [Writing Good Tests](#writing-good-tests)
 - [Coverage Expectations](#coverage-expectations)
@@ -390,6 +391,39 @@ describe('Toast Test', () => {
   });
 });
 ```
+
+## Local means local
+
+On 2026-12-11 a script that was meant to look at a local app signed in on
+**production**. Only one request got out, and it was refused, but nothing in the
+tooling would have stopped the next one.
+
+**Where the production address came from.** `.env.local` holds the live project's
+Supabase address, its secret key and its Redis. Next.js reads that file by itself:
+
+| Command | Reads `.env.local`? |
+|---|---|
+| `next dev` (`npm run dev`) | yes, unless a variable is already set in the environment |
+| `next build` | yes, and it **writes the address into the built code** |
+| `next start` | yes, but the address in the code is the one from the build. Setting another one in the environment changes nothing, and that is what happened. |
+| `npm test` | no: Next skips the file in test mode, and `jest.setup.js` sets a made-up address |
+| `npm run test:rls` | no: its own variables, checked by `scripts/rls-preflight.mjs` |
+
+**What enforces it now** (`scripts/local-only/guard.mjs`):
+
+- `GET /api/health/backend` says which backend a running app was **built** for. The
+  scripts below ask it first and refuse anything whose parsed host is not exactly
+  `127.0.0.1`, `localhost` or `[::1]`.
+- `npm run dev:local` starts the app on the local stack. It empties every variable of
+  `.env.local` by name, and refuses a port that is already in use.
+- `npm run look -- steps.mjs` opens a browser that reaches nothing but this machine:
+  requests, WebSockets and service workers. Every run first tries to get out, and stops
+  if it can.
+- `npm run smoke` is for the live site. Pointed at a local address, it asks first.
+  `scripts/performance-benchmark.js` writes insights for every user, so it only runs
+  against a local app. `npm run benchmark` uses the blocked browser.
+- `scripts/__tests__/local-only-guard.test.ts` runs the real scripts against an app that
+  says "production", and fails if a script that drives a browser does not use the guard.
 
 ## Browser Tests (Playwright)
 

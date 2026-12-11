@@ -20,6 +20,7 @@ import { chromium } from 'playwright'
 import type { Browser, Page } from 'playwright'
 import * as fs from 'fs'
 import * as path from 'path'
+import { newLocalContext } from './local-only/guard.mjs'
 
 interface BenchmarkResults {
   date: string
@@ -274,7 +275,8 @@ async function runBenchmarks(): Promise<BenchmarkResults> {
   try {
     // Launch browser
     browser = await chromium.launch({ headless: true })
-    const context = await browser.newContext({
+    // Nothing but this machine: the app it opens may have been built for production.
+    const { context } = await newLocalContext(browser, {
       viewport: { width: 1920, height: 1080 },
     })
     const page = await context.newPage()

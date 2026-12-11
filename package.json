@@ -9,6 +9,8 @@
   },
   "scripts": {
     "dev": "next dev -p 3001",
+    "dev:local": "node scripts/local-only/app.mjs",
+    "look": "node scripts/local-only/look.mjs",
     "build": "next build",
     "start": "next start",
     "type-check": "tsc --noEmit",
