@@ -1064,6 +1064,14 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   summary: When an admin renames a category another member owns, the duplicate check (`PUT /api/categories/[id]`) looks at the ADMIN's names, not the owner's. Names are unique per owner, so it can refuse a free name, and a name the owner already uses fails later as a 500. The admin cannot see the owner's personal names, so the right answer for that case needs care: it must not reveal them.
   status: OPEN.
 
+## ON THE BOARD: CI's local Supabase runs other service versions than production (2026-12-11)
+
+- source_spec: the Cyrillic passwords PR (`password-policy.rls.test.ts`)
+  summary: The CLI is pinned (2.105.0), but the SERVICE images are not. CI runs the CLI's default Supabase Auth, v2.189.0 (printed by the test); this machine runs v2.198.0, because `supabase link` wrote `supabase/.temp/gotrue-version`, which is git-ignored; production runs v2.199.0 (`supabase services`). The versions behave differently: v2.189 counts the 6-character password minimum in BYTES, so 5 Cyrillic letters pass there and not in production. The same can hold for any service (PostgREST, Storage, Realtime).
+  evidence: The first CI run of the PR failed on exactly that; the test now holds under either count. No user is affected: production is the newest of the three.
+  idea: let the shared `local-supabase` action write the same `supabase/.temp/*-version` files from versions kept in the repo and checked against `supabase services` on the linked project, as the CLI version already is. Fits the drift blind-spot story.
+  status: OPEN.
+
 ## ON THE BOARD: left over from the household-totals migration (2026-12-11)
 
 - source_spec: the password-reset check after the email templates (#123 to #127)
