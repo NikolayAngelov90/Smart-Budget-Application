@@ -1354,5 +1354,16 @@
     "transactionNotFound": "The transaction wasn't found. It may have been deleted.",
     "goalNotFound": "The goal wasn't found. It may have been deleted.",
     "pushNotConfigured": "Notifications aren't set up in the app."
+  },
+  "pages": {
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "There's no page at this address. The link may be old or mistyped.",
+    "errorTitle": "This page couldn't be shown",
+    "errorBody": "Something went wrong while showing it. Try again, or go to the home page.",
+    "goHome": "Go to the home page",
+    "offlineTitle": "You're Offline",
+    "offlineBody": "It looks like you've lost your internet connection. Check your connection and try again.",
+    "offlineHint": "Previously viewed data may still be available once you reconnect.",
+    "offlineIcon": "No connection"
   }
 }

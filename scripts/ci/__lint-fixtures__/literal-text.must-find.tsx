@@ -1,6 +1,6 @@
 // MUST-FIND for the literal-text rule (.eslintrc.json). scripts/ci/lint.mjs
 // lints this file AS IF it lived in every product directory and requires
-// exactly 11 "Literal text" hits plus 1 parseFloat hit: the parseFloat selector
+// exactly 14 "Literal text" hits plus 1 parseFloat hit: the parseFloat selector
 // shares the same no-restricted-syntax list, so losing it would mean an
 // override replaced the list. Not product code: never imported.
 import { Button, Input, Text, useToast } from '@chakra-ui/react';
@@ -26,4 +26,10 @@ export function Fixture({ ok, err, n }: { ok: boolean; err: unknown; n: string }
       {amount}
     </div>
   );
+}
+
+// A page's title and description (Phase B, PR 4): 3 hits.
+export const metadata = { title: 'Dashboard | Smart Budget', description: 'Your dashboard' };
+export async function generateMetadata() {
+  return { title: { default: 'Insights', template: '%s | x' } };
 }

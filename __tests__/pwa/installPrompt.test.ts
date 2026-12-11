@@ -73,13 +73,15 @@ describe('PWA Install Prompt localStorage Logic', () => {
     localStorage.setItem(key, String(dismissedAt));
 
     // Check within cooldown (1 day later)
-    const oneDayLater = dismissedAt + (1 * 24 * 60 * 60 * 1000);
-    const daysSinceRecent = (oneDayLater - parseInt(localStorage.getItem(key)!, 10)) / (1000 * 60 * 60 * 24);
+    const oneDayLater = dismissedAt + 1 * 24 * 60 * 60 * 1000;
+    const daysSinceRecent =
+      (oneDayLater - parseInt(localStorage.getItem(key)!, 10)) / (1000 * 60 * 60 * 24);
     expect(daysSinceRecent).toBeLessThan(PWA_CONSTANTS.DISMISS_COOLDOWN_DAYS);
 
     // Check after cooldown (8 days later)
-    const eightDaysLater = dismissedAt + (8 * 24 * 60 * 60 * 1000);
-    const daysSinceOld = (eightDaysLater - parseInt(localStorage.getItem(key)!, 10)) / (1000 * 60 * 60 * 24);
+    const eightDaysLater = dismissedAt + 8 * 24 * 60 * 60 * 1000;
+    const daysSinceOld =
+      (eightDaysLater - parseInt(localStorage.getItem(key)!, 10)) / (1000 * 60 * 60 * 24);
     expect(daysSinceOld).toBeGreaterThan(PWA_CONSTANTS.DISMISS_COOLDOWN_DAYS);
   });
 

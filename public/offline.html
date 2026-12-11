@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#3182CE">
-  <title>Smart Budget - Offline</title>
+  <title>Smart Budget - You're Offline</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -60,22 +60,35 @@
       font-size: 13px;
       color: #a0aec0;
     }
+    /* Both languages are in this file, because it is shown with no network. The
+       script below picks one; without it, English shows. */
+    html[lang="en"] .container[lang="bg"],
+    html[lang="bg"] .container[lang="en"] { display: none; }
   </style>
+  <script>
+    // The app's language: the cookie the app sets, otherwise the browser's.
+    (function () {
+      var cookie = document.cookie.match(/(?:^|;\s*)NEXT_LOCALE=(en|bg)(?:;|$)/);
+      var lang = cookie ? cookie[1] : /^bg\b/i.test(navigator.language || '') ? 'bg' : 'en';
+      document.documentElement.lang = lang;
+      if (lang === 'bg') document.title = 'Smart Budget - Няма връзка с интернет';
+    })();
+  </script>
 </head>
 <body>
-  <div class="container">
+  <div class="container" lang="en">
     <div class="icon" role="img" aria-label="No connection">&#x1F4F5;</div>
     <h1>You're Offline</h1>
-    <p class="subtitle">
-      It looks like you've lost your internet connection.
-      Check your connection and try again.
-    </p>
-    <button class="retry-btn" onclick="window.location.reload()">
-      Try Again
-    </button>
-    <p class="hint">
-      Previously viewed data may still be available once you reconnect.
-    </p>
+    <p class="subtitle">It looks like you've lost your internet connection. Check your connection and try again.</p>
+    <button class="retry-btn" onclick="window.location.reload()">Retry</button>
+    <p class="hint">Previously viewed data may still be available once you reconnect.</p>
+  </div>
+  <div class="container" lang="bg">
+    <div class="icon" role="img" aria-label="Няма връзка">&#x1F4F5;</div>
+    <h1>Няма връзка с интернет</h1>
+    <p class="subtitle">Изглежда, че връзката ви с интернет е прекъсната. Проверете я и опитайте отново.</p>
+    <button class="retry-btn" onclick="window.location.reload()">Опитай отново</button>
+    <p class="hint">Когато връзката се възстанови, вече разгледаните данни може отново да са достъпни.</p>
   </div>
 </body>
 </html>

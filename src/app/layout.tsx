@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
-import { getLocale, getMessages } from 'next-intl/server';
+import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import localFont from 'next/font/local';
 import { Providers } from './providers';
 import './globals.css';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Analytics } from '@vercel/analytics/next';
+import { APP_SHORT_NAME } from '@/lib/pwa/manifest';
 import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
 
 /**
@@ -59,23 +60,34 @@ export const viewport: Viewport = {
   ],
 };
 
-export const metadata: Metadata = {
-  title: 'Smart Budget Application',
-  description: 'AI-powered personal finance tracker with smart insights',
-  manifest: '/manifest.json',
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: 'black-translucent',
-    title: 'Smart Budget',
-  },
-  formatDetection: {
-    telephone: false,
-  },
-  icons: {
-    icon: '/icon-192x192.png',
-    apple: '/icon-192x192.png',
-  },
-};
+/** In the reader's language (the NEXT_LOCALE cookie), like everything on the page. */
+export async function generateMetadata(): Promise<Metadata> {
+  const [locale, tCommon, tAuth] = await Promise.all([
+    getLocale(),
+    getTranslations('common'),
+    getTranslations('auth'),
+  ]);
+  return {
+    // A section's own title ("Табло") becomes "Табло | Smart Budget".
+    title: { default: tCommon('appName'), template: `%s | ${APP_SHORT_NAME}` },
+    description: tAuth('landingTagline'),
+    // One manifest per language: the browser requests it without cookies, so the
+    // language has to be in the address. See src/lib/pwa/manifest.ts.
+    manifest: `/manifest/${locale}`,
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: 'black-translucent',
+      title: APP_SHORT_NAME,
+    },
+    formatDetection: {
+      telephone: false,
+    },
+    icons: {
+      icon: '/icon-192x192.png',
+      apple: '/icon-192x192.png',
+    },
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
