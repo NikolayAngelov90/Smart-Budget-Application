@@ -29,7 +29,7 @@ describe('evaluateNudge', () => {
     });
   });
 
-  describe('approaching threshold (80–99%)', () => {
+  describe('approaching threshold (80% to exactly 100%)', () => {
     it('triggers at exactly 80%', () => {
       const result = evaluateNudge({ ...BASE, currentMonthTotal: 80, historicalAvg: 100 });
       expect(result).not.toBeNull();
@@ -42,59 +42,31 @@ describe('evaluateNudge', () => {
       expect(result!.severity).toBe('approaching');
       expect(result!.pctOfAvg).toBe(85);
     });
-
-    it('title mentions category name and percentage', () => {
-      const result = evaluateNudge({ ...BASE, currentMonthTotal: 85, historicalAvg: 100 });
-      expect(result!.title).toContain('Dining');
-      expect(result!.title).toContain('85%');
-    });
-
-    it('body contains dollar amounts', () => {
-      const result = evaluateNudge({ ...BASE, currentMonthTotal: 85, historicalAvg: 100 });
-      expect(result!.body).toContain('$85');
-      expect(result!.body).toContain('$100');
-    });
   });
 
-  describe('exceeded threshold (≥100%)', () => {
-    it('triggers at exactly 100%', () => {
-      const result = evaluateNudge({ ...BASE, currentMonthTotal: 100, historicalAvg: 100 });
-      expect(result!.severity).toBe('exceeded');
-      expect(result!.pctOfAvg).toBe(100);
+  describe('exceeded: over the baseline', () => {
+    it.each([
+      [100, 'approaching', 100], // exactly on it is not over it
+      [99.6, 'approaching', 99], // not "100%" either
+      [100.01, 'exceeded', 100],
+    ])('%d of 100 is %s, at %d%%', (currentMonthTotal, severity, pctOfAvg) => {
+      const result = evaluateNudge({ ...BASE, currentMonthTotal, historicalAvg: 100 });
+      expect(result).toMatchObject({ severity, pctOfAvg });
+    });
+
+    it('a baseline with fractions of a cent is compared as the amounts are shown', () => {
+      const result = evaluateNudge({ ...BASE, currentMonthTotal: 33.33, historicalAvg: 100 / 3 });
+      expect(result).toMatchObject({
+        severity: 'approaching',
+        pctOfAvg: 100,
+        historicalAvg: 33.33,
+      });
     });
 
     it('triggers above 100%', () => {
       const result = evaluateNudge({ ...BASE, currentMonthTotal: 150, historicalAvg: 100 });
       expect(result!.severity).toBe('exceeded');
       expect(result!.pctOfAvg).toBe(150);
-    });
-
-    it('title uses coaching tone (no "overspent")', () => {
-      const result = evaluateNudge({ ...BASE, currentMonthTotal: 120, historicalAvg: 100 });
-      expect(result!.title).not.toMatch(/overspent|failed|bad/i);
-      expect(result!.title).toContain('Dining');
-    });
-  });
-
-  describe('goal impact', () => {
-    it('includes goal name in body when affectedGoalName is set', () => {
-      const result = evaluateNudge({
-        ...BASE,
-        currentMonthTotal: 90,
-        historicalAvg: 100,
-        affectedGoalName: 'Emergency Fund',
-      });
-      expect(result!.body).toContain('Emergency Fund');
-    });
-
-    it('does NOT include goal text when affectedGoalName is null', () => {
-      const result = evaluateNudge({
-        ...BASE,
-        currentMonthTotal: 90,
-        historicalAvg: 100,
-        affectedGoalName: null,
-      });
-      expect(result!.body).not.toContain('goal');
     });
   });
 
@@ -107,46 +79,27 @@ describe('evaluateNudge', () => {
         currentMonthTotal: 80,
         historicalAvg: 100,
         pctOfAvg: 80,
+        budgetSource: 'historical_average',
         affectedGoalName: null,
+        currency: 'USD',
       });
-      expect(typeof result!.title).toBe('string');
-      expect(typeof result!.body).toBe('string');
+      // Text is written by nudgeText, in the reader's language.
+      expect(result).not.toHaveProperty('title');
+      expect(result).not.toHaveProperty('body');
     });
   });
 
   // ADR-025: the baseline may be an explicit user-set budget — copy must be honest
   describe('explicit budget source (ADR-025)', () => {
-    it('defaults to historical-average copy when budgetSource is omitted', () => {
-      const result = evaluateNudge({ ...BASE, currentMonthTotal: 120, historicalAvg: 100 });
-      expect(result!.body).toContain('usual monthly average');
-      expect(result!.body).not.toContain('your budget is');
-    });
-
-    it('uses "your budget" copy when exceeded with an explicit budget', () => {
-      const result = evaluateNudge({
-        ...BASE,
-        currentMonthTotal: 120,
-        historicalAvg: 100,
-        budgetSource: 'explicit',
-      });
-      expect(result!.severity).toBe('exceeded');
-      expect(result!.title).toContain('exceeded your budget');
-      expect(result!.body).toContain('your budget is');
-      expect(result!.body).not.toContain('usual');
-    });
-
-    it('uses budget copy when approaching with an explicit budget', () => {
-      const result = evaluateNudge({
-        ...BASE,
-        currentMonthTotal: 85,
-        historicalAvg: 100,
-        budgetSource: 'explicit',
-      });
-      expect(result!.severity).toBe('approaching');
-      expect(result!.body).toContain('Dining budget');
-      expect(result!.body).not.toContain('usual');
-      // Explicit budgets are exact — no approximation tilde
-      expect(result!.body).not.toContain('~');
+    it('says which baseline it was', () => {
+      expect(
+        evaluateNudge({
+          ...BASE,
+          currentMonthTotal: 120,
+          historicalAvg: 100,
+          budgetSource: 'explicit',
+        })
+      ).toMatchObject({ severity: 'exceeded', budgetSource: 'explicit' });
     });
 
     it('still returns null below 80% with an explicit budget', () => {

@@ -38,6 +38,7 @@
  */
 
 import webpush from 'web-push';
+import { localise } from '@/lib/push/pushText';
 import { dispatchCategorizedPush, sendPushToUser } from '@/lib/services/pushService';
 
 jest.mock('web-push', () => ({
@@ -115,8 +116,7 @@ describe('a failed push stays retryable', () => {
 
     const outcome = await dispatchCategorizedPush(USER, 'digest', {
       type: 'digest',
-      title: 't',
-      body: 'b',
+      message: { event: 'weekly_digest' },
     });
 
     // Not 'sent' — which is the ONLY value the cron routes mark on.
@@ -133,8 +133,7 @@ describe('a failed push stays retryable', () => {
 
     const outcome = await dispatchCategorizedPush(USER, 'digest', {
       type: 'digest',
-      title: 't',
-      body: 'b',
+      message: { event: 'weekly_digest' },
     });
 
     expect(outcome).toBe('no_subscription');
@@ -149,8 +148,7 @@ describe('a failed push stays retryable', () => {
 
     const outcome = await dispatchCategorizedPush(USER, 'digest', {
       type: 'digest',
-      title: 't',
-      body: 'b',
+      message: { event: 'weekly_digest' },
     });
 
     expect(outcome).not.toBe('sent');
@@ -164,7 +162,10 @@ describe('a failed push stays retryable', () => {
     (createServiceRoleClient as jest.Mock).mockReturnValue(c.client);
     mockSend.mockRejectedValue(Object.assign(new Error('gone'), { statusCode: 410 }));
 
-    await sendPushToUser(c as never, USER, { type: 'digest', title: 't', body: 'b' });
+    await sendPushToUser(c as never, USER, {
+      type: 'digest',
+      text: localise('en', () => ({ title: 't', body: 'b' }))!,
+    });
 
     expect(deletedIds(c)).toContain('sub-1');
   });
@@ -178,8 +179,7 @@ describe('a failed push stays retryable', () => {
 
     const outcome = await dispatchCategorizedPush(USER, 'digest', {
       type: 'digest',
-      title: 't',
-      body: 'b',
+      message: { event: 'weekly_digest' },
     });
 
     expect(outcome).toBe('sent');
@@ -196,8 +196,7 @@ describe('a failed push stays retryable', () => {
 
     const outcome = await dispatchCategorizedPush(USER, 'digest', {
       type: 'digest',
-      title: 't',
-      body: 'b',
+      message: { event: 'weekly_digest' },
     });
 
     expect(outcome).toBe('not_configured');

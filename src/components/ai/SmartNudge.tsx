@@ -4,10 +4,10 @@
  * SmartNudge Component — Story 12.3
  *
  * Displays a non-blocking coaching-tone alert banner when a transaction
- * triggers a spending nudge (≥80% or ≥100% of historical category avg).
+ * triggers a spending nudge (≥80% of the category's budget or usual spend, or over it).
  *
- * - 'approaching' (80-99%): blue info alert
- * - 'exceeded' (100%+): orange warning alert
+ * - 'approaching' (80% to exactly 100%): blue info alert
+ * - 'exceeded' (over it): orange warning alert
  * - Dismiss button clears the nudge
  */
 
@@ -22,6 +22,8 @@ import {
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
+import { useAppLocale } from '@/i18n/useAppLocale';
+import { nudgeText } from '@/lib/nudges/nudgeText';
 import type { NudgePayload } from '@/types/database.types';
 
 interface SmartNudgeProps {
@@ -31,9 +33,11 @@ interface SmartNudgeProps {
 
 export function SmartNudge({ nudge, onDismiss }: SmartNudgeProps) {
   const t = useTranslations('smartNudge');
+  const locale = useAppLocale();
 
   if (!nudge) return null;
 
+  const text = nudgeText(nudge, (key, values) => t(key, values), locale);
   const status = nudge.severity === 'exceeded' ? 'warning' : 'info';
 
   // Story 15.8 (AC2): role="status" (implies polite) — NOT role="alert", which
@@ -52,8 +56,8 @@ export function SmartNudge({ nudge, onDismiss }: SmartNudgeProps) {
       >
         <AlertIcon mt={1} />
         <Box flex="1">
-          <AlertTitle>{nudge.title}</AlertTitle>
-          <AlertDescription fontSize="sm">{nudge.body}</AlertDescription>
+          <AlertTitle>{text.title}</AlertTitle>
+          <AlertDescription fontSize="sm">{text.body}</AlertDescription>
           {/* FR39: Financial advice disclaimer on AI-generated nudge */}
           <Box mt={2}>
             <FinancialDisclaimer />

@@ -201,7 +201,11 @@ describe('GET /api/cron/weekly-digest', () => {
     expect(dispatchCategorizedPush).toHaveBeenCalledWith(
       'user-1',
       'digest',
-      expect.objectContaining({ type: 'digest', data: { url: '/insights' } })
+      expect.objectContaining({
+        type: 'digest',
+        message: { event: 'weekly_digest' },
+        data: { url: '/insights' },
+      })
     );
   });
 

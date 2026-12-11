@@ -42,7 +42,7 @@ const MOBILE_MESSAGES: Record<string, string> = {
 };
 /** A STABLE `t` — see TransactionEntryModal.composer.test.tsx for why. */
 const mobileT = (key: string) => MOBILE_MESSAGES[key] || key;
-jest.mock('next-intl', () => ({ useTranslations: () => mobileT }));
+jest.mock('next-intl', () => ({ useTranslations: () => mobileT, useLocale: () => 'en' }));
 
 // Mock hooks
 jest.mock('@/lib/hooks/useOnlineStatus', () => ({

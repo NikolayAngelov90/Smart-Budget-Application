@@ -18,7 +18,15 @@ jest.mock('@/lib/supabase/server', () => ({
 import webpush from 'web-push';
 import { createServiceRoleClient } from '@/lib/supabase/server';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
-import { dispatchCategorizedPush, isWithinQuietHours, sendPushToUser } from '../pushService';
+import { localise, type LocalisedText } from '@/lib/push/pushText';
+import bgMessages from '../../../../messages/bg.json';
+import enMessages from '../../../../messages/en.json';
+import {
+  dispatchCategorizedPush,
+  isWithinQuietHours,
+  sendPushToUser,
+  type PushRequest,
+} from '../pushService';
 
 const mockServiceClient = createServiceRoleClient as jest.MockedFunction<
   typeof createServiceRoleClient
@@ -117,8 +125,7 @@ describe('isWithinQuietHours', () => {
 describe('sendPushToUser', () => {
   const payload = {
     type: 'nudge' as const,
-    title: 'Test',
-    body: 'Body',
+    text: localise('en', () => ({ title: 'Test', body: 'Body' })) as LocalisedText,
     data: { url: '/dashboard' },
   };
 
@@ -170,6 +177,13 @@ describe('sendPushToUser', () => {
     const supabase = makeSupabaseMock([sub1, sub2]);
     await sendPushToUser(supabase.client as never, 'user-1', payload);
     expect(mockSendNotification).toHaveBeenCalledTimes(2);
+    // What the service worker reads (worker/index.ts): title and body at the top level.
+    expect(JSON.parse(mockSendNotification.mock.calls[0]![1] as string)).toEqual({
+      type: 'nudge',
+      title: 'Test',
+      body: 'Body',
+      data: { url: '/dashboard' },
+    });
   });
 
   it('does nothing when user has no subscriptions', async () => {
@@ -262,8 +276,7 @@ describe('dispatchCategorizedPush', () => {
 
   const payload = {
     type: 'achievement' as const,
-    title: 'Achievement unlocked!',
-    body: 'First Step',
+    message: { event: 'achievements' as const, count: 1 },
     data: { url: '/settings' },
   };
 
@@ -333,8 +346,7 @@ describe('dispatchCategorizedPush', () => {
     );
     const comebackPush = {
       type: 'comeback' as const,
-      title: 'Your streak is waiting',
-      body: 'We saved your progress — log a transaction to pick up where you left off.',
+      message: { event: 'welcome_back' as const },
       data: { url: '/dashboard' },
     };
     await expect(dispatchCategorizedPush('u-1', 'reengagement', comebackPush)).resolves.toBe(
@@ -347,8 +359,7 @@ describe('dispatchCategorizedPush', () => {
     mockServiceClient.mockReturnValue(makeGateClient({ push_reengagement_enabled: true }) as never);
     const comebackPush = {
       type: 'comeback' as const,
-      title: 'Your streak is waiting',
-      body: 'x',
+      message: { event: 'welcome_back' as const },
       data: { url: '/dashboard' },
     };
     await expect(dispatchCategorizedPush('u-1', 'reengagement', comebackPush)).resolves.toBe(
@@ -362,12 +373,67 @@ describe('dispatchCategorizedPush', () => {
     );
     const goalMilestone = {
       type: 'milestone' as const,
-      title: '50% reached!',
-      body: '"Vacation" just passed 50% of its target.',
+      message: { event: 'goal_milestone' as const, percent: 50, goal: 'Vacation' },
       data: { url: '/household' },
     };
     await expect(dispatchCategorizedPush('u-1', 'milestones', goalMilestone)).resolves.toBe('sent');
     expect(mockSendNotification).toHaveBeenCalledTimes(1);
+  });
+
+  describe("the text is in the RECIPIENT's stored language", () => {
+    const invite: PushRequest = {
+      type: 'household_event',
+      message: { event: 'member_joined', email: 'a@x.test' },
+    };
+    const sent = () => JSON.parse(mockSendNotification.mock.calls[0]![1] as string);
+
+    it.each([
+      ['bg', bgMessages],
+      ['en', enMessages],
+      [undefined, enMessages], // never chosen
+      ['de', enMessages], // not one of ours
+    ])('language %s', async (language, messages) => {
+      const client = makeGateClient({ language });
+      mockServiceClient.mockReturnValue(client as never);
+      expect(await dispatchCategorizedPush('recipient', 'household', invite)).toBe('sent');
+      expect(sent()).toEqual({
+        type: 'household_event',
+        title: messages.push.memberJoinedTitle,
+        body: messages.push.memberJoinedBody.replace('{email}', 'a@x.test'),
+      });
+    });
+
+    it('a text the caller already localised is sent as it is', async () => {
+      mockServiceClient.mockReturnValue(makeGateClient({ language: 'en' }) as never);
+      const text = localise('bg', () => ({ title: 'Заглавие', body: 'Текст' }))!;
+      expect(
+        await dispatchCategorizedPush('u-1', 'household', {
+          type: 'household_event',
+          message: text,
+        })
+      ).toBe('sent');
+      expect(sent()).toMatchObject({ title: 'Заглавие', body: 'Текст' });
+    });
+
+    it('a missing message is never pushed as its key path, and not reported as sent', async () => {
+      mockServiceClient.mockReturnValue(makeGateClient({ language: 'bg' }) as never);
+      const push = bgMessages.push as Partial<typeof bgMessages.push>;
+      const { memberJoinedBody } = bgMessages.push;
+      delete push.memberJoinedBody;
+      try {
+        expect(await dispatchCategorizedPush('u-1', 'household', invite)).toBe('failed');
+      } finally {
+        push.memberJoinedBody = memberJoinedBody;
+      }
+      expect(mockSendNotification).not.toHaveBeenCalled();
+    });
+
+    it('raw text is a type error, so no caller can send an English sentence', () => {
+      const raw = { title: 'New household member', body: 'Somebody joined.' };
+      // @ts-expect-error - only the message files make a LocalisedText
+      const request: PushRequest = { type: 'household_event', message: raw };
+      expect(request).toBeDefined();
+    });
   });
 
   it("prefs read failure -> no send, never throws, returns 'failed' (unknowable != consent)", async () => {

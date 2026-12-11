@@ -189,14 +189,13 @@ async function notifyInviteeIfRegistered(
     .select('name')
     .eq('id', householdId)
     .maybeSingle();
-  const householdName = (household as { name?: string } | null)?.name ?? 'a household';
+  const householdName = (household as { name?: string } | null)?.name ?? null;
 
   // Story 15.5: through the central gate — recipient's 'household' toggle +
   // quiet hours now apply (was unconditional)
   await dispatchCategorizedPush(inviteeId as string, 'household', {
     type: 'household_event',
-    title: 'Household invitation',
-    body: `You've been invited to join ${householdName}.`,
+    message: { event: 'invited', household: householdName },
     data: { url: '/household' },
   });
 }
@@ -427,8 +426,7 @@ export async function acceptInvitation(
     try {
       await dispatchCategorizedPush(inv.invited_by, 'household', {
         type: 'household_event',
-        title: 'New household member',
-        body: `${userEmail} joined your household.`,
+        message: { event: 'member_joined', email: userEmail },
         data: { url: '/household' },
       });
     } catch (pushError) {

@@ -11,6 +11,12 @@
 import webpush from 'web-push';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServiceRoleClient } from '@/lib/supabase/server';
+import {
+  renderPushMessage,
+  toSupportedLocale,
+  type LocalisedText,
+  type PushMessage,
+} from '@/lib/push/pushText';
 import { logger } from '@/lib/utils/logger';
 
 // Configure VAPID once at module init (env vars validated at runtime)
@@ -26,7 +32,7 @@ if (
   );
 }
 
-export interface PushPayload {
+export interface PushRequest {
   type:
     | 'nudge'
     | 'milestone'
@@ -37,10 +43,16 @@ export interface PushPayload {
     | 'achievement'
     | 'digest'
     | 'comeback';
-  title: string;
-  body: string;
+  /**
+   * What happened, written out by the gate in the recipient's language; or a text
+   * the caller already localised for them (account notices). Never a sentence.
+   */
+  message: PushMessage | LocalisedText;
   data?: { url?: string };
 }
+
+/** What a device receives, next to `type` and `data`: the worker shows title and body. */
+export type PushPayload = Omit<PushRequest, 'message'> & { text: LocalisedText };
 
 /** Story 15.5: per-category notification toggles (ADR-018 / FR33) */
 export type PushCategory = 'nudges' | 'milestones' | 'household' | 'digest' | 'reengagement';
@@ -119,7 +131,8 @@ export function isPushConfigured(): boolean {
 /**
  * Story 15.5: THE single dispatch gate (AC5) — every push in the app goes
  * through here. Enforces the recipient's per-category toggle and quiet hours
- * exactly once, then delegates to sendPushToUser. Uses the service-role
+ * exactly once, writes the text in the recipient's stored language, then
+ * delegates to sendPushToUser. Uses the service-role
  * client internally: dispatch runs in server contexts (routes, services,
  * crons) where the RECIPIENT may not be the session user, or there is no
  * session at all. Never throws — pushes are best-effort by policy.
@@ -133,7 +146,7 @@ export function isPushConfigured(): boolean {
 export async function dispatchCategorizedPush(
   userId: string,
   category: PushCategory,
-  payload: PushPayload
+  request: PushRequest
 ): Promise<PushDispatchOutcome> {
   try {
     const supabase = createServiceRoleClient() as unknown as SupabaseClient;
@@ -164,7 +177,7 @@ export async function dispatchCategorizedPush(
     // collaboration feature on the same 'milestones' category, governed only
     // by push_milestones_enabled), 'nudge', 'digest', 'household_event'.
     if (
-      (payload.type === 'achievement' || payload.type === 'comeback') &&
+      (request.type === 'achievement' || request.type === 'comeback') &&
       prefs.gamification_enabled === false
     ) {
       return 'suppressed';
@@ -179,7 +192,16 @@ export async function dispatchCategorizedPush(
       return 'deferred';
     }
 
-    const result = await sendPushToUser(supabase, userId, payload);
+    const { message, ...rest } = request;
+    const locale = toSupportedLocale(prefs.language);
+    const text = 'event' in message ? renderPushMessage(locale, message) : message;
+    if (!text) {
+      // A missing message would be pushed as its key path, and marked as sent.
+      logger.error('PushService', `no "${locale}" text for a ${request.type} push: not sent`);
+      return 'failed';
+    }
+
+    const result = await sendPushToUser(supabase, userId, { ...rest, text });
     switch (result) {
       case 'accepted':
         // The ONLY outcome that writes a delivery marker.
@@ -297,7 +319,8 @@ export async function sendPushToUser(
 
   if (!subscriptions || subscriptions.length === 0) return 'none';
 
-  const body = JSON.stringify(payload);
+  const { type, text, data } = payload;
+  const body = JSON.stringify({ type, title: text.title, body: text.body, data });
 
   let accepted = 0;
   let transient = 0;

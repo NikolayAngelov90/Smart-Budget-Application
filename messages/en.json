@@ -719,7 +719,7 @@
     "accountSummary": "Photo, name and email",
     "appearanceSummary": "Light, dark or system",
     "preferencesSummary": "Currency, date format and language",
-    "notificationsSummary": "Email digest and push alerts",
+    "notificationsSummary": "Weekly digest and push alerts",
     "personalizationSummary": "Goals-style features, values and achievements",
     "dataSummary": "Export your data and check sync",
     "securitySummary": "Devices, sessions and privacy",
@@ -885,9 +885,14 @@
     "settingsHeading": "About AI Insights"
   },
   "smartNudge": {
-    "approaching": "{categoryName} spending at {pct}%",
-    "exceeded": "{categoryName} spending exceeded your usual amount",
-    "goalImpact": "Keeping an eye on this may help with your {goalName} goal.",
+    "nearTitle": "{category} spending at {percent}%",
+    "overBudgetTitle": "{category} spending exceeded your budget",
+    "overUsualTitle": "{category} spending exceeded your usual amount",
+    "nearBudgetBody": "You've used {percent}% of your {category} budget for the month ({spent} of {baseline}).",
+    "nearUsualBody": "You've spent {percent}% of what you usually spend on {category} in a month ({spent} of about {baseline}).",
+    "overBudgetBody": "You've spent {spent} in {category} this month — your budget is {baseline}.",
+    "overUsualBody": "You've spent {spent} in {category} this month — your usual monthly average is {baseline}.",
+    "goalHint": "Keeping an eye on this may help with your {goal} goal.",
     "dismiss": "Dismiss"
   },
   "notifications": {
@@ -1365,5 +1370,22 @@
     "offlineBody": "It looks like you've lost your internet connection. Check your connection and try again.",
     "offlineHint": "Previously viewed data may still be available once you reconnect.",
     "offlineIcon": "No connection"
+  },
+  "push": {
+    "milestoneTitle": "{percent}% reached!",
+    "milestoneBody": "\"{goal}\" has reached {percent}% of its target.",
+    "welcomeBackTitle": "Your streak is waiting",
+    "welcomeBackBody": "We saved your progress — log a transaction to pick up where you left off.",
+    "achievementsBody": "{count, plural, one {You earned a new badge — see it in Settings.} other {You earned # new badges — see them in Settings.}}",
+    "digestTitle": "Your weekly digest is ready",
+    "digestBody": "See how last week went and what to watch this week.",
+    "invitedTitle": "Household invitation",
+    "invitedBodyNoName": "You've been invited to join a household.",
+    "memberJoinedTitle": "New household member",
+    "memberJoinedBody": "{email} joined your household.",
+    "removedTitle": "Household access removed",
+    "removedBody": "You've been removed from {household}.",
+    "removedBodyNoName": "You've been removed from your household.",
+    "testBody": "Test notification — your notifications are working! 🎉"
   }
 }

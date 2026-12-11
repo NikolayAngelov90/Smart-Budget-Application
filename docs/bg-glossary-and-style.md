@@ -39,6 +39,7 @@ appears in `messages/bg.json`.
 | forecast | прогноза | |
 | account | акаунт | |
 | character (of a text) | знак | 2026-12-10 |
+| digest | обзор | 2026-12-11. Седмичен обзор |
 | at most | най-много | 2026-12-10. Not „максимум“ or „макс.“ |
 
 ## 2. Style
@@ -78,6 +79,8 @@ appears in `messages/bg.json`.
 | „баланс“ | „салдо“ | one form for balance |
 | „символ“ | „знак“ | one form for a character |
 | „максимум“ | „най-много“ | one form for a limit |
+| „резюме“ | „обзор“ | one form for the digest |
+| „дайджест“ | „обзор“ | one form for the digest |
 | „…“ | „...“ | one form of ellipsis |
 | „прави кавички“ | „„…““ | straight quotes; Bulgarian ones are „…“ |
 

@@ -136,7 +136,11 @@ describe('GET /api/cron/reengagement-push', () => {
     expect(mockDispatch).toHaveBeenCalledWith(
       'u-1',
       'reengagement',
-      expect.objectContaining({ type: 'comeback', data: { url: '/dashboard' } })
+      expect.objectContaining({
+        type: 'comeback',
+        message: { event: 'welcome_back' },
+        data: { url: '/dashboard' },
+      })
     );
     expect(mockDispatch).toHaveBeenCalledTimes(2);
   });

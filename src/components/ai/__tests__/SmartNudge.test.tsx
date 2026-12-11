@@ -11,10 +11,6 @@ import { ChakraProvider } from '@chakra-ui/react';
 import { SmartNudge } from '@/components/ai/SmartNudge';
 import type { NudgePayload } from '@/types/database.types';
 
-jest.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => (key === 'dismiss' ? 'Dismiss' : key),
-}));
-
 // FinancialDisclaimer pulls its own translations — stub it out
 jest.mock('@/components/ai/FinancialDisclaimer', () => ({
   FinancialDisclaimer: () => null,
@@ -23,10 +19,16 @@ jest.mock('@/components/ai/FinancialDisclaimer', () => ({
 const renderWithChakra = (ui: React.ReactElement) => render(<ChakraProvider>{ui}</ChakraProvider>);
 
 const NUDGE: NudgePayload = {
-  title: 'Groceries spending at 85%',
-  body: 'You are approaching your usual monthly amount.',
+  categoryId: 'c1',
+  categoryName: 'Groceries',
   severity: 'approaching',
-} as NudgePayload;
+  currentMonthTotal: 85,
+  historicalAvg: 100,
+  pctOfAvg: 85,
+  budgetSource: 'explicit',
+  affectedGoalName: 'Vacation',
+  currency: 'EUR',
+};
 
 describe('SmartNudge — accessibility (Story 15.8)', () => {
   it('renders nothing with no nudge (no status region)', () => {
@@ -46,7 +48,12 @@ describe('SmartNudge — accessibility (Story 15.8)', () => {
   it('conveys the nudge via TEXT (color-not-sole) and shows a named dismiss control', () => {
     renderWithChakra(<SmartNudge nudge={NUDGE} onDismiss={jest.fn()} />);
     expect(screen.getByText('Groceries spending at 85%')).toBeInTheDocument();
-    expect(screen.getByText('You are approaching your usual monthly amount.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "You've used 85% of your Groceries budget for the month (€85.00 of €100.00). " +
+          'Keeping an eye on this may help with your Vacation goal.'
+      )
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
   });
 

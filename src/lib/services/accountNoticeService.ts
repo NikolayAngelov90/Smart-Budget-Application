@@ -23,13 +23,11 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createTranslator } from 'next-intl';
-import en from '../../../messages/en.json';
-import bg from '../../../messages/bg.json';
 import { createServiceRoleClient } from '@/lib/supabase/server';
 import { dispatchCategorizedPush } from '@/lib/services/pushService';
 import { claimDelivery, releaseDelivery } from '@/lib/services/notificationDeliveryService';
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/config';
+import type { SupportedLocale } from '@/i18n/config';
+import { localise, toSupportedLocale, type LocalisedText } from '@/lib/push/pushText';
 import { byPriority, noticeMessage, type AccountNotice } from '@/lib/accountNotices/noticeMessage';
 import { logger } from '@/lib/utils/logger';
 
@@ -47,21 +45,6 @@ export const NOTICE_CLOCK_SKEW_MS = 60_000;
  * marker lookup, whose ids travel in the request URL.
  */
 const MAX_NOTICES_PER_RUN = 100;
-/** Web push payloads are small (about 4 KB); a long category list must not exceed it. */
-const PUSH_TITLE_MAX = 120;
-const PUSH_BODY_MAX = 400;
-
-function clip(value: string, max: number): string {
-  return value.length <= max ? value : `${value.slice(0, max - 1).trimEnd()}…`;
-}
-
-const MESSAGES = { en, bg } as const;
-
-export function toSupportedLocale(language: unknown): SupportedLocale {
-  return SUPPORTED_LOCALES.includes(language as SupportedLocale)
-    ? (language as SupportedLocale)
-    : DEFAULT_LOCALE;
-}
 
 /**
  * The notice's title and body in `locale`, or null if its params cannot fill the
@@ -71,21 +54,13 @@ export function toSupportedLocale(language: unknown): SupportedLocale {
 export function renderAccountNotice(
   locale: SupportedLocale,
   notice: AccountNotice
-): { title: string; body: string } | null {
+): LocalisedText | null {
   const message = noticeMessage(notice, locale);
   if (!message) return null;
-  let failed = false;
-  const t = createTranslator({
-    locale,
-    messages: MESSAGES[locale],
-    namespace: 'accountNotices',
-    onError: () => {
-      failed = true;
-    },
-  }) as unknown as (key: string, values: Record<string, string>) => string;
-  const title = t(message.titleKey, message.values);
-  const body = t(message.bodyKey, message.values);
-  return failed ? null : { title, body };
+  return localise(locale, (t) => ({
+    title: t(`accountNotices.${message.titleKey}`, message.values),
+    body: t(`accountNotices.${message.bodyKey}`, message.values),
+  }));
 }
 
 export interface NoticePushResult {
@@ -220,8 +195,7 @@ export async function deliverAccountNoticePushes(
         }
         const outcome = await dispatchCategorizedPush(recipient, 'household', {
           type: 'household_event',
-          title: clip(rendered.title, PUSH_TITLE_MAX),
-          body: clip(rendered.body, PUSH_BODY_MAX),
+          message: rendered,
           data: { url: '/dashboard' },
         });
         if (outcome === 'sent') {

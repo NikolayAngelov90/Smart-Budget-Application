@@ -245,7 +245,7 @@ export async function contributeToHouseholdGoal(
       const EPS = 1e-9;
       const crossed = [25, 50, 75, 100].filter((m) => beforePct < m - EPS && afterPct >= m);
       if (crossed.length > 0) {
-        const milestone = crossed[crossed.length - 1];
+        const milestone = crossed[crossed.length - 1]!;
         const { data: members, error: rosterError } = await admin
           .from('household_members')
           .select('user_id')
@@ -263,8 +263,7 @@ export async function contributeToHouseholdGoal(
           (members ?? []).map((m: { user_id: string }) =>
             dispatchCategorizedPush(m.user_id, 'household', {
               type: 'milestone',
-              title: `${milestone}% reached!`,
-              body: `"${goal.name}" just passed ${milestone}% of its target.`,
+              message: { event: 'goal_milestone', percent: milestone, goal: goal.name },
               data: { url: '/household' },
             })
           )

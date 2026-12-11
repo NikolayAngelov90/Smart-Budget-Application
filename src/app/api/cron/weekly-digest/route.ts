@@ -182,8 +182,7 @@ export async function GET(request: NextRequest) {
           // week the user has long since moved past.
           const outcome = await dispatchCategorizedPush(user.id, 'digest', {
             type: 'digest',
-            title: 'Your weekly digest is ready',
-            body: 'See how last week went and what to watch this week.',
+            message: { event: 'weekly_digest' },
             data: { url: '/insights' },
           });
 
