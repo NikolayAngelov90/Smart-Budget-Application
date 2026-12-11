@@ -122,8 +122,9 @@ export async function GET(request: NextRequest) {
       budgets,
     });
 
+    const ownCategories = new Set(categories.filter((c) => c.user_id === user.id).map((c) => c.id));
     return NextResponse.json({
-      forecasts,
+      forecasts: forecasts.map((f) => ({ ...f, isOwn: ownCategories.has(f.category_id) })),
       hasCurrentMonthData: true,
       generated_at: today.toISOString(),
     });

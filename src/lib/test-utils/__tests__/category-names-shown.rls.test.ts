@@ -7,7 +7,7 @@
  * both the stored name and the one the person sees.
  */
 import { NextRequest } from 'next/server';
-import { format } from 'date-fns';
+import { format, subMonths } from 'date-fns';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { categoryName, type NamedCategory } from '@/lib/categories/categoryName';
 import {
@@ -29,6 +29,9 @@ jest.mock('@/lib/supabase/server', () => ({
 
 /* eslint-disable import/first */
 import { GET as categories } from '@/app/api/categories/route';
+import { GET as projections } from '@/app/api/dashboard/annualized-projections/route';
+import { GET as forecast } from '@/app/api/dashboard/budget-forecast/route';
+import { GET as changes } from '@/app/api/dashboard/month-over-month/route';
 import { GET as spending } from '@/app/api/dashboard/spending-by-category/route';
 import { GET as householdTotals } from '@/app/api/households/category-totals/route';
 import { GET as insights } from '@/app/api/insights/route';
@@ -135,6 +138,34 @@ rlsDescribe('what the screens need to show a category name', () => {
       [shared]: 'Храна (обща)',
     });
   });
+
+  test.each([
+    ['the forecast', async () => (await (await forecast(ask('/x'))).json()).forecasts],
+    [
+      'the change against last month',
+      async () => (await (await changes(ask('/x'))).json()).changes,
+    ],
+    ['the yearly projections', async () => (await (await projections()).json()).projections],
+  ] as Array<[string, () => Promise<Array<{ category_id?: string; categoryId?: string }>>]>)(
+    '%s tells the three apart',
+    async (_what, answer) => {
+      // Projections look at whole months, so each category also has a past.
+      const past = format(subMonths(new Date(), 1), 'yyyy-MM-15');
+      const older = await Promise.all(
+        [mine, own, shared].map((id) => spend(id, 1, { date: past }))
+      );
+      const list = (await answer()).map((c) => ({
+        ...c,
+        category_id: c.category_id ?? c.categoryId,
+      }));
+      expect(shownIn(list as unknown as Named[])).toEqual({
+        [mine]: 'Храна (стандартна)',
+        [own]: 'Храна',
+        [shared]: 'Храна (обща)',
+      });
+      await svc.from('transactions').delete().in('id', older);
+    }
+  );
 
   test('my categories carry their marker', async () => {
     const { data } = await (await categories(ask('/api/categories'))).json();

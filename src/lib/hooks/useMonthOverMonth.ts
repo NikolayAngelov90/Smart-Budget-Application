@@ -18,6 +18,8 @@ export interface CategoryChangeData {
   categoryId: string;
   categoryName: StoredCategoryName;
   categoryKey?: SystemCategoryKey | null;
+  /** False when another member shares it. */
+  isOwn?: boolean;
   categoryColor: string;
   currentAmount: number; // Spending this month
   previousAmount: number; // Spending last month

@@ -1293,6 +1293,8 @@ export interface CategoryProjection {
   category_id: string;
   category_name: StoredCategoryName;
   category_key?: SystemCategoryKey | null;
+  /** False when another member shares it. */
+  isOwn?: boolean;
   category_color: string;
   /** Average monthly spend over analysis window, rounded to 2dp */
   monthly_avg: number;
@@ -1326,6 +1328,8 @@ export interface CategoryForecast {
   category_id: string;
   category_name: StoredCategoryName;
   category_key?: SystemCategoryKey | null;
+  /** False when another member shares it. */
+  isOwn?: boolean;
   category_color: string;
   /** Current month expense total to date */
   spent_so_far: number;
@@ -1658,6 +1662,8 @@ export interface RecoveryTarget {
   category_id: string;
   category_name: StoredCategoryName;
   category_key?: SystemCategoryKey | null;
+  /** False when another member shares it. */
+  isOwn?: boolean;
   category_color: string;
   /** 3-month average monthly spend (the overspend threshold / budget proxy) */
   historical_avg: number;

@@ -17,7 +17,7 @@ import type { CategoryProjection, ProjectionsResponse } from '@/types/database.t
 import { toLocalISODate } from '@/lib/utils/date';
 import type { Category } from '@/types/database.types';
 
-type ProjectedCategory = Pick<Category, 'id' | 'name' | 'color' | 'system_key'>;
+type ProjectedCategory = Pick<Category, 'id' | 'name' | 'color' | 'system_key' | 'user_id'>;
 
 // ============================================================================
 // PUBLIC API
@@ -78,7 +78,7 @@ export async function getAnnualizedProjections(
   const [currentResult, prevResult] = await Promise.all([
     supabase
       .from('transactions')
-      .select('amount, category_id, date, categories(id, name, color, system_key)')
+      .select('amount, category_id, date, categories(id, name, color, system_key, user_id)')
       .eq('user_id', userId)
       .eq('type', 'expense')
       .gte('date', toLocalISODate(currentPeriodStart))
@@ -87,7 +87,7 @@ export async function getAnnualizedProjections(
 
     supabase
       .from('transactions')
-      .select('amount, category_id, date, categories(id, name, color, system_key)')
+      .select('amount, category_id, date, categories(id, name, color, system_key, user_id)')
       .eq('user_id', userId)
       .eq('type', 'expense')
       .gte('date', toLocalISODate(prevPeriodStart))
@@ -162,6 +162,7 @@ export async function getAnnualizedProjections(
       category_id: catId,
       category_name: category.name,
       category_key: category.system_key,
+      isOwn: category.user_id === userId,
       category_color: category.color,
       monthly_avg,
       annual_projection,

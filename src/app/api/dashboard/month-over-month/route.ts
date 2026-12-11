@@ -22,6 +22,8 @@ export interface CategoryChangeData {
   categoryId: string;
   categoryName: StoredCategoryName;
   categoryKey?: SystemCategoryKey | null;
+  /** False when another member shares it. */
+  isOwn?: boolean;
   categoryColor: string;
   currentAmount: number; // Spending this month
   previousAmount: number; // Spending last month
@@ -131,7 +133,7 @@ export async function GET(request: NextRequest) {
     // Fetch category details
     const { data: categories, error: categoriesError } = await supabase
       .from('categories')
-      .select('id, name, color, system_key')
+      .select('id, name, color, system_key, user_id')
       .in('id', Array.from(categoryIds));
 
     if (categoriesError) {
@@ -170,6 +172,7 @@ export async function GET(request: NextRequest) {
           categoryId: category.id,
           categoryName: category.name,
           categoryKey: category.system_key,
+          isOwn: category.user_id === user.id,
           categoryColor: category.color,
           currentAmount,
           previousAmount,

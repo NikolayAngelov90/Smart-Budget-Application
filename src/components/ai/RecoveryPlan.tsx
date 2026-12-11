@@ -38,14 +38,16 @@ import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 function CategoryRow({
   category,
+  among,
   currency,
 }: {
   category: RecoveryTargetProgress;
+  among: RecoveryTargetProgress[];
   currency: string;
 }) {
   const locale = useAppLocale();
   const t = useTranslations('recoveryPlan');
-  const name = useCategoryName()(category);
+  const name = useCategoryName()(category, among);
   const pct = Math.min(category.pct_of_target, 100);
 
   return (
@@ -191,7 +193,12 @@ export function RecoveryPlan() {
 
         <Box borderRadius="md" border="1px solid" borderColor="border" overflow="hidden">
           {plan.categories.map((c) => (
-            <CategoryRow key={c.category_id} category={c} currency={currency} />
+            <CategoryRow
+              key={c.category_id}
+              category={c}
+              among={plan.categories}
+              currency={currency}
+            />
           ))}
         </Box>
 

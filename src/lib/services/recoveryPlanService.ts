@@ -120,7 +120,11 @@ async function computeProgress(
       target.monthly_target > 0 ? Math.round((currentSpend / target.monthly_target) * 100) : 0;
     return {
       ...target,
-      ...(category && { category_name: category.name, category_key: category.system_key }),
+      ...(category && {
+        category_name: category.name,
+        category_key: category.system_key,
+        isOwn: category.user_id === userId,
+      }),
       current_spend: currentSpend,
       on_track: onTrack,
       pct_of_target: pctOfTarget,

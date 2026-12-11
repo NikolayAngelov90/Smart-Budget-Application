@@ -51,10 +51,11 @@ function TrendBadge({ trend, trend_percentage }: TrendBadgeProps) {
 
 interface ProjectionRowProps {
   projection: CategoryProjection;
+  among: CategoryProjection[];
   currency: string;
 }
 
-function ProjectionRow({ projection, currency }: ProjectionRowProps) {
+function ProjectionRow({ projection, among, currency }: ProjectionRowProps) {
   const locale = useAppLocale();
   const t = useTranslations('projections');
   const shownName = useCategoryName();
@@ -90,7 +91,7 @@ function ProjectionRow({ projection, currency }: ProjectionRowProps) {
           aria-hidden="true"
         />
         <Text fontWeight="medium" noOfLines={1}>
-          {shownName(projection)}
+          {shownName(projection, among)}
         </Text>
         {is_recurring && (
           <Badge colorScheme="purple" flexShrink={0}>
@@ -209,7 +210,12 @@ export function AnnualizedProjections() {
 
         <Box borderRadius="md" border="1px solid" borderColor="border" overflow="hidden">
           {projections.map((p) => (
-            <ProjectionRow key={p.category_id} projection={p} currency={currency} />
+            <ProjectionRow
+              key={p.category_id}
+              projection={p}
+              among={projections}
+              currency={currency}
+            />
           ))}
           <TotalRow total={totalAnnual} currency={currency} />
         </Box>

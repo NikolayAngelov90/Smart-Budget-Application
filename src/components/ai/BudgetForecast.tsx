@@ -26,10 +26,11 @@ import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
 interface ForecastRowProps {
   forecast: CategoryForecast;
+  among: CategoryForecast[];
   currency: string;
 }
 
-function ForecastRow({ forecast, currency }: ForecastRowProps) {
+function ForecastRow({ forecast, among, currency }: ForecastRowProps) {
   const locale = useAppLocale();
   const t = useTranslations('budgetForecast');
   const shownName = useCategoryName();
@@ -64,7 +65,7 @@ function ForecastRow({ forecast, currency }: ForecastRowProps) {
           aria-hidden="true"
         />
         <Text fontWeight="medium" noOfLines={1}>
-          {shownName(forecast)}
+          {shownName(forecast, among)}
         </Text>
         {is_at_risk ? (
           <Badge colorScheme="orange" flexShrink={0}>
@@ -150,7 +151,7 @@ export function BudgetForecast() {
 
         <Box borderRadius="md" border="1px solid" borderColor="border" overflow="hidden">
           {forecasts.map((f) => (
-            <ForecastRow key={f.category_id} forecast={f} currency={currency} />
+            <ForecastRow key={f.category_id} forecast={f} among={forecasts} currency={currency} />
           ))}
         </Box>
       </VStack>
