@@ -13,7 +13,8 @@
  * - 4 income categories (Salary, Freelance, Investment, Gift)
  *
  * Each category has:
- * - name: Display name for the category
+ * - key: categories.system_key, which is how the app knows the category is ours
+ * - name: The stored name; it is not translated here
  * - color: Hex color code (#RRGGBB) for visual identification
  * - type: 'income' or 'expense' transaction type
  *
@@ -24,19 +25,19 @@
  */
 export const DEFAULT_CATEGORIES = [
   // Expense categories (7)
-  { name: 'Dining', color: '#f56565', type: 'expense' as const },
-  { name: 'Transport', color: '#4299e1', type: 'expense' as const },
-  { name: 'Entertainment', color: '#9f7aea', type: 'expense' as const },
-  { name: 'Utilities', color: '#48bb78', type: 'expense' as const },
-  { name: 'Shopping', color: '#ed8936', type: 'expense' as const },
-  { name: 'Healthcare', color: '#38b2ac', type: 'expense' as const },
-  { name: 'Rent', color: '#e53e3e', type: 'expense' as const },
+  { key: 'dining', name: 'Dining', color: '#f56565', type: 'expense' as const },
+  { key: 'transport', name: 'Transport', color: '#4299e1', type: 'expense' as const },
+  { key: 'entertainment', name: 'Entertainment', color: '#9f7aea', type: 'expense' as const },
+  { key: 'utilities', name: 'Utilities', color: '#48bb78', type: 'expense' as const },
+  { key: 'shopping', name: 'Shopping', color: '#ed8936', type: 'expense' as const },
+  { key: 'healthcare', name: 'Healthcare', color: '#38b2ac', type: 'expense' as const },
+  { key: 'rent', name: 'Rent', color: '#e53e3e', type: 'expense' as const },
 
   // Income categories (4)
-  { name: 'Salary', color: '#38a169', type: 'income' as const },
-  { name: 'Freelance', color: '#4299e1', type: 'income' as const },
-  { name: 'Investment', color: '#9f7aea', type: 'income' as const },
-  { name: 'Gift', color: '#f56565', type: 'income' as const },
+  { key: 'salary', name: 'Salary', color: '#38a169', type: 'income' as const },
+  { key: 'freelance', name: 'Freelance', color: '#4299e1', type: 'income' as const },
+  { key: 'investment', name: 'Investment', color: '#9f7aea', type: 'income' as const },
+  { key: 'gift', name: 'Gift', color: '#f56565', type: 'income' as const },
 ] as const;
 
 /**

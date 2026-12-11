@@ -11,6 +11,8 @@
  * 3. Generate types: supabase gen types typescript --linked > src/types/database.types.ts
  */
 
+import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 // ============================================================================
@@ -55,6 +57,7 @@ export interface Database {
           is_predefined: boolean;
           household_id: string | null; // Story 13.5 (shared category when set)
           visibility_level: VisibilityLevel; // Story 13.4
+          system_key: SystemCategoryKey | null; // Phase D: set when our code made it
           created_at: string;
         };
         Insert: {
@@ -66,6 +69,7 @@ export interface Database {
           is_predefined?: boolean;
           household_id?: string | null; // Story 13.5
           visibility_level?: VisibilityLevel; // Story 13.4
+          system_key?: SystemCategoryKey | null; // Phase D
           created_at?: string;
         };
         Update: {

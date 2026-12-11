@@ -39,27 +39,8 @@
 -- ============================================================================
 -- This function can be called after user signup to seed default categories
 
-CREATE OR REPLACE FUNCTION seed_user_categories(target_user_id UUID)
-RETURNS void AS $$
-BEGIN
-  -- Insert default expense categories
-  INSERT INTO categories (user_id, name, color, type, is_predefined) VALUES
-    (target_user_id, 'Dining', '#f56565', 'expense', true),
-    (target_user_id, 'Transport', '#4299e1', 'expense', true),
-    (target_user_id, 'Entertainment', '#9f7aea', 'expense', true),
-    (target_user_id, 'Utilities', '#48bb78', 'expense', true),
-    (target_user_id, 'Shopping', '#ed8936', 'expense', true),
-    (target_user_id, 'Healthcare', '#38b2ac', 'expense', true),
-    (target_user_id, 'Rent', '#e53e3e', 'expense', true),
-    -- Insert default income categories
-    (target_user_id, 'Salary', '#38a169', 'income', true),
-    (target_user_id, 'Freelance', '#4299e1', 'income', true),
-    (target_user_id, 'Investment', '#9f7aea', 'income', true),
-    (target_user_id, 'Gift', '#f56565', 'income', true);
-END;
-$$ LANGUAGE plpgsql;
-
-COMMENT ON FUNCTION seed_user_categories IS 'Seeds default categories for a new user. Call this after user signup: SELECT seed_user_categories(user_id);';
+-- seed_user_categories() is in supabase/migrations/20261211170000_category_system_key.sql.
+-- It must not be here as well: this file runs after the migrations and would replace it.
 
 -- ============================================================================
 -- USAGE INSTRUCTIONS

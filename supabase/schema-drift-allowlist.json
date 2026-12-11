@@ -158,17 +158,6 @@
       ]
     },
     {
-      "id": "seed-user-categories-search-path",
-      "object": "function public.seed_user_categories(uuid) - body AND proconfig differ",
-      "direction": "production HARDENED, migrations NOT",
-      "why_tolerated": "NOT ORDINARY DRIFT, and must not sit here as though it were. Production has search_path pinned to public; the migrations leave it UNPINNED. So applying the migrations forward would REGRESS part of migration 038's security-advisor hardening pass. This single entry disqualifies the obvious reconciliation plan - 'just apply the migrations forward' - and it is the first thing anyone will reach for.",
-      "resolves_when": "A migration recreates seed_user_categories WITH `SET search_path = public`, bringing the file up to production rather than the reverse. Only then delete this entry. Never resolve it by applying the migration version to production.",
-      "match": [
-        "function",
-        "seed_user_categories"
-      ]
-    },
-    {
       "id": "uuid-ossp-extension-schema",
       "object": "column default on every table's `id`: production renders extensions.uuid_generate_v4(), the migrations render uuid_generate_v4()",
       "match": [

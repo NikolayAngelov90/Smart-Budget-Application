@@ -77,6 +77,7 @@ export async function seedDefaultCategories(userId: string): Promise<SeedResult>
       color: category.color,
       type: category.type,
       is_predefined: true,
+      system_key: category.key,
     }));
 
     // Bulk insert all 11 categories in single transaction

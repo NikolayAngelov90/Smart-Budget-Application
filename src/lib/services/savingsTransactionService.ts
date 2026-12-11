@@ -11,9 +11,10 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { SYSTEM_CATEGORY_NAMES } from '@/lib/categories/systemCategories';
 import { logger } from '@/lib/utils/logger';
 
-const SAVINGS_CATEGORY_NAME = 'Savings';
+const SAVINGS_CATEGORY_NAME = SYSTEM_CATEGORY_NAMES.savings;
 const SAVINGS_CATEGORY_COLOR = '#38a169'; // green — money set aside
 
 export interface LogSavingsInput {
@@ -31,21 +32,27 @@ function today(): string {
 }
 
 /**
- * Resolves the user's "Savings" expense category id, creating it if it doesn't exist.
+ * The category a person's contributions go to (Phase D; Niki, 2026-12-11):
+ *   1. the one this code made for them, also after they renamed it;
+ *   2. if there is none, their own expense category called "Savings". It is NOT
+ *      marked: they made it. A marked one beside it would split their savings
+ *      history in two;
+ *   3. only if there is neither, a new one, marked as ours.
  */
 async function resolveSavingsCategoryId(supabase: SupabaseClient, userId: string): Promise<string> {
   const { data: existing, error: findError } = await supabase
     .from('categories')
-    .select('id')
+    .select('id, system_key')
     .eq('user_id', userId)
-    .eq('name', SAVINGS_CATEGORY_NAME)
     .eq('type', 'expense')
-    .maybeSingle();
+    .or(`system_key.eq.savings,name.eq.${SAVINGS_CATEGORY_NAME}`)
+    .order('created_at');
   if (findError) {
     logger.error('SavingsTransaction', `Savings category lookup failed: ${findError.message}`);
     throw new Error('Failed to resolve savings category');
   }
-  if (existing?.id) return existing.id;
+  const found = existing.find((c) => c.system_key === 'savings') ?? existing[0];
+  if (found) return found.id;
 
   const { data: created, error: createError } = await supabase
     .from('categories')
@@ -55,6 +62,7 @@ async function resolveSavingsCategoryId(supabase: SupabaseClient, userId: string
       color: SAVINGS_CATEGORY_COLOR,
       type: 'expense',
       is_predefined: false,
+      system_key: 'savings',
     })
     .select('id')
     .single();

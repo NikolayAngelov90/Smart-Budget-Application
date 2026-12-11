@@ -11,7 +11,8 @@ import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import { logSavingsContribution } from '@/lib/services/savingsTransactionService';
 
 interface MockOpts {
-  existingCategory?: { id: string } | null;
+  /** The person's marked Savings and/or their own "Savings", oldest first. */
+  existing?: Array<{ id: string; system_key: string | null }>;
   createdCategory?: { id: string } | null;
 }
 
@@ -26,11 +27,11 @@ interface MockOpts {
  * CONTROL-ARM FILE: savingsTransactionService rethrows on both failure paths,
  * so a missing chain method would fail a test rather than be absorbed.
  */
-function makeClient({ existingCategory = null, createdCategory = { id: 'cat-new' } }: MockOpts) {
+function makeClient({ existing = [], createdCategory = { id: 'cat-new' } }: MockOpts) {
   return createSupabaseMock({
     tables: {
       categories: [
-        { data: existingCategory, error: null },
+        { data: existing, error: null },
         { data: createdCategory, error: null },
       ],
       transactions: { data: null, error: null },
@@ -57,9 +58,12 @@ const base = {
 beforeEach(() => jest.clearAllMocks());
 
 it('creates the Savings category when missing, then logs the expense linked to the contribution', async () => {
-  const db = makeClient({ existingCategory: null, createdCategory: { id: 'cat-new' } });
+  const db = makeClient({ createdCategory: { id: 'cat-new' } });
   await logSavingsContribution(db.client, base);
-  expect(categoryInserted(db)).toBe(true);
+  expect(db.allCallsTo('categories', 'insert')[0]![0]).toMatchObject({
+    name: 'Savings',
+    system_key: 'savings', // ours, so the app may translate it
+  });
   expect(txInsert(db).category_id).toBe('cat-new');
   expect(txInsert(db).type).toBe('expense');
   expect(txInsert(db).goal_contribution_id).toBe('gc1');
@@ -68,8 +72,26 @@ it('creates the Savings category when missing, then logs the expense linked to t
 });
 
 it('reuses an existing Savings category', async () => {
-  const db = makeClient({ existingCategory: { id: 'cat-existing' } });
+  const db = makeClient({ existing: [{ id: 'cat-existing', system_key: null }] });
   await logSavingsContribution(db.client, base);
   expect(categoryInserted(db)).toBe(false);
   expect(txInsert(db).category_id).toBe('cat-existing');
+});
+
+it('the one this code made wins, whatever it is called now', async () => {
+  const db = makeClient({
+    existing: [
+      { id: 'own-savings', system_key: null },
+      { id: 'ours-renamed', system_key: 'savings' },
+    ],
+  });
+  await logSavingsContribution(db.client, base);
+  expect(categoryInserted(db)).toBe(false);
+  expect(txInsert(db).category_id).toBe('ours-renamed');
+  // Asked for this person's expense categories only, by marker or by the exact name.
+  expect(db.callsTo('categories', 'eq')).toEqual([
+    ['user_id', 'u1'],
+    ['type', 'expense'],
+  ]);
+  expect(db.callsTo('categories', 'or')).toEqual([['system_key.eq.savings,name.eq.Savings']]);
 });

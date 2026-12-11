@@ -273,7 +273,7 @@ describe('addContribution', () => {
         // Without it every test built here failed that step inside a passing
         // test - found by the masked-failure detector on 2026-11-18, attributed
         // to "inserts contribution and returns goal with updated current_amount".
-        categories: { data: { id: 'cat-savings' }, error: null },
+        categories: { data: [{ id: 'cat-savings', system_key: 'savings' }], error: null },
       },
     }).client as Parameters<typeof addContribution>[0];
   }
@@ -382,7 +382,7 @@ describe('addContribution — the savings-expense SEAM (Story 13.9)', () => {
               : { preferences: { currency_format: currencyFormat } },
           error: null,
         },
-        categories: { data: { id: SAVINGS_CATEGORY }, error: null },
+        categories: { data: [{ id: SAVINGS_CATEGORY, system_key: 'savings' }], error: null },
         transactions: { data: null, error: null },
       },
     });
@@ -452,7 +452,10 @@ describe('addContribution — the savings-expense SEAM (Story 13.9)', () => {
           { data: sampleGoal, error: null },
         ],
         user_profiles: { data: {}, error: null },
-        categories: { data: null, error: null },
+        categories: [
+          { data: [], error: null }, // none yet
+          { data: null, error: null }, // and making one returned nothing
+        ],
       },
     });
 
