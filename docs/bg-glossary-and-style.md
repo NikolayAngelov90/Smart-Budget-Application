@@ -69,8 +69,9 @@ appears in `messages/bg.json`.
    - Dates: 27.11.2026 г. or 27 ноември 2026 г.
 9. **Fixed words:** „Smart Budget“ and „AI“ stay as they are. The typed confirmation for
    deleting an account is „ИЗТРИЙ“ in Bulgarian, compared after trimming and a
-   `bg`-locale uppercase, so „изтрий“ is accepted. **Not built yet:** the app still asks
-   for DELETE. Phase C.
+   `bg`-locale uppercase, so „изтрий“ is accepted. DELETE is accepted in Bulgarian too, so
+   that a keyboard without Cyrillic cannot block a deletion; English accepts only DELETE
+   (`src/components/settings/deleteConfirmWord.ts`, 2026-12-11).
 
 ## 3. Rejected forms, checked by the test
 
@@ -97,7 +98,22 @@ The test keeps one list of message keys, never of words: **allowed**, where the 
 right because it means something else, with the reason („преглед“ for an overview or a
 view). There is no list of texts to fix later: the last 55 were fixed on 2026-12-11.
 
-## 4. Adding a decision
+## 4. What stays in English, and why
+
+Recorded when Phase B was complete (2026-12-11). Anything not on this list that a
+Bulgarian reader sees in English is a bug.
+
+| What | Why |
+|---|---|
+| Supabase's footer in the sign-up and reset emails: "You're receiving this email because you signed up for an application powered by Supabase ⚡️" and "Opt out of these emails", and the Supabase sender | Supabase adds them on its default email service. Only custom SMTP removes them (on the board, waiting for a domain). Seen in the reset email of 2026-12-04 |
+| One "Savings" category in production | A person typed it before our marker existed, so it is their own name (Phase D, Niki) |
+| Names people type | Shown as typed |
+| Emails to the 2 accounts with no stored email language | Both languages, Bulgarian first. Their app language is English, and existing accounts are not changed (Niki, 2026-12-11) |
+| Google's sign-in page, the browser's install prompt and its own form hints | Not ours: they follow the browser's or the phone's language |
+| Server messages, logs, and the English copies of old analysis texts in the database | Nobody reads them in the app: screens show codes and sentences from the message files |
+| „Smart Budget“, „AI“ | Fixed words, rule 9 |
+
+## 5. Adding a decision
 
 Add the term here and, if a form is rejected, a row in section 3 and a rule in the test in
 the same PR. The test fails if the two differ.

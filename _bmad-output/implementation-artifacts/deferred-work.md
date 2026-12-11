@@ -1045,7 +1045,7 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   status: FIXED in the same PR; "резюме" and "дайджест" are rejected by the glossary test.
 - source_spec: the same review
   summary: The in-app invitation banner still falls back to the English words "a household" when the household's name cannot be read (`invitationService.ts`, the caller's own pending invitations).
-  status: OPEN, with Phase B PR 7 (data texts).
+  status: FIXED by #144 (Phase B PR 7): no name gives „Поканени сте да се присъедините към домакинство.“
 
 ## ON THE BOARD: left over from the household-visibility migration (2026-12-10)
 

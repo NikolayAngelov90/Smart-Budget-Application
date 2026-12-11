@@ -202,13 +202,14 @@ describe('ConfirmDeleteModal', () => {
       const confirmButton = screen.getByRole('button', { name: /confirm deletion/i });
 
       fireEvent.change(passwordInput, { target: { value: 'mypassword123' } });
+      fireEvent.change(screen.getByTestId('delete-confirm-word'), { target: { value: 'DELETE' } });
       fireEvent.click(confirmButton);
 
       expect(mockOnConfirm).toHaveBeenCalledTimes(1);
       expect(mockOnConfirm).toHaveBeenCalledWith('mypassword123');
     });
 
-    test('Confirm button is not disabled when password is empty', () => {
+    test('Confirm button waits for the typed word, not for the password', () => {
       customRender(
         <ConfirmDeleteModal
           isOpen={true}
@@ -219,7 +220,9 @@ describe('ConfirmDeleteModal', () => {
       );
 
       const confirmButton = screen.getByRole('button', { name: /confirm deletion/i });
-      // Component currently doesn't disable button when password is empty
+      expect(confirmButton).toBeDisabled();
+      // An empty password is reported when the button is pressed (passwordRequired).
+      fireEvent.change(screen.getByTestId('delete-confirm-word'), { target: { value: 'DELETE' } });
       expect(confirmButton).not.toBeDisabled();
     });
 
@@ -237,6 +240,7 @@ describe('ConfirmDeleteModal', () => {
       const confirmButton = screen.getByRole('button', { name: /confirm deletion/i });
 
       fireEvent.change(passwordInput, { target: { value: 'password' } });
+      fireEvent.change(screen.getByTestId('delete-confirm-word'), { target: { value: 'DELETE' } });
 
       expect(confirmButton).not.toBeDisabled();
     });
