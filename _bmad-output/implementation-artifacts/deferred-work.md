@@ -1004,7 +1004,7 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
 - source_spec: `_bmad-output/implementation-artifacts/spec-cyrillic-names.md`
   summary: NEXT, its own small auth PR and review (Niki, 2026-11-27): password strength counts Cyrillic letters as "special characters" and not as upper or lower case. `src/app/(auth)/signup/page.tsx` uses `/[A-Z]/`, `/[a-z]/` and `/[^A-Za-z0-9]/`, and `src/app/(auth)/reset-password/page.tsx` uses `/[A-Z]/` and `/[a-z]/`.
   evidence: Cyrillic upper and lower case must count as letters (`\p{Lu}` / `\p{Ll}` with the `u` flag) WITHOUT weakening the policy: a Cyrillic-only password still needs both cases, a digit and a sign. It is the auth path, hence its own PR. The one-definition guard (`src/lib/validation/__tests__/one-definition.test.ts`) allowlists `signup/page.tsx` AND `reset-password/page.tsx` for exactly this (the guard's widened scan found the second one during review), so both allowlist entries go away with that PR.
-  status: OPEN, NEXT after the Cyrillic story (Niki, 2026-11-27).
+  status: FIXED by the Cyrillic passwords PR (2026-12-11): one rule in `src/lib/validation/password.ts` for sign-up and reset, letters counted with \p{Lu} / \p{Ll}, no rule dropped (both pages now want everything either wanted). Production's server policy, read 2026-12-11: at least 6 characters, no character types, so it accepts every password the app accepts; `password-policy.rls.test.ts` proves it with real sign-ups.
 - source_spec: `_bmad-output/implementation-artifacts/spec-cyrillic-names.md`
   summary: Scripts that need a joiner inside a word cannot name things yet. Persian and Urdu write U+200C (zero-width non-joiner) inside ordinary words (e.g. „می‌خواهم"); Sinhala and some Indic spellings need U+200D (zero-width joiner) for a conjunct form. The shared rule refuses both, in the app and in the database (they are format characters, and invisible).
   evidence: Refusing them is what keeps a name from LOOKING like another one while being different data, which is the point of the never-allowed half. Allowing them safely means allowing a joiner only BETWEEN two letters of a script that uses it, in `checkName` and in `public.is_clean_name` together (a migration). Found by the edge-case hunter in review (2026-11-28). Today's users write Bulgarian and English.
@@ -1062,6 +1062,14 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   status: OPEN.
 - source_spec: the same review
   summary: When an admin renames a category another member owns, the duplicate check (`PUT /api/categories/[id]`) looks at the ADMIN's names, not the owner's. Names are unique per owner, so it can refuse a free name, and a name the owner already uses fails later as a 500. The admin cannot see the owner's personal names, so the right answer for that case needs care: it must not reveal them.
+  status: OPEN.
+
+## ON THE BOARD: CI's local Supabase runs other service versions than production (2026-12-11)
+
+- source_spec: the Cyrillic passwords PR (`password-policy.rls.test.ts`)
+  summary: The CLI is pinned (2.105.0), but the SERVICE images are not. CI runs the CLI's default Supabase Auth, v2.189.0 (printed by the test); this machine runs v2.198.0, because `supabase link` wrote `supabase/.temp/gotrue-version`, which is git-ignored; production runs v2.199.0 (`supabase services`). The versions behave differently: v2.189 counts the 6-character password minimum in BYTES, so 5 Cyrillic letters pass there and not in production. The same can hold for any service (PostgREST, Storage, Realtime).
+  evidence: The first CI run of the PR failed on exactly that; the test now holds under either count. No user is affected: production is the newest of the three.
+  idea: let the shared `local-supabase` action write the same `supabase/.temp/*-version` files from versions kept in the repo and checked against `supabase services` on the linked project, as the CLI version already is. Fits the drift blind-spot story.
   status: OPEN.
 
 ## ON THE BOARD: left over from the household-totals migration (2026-12-11)

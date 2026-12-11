@@ -41,6 +41,11 @@ import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { createClient } from '@/lib/supabase/client';
+import {
+  PASSWORD_PROBLEM_KEY,
+  passwordProblems,
+  serverPasswordRefusal,
+} from '@/lib/validation/password';
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -86,11 +91,8 @@ function ResetPasswordForm() {
 
   const validatePassword = (pwd: string): string | undefined => {
     if (!pwd) return t('passwordRequired');
-    if (pwd.length < 8) return t('passwordMin8');
-    if (!/[A-Z]/.test(pwd)) return t('passwordNeedsUppercase');
-    if (!/[a-z]/.test(pwd)) return t('passwordNeedsLowercase');
-    if (!/[0-9]/.test(pwd)) return t('passwordNeedsNumber');
-    return undefined;
+    const [first] = passwordProblems(pwd);
+    return first && t(PASSWORD_PROBLEM_KEY[first]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -128,8 +130,11 @@ function ResetPasswordForm() {
       if (error) {
         // Handle specific errors
         let errorDescription = tCommon('networkTryAgain');
+        const refusal = serverPasswordRefusal(error);
 
-        if (
+        if (refusal) {
+          errorDescription = t(refusal);
+        } else if (
           error.message.includes('expired') ||
           error.message.includes('invalid') ||
           error.message.includes('not found')
@@ -308,7 +313,7 @@ function ResetPasswordForm() {
                 </FormErrorMessage>
               ) : (
                 <FormHelperText id="password-helper" fontSize="xs" color="fg.subtle">
-                  {t('newPasswordRules')}
+                  {t('passwordRules')}
                 </FormHelperText>
               )}
             </FormControl>

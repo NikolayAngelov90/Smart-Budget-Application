@@ -1334,7 +1334,7 @@
     "strengthWeak": "слаба",
     "strengthMedium": "средна",
     "strengthStrong": "силна",
-    "passwordRules": "Поне 8 знака, 1 главна буква, 1 цифра и 1 специален знак",
+    "passwordRules": "Поне 8 знака: главна и малка буква (и на кирилица), цифра и специален знак",
     "createAccount": "Създай акаунт",
     "creatingAccount": "Създаване на акаунта...",
     "haveAccount": "Вече имате акаунт?",
@@ -1367,7 +1367,6 @@
     "newPasswordLabel": "Нова парола",
     "newPasswordPlaceholder": "Въведете новата парола",
     "confirmNewPasswordPlaceholder": "Въведете новата парола отново",
-    "newPasswordRules": "Поне 8 знака, с главна буква, малка буква и цифра",
     "confirmPasswordRequired": "Моля, потвърдете паролата.",
     "resetSubmit": "Задай нова парола",
     "resetSubmitting": "Запазване на паролата...",
@@ -1398,7 +1397,9 @@
     "inactivityTitle": "Още ли сте тук?",
     "inactivityBody": "Ще излезете автоматично след <b>{time}</b> поради неактивност.",
     "inactivityReason": "Сесията ви ще изтече, за да бъдат защитени финансовите ви данни на общи устройства.",
-    "stayLoggedIn": "Остани в акаунта"
+    "stayLoggedIn": "Остани в акаунта",
+    "passwordRefusedByServer": "Тази парола не е разрешена. Изберете друга.",
+    "passwordSameAsOld": "Новата парола трябва да е различна от сегашната."
   },
   "errors": {
     "generic": "Нещо се обърка. Моля, опитайте отново.",

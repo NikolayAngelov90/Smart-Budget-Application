@@ -47,6 +47,13 @@ import { FcGoogle } from 'react-icons/fc';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { createClient } from '@/lib/supabase/client';
 import { emailLocaleData, isSupportedLocale } from '@/lib/auth/emailLocale';
+import {
+  PASSWORD_PROBLEM_KEY,
+  passwordProblems,
+  passwordStrength,
+  serverPasswordRefusal,
+  type StrengthLevel,
+} from '@/lib/validation/password';
 
 // Zod validation schema. Built with the page's translator, so every message a
 // person reads comes from messages/{en,bg}.json.
@@ -56,12 +63,10 @@ function buildSignupSchema(t: Translate) {
   return z
     .object({
       email: z.string().email(t('emailInvalidFormat')),
-      password: z
-        .string()
-        .min(8, t('passwordMin8'))
-        .regex(/[A-Z]/, t('passwordNeedsUppercase'))
-        .regex(/[0-9]/, t('passwordNeedsNumber'))
-        .regex(/[^A-Za-z0-9]/, t('passwordNeedsSpecial')),
+      password: z.string().superRefine((password, ctx) => {
+        const [first] = passwordProblems(password);
+        if (first) ctx.addIssue({ code: 'custom', message: t(PASSWORD_PROBLEM_KEY[first]) });
+      }),
       confirmPassword: z.string(),
     })
     .refine((data) => data.password === data.confirmPassword, {
@@ -71,8 +76,6 @@ function buildSignupSchema(t: Translate) {
 }
 
 type SignupFormData = z.infer<ReturnType<typeof buildSignupSchema>>;
-
-type StrengthLevel = 'weak' | 'medium' | 'strong';
 
 const STRENGTH_KEY: Record<StrengthLevel, string> = {
   weak: 'strengthWeak',
@@ -86,23 +89,20 @@ const STRENGTH_SCHEME: Record<StrengthLevel, string> = {
   strong: 'green',
 };
 
-// Password strength calculation (simple version without zxcvbn)
+const STRENGTH_SCORE: Record<StrengthLevel, number> = { weak: 33, medium: 66, strong: 100 };
+const STRENGTH_COLOR: Record<StrengthLevel, string> = {
+  weak: 'danger.fg',
+  medium: 'warning.fg',
+  strong: 'income',
+};
+
 function calculatePasswordStrength(password: string): {
   score: number;
   level: StrengthLevel;
   color: string;
 } {
-  let score = 0;
-
-  if (password.length >= 8) score += 1;
-  if (password.length >= 12) score += 1;
-  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
-  if (/[0-9]/.test(password)) score += 1;
-  if (/[^A-Za-z0-9]/.test(password)) score += 1;
-
-  if (score <= 2) return { score: 33, level: 'weak', color: 'danger.fg' };
-  if (score === 3 || score === 4) return { score: 66, level: 'medium', color: 'warning.fg' };
-  return { score: 100, level: 'strong', color: 'income' };
+  const level = passwordStrength(password);
+  return { score: STRENGTH_SCORE[level], level, color: STRENGTH_COLOR[level] };
 }
 
 export default function SignupPage() {
@@ -169,7 +169,16 @@ export default function SignupPage() {
 
       if (error) {
         // Handle specific Supabase errors
-        if (error.message.includes('already registered')) {
+        const refusal = serverPasswordRefusal(error);
+        if (refusal) {
+          toast({
+            title: t('registrationFailedTitle'),
+            description: t(refusal),
+            status: 'error',
+            duration: 5000,
+            isClosable: true,
+          });
+        } else if (error.message.includes('already registered')) {
           toast({
             title: t('emailTakenTitle'),
             description: t('emailTakenBody'),
