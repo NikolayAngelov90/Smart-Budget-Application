@@ -12,6 +12,12 @@
  * What must hold: whatever the server refuses, the app refuses too, so the app never
  * calls a password good that the server then rejects. (The app is stricter; the other
  * direction is allowed.)
+ *
+ * Auth versions differ in HOW they count the 6: v2.198 (this machine's stack, pinned by
+ * `supabase link`) counts characters, the CLI's default image counts BYTES, and a
+ * Cyrillic letter is two bytes, so „абвгд“ passes there (CI, 2026-12-11). The boundary
+ * is therefore pinned with Latin letters, where both agree, and Cyrillic passwords are
+ * checked by the property above, which holds under either count.
  */
 import { createClient as createSupabaseClient, type SupabaseClient } from '@supabase/supabase-js';
 import { passwordProblems } from '@/lib/validation/password';
@@ -42,9 +48,19 @@ rlsDescribe('passwords: the app and the server agree', () => {
     return error ? (error.code ?? error.message) : null;
   };
 
+  test('which Auth version answers (printed, so a CI log shows it)', async () => {
+    const health = await fetch(`${process.env.RLS_TEST_SUPABASE_URL}/auth/v1/health`, {
+      headers: { apikey: process.env.RLS_TEST_SUPABASE_ANON_KEY! },
+    });
+    const { version } = (await health.json()) as { version?: string };
+    process.stdout.write(`Supabase Auth ${version}\n`);
+    expect(version).toMatch(/^v2\./);
+  });
+
   test("the local server has production's policy: 6 characters, no character types", async () => {
-    expect(await serverRefuses('абвгд')).toBe('weak_password'); // 5
-    expect(await serverRefuses('абвгде')).toBeNull(); // 6, Cyrillic lower case only
+    expect(await serverRefuses('abcde')).toBe('weak_password'); // 5
+    expect(await serverRefuses('abcdef')).toBeNull(); // 6, lower case only
+    expect(await serverRefuses('абвгдежз')).toBeNull(); // Cyrillic only: no character types
   });
 
   test('a mixed Cyrillic and Latin password that the app accepts, the server accepts', async () => {
@@ -53,13 +69,20 @@ rlsDescribe('passwords: the app and the server agree', () => {
     expect(await serverRefuses(password)).toBeNull();
   });
 
-  test.each(['Пар-1', 'Аб1!д', 'Ab1!x', '', 'абвгд'])(
-    '%j: refused by the server, so refused by the app too',
+  test.each(['Ab1!x', 'Пар-1', 'Аб1!д', 'абвгд', 'аб', '', 'Абвгде-1', 'абвгдежз'])(
+    '%j: if the server refuses it, the app does too',
     async (password) => {
-      expect(await serverRefuses(password)).toBe(password ? 'weak_password' : 'validation_failed');
-      expect(passwordProblems(password)).toContain('length');
+      const server = await serverRefuses(password);
+      if (server !== null) expect(passwordProblems(password)).not.toEqual([]);
     }
   );
+
+  test('the property is not empty: Latin passwords below 6 are refused by both', async () => {
+    for (const password of ['Ab1!x', 'a', '']) {
+      expect(await serverRefuses(password)).not.toBeNull();
+      expect(passwordProblems(password)).toContain('length');
+    }
+  });
 
   test('a new password after a reset: the same server rule, and the same answer', async () => {
     const email = `rls-pw-${++n}-${stamp}@example.test`;
@@ -71,7 +94,7 @@ rlsDescribe('passwords: the app and the server agree', () => {
 
     const change = async (password: string) =>
       (await client.auth.updateUser({ password })).error?.code ?? null;
-    expect(await change('Пар-1')).toBe('weak_password');
+    expect(await change('Ab1!x')).toBe('weak_password');
     expect(await change(first)).toBe('same_password');
     const next = 'Парола-Втора-2';
     expect(passwordProblems(next)).toEqual([]);
