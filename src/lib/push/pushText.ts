@@ -119,7 +119,7 @@ export function renderPushMessage(
             : t('push.removedBodyNoName'),
         };
       case 'test':
-        return { title: t('push.testTitle'), body: t('push.testBody') };
+        return { title: t('common.appName'), body: t('push.testBody') };
     }
   });
 }

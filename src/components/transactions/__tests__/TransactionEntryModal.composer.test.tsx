@@ -64,7 +64,7 @@ const MESSAGES: Record<string, string> = {
   maxCharacters: 'Max characters',
 };
 const t = (key: string) => MESSAGES[key] || key;
-jest.mock('next-intl', () => ({ useTranslations: () => t }));
+jest.mock('next-intl', () => ({ useTranslations: () => t, useLocale: () => 'en' }));
 
 jest.mock('@/lib/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => ({ isOnline: true }) }));
 jest.mock('@/lib/hooks/useUserPreferences', () => ({

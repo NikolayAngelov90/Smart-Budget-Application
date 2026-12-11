@@ -1386,7 +1386,6 @@
     "removedTitle": "Household access removed",
     "removedBody": "You've been removed from {household}.",
     "removedBodyNoName": "You've been removed from your household.",
-    "testTitle": "Smart Budget",
     "testBody": "Test notification — your notifications are working! 🎉"
   }
 }

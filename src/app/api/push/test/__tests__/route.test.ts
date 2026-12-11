@@ -98,7 +98,7 @@ it('the test push is in the stored language, as every real push is', async () =>
   await POST();
   expect(db.callsTo('user_profiles', 'eq')).toContainEqual(['id', 'u']);
   expect(mockPush.mock.calls[0]![2].text).toEqual({
-    title: bgMessages.push.testTitle,
+    title: bgMessages.common.appName,
     body: bgMessages.push.testBody,
   });
 });
