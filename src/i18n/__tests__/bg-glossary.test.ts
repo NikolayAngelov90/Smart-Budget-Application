@@ -28,6 +28,9 @@ const RULES: Record<string, { pattern: RegExp; instead: string }> = {
   баланс: { pattern: /баланс/i, instead: 'салдо' },
   символ: { pattern: /символ/i, instead: 'знак' },
   максимум: { pattern: /максимум|макс\./i, instead: 'най-много' },
+  // Both stood for the digest. Where a text really means a summary, allow its key below.
+  резюме: { pattern: /резюме/i, instead: 'обзор' },
+  дайджест: { pattern: /дайджест/i, instead: 'обзор' },
   '…': { pattern: /…/, instead: '...' },
   // '' is how ICU writes one straight quote, so both spellings are covered.
   'прави кавички': { pattern: /"|'[^']*\{\w+\}[^']*'/, instead: '„…“' },
@@ -163,6 +166,8 @@ describe('MUST-FIND: a planted rejected form', () => {
     ['баланс', 'Месечен баланс'],
     ['символ', 'До 100 символа'],
     ['максимум', 'Сума (макс. 2 знака)'],
+    ['резюме', 'Седмичното ви резюме е готово'],
+    ['дайджест', 'Седмичен Дайджест'],
     ['…', 'Зареждане…'],
     ['прави кавички', "Категория ''{name}'' е създадена"],
     ['прави кавички', 'Бутонът "Запази"'],
@@ -186,6 +191,7 @@ test('MUST-NOT-FIND: the right forms, and words that only look similar', () => {
       c: 'Най-много {max} знака...',
       d: "Позволени знаци: & - ' . , ( )",
       e: 'Сподели с домакинството',
+      f: 'Седмичен обзор. Обобщение на разходите',
     })
   ).toEqual([]);
 });

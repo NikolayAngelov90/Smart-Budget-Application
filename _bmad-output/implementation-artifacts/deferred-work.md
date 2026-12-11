@@ -1008,7 +1008,8 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   status: OPEN.
 - source_spec: the same texts
   summary: "Digest" has three Bulgarian forms: "Седмичен обзор" (the card), "Седмично резюме" (notification settings) and "Седмичен дайджест" (settings). The push uses "седмичният ви обзор", the card's word, because the card is what it opens. One form needs to go into the glossary.
-  status: OPEN, for Phase C's first batch. Proposal: "обзор".
+  decision: Niki, 2026-12-11: "обзор".
+  status: FIXED in the same PR; "резюме" and "дайджест" are rejected by the glossary test.
 - source_spec: the same review
   summary: The in-app invitation banner still falls back to the English words "a household" when the household's name cannot be read (`invitationService.ts`, the caller's own pending invitations).
   status: OPEN, with Phase B PR 7 (data texts).
