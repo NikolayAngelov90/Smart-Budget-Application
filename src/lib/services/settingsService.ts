@@ -10,6 +10,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import type { UserProfile, UpdateUserProfilePayload, UserPreferences } from '@/types/user.types';
+import { storedEmailLocale } from '@/lib/auth/emailLocale';
 import { logger } from '@/lib/utils/logger';
 import {
   AccountDeletionRefusedError,
@@ -50,12 +51,14 @@ export async function getUserProfile(userId: string): Promise<UserProfile | null
         `Profile not found, creating default profile for user: ${userId}`
       );
 
+      // As the sign-up trigger does: the language the person signed up in, or none.
+      const language = storedEmailLocale(authData.user.user_metadata);
       const defaultPreferences = {
         // eslint-disable-next-line no-restricted-syntax
         currency_format: 'EUR',
         date_format: 'MM/DD/YYYY',
         onboarding_completed: false,
-        language: 'en',
+        ...(language && { language }),
       };
 
       const { data: newProfile, error: insertError } = await supabase

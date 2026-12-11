@@ -123,10 +123,23 @@ describe('settingsService', () => {
         preferences: {
           currency_format: 'EUR',
           date_format: 'MM/DD/YYYY',
-          language: 'en',
           onboarding_completed: false,
         },
       });
+    });
+
+    test('a profile made here gets the language the person signed up in', async () => {
+      const db = settingsDb(
+        [
+          { data: null, error: { code: 'PGRST116', message: 'Not found' } },
+          { data: mockProfile, error: null },
+        ],
+        { user: { ...mockAuthUser, user_metadata: { locale: 'bg' } } }
+      );
+      await getUserProfile(mockUserId);
+      expect(db.chainFor('user_profiles', 1).insert).toHaveBeenCalledWith(
+        expect.objectContaining({ preferences: expect.objectContaining({ language: 'bg' }) })
+      );
     });
 
     test('throws error when auth user fetch fails', async () => {
