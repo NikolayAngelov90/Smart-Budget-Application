@@ -48,6 +48,9 @@ async function attemptDeletion(): Promise<HTMLElement> {
   fireEvent.change(await screen.findByPlaceholderText(settings.yourPassword), {
     target: { value: 'secret' },
   });
+  fireEvent.change(screen.getByTestId('delete-confirm-word'), {
+    target: { value: settings.deleteConfirmWord },
+  });
   fireEvent.click(screen.getByRole('button', { name: settings.confirmDeletion }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
   // The dialog already holds a static warning Alert ("cannot be undone"); the
