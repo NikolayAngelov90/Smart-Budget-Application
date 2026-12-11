@@ -3,8 +3,8 @@
  * Story 13.10: Household-Level AI Insights
  *
  * Computes household-level insights on demand: pulls membership-gated per-category totals
- * for the current and previous month (private excluded by the RPC), then runs the pure
- * householdInsightEngine. Nothing is persisted.
+ * for the current and previous month, and for everything before them (private excluded by
+ * the RPC), then runs the pure householdInsightEngine. Nothing is persisted.
  */
 
 import { startOfMonth, subMonths, addDays, min as minDate, format } from 'date-fns';
@@ -13,6 +13,9 @@ import { generateHouseholdInsights } from '@/lib/ai/householdInsightEngine';
 import { logger } from '@/lib/utils/logger';
 import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import type { HouseholdInsight, HouseholdPeriodTotal } from '@/types/database.types';
+
+/** Earlier than any transaction: the start of the "before last month" window. */
+const BEGINNING = '1970-01-01';
 
 function isoDate(d: Date): string {
   return format(d, 'yyyy-MM-dd');
@@ -45,7 +48,7 @@ export async function getHouseholdInsights(
   // Cap the previous window at the previous month end (handles shorter prior months).
   const prevEnd = minDate([addDays(prevStart, dayOfMonth), curStart]);
 
-  const [currentRes, previousRes] = await Promise.all([
+  const [currentRes, previousRes, earlierRes] = await Promise.all([
     supabase.rpc('household_category_period_totals', {
       p_household_id: householdId,
       p_start: isoDate(curStart),
@@ -56,13 +59,16 @@ export async function getHouseholdInsights(
       p_start: isoDate(prevStart),
       p_end: isoDate(prevEnd),
     }),
+    supabase.rpc('household_category_period_totals', {
+      p_household_id: householdId,
+      p_start: BEGINNING,
+      p_end: isoDate(prevStart),
+    }),
   ]);
 
-  if (currentRes.error || previousRes.error) {
-    logger.error(
-      'HouseholdInsightService',
-      `period totals RPC failed: ${currentRes.error?.message ?? previousRes.error?.message}`
-    );
+  const failed = currentRes.error ?? previousRes.error ?? earlierRes.error;
+  if (failed) {
+    logger.error('HouseholdInsightService', `period totals RPC failed: ${failed.message}`);
     throw new Error('Failed to load household spending');
   }
 
@@ -79,5 +85,6 @@ export async function getHouseholdInsights(
     currency,
     current: (currentRes.data ?? []) as HouseholdPeriodTotal[],
     previous: (previousRes.data ?? []) as HouseholdPeriodTotal[],
+    earlier: (earlierRes.data ?? []) as HouseholdPeriodTotal[],
   });
 }
