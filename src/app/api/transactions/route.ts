@@ -49,6 +49,9 @@ import { sanitizeSearchQuery } from '@/lib/utils/sanitize';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import { logger } from '@/lib/utils/logger';
 
+/** Rows per request when everything is read. At most the API's own limit (max_rows). */
+const EXPORT_PAGE = 1000;
+
 // Type definitions
 interface CreateTransactionRequest {
   amount: number;
@@ -175,16 +178,30 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Order by date descending (newest first), then by created_at for consistent ordering
-    query = query.order('date', { ascending: false }).order('created_at', { ascending: false });
+    // Newest first. The id makes the order complete: rows that tie on both dates could
+    // otherwise be skipped or repeated between two pages.
+    query = query
+      .order('date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id');
 
-    // Apply pagination (Story 8.1: Skip pagination when all=true for CSV export)
-    if (!all) {
-      query = query.range(offset, offset + limit - 1);
+    const {
+      data: firstPage,
+      error: firstError,
+      count,
+    } = await query.range(all ? 0 : offset, (all ? EXPORT_PAGE : offset + limit) - 1);
+    const transactions = firstPage ?? [];
+    let fetchError = firstError;
+
+    // all=true (Story 8.1, the exports): the database API answers with at most
+    // max_rows rows (1000) and does not say that there are more, so "all" is read in
+    // pages until the count is reached. A failed page is an error, never a short file.
+    while (all && !fetchError && transactions.length < (count ?? 0)) {
+      const page = await query.range(transactions.length, transactions.length + EXPORT_PAGE - 1);
+      fetchError = page.error;
+      if (!page.data?.length) break; // rows were deleted meanwhile
+      transactions.push(...page.data);
     }
-
-    // Execute query
-    const { data: transactions, error: fetchError, count } = await query;
 
     if (fetchError) {
       logger.error('Transactions', 'Error fetching transactions:', fetchError);
@@ -195,7 +212,7 @@ export async function GET(request: NextRequest) {
 
     // If search query exists and includes text (not just numbers),
     // filter by category name as well (client-side)
-    let filteredTransactions = transactions || [];
+    let filteredTransactions = transactions;
     // Text search (category name) applies when the query is NOT an amount.
     // parseFloat said "12abc" was 12, so an obviously textual query skipped
     // category filtering entirely.

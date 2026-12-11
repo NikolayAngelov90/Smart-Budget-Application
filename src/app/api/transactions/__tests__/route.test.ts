@@ -106,8 +106,8 @@ describe('GET /api/transactions - Story 8.1: ?all=true support', () => {
     const response = await GET(request);
     const data = await response.json();
 
-    // Verify range was NOT called (pagination bypassed)
-    expect(calls('range')).toEqual([]);
+    // Not the default page of 100: read from the start, until everything is there
+    expect(calls('range')).toEqual([[0, 999]]);
 
     // Verify all transactions returned
     expect(data.data).toHaveLength(150);
@@ -207,6 +207,8 @@ describe('GET /api/transactions - Story 8.1: ?all=true support', () => {
     // Verify order was called with correct parameters
     expect(calls('order')).toContainEqual(['date', { ascending: false }]);
     expect(calls('order')).toContainEqual(['created_at', { ascending: false }]);
+    // The last word: without it, rows that tie could be skipped or repeated between pages.
+    expect(calls('order').at(-1)).toEqual(['id']);
   });
 
   // Test combining ?all=true with other filters
@@ -226,8 +228,8 @@ describe('GET /api/transactions - Story 8.1: ?all=true support', () => {
     expect(calls('gte')).toContainEqual(['date', '2025-01-01']);
     expect(calls('lte')).toContainEqual(['date', '2025-12-31']);
 
-    // Verify pagination was NOT applied
-    expect(calls('range')).toEqual([]);
+    // Everything in the period, not the default page of 100
+    expect(calls('range')).toEqual([[0, 999]]);
   });
 
   // Test combining ?all=true with category filter
@@ -246,8 +248,8 @@ describe('GET /api/transactions - Story 8.1: ?all=true support', () => {
     // Verify category filter was applied
     expect(calls('eq')).toContainEqual(['category_id', 'cat-123']);
 
-    // Verify pagination was NOT applied
-    expect(calls('range')).toEqual([]);
+    // Everything in the period, not the default page of 100
+    expect(calls('range')).toEqual([[0, 999]]);
   });
 
   // Test combining ?all=true with type filter
@@ -266,8 +268,8 @@ describe('GET /api/transactions - Story 8.1: ?all=true support', () => {
     // Verify type filter was applied
     expect(calls('eq')).toContainEqual(['type', 'expense']);
 
-    // Verify pagination was NOT applied
-    expect(calls('range')).toEqual([]);
+    // Everything in the period, not the default page of 100
+    expect(calls('range')).toEqual([[0, 999]]);
   });
 
   // Test unauthorized access with ?all=true

@@ -125,6 +125,7 @@ const fetcher = async (url: string) => {
 function TransactionsContent() {
   const t = useTranslations('transactions');
   const tCommon = useTranslations('common');
+  const tExports = useTranslations('exports');
 
   // Get URL search params for drill-down navigation (Story 5.5)
   const searchParams = useSearchParams();
@@ -628,7 +629,8 @@ function TransactionsContent() {
         data.data,
         isLargeDataset ? (progress) => setExportProgress(progress) : undefined,
         currencyCode,
-        locale
+        locale,
+        tExports
       );
 
       // Close progress modal if open
