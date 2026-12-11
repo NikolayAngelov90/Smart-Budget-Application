@@ -15,7 +15,8 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { PDFReportData } from '@/types/export.types';
 import { trackCSVExported, trackPDFExported } from './analyticsService';
-import { formatCurrency } from '@/lib/utils/currency';
+import { APP_SHORT_NAME } from '@/lib/pwa/manifest';
+import { formatCurrency, intlLocale } from '@/lib/utils/currency';
 import type { SupportedLocale } from '@/i18n/config';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 
@@ -91,8 +92,10 @@ async function registerPdfUnicodeFont(doc: jsPDF): Promise<string> {
 
     return PDF_FONT_FAMILY;
   } catch (error) {
+    // No report rather than an unreadable one: the built-in font has no Cyrillic, so
+    // Bulgarian labels and names would come out as random signs.
     logger.error('ExportService', 'Error loading Unicode PDF font:', error);
-    return 'helvetica';
+    throw error;
   }
 }
 
@@ -118,20 +121,15 @@ interface TransactionWithCategory {
 }
 
 /**
- * CSV row structure for transaction export
- * AC-8.1.4: Columns - Date, Type, Category, Amount, Notes, Created At
- * AC-10.6.9: Additional columns - Currency, Exchange Rate, Converted Amount
+ * The texts of both files come from the `exports` messages, in the app's language
+ * (Phase B, PR 6): useTranslations('exports'). What people typed stays as it is.
  */
-interface CSVRow {
-  Date: string;
-  Type: string;
-  Category: string;
-  Amount: string;
-  Currency: string; // Story 10-6
-  'Exchange Rate': string; // Story 10-6
-  'Converted Amount': string; // Story 10-6
-  Notes: string;
-  'Created At': string;
+export type ExportTranslator = (key: string, values?: Record<string, string>) => string;
+
+/** A transaction's calendar day. Never `new Date('2025-01-15')`: that is UTC midnight. */
+function localDay(isoDate: string): Date {
+  const [year = 0, month = 1, day = 1] = isoDate.slice(0, 10).split('-').map(Number);
+  return new Date(year, month - 1, day);
 }
 
 /**
@@ -151,19 +149,26 @@ interface CSVRow {
  * @param transactions - Array of transactions with category information
  * @param onProgress - Optional callback for progress updates (0-100)
  * @param currencyCode - Optional currency code (defaults to user's preference or EUR)
+ * @param locale - The app's language
+ * @param t - useTranslations('exports')
  * @returns Promise that resolves when download is triggered
  */
 export async function exportTransactionsToCSV(
   transactions: TransactionWithCategory[],
   onProgress: ((progress: number) => void) | undefined,
   currencyCode: string | undefined,
-  locale: SupportedLocale
+  locale: SupportedLocale,
+  t: ExportTranslator
 ): Promise<void> {
   try {
     // AC-8.1.9: For large datasets, process in chunks to avoid freezing
     const CHUNK_SIZE = 1000;
     const totalTransactions = transactions.length;
-    const csvData: CSVRow[] = [];
+    const csvData: Record<string, string>[] = [];
+    const rate = new Intl.NumberFormat(intlLocale(locale), {
+      minimumFractionDigits: 4,
+      maximumFractionDigits: 4,
+    });
 
     // Report initial progress
     onProgress?.(0);
@@ -183,33 +188,33 @@ export async function exportTransactionsToCSV(
 
         return {
           // AC-8.1.8: Date in YYYY-MM-DD format (ISO 8601)
-          Date: format(new Date(tx.date), 'yyyy-MM-dd'),
+          [t('date')]: tx.date.slice(0, 10),
 
           // Type: income or expense
-          Type: tx.type,
+          [t('type')]: t(tx.type),
 
-          // Category name or "Unknown" if missing
-          Category: tx.category?.name || 'Unknown',
+          // The category can be one the person no longer sees
+          [t('category')]: tx.category?.name || t('unknownCategory'),
 
           // AC-8.1.7: Amount formatted with transaction's currency
-          Amount: formatCurrency(tx.amount, locale, txCurrency),
+          [t('amount')]: formatCurrency(tx.amount, locale, txCurrency),
 
           // Story 10-6: Currency code
-          Currency: txCurrency,
+          [t('currency')]: txCurrency,
 
           // Story 10-6: Exchange rate (empty if same currency)
-          'Exchange Rate': hasConversion ? (tx.exchange_rate ?? 0).toFixed(4) : '',
+          [t('exchangeRate')]: hasConversion ? rate.format(tx.exchange_rate ?? 0) : '',
 
           // Story 10-6: Converted amount in preferred currency
-          'Converted Amount': hasConversion
+          [t('convertedAmount')]: hasConversion
             ? formatCurrency(convertedAmount, locale, currencyCode)
             : '',
 
           // Notes: empty string if null (not "null")
-          Notes: tx.notes || '',
+          [t('notes')]: tx.notes || '',
 
           // Created At: Full timestamp
-          'Created At': format(new Date(tx.created_at), 'yyyy-MM-dd HH:mm:ss'),
+          [t('createdAt')]: format(new Date(tx.created_at), 'yyyy-MM-dd HH:mm:ss'),
         };
       });
 
@@ -276,12 +281,15 @@ export async function exportTransactionsToCSV(
  *
  * @param reportData - Monthly report data with summary, categories, and transactions
  * @param currencyCode - Optional currency code (defaults to user's preference or EUR)
+ * @param locale - The app's language
+ * @param t - useTranslations('exports')
  * @returns Promise that resolves when PDF download is triggered
  */
 export async function exportMonthlyReportToPDF(
   reportData: PDFReportData,
   currencyCode: string | undefined,
-  locale: SupportedLocale
+  locale: SupportedLocale,
+  t: ExportTranslator
 ): Promise<void> {
   try {
     // AC-8.2.11: Create PDF with A4 format (210x297mm)
@@ -291,6 +299,12 @@ export async function exportMonthlyReportToPDF(
       format: 'a4',
     });
     const pdfFontFamily = await registerPdfUnicodeFont(doc);
+    const percent = new Intl.NumberFormat(intlLocale(locale), {
+      style: 'percent',
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+    const day = new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'medium' });
 
     // AC-8.2.8: Professional styling - colors and fonts
     const primaryColor: [number, number, number] = [36, 76, 125]; // Trust Blue
@@ -303,16 +317,16 @@ export async function exportMonthlyReportToPDF(
     doc.setFontSize(22);
     doc.setTextColor(...primaryColor);
     doc.setFont(pdfFontFamily, 'bold');
-    doc.text('Smart Budget Application', 105, yPosition, { align: 'center' });
+    doc.text(APP_SHORT_NAME, 105, yPosition, { align: 'center' });
 
     yPosition += 10;
     doc.setFontSize(16);
     doc.setTextColor(...textColor);
     doc.setFont(pdfFontFamily, 'normal');
-    const monthYear = format(new Date(reportData.month + '-01'), 'MMMM yyyy', {
+    const monthYear = format(localDay(`${reportData.month}-01`), 'MMMM yyyy', {
       locale: getDateLocale(locale),
     });
-    doc.text(`Monthly Financial Report - ${monthYear}`, 105, yPosition, { align: 'center' });
+    doc.text(t('reportTitle', { month: monthYear }), 105, yPosition, { align: 'center' });
 
     yPosition += 15;
 
@@ -320,18 +334,21 @@ export async function exportMonthlyReportToPDF(
     doc.setFontSize(14);
     doc.setFont(pdfFontFamily, 'bold');
     doc.setTextColor(...primaryColor);
-    doc.text('Financial Summary', 20, yPosition);
+    doc.text(t('summary'), 20, yPosition);
 
     yPosition += 10;
 
     // Summary table
     autoTable(doc, {
       startY: yPosition,
-      head: [['Metric', 'Amount']],
+      head: [[t('metric'), t('amount')]],
       body: [
-        ['Total Income', formatCurrency(reportData.summary.totalIncome, locale, currencyCode)],
-        ['Total Expenses', formatCurrency(reportData.summary.totalExpenses, locale, currencyCode)],
-        ['Net Balance', formatCurrency(reportData.summary.netBalance, locale, currencyCode)],
+        [t('totalIncome'), formatCurrency(reportData.summary.totalIncome, locale, currencyCode)],
+        [
+          t('totalExpenses'),
+          formatCurrency(reportData.summary.totalExpenses, locale, currencyCode),
+        ],
+        [t('netBalance'), formatCurrency(reportData.summary.netBalance, locale, currencyCode)],
       ],
       theme: 'grid',
       headStyles: {
@@ -364,17 +381,17 @@ export async function exportMonthlyReportToPDF(
       doc.setFontSize(14);
       doc.setFont(pdfFontFamily, 'bold');
       doc.setTextColor(...primaryColor);
-      doc.text('Spending by Category', 20, yPosition);
+      doc.text(t('byCategory'), 20, yPosition);
 
       yPosition += 10;
 
       autoTable(doc, {
         startY: yPosition,
-        head: [['Category', 'Amount', 'Percentage']],
+        head: [[t('category'), t('amount'), t('percentage')]],
         body: reportData.categories.map((cat) => [
           cat.name,
           formatCurrency(cat.amount, locale, currencyCode),
-          `${cat.percentage.toFixed(1)}%`,
+          percent.format(cat.percentage / 100),
         ]),
         theme: 'grid',
         headStyles: {
@@ -414,15 +431,15 @@ export async function exportMonthlyReportToPDF(
       doc.setFontSize(14);
       doc.setFont(pdfFontFamily, 'bold');
       doc.setTextColor(...primaryColor);
-      doc.text('Top 5 Expenses', 20, yPosition);
+      doc.text(t('topExpenses'), 20, yPosition);
 
       yPosition += 10;
 
       autoTable(doc, {
         startY: yPosition,
-        head: [['Date', 'Category', 'Amount', 'Notes']],
+        head: [[t('date'), t('category'), t('amount'), t('notes')]],
         body: reportData.topTransactions.map((tx) => [
-          format(new Date(tx.date), 'MMM dd, yyyy', { locale: getDateLocale(locale) }),
+          day.format(localDay(tx.date)),
           tx.category,
           formatCurrency(tx.amount, locale, currencyCode),
           tx.notes || '-',

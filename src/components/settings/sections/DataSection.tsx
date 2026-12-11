@@ -58,6 +58,7 @@ export function DataSection() {
   const toast = useToast();
   const { status, reload, currencyFormat } = useSettingsProfile();
 
+  const tExports = useTranslations('exports');
   const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
   const [isExportingPDF, setIsExportingPDF] = useState(false);
   const [isExportingCSV, setIsExportingCSV] = useState(false);
@@ -100,7 +101,7 @@ export function DataSection() {
       transactions
         .filter((t) => t.type === 'expense')
         .forEach((t) => {
-          const catName = t.category?.name || 'Unknown';
+          const catName = t.category?.name || tExports('unknownCategory');
           const catColor = t.category?.color || '#gray';
           const existing = categoryMap.get(catName) || { amount: 0, color: catColor };
           categoryMap.set(catName, { amount: existing.amount + t.amount, color: catColor });
@@ -121,7 +122,7 @@ export function DataSection() {
         .slice(0, 5)
         .map((t) => ({
           date: t.date,
-          category: t.category?.name || 'Unknown',
+          category: t.category?.name || tExports('unknownCategory'),
           amount: t.amount,
           notes: t.notes || '',
         }));
@@ -133,7 +134,7 @@ export function DataSection() {
         topTransactions,
       };
 
-      await exportMonthlyReportToPDF(reportData, currencyFormat, locale);
+      await exportMonthlyReportToPDF(reportData, currencyFormat, locale, tExports);
 
       toast({
         title: t('pdfDownloaded'),
@@ -163,7 +164,7 @@ export function DataSection() {
       const data = await response.json();
       const transactions: Transaction[] = data.data;
 
-      await exportTransactionsToCSV(transactions, undefined, currencyFormat, locale);
+      await exportTransactionsToCSV(transactions, undefined, currencyFormat, locale, tExports);
 
       toast({
         title: t('csvDownloaded'),

@@ -633,6 +633,17 @@ widen before the silent 89 are touched at all.
 
 ---
 
+## ON THE BOARD: left over from the exports, Phase B PR 6 (2026-12-11)
+
+- source_spec: `src/components/settings/sections/DataSection.tsx` (the monthly PDF report)
+  summary: The report adds up amounts of different currencies as if they were one, and shows each of them with the symbol of the person's own currency: 12 USD is printed as 12,00 EUR.
+  evidence: Read from the code: the sums and the list of largest expenses use `t.amount` and ignore `currency` and `exchange_rate`. Production, read-only, 2026-12-11: 1 household expense in USD, the rest in EUR. The CSV is right: it has the currency and the converted amount per row.
+  status: OPEN. The same class as the live-rate items at the top of this file.
+- source_spec: `src/lib/services/exportService.ts` (the CSV)
+  summary: A CSV with commas opens in ONE column in Excel on a Windows with Bulgarian regional settings, where the list separator is ";". Switching to ";" would break it on an English Windows, and Excel's `sep=` line can make it ignore the UTF-8 mark. Amounts are text with a currency sign, so they cannot be summed in a spreadsheet either. A real .xlsx file would solve all of it.
+  evidence: .NET's culture data: bg-BG list separator ";", en-US ",". Not tried in an Excel with Bulgarian settings.
+  status: OPEN. A product question for Niki.
+
 ## ON THE BOARD, NOT STARTED: goal progress is arithmetic over possibly-different currencies
 
 **The finding, in one sentence:** `goals.current_amount`, `goals.target_amount`
