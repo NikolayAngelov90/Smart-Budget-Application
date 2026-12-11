@@ -123,6 +123,10 @@
             "message": "Literal text in a toast. Its title and description come from messages/{en,bg}.json through t()."
           },
           {
+            "selector": ":matches(VariableDeclarator[id.name='metadata'], FunctionDeclaration[id.name='generateMetadata']) Property[key.name=/^(title|description|default|absolute)$/] > :matches(Literal[value=/[A-Za-z][A-Za-z]/], TemplateLiteral > TemplateElement[value.raw=/[A-Za-z][A-Za-z]/])",
+            "message": "Literal text in a page title or description. Export generateMetadata and read them with getTranslations ('next-intl/server'); see src/app/dashboard/layout.tsx."
+          },
+          {
             "selector": "JSXOpeningElement[name.name='Spinner']:not(:has(> JSXAttribute[name.name='label']))",
             "message": "Library English: Chakra's Spinner reads a hard-coded \"Loading...\" to screen readers. Use LocalizedSpinner from '@/components/common/LocalizedSpinner'."
           },

@@ -30,3 +30,10 @@ export function Fixture({ ok, status, label }: { ok: boolean; status: Status; la
     </div>
   );
 }
+
+// A page's title from the message files (Phase B, PR 4).
+declare const getTranslations: (ns: string) => Promise<(key: string) => string>;
+export async function generateMetadata() {
+  const tPage = await getTranslations('navigation');
+  return { title: tPage('dashboard'), appleWebApp: { statusBarStyle: 'black-translucent' } };
+}

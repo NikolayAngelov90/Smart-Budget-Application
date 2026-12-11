@@ -161,8 +161,8 @@ for (const dir of [...productDirs.tsx].sort()) {
   const filePath = path.join(ROOT, dir, '__literal_rule_selftest__.tsx');
   const found = await eslint.lintText(litMustFind, { filePath });
   const falsePos = LIT(await eslint.lintText(litMustNot, { filePath }));
-  if (LIT(found) !== 11 || PF(found) !== 1 || falsePos !== 0) {
-    litBlind.push(`${dir} (.tsx): must-find ${LIT(found)}/11 + parseFloat ${PF(found)}/1, must-not-find ${falsePos}/0`);
+  if (LIT(found) !== 14 || PF(found) !== 1 || falsePos !== 0) {
+    litBlind.push(`${dir} (.tsx): must-find ${LIT(found)}/14 + parseFloat ${PF(found)}/1, must-not-find ${falsePos}/0`);
   }
   const le = LE(await eslint.lintText(leMustFind, { filePath }));
   const leFalse = LE(await eslint.lintText(leMustNot, { filePath }));
@@ -183,7 +183,7 @@ if (litBlind.length || productDirs.tsx.size === 0) {
   console.error('An override replacing no-restricted-syntax for these paths would explain it.');
   process.exit(2);
 }
-console.log(`literal-text rule self-test: 11/11 shapes + parseFloat + library English 8/8 + raw error 14/14 caught and 0 look-alikes flagged in all ${productDirs.tsx.size} product .tsx directories; toast + parseFloat + raw error in all ${productDirs.ts.size} covered .ts directories`);
+console.log(`literal-text rule self-test: 14/14 shapes + parseFloat + library English 8/8 + raw error 14/14 caught and 0 look-alikes flagged in all ${productDirs.tsx.size} product .tsx directories; toast + parseFloat + raw error in all ${productDirs.ts.size} covered .ts directories`);
 
 const results = await eslint.lintFiles(scope);
 const formatter = await eslint.loadFormatter('stylish');

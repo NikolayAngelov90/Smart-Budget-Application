@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
 import { AppLayout } from '@/components/layout/AppLayout';
 
-export const metadata: Metadata = {
-  title: 'AI Insights | Smart Budget',
-  description: 'View and manage your personalized AI budget insights',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations();
+  return { title: t('insights.pageTitle'), description: t('insights.pageSubtitle') };
+}
 
 export default function InsightsLayout({ children }: { children: React.ReactNode }) {
   return <AppLayout>{children}</AppLayout>;
