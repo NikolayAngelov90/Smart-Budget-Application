@@ -217,7 +217,8 @@ test('without the Cyrillic font there is an error, not an unreadable report', as
 test('west of Greenwich the days and the month stay the ones that were saved', async () => {
   // Jest gives a test a copy of process.env, and only the real one moves the clock.
   const env = runInThisContext('process.env') as NodeJS.ProcessEnv;
-  const before = env.TZ;
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  const offset = new Date(2026, 11, 1).getTimezoneOffset();
   env.TZ = 'America/New_York';
   try {
     expect(new Date('2026-12-01').getDate()).toBe(30); // CONTROL: the clock did move
@@ -226,7 +227,9 @@ test('west of Greenwich the days and the month stay the ones that were saved', a
     );
     expect((await csv('en'))[1]).toMatch(/^2026-12-01,/);
   } finally {
-    if (before === undefined) delete env.TZ;
-    else env.TZ = before;
+    // By name: deleting TZ does NOT move the clock back, and the next test file in
+    // this worker would run in New York (it did, 2026-12-11).
+    env.TZ = timeZone;
   }
+  expect(new Date(2026, 11, 1).getTimezoneOffset()).toBe(offset);
 });
