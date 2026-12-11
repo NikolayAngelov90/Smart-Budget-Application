@@ -33,6 +33,11 @@ test.each([
   ['Стоки'], // "ток" is inside it
   ['Заводач'],
   ['Газирани напитки'],
+  // Decided by Niki, 2026-12-11: wrongly private beats wrongly shown. The preset's
+  // help text says that a category called "Bills" is shared by hand.
+  ['Bills'],
+  ['Medical bills'],
+  ['Сметки'],
   ['Спестовна сметка'],
   [''],
   ['!!!'],

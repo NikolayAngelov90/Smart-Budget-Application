@@ -93,6 +93,9 @@ export function TransparencyPresetCard() {
             <option value="partners">{t('presetPartners')}</option>
             <option value="custom">{t('presetCustom')}</option>
           </Select>
+          <Text fontSize="xs" color="fg.muted" mt={1}>
+            {t('presetRoommatesHelp')}
+          </Text>
           {household.preset && (
             <Text fontSize="xs" color="fg.muted" mt={1}>
               {t('presetActive', { preset: presetLabel(household.preset) })}

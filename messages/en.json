@@ -83,6 +83,7 @@
     "presetChoose": "Choose a preset…",
     "presetNewlyweds": "Newlyweds — share everything",
     "presetRoommates": "Roommates — share bills, keep the rest private",
+    "presetRoommatesHelp": "With Roommates, the others see only categories whose name has a word for a bill, such as \"rent\", \"power\" or \"internet\". A category called \"Bills\" stays private until you share it yourself.",
     "presetPartners": "Partners — share totals only",
     "presetCustom": "Custom",
     "presetActive": "Active preset: {preset}",
