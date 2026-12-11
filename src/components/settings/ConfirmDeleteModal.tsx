@@ -21,6 +21,7 @@ import {
   ModalCloseButton,
   Button,
   Text,
+  Link,
   Input,
   FormControl,
   FormLabel,
@@ -31,6 +32,7 @@ import {
   AlertDescription,
 } from '@chakra-ui/react';
 import { WarningIcon } from '@chakra-ui/icons';
+import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { useErrorText } from '@/lib/errors/useErrorText';
@@ -102,7 +104,23 @@ export function ConfirmDeleteModal({
               </VStack>
             </Alert>
 
-            <Text color="fg.muted">{t('exportBeforeDelete')}</Text>
+            {/* The export is on its own page since the settings were split (Story 16-8). */}
+            <Text color="fg.muted">
+              {t.rich('exportBeforeDelete', {
+                button: t('exportAllTransactions'),
+                page: t('exportData'),
+                link: (chunks) => (
+                  <Link
+                    as={NextLink}
+                    href="/settings/data"
+                    color="accent"
+                    textDecoration="underline"
+                  >
+                    {chunks}
+                  </Link>
+                ),
+              })}
+            </Text>
 
             <FormControl isRequired>
               <FormLabel>{t('enterPasswordToConfirm')}</FormLabel>

@@ -40,6 +40,18 @@ test('the prompt shows the word of the language', () => {
   expect(screen.getByText(/Въведете „ИЗТРИЙ“ за потвърждение/)).toBeInTheDocument();
 });
 
+test('the export is on the Data page: named and linked, in Bulgarian', () => {
+  open('bg');
+  expect(
+    screen.getByText(/експортирайте данните си с бутона „Експорт на всички транзакции \(CSV\)“/)
+  ).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Експорт на данни' })).toHaveAttribute(
+    'href',
+    '/settings/data'
+  );
+  expect(screen.queryByText(/по-горе/)).not.toBeInTheDocument();
+});
+
 test('in English, as before: DELETE', () => {
   open('en');
   expect(screen.getByText(/Type DELETE to confirm/)).toBeInTheDocument();

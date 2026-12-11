@@ -39,6 +39,9 @@ site_url = "http://localhost:3000"
 additional_redirect_urls = ["https://localhost:3000"]
 jwt_expiry = 3600
 enable_signup = true
+# Production's policy (Management API, 2026-12-11): at least 8 characters, no required
+# character types. Kept equal so the local and CI stacks refuse what production refuses.
+minimum_password_length = 8
 
 [auth.email]
 enable_signup = true

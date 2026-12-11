@@ -724,7 +724,7 @@
     "deleteAccountPermanently": "Delete Account Permanently",
     "cannotBeUndone": "This action cannot be undone!",
     "allDataDeleted": "All your data including transactions, categories, goals, detected subscriptions, weekly digests, insights, and preferences will be permanently deleted.",
-    "exportBeforeDelete": "Before proceeding, please make sure you have exported your data using the \"Export Transactions (CSV)\" button above.",
+    "exportBeforeDelete": "Before you go on, export your data with \"{button}\" on the <link>{page}</link> page.",
     "enterPasswordToConfirm": "Enter your password to confirm",
     "yourPassword": "Your password",
     "passwordRequired": "Password is required",

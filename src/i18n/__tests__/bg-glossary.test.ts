@@ -138,7 +138,7 @@ describe('names are in quotes', () => {
   const NAMES = 'category categoryName from goal goalName household name to value'.split(' ');
   /** Not a name; or, for `categories`, a list that gets its quotes in noticeMessage.ts. */
   const NOT_NAMES = (
-    'amount average baseline budget categories color count current currentAmount date ' +
+    'amount average baseline budget button categories color count current currentAmount date ' +
     'day days daysInMonth daysRemaining device email end level limit ' +
     'longest max maxMb minutes month months newOwner owner page ' +
     'pct percent percentage preset previous previousAmount progress savings score ' +
