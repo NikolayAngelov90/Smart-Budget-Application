@@ -74,6 +74,8 @@ Written by every place that creates such a category:
 - `resolveSavingsCategoryId()` (goal contributions);
 - `prepare_account_deletion()`, when it gives somebody a COPY of a category they used: the copy keeps the key. Without it, „Храна“ would turn into "Dining" for that person after another member leaves.
 
+A moved or copied Savings keeps its key only if it is still called "Savings" and the new owner has no marked one. Otherwise it would take over the contributions of somebody who already has a savings category, marked or their own.
+
 **When is a marked category translated?** Only while its stored name is the one our code wrote:
 - exactly the English name of its key; or
 - for a default (`is_predefined`, so a person cannot rename it) the English name and a number. Our own code writes "Dining 2" when a category moves to somebody who already has "Dining". It is shown as „Храна 2“.
@@ -125,7 +127,7 @@ Where a name reaches a person (found by search on 97c8a69; the type change will 
 
 **Stored copies of a name:**
 - Insights (80 of 80 in production) and weekly digests keep a name together with the category's id. The server looks the category up when it answers; if it is gone, the stored name is shown.
-- Account notices store names without ids, so from now on they store the key next to the name. Production has 0 notices.
+- Account notices store names without ids. The categories they name belong to the person who reads them, so the server finds the row by its exact stored name (unique per person and type) and takes the marker from it. Nothing new is stored, and the notice functions stay as they are.
 - The English sentences inside insights and digests are Phase B PR 7. They will use this module.
 
 ## 3. Identical names
@@ -165,7 +167,7 @@ All of these keep using the stored name.
 ## 5. Release
 
 Two PRs:
-1. **The marker.** The migration (column, CHECK, backfill, the three database functions) and the two creating places in the app. Nothing visible changes. `migration-order: apply-first`: a new column that the old app never reads. It also recreates `seed_user_categories` with its search path pinned, which closes the entry about it in the drift allowlist.
+1. **The marker.** The migration (column, CHECK, backfill, and three database functions: the seeding, the move and the copy) and the two creating places in the app. Nothing visible changes. `migration-order: apply-first`: a new column that the old app never reads. It also recreates `seed_user_categories` with its search path pinned, which closes the entry about it in the drift allowlist.
 2. **The display.** The module, the type, and every place above. No migration. Before its merge, a read-only check that no default was created without a marker in the minutes between PR 1's migration and its deploy.
 
 ## I/O & Edge-Case Matrix
