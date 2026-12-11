@@ -885,9 +885,14 @@
     "settingsHeading": "Относно AI прозренията"
   },
   "smartNudge": {
-    "approaching": "{categoryName} разходи на {pct}%",
-    "exceeded": "{categoryName} разходите надхвърлиха обичайното",
-    "goalImpact": "Следенето на това може да помогне на целта ви {goalName}.",
+    "nearTitle": "Разходи за „{category}“: {percent}%",
+    "overBudgetTitle": "„{category}“: над бюджета",
+    "overUsualTitle": "„{category}“: над обичайното",
+    "nearBudgetBody": "Използвали сте {percent}% от месечния си бюджет за „{category}“ ({spent} от {baseline}).",
+    "nearUsualBody": "Похарчили сте {percent}% от обичайното за месец в категория „{category}“ ({spent} от около {baseline}).",
+    "overBudgetBody": "Този месец сте похарчили {spent} в категория „{category}“. Бюджетът ви е {baseline}.",
+    "overUsualBody": "Този месец сте похарчили {spent} в категория „{category}“. Обичайно харчите средно {baseline} на месец.",
+    "goalHint": "Ако следите тези разходи, това може да помогне за целта „{goal}“.",
     "dismiss": "Затвори"
   },
   "notifications": {
@@ -1365,5 +1370,23 @@
     "offlineBody": "Изглежда, че връзката ви с интернет е прекъсната. Проверете я и опитайте отново.",
     "offlineHint": "Когато връзката се възстанови, вече разгледаните данни може отново да са достъпни.",
     "offlineIcon": "Няма връзка"
+  },
+  "push": {
+    "milestoneTitle": "Достигнати {percent}%!",
+    "milestoneBody": "Целта „{goal}“ достигна {percent}% от целевата сума.",
+    "welcomeBackTitle": "Вашата серия ви очаква",
+    "welcomeBackBody": "Запазихме прогреса ви. Запишете транзакция, за да продължите оттам, докъдето стигнахте.",
+    "achievementsBody": "{count, plural, one {Спечелихте нова значка. Вижте я в настройките.} other {Спечелихте # нови значки. Вижте ги в настройките.}}",
+    "digestTitle": "Седмичният ви обзор е готов",
+    "digestBody": "Вижте как мина миналата седмица и какво да следите тази.",
+    "invitedTitle": "Покана за домакинство",
+    "invitedBodyNoName": "Поканени сте да се присъедините към домакинство.",
+    "memberJoinedTitle": "Нов член на домакинството",
+    "memberJoinedBody": "{email} се присъедини към домакинството ви.",
+    "removedTitle": "Вече нямате достъп до домакинството",
+    "removedBody": "Премахнати сте от домакинството {household}.",
+    "removedBodyNoName": "Премахнати сте от домакинството си.",
+    "testTitle": "Smart Budget",
+    "testBody": "Тестово известие: известията ви работят! 🎉"
   }
 }

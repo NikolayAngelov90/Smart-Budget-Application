@@ -72,20 +72,14 @@ export async function unlockAchievements(
 
   // Story 15.5: ONE push per batch of truly-inserted unlocks — wiring the push
   // here covers every unlock site (tx POST, score GET, comeback GET) with a
-  // single point, and idempotence guarantees no push for lost races. English
-  // server copy (nudge precedent); the gate owns the 'milestones' toggle +
+  // single point, and idempotence guarantees no push for lost races. The gate owns the 'milestones' toggle +
   // quiet hours. AWAITED: on Vercel a fire-and-forget promise can be frozen
   // mid-flight the moment the response is sent (review 15-5); the gate never
   // throws, so awaiting cannot fail the unlock.
   if (inserted.length > 0) {
-    const body =
-      inserted.length === 1
-        ? 'You earned a new badge — see it in Settings.'
-        : `You earned ${inserted.length} new badges — see them in Settings.`;
     await dispatchCategorizedPush(userId, 'milestones', {
       type: 'achievement',
-      title: 'Achievement unlocked!',
-      body,
+      message: { event: 'achievements', count: inserted.length },
       // Story 16.8 moved achievements off the settings index and onto the
       // Personalization sub-page; '/settings' now lands on a bare menu.
       data: { url: '/settings/personalization' },

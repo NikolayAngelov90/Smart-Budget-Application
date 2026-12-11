@@ -511,6 +511,7 @@ export async function POST(request: NextRequest) {
 
     // Story 12.3: Evaluate nudge for expense transactions only
     let nudgePayload = null;
+    let nudgePushPromise: Promise<unknown> = Promise.resolve();
     if (body.type === 'expense') {
       nudgePayload = await evaluateNudgeForTransaction(
         supabase,
@@ -522,10 +523,14 @@ export async function POST(request: NextRequest) {
         return null;
       });
 
-      // Async push dispatch if nudge fired — non-blocking
+      // Started here, awaited before the response: Vercel may freeze a promise
+      // still in flight once the response is sent. The central gate owns the
+      // preference and quiet-hour checks (AC5) and never throws.
       if (nudgePayload) {
-        dispatchNudgePush(user.id, nudgePayload).catch((err) => {
-          logger.error('Transactions', 'Push dispatch failed (non-fatal):', err);
+        nudgePushPromise = dispatchCategorizedPush(user.id, 'nudges', {
+          type: 'nudge',
+          message: { event: 'nudge', nudge: nudgePayload },
+          data: { url: '/dashboard' },
         });
       }
     }
@@ -594,6 +599,7 @@ export async function POST(request: NextRequest) {
 
     // Ensure the disclosure write completes before the function may freeze
     await featureActivityPromise;
+    await nudgePushPromise;
 
     return NextResponse.json(
       {
@@ -795,19 +801,5 @@ async function evaluateNudgeForTransaction(
     budgetSource: resolved.source,
     affectedGoalName,
     currency,
-  });
-}
-
-/**
- * Dispatches a Web Push notification for a nudge, respecting user preferences
- * and quiet hours. Non-blocking — caller must .catch() independently.
- */
-async function dispatchNudgePush(userId: string, nudge: NudgePayload): Promise<void> {
-  // Story 15.5: the central gate owns preference + quiet-hour checks (AC5)
-  await dispatchCategorizedPush(userId, 'nudges', {
-    type: 'nudge',
-    title: nudge.title,
-    body: nudge.body,
-    data: { url: '/dashboard' },
   });
 }

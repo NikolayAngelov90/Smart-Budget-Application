@@ -122,12 +122,11 @@ export async function removeMember(adminUserId: string, targetUserId: string): P
       .select('name')
       .eq('id', householdId)
       .maybeSingle();
-    const householdName = (household as { name?: string } | null)?.name ?? 'a household';
+    const householdName = (household as { name?: string } | null)?.name ?? null;
     // Story 15.5: through the central gate ('household' toggle + quiet hours)
     await dispatchCategorizedPush(targetUserId, 'household', {
       type: 'household_event',
-      title: 'Household access removed',
-      body: `You've been removed from ${householdName}.`,
+      message: { event: 'removed_from_household', household: householdName },
       data: { url: '/settings' },
     });
   } catch (pushError) {

@@ -105,7 +105,7 @@ describe('unlockAchievements', () => {
 });
 
 describe('unlockAchievements — batch push (Story 15.5)', () => {
-  it('pushes ONE milestone notification per inserted batch (singular body)', async () => {
+  it('pushes ONE milestone notification per inserted batch of one', async () => {
     const inserted = [{ achievement_key: 'week_streak', unlocked_at: '2026-07-13T10:00:00Z' }];
     mockCreateClient.mockResolvedValue(makeClient({ data: inserted, error: null }).client as never);
 
@@ -114,13 +114,12 @@ describe('unlockAchievements — batch push (Story 15.5)', () => {
     expect(mockGate).toHaveBeenCalledTimes(1);
     expect(mockGate).toHaveBeenCalledWith('u-1', 'milestones', {
       type: 'achievement',
-      title: 'Achievement unlocked!',
-      body: 'You earned a new badge — see it in Settings.',
+      message: { event: 'achievements', count: 1 },
       data: { url: '/settings/personalization' },
     });
   });
 
-  it('a multi-unlock batch still pushes exactly once, with a plural body', async () => {
+  it('a multi-unlock batch still pushes exactly once, with the count', async () => {
     const inserted = [
       { achievement_key: 'week_streak', unlocked_at: '2026-07-13T10:00:00Z' },
       { achievement_key: 'month_streak', unlocked_at: '2026-07-13T10:00:00Z' },
@@ -133,7 +132,7 @@ describe('unlockAchievements — batch push (Story 15.5)', () => {
     expect(mockGate).toHaveBeenCalledWith(
       'u-1',
       'milestones',
-      expect.objectContaining({ body: 'You earned 2 new badges — see them in Settings.' })
+      expect.objectContaining({ message: { event: 'achievements', count: 2 } })
     );
   });
 

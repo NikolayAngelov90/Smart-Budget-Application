@@ -26,6 +26,7 @@ jest.mock('@/lib/utils/logger', () => ({
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import { sendPushToUser } from '@/lib/services/pushService';
+import bgMessages from '../../../../../../messages/bg.json';
 import { POST } from '../route';
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>;
@@ -40,8 +41,13 @@ const ORIGINAL_ENV = process.env;
 // auth.getUser for `user` (null -> unauthenticated) and the count query below.
 const authClient = (user: { id: string } | null) => createSupabaseMock({ user }).client;
 /** The service-role count of this user's subscribed devices. */
-const countDb = (count: number) =>
-  createSupabaseMock({ tables: { push_subscriptions: { data: null, count, error: null } } });
+const countDb = (count: number, language?: string) =>
+  createSupabaseMock({
+    tables: {
+      push_subscriptions: { data: null, count, error: null },
+      user_profiles: { data: { preferences: { language } }, error: null },
+    },
+  });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -83,4 +89,16 @@ it('sends a test push to each subscribed device', async () => {
   expect((await res.json()).data.sent).toBe(2);
   expect(mockPush).toHaveBeenCalledTimes(1);
   expect(mockPush.mock.calls[0]![2].type).toBe('test');
+});
+
+it('the test push is in the stored language, as every real push is', async () => {
+  mockCreateClient.mockResolvedValue(authClient({ id: 'u' }) as never);
+  const db = countDb(1, 'bg');
+  mockServiceClient.mockReturnValue(db.client);
+  await POST();
+  expect(db.callsTo('user_profiles', 'eq')).toContainEqual(['id', 'u']);
+  expect(mockPush.mock.calls[0]![2].text).toEqual({
+    title: bgMessages.push.testTitle,
+    body: bgMessages.push.testBody,
+  });
 });

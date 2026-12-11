@@ -1813,10 +1813,12 @@ export interface NudgePayload {
   historicalAvg: number;
   /** Percentage of historical avg (e.g., 85 means 85%) */
   pctOfAvg: number;
+  /** What historicalAvg really is: the person's own budget, or their usual spend. */
+  budgetSource: 'explicit' | 'historical_average';
   /** Name of affected goal if one exists, otherwise null */
   affectedGoalName: string | null;
-  title: string;
-  body: string;
+  /** The currency the amounts are shown in. */
+  currency: string;
 }
 
 export interface PushSubscriptionRecord {

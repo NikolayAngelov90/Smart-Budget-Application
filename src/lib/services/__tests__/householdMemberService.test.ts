@@ -99,6 +99,10 @@ describe('removeMember', () => {
     expect(mockPush).toHaveBeenCalledTimes(1);
     expect(mockPush.mock.calls[0]![0]).toBe('target');
     expect(mockPush.mock.calls[0]![1]).toBe('household'); // category gate (15.5)
+    expect(mockPush.mock.calls[0]![2].message).toEqual({
+      event: 'removed_from_household',
+      household: 'Home',
+    });
   });
 
   it('FAILS CLOSED when the removal transaction fails: it throws, and nobody is notified', async () => {

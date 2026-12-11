@@ -188,8 +188,7 @@ export async function GET(request: NextRequest) {
       pending.map(async (row) => {
         const outcome = await dispatchCategorizedPush(row.user_id, 'reengagement', {
           type: 'comeback',
-          title: 'Your streak is waiting',
-          body: 'We saved your progress — log a transaction to pick up where you left off.',
+          message: { event: 'welcome_back' },
           data: { url: '/dashboard' },
         });
 

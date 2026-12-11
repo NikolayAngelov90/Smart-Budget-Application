@@ -20,19 +20,18 @@ jest.mock('next-intl', () => ({
     ({
       locale,
       messages,
-      namespace,
       onError,
     }: {
       locale: string;
       messages: Record<string, Record<string, string>>;
-      namespace: string;
       onError?: (e: Error) => void;
     }) =>
     (key: string, values: Record<string, string>) => {
-      const template = messages[namespace]?.[key];
+      const [namespace, name] = key.split('.') as [string, string];
+      const template = messages[namespace]?.[name];
       if (template === undefined) {
-        onError?.(new Error(`MISSING_MESSAGE: ${namespace}.${key}`));
-        return `${namespace}.${key}`;
+        onError?.(new Error(`MISSING_MESSAGE: ${key}`));
+        return key;
       }
       return `${locale}|${template}|${JSON.stringify(values)}`;
     },
@@ -42,6 +41,7 @@ jest.mock('@/lib/utils/logger', () => ({
 }));
 
 import { createServiceRoleClient } from '@/lib/supabase/server';
+import { toSupportedLocale } from '@/lib/push/pushText';
 import { dispatchCategorizedPush } from '@/lib/services/pushService';
 import { claimDelivery, releaseDelivery } from '@/lib/services/notificationDeliveryService';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
@@ -50,7 +50,6 @@ import bgMessages from '../../../../messages/bg.json';
 import {
   deliverAccountNoticePushes,
   renderAccountNotice,
-  toSupportedLocale,
   PUSH_RETRY_DAYS,
 } from '@/lib/services/accountNoticeService';
 
@@ -142,14 +141,16 @@ describe('deliverAccountNoticePushes', () => {
     // The Bulgarian recipient gets the TEMPLATES from bg.json, the others en.json.
     expect(mockDispatch).toHaveBeenCalledWith('u-bg', 'household', {
       type: 'household_event',
-      title: `bg|${bgMessages.accountNotices.householdTransferredTitle}|${v('Вкъщи')}`,
-      body: `bg|${bgMessages.accountNotices.householdTransferredBody}|${v('Вкъщи')}`,
+      message: {
+        title: `bg|${bgMessages.accountNotices.householdTransferredTitle}|${v('Вкъщи')}`,
+        body: `bg|${bgMessages.accountNotices.householdTransferredBody}|${v('Вкъщи')}`,
+      },
       data: { url: '/dashboard' },
     });
-    expect(mockDispatch.mock.calls.find((c) => c[0] === 'u-en')![2].title).toBe(
+    expect(mockDispatch.mock.calls.find((c) => c[0] === 'u-en')![2].message.title).toBe(
       `en|${enMessages.accountNotices.householdTransferredTitle}|${v('Home')}`
     );
-    expect(mockDispatch.mock.calls.find((c) => c[0] === 'u-none')![2].title).toBe(
+    expect(mockDispatch.mock.calls.find((c) => c[0] === 'u-none')![2].message.title).toBe(
       `en|${enMessages.accountNotices.householdTransferredTitle}|${v('Casa')}`
     );
   });
@@ -356,7 +357,9 @@ describe('deliverAccountNoticePushes', () => {
 
     await deliverAccountNoticePushes({ now: NOW });
 
-    const payload = mockDispatch.mock.calls[0]![2] as { title: string; body: string };
+    const { message: payload } = mockDispatch.mock.calls[0]![2] as {
+      message: { title: string; body: string };
+    };
     expect(payload.body.length).toBeLessThanOrEqual(400);
     expect(payload.body.endsWith('…')).toBe(true);
     expect(payload.title.length).toBeLessThanOrEqual(120);

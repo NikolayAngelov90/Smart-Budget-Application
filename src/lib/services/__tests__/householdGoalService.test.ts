@@ -21,7 +21,10 @@ jest.mock('@/lib/utils/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
+jest.mock('@/lib/services/pushService', () => ({ dispatchCategorizedPush: jest.fn() }));
+
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
+import { dispatchCategorizedPush } from '@/lib/services/pushService';
 import { logSavingsContribution } from '@/lib/services/savingsTransactionService';
 import { createSupabaseMock, type QueryResult } from '@/test-utils/supabaseChain';
 import {
@@ -160,6 +163,51 @@ describe('contributeToHouseholdGoal', () => {
     // recompute updated goals with SUM(100+50)=150 - on THIS goal
     expect(admin.callsTo('goals', 'update', 1)).toEqual([[{ current_amount: 150 }]]);
     expect(admin.callsTo('goals', 'eq', 1)).toContainEqual(['id', 'g1']);
+  });
+});
+
+describe('a shared-goal milestone', () => {
+  /** A goal of 1000 whose contributions now add up to `total`, the last one of 100. */
+  const contributeUpTo = async (total: number) => {
+    mockCreateClient.mockResolvedValue(
+      db({ user_profiles: { data: { preferences: {} }, error: null } }).client
+    );
+    const admin = db({
+      goals: [
+        { data: { id: 'g1', name: 'Море', household_id: 'h', target_amount: 1000 }, error: null },
+        { data: { id: 'g1', current_amount: total }, error: null },
+      ],
+      household_members: [
+        { data: { id: 'm' }, error: null },
+        { data: [{ user_id: 'other-1' }, { user_id: 'other-2' }], error: null },
+      ],
+      goal_contributions: [
+        { data: { id: 'gc1' }, error: null },
+        { data: [{ amount: total - 100 }, { amount: 100 }], error: null },
+      ],
+    });
+    mockServiceClient.mockReturnValue(admin.client);
+    await contributeToHouseholdGoal('u', 'g1', { amount: 100 });
+    return admin;
+  };
+
+  it('tells every other member which percentage of which goal was reached', async () => {
+    const admin = await contributeUpTo(500);
+    expect(admin.allCallsTo('household_members', 'neq')).toContainEqual(['user_id', 'u']);
+    const push = {
+      type: 'milestone',
+      message: { event: 'goal_milestone', percent: 50, goal: 'Море' },
+      data: { url: '/household' },
+    };
+    expect((dispatchCategorizedPush as jest.Mock).mock.calls).toEqual([
+      ['other-1', 'household', push],
+      ['other-2', 'household', push],
+    ]);
+  });
+
+  it('says nothing between milestones', async () => {
+    await contributeUpTo(450);
+    expect(dispatchCategorizedPush).not.toHaveBeenCalled();
   });
 });
 

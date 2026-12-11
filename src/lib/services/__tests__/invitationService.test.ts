@@ -97,6 +97,7 @@ function makeAdmin(opts: AdminOpts = {}) {
     tables: {
       household_members: { data: member, error: memberErr },
       household_invitations: invitations as never,
+      households: { data: { name: 'Home' }, error: null },
     },
   });
   (db.client.rpc as jest.Mock).mockResolvedValue({ data: inviteeId, error: null });
@@ -161,6 +162,7 @@ describe('createInvitation', () => {
     expect(mockPush).toHaveBeenCalledTimes(1);
     expect(mockPush.mock.calls[0]![0]).toBe('invitee-9'); // userId
     expect(mockPush.mock.calls[0]![1]).toBe('household'); // category gate (15.5)
+    expect(mockPush.mock.calls[0]![2].message).toEqual({ event: 'invited', household: 'Home' });
   });
 
   it('does not push when the invitee email is not registered (and never fails the invite)', async () => {
@@ -293,7 +295,10 @@ describe('acceptInvitation', () => {
     expect(mockPush).toHaveBeenCalledWith(
       'user-1',
       'household',
-      expect.objectContaining({ type: 'household_event' })
+      expect.objectContaining({
+        type: 'household_event',
+        message: { event: 'member_joined', email: 'A@x.com' },
+      })
     );
   });
 

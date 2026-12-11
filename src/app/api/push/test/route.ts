@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server';
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import { sendPushToUser } from '@/lib/services/pushService';
+import { renderPushMessage, toSupportedLocale } from '@/lib/push/pushText';
 import { logger } from '@/lib/utils/logger';
 import { errorBody } from '@/lib/errors/errorCodes';
 
@@ -43,10 +44,19 @@ export async function POST() {
       return NextResponse.json({ data: { sent: 0 } });
     }
 
+    // In the stored language, as every real push is: the test shows what they will get.
+    const { data: profile } = await admin
+      .from('user_profiles')
+      .select('preferences')
+      .eq('id', user.id)
+      .maybeSingle();
+    const prefs = (profile?.preferences ?? {}) as { language?: unknown };
+    const text = renderPushMessage(toSupportedLocale(prefs.language), { event: 'test' });
+    if (!text) throw new Error('No text for the test notification');
+
     await sendPushToUser(admin, user.id, {
       type: 'test',
-      title: 'Smart Budget',
-      body: 'Test notification — your notifications are working! 🎉',
+      text,
       data: { url: '/settings/notifications' },
     });
 

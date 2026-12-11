@@ -53,6 +53,7 @@ jest.mock('@/lib/utils/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
+import type { NudgePayload } from '@/types/database.types';
 import { POST } from '@/app/api/transactions/route';
 import { createClient } from '@/lib/supabase/server';
 import { evaluateNudge } from '@/lib/ai/nudgeEngine';
@@ -347,10 +348,15 @@ it('create-on-log: a returning user whose FIRST action is a log still gets the c
 it("nudge push goes THROUGH the gate with category 'nudges' (Story 15.5 review â€” was untested)", async () => {
   const mockEvaluateNudge = evaluateNudge as jest.MockedFunction<typeof evaluateNudge>;
   const mockGate = dispatchCategorizedPush as jest.MockedFunction<typeof dispatchCategorizedPush>;
-  mockEvaluateNudge.mockReturnValueOnce({
-    title: 'Heads up on Snacks',
-    body: 'You are close to your usual monthly spend.',
-  } as never);
+  const nudge = { categoryName: 'Snacks', severity: 'approaching', pctOfAvg: 85 } as NudgePayload;
+  mockEvaluateNudge.mockReturnValueOnce(nudge);
+  // Vercel can freeze a push still in flight once the response is sent (15-5).
+  let pushFinished = false;
+  mockGate.mockImplementationOnce(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    pushFinished = true;
+    return 'sent';
+  });
   mockCreateClient.mockResolvedValue(makeClient(EXPENSE_CAT) as never);
 
   const res = await POST(
@@ -359,7 +365,8 @@ it("nudge push goes THROUGH the gate with category 'nudges' (Story 15.5 review â
   const body = await res.json();
 
   expect(res.status).toBe(201);
-  expect(body.nudge).toMatchObject({ title: 'Heads up on Snacks' });
+  expect(pushFinished).toBe(true);
+  expect(body.nudge).toEqual(nudge); // the banner writes its own text from this
   // The gate owns the 'nudges' toggle + quiet hours â€” the route must never
   // re-implement them (AC5); a stale mock here previously hid this wiring
   expect(mockGate).toHaveBeenCalledWith(
@@ -367,7 +374,7 @@ it("nudge push goes THROUGH the gate with category 'nudges' (Story 15.5 review â
     'nudges',
     expect.objectContaining({
       type: 'nudge',
-      title: 'Heads up on Snacks',
+      message: { event: 'nudge', nudge },
       data: { url: '/dashboard' },
     })
   );

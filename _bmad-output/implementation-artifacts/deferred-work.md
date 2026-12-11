@@ -1000,6 +1000,19 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   not_needed: The `token_hash` route (our own link and a new route to accept it, instead of `{{ .ConfirmationURL }}`). It was considered in case something was removing links to `supabase.co`. Nothing was (2026-12-10).
   status: OPEN, waiting for Niki's domain decision (2026-12-04).
 
+## ON THE BOARD: left over from the push texts, Phase B PR 5 (2026-12-11)
+
+- source_spec: `src/lib/push/pushText.ts`
+  summary: A person who never used the language switch gets English pushes even when they see the app in Bulgarian. The sign-up trigger (`handle_new_user`, migration 007) and the profile fallback in `settingsService.ts` store `language: 'en'` for everyone; the language found from the browser goes only into the NEXT_LOCALE cookie. Account notices have had the same gap since they were written.
+  evidence: Read from the code. Production, read-only, 2026-12-11: 3 profiles, 1 with Bulgarian stored and 2 with English; the only one with push turned on is the Bulgarian one, so nobody is affected today. Proposed fix: the trigger takes `raw_user_meta_data->>'locale'`, which the sign-up page already sends for the emails, and the OAuth callback stores the cookie's language at the first sign-in, where it already stores the email language. A small migration, apply-first.
+  status: OPEN.
+- source_spec: the same texts
+  summary: "Digest" has three Bulgarian forms: "Седмичен обзор" (the card), "Седмично резюме" (notification settings) and "Седмичен дайджест" (settings). The push uses "седмичният ви обзор", the card's word, because the card is what it opens. One form needs to go into the glossary.
+  status: OPEN, for Phase C's first batch. Proposal: "обзор".
+- source_spec: the same review
+  summary: The in-app invitation banner still falls back to the English words "a household" when the household's name cannot be read (`invitationService.ts`, the caller's own pending invitations).
+  status: OPEN, with Phase B PR 7 (data texts).
+
 ## ON THE BOARD: left over from the household-visibility migration (2026-12-10)
 
 - source_spec: `supabase/migrations/20261210150000_household_visibility_follows_category.sql`

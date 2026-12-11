@@ -173,6 +173,19 @@ jest.mock('next-intl', () => {
       return t;
     }),
     useLocale: jest.fn(() => 'en'),
+    // The server-side translator: the messages it was GIVEN, {placeholders}
+    // filled, and a missing key reported through onError and returned as its
+    // path, as the real one does. No plurals: those are tested with the real
+    // engine (*.icu.test.ts).
+    createTranslator: ({ messages: given, namespace, onError }) => (key, values = {}) => {
+      const path = namespace ? `${namespace}.${key}` : key;
+      const template = path.split('.').reduce((node, part) => node?.[part], given);
+      if (typeof template !== 'string') {
+        onError?.(new Error(`MISSING_MESSAGE: ${path}`));
+        return path;
+      }
+      return Object.entries(values).reduce((s, [k, v]) => s.split(`{${k}}`).join(String(v)), template);
+    },
     useMessages: jest.fn(() => messages),
     useNow: jest.fn(() => new Date()),
     useTimeZone: jest.fn(() => 'UTC'),
