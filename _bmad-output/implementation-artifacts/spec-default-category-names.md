@@ -2,23 +2,26 @@
 title: 'Default categories and "Savings" are shown in the reader''s language; nothing stored changes'
 type: 'feature'
 created: '2026-12-11'
-status: 'draft, waiting for Niki at the spec checkpoint'
+status: 'approved by Niki on 2026-12-11, in development'
 baseline_commit: '97c8a69'
 context:
   - '{project-root}/docs/bg-glossary-and-style.md'
   - '{project-root}/docs/api-conventions.md'
 ---
 
-## For Niki: what needs your answer
+## Decided by Niki on 2026-12-11
+
+All four points are approved as written: the names, the additions for identical names, a renamed
+"Savings" keeps receiving contributions, and production's own "Savings" stays untranslated.
 
 **1. The names.** They follow the glossary: one word where possible, no Title Case.
 
 | Stored (stays as it is) | Shown in Bulgarian | Note |
 |---|---|---|
-| Dining | Храна | There is no default "Groceries", so people put all food here. The narrow alternative is „Хранене навън“. |
+| Dining | Храна | There is no default "Groceries", so people put all food here. |
 | Transport | Транспорт | |
 | Entertainment | Забавления | |
-| Utilities | Битови сметки | Alternative: „Комунални услуги“. |
+| Utilities | Битови сметки | |
 | Shopping | Пазаруване | |
 | Healthcare | Здраве | |
 | Rent | Наем | |
@@ -30,9 +33,11 @@ context:
 
 **2. Two identical names in a list.** Where somebody chooses or compares categories, our default gets an addition and the person's own name is never touched: „Храна (стандартна)“ next to their own „Храна“. If both are defaults, mine and one that another member shares, the other one becomes „Храна (обща)“. Today these two are already identical, as "Dining" and "Dining".
 
-**3. A renamed "Savings" stays the savings category.** Today a goal contribution looks for a category called "Savings" and makes a NEW one if the person renamed theirs. With a marker, the contribution goes to the renamed one. Recommended: yes.
+**3. A renamed "Savings" stays the savings category.** Today a goal contribution looks for a category called "Savings" and makes a NEW one if the person renamed theirs. With a marker, the contribution goes to the renamed one, and no second one is created.
 
 **4. Production's one "Savings" category will NOT be translated.** It is older than our code that makes one, so a person made it. It stays "Savings", in their own words.
+**Their contributions keep going to it, exactly as today.** The marker must not make the code
+create a marked „Спестявания“ beside it: that would split their savings history in two.
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -48,9 +53,10 @@ context:
 - A category is recognised by an explicit marker, written by the code that creates it. Never by its name or its colour.
 - ONE module decides the shown name, and every place where a category name reaches a person uses it. The compiler enforces it, not a one-time sweep.
 - Everything on the server that matches by name keeps matching the STORED name.
+- A goal contribution goes to: the person's marked Savings (renamed or not); if there is none, their own expense category called "Savings", which is NOT marked; only if there is neither, a new marked one. Pinned by a test with an unmarked "Savings" that was there before: nothing new is created.
 - A missing marker, an unknown marker, or a name our code did not write means: show the stored name.
 
-**Ask First:** the names; the additions for identical names; any marker set on an existing row beyond the counts below.
+**Ask First:** any change to the approved names or additions; any marker set on an existing row beyond the counts below.
 
 **Never:**
 - Change a stored name, or the database's uniqueness rule (exact stored name, per person and type).
@@ -154,7 +160,7 @@ All of these keep using the stored name.
 
 **Two findings here, not part of this story:**
 - The Roommates keywords match parts of words: "Pa**rent**ing" counts as rent and becomes visible to the household. That is a privacy bug.
-- They know no Bulgarian words, so „Наем“ or „Ток“ that a person typed is not shared. Both belong in PR 7. Bulgarian needs whole words: „ток“ is also inside „стоки“.
+- They know no Bulgarian words, so „Наем“ or „Ток“ that a person typed is not shared. Both belong in PR 7 (Niki, 2026-12-11): whole words on the stored name, with a test that "Parenting" is not shared and "Rent" is, and a count of the production categories that matched wrongly. Bulgarian needs whole words too: „ток“ is also inside „стоки“.
 
 ## 5. Release
 
