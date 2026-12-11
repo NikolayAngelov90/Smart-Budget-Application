@@ -162,6 +162,11 @@ describe('Bulgarian render check: the sign-in pages show no English', () => {
     expect(screen.getAllByText(/Сила на паролата: слаба/).length).toBeGreaterThan(0);
     expect(latinWords(container)).toEqual([]);
 
+    // Cyrillic letters are letters: „Парола1234“ lacks only a special character.
+    fireEvent.change(input(container, 'password'), { target: { value: 'Парола1234' } });
+    expect(await screen.findByText(bg.auth.passwordNeedsSpecial)).toBeInTheDocument();
+    expect(latinWords(container)).toEqual([]);
+
     fireEvent.change(input(container, 'email'), { target: { value: 'a@b.bg' } });
     fireEvent.change(input(container, 'password'), { target: { value: 'Strong1!pass' } });
     fireEvent.change(input(container, 'confirmPassword'), { target: { value: 'Strong1!pass' } });
@@ -170,6 +175,19 @@ describe('Bulgarian render check: the sign-in pages show no English', () => {
     fireEvent.submit(form(container));
     await waitFor(() => expect(toasts).toHaveLength(1));
     expect(toasts[0]?.title).toBe(bg.auth.emailTakenTitle);
+
+    // A Cyrillic password the server refuses: the reason in Bulgarian.
+    fireEvent.change(input(container, 'password'), { target: { value: 'Парола-1234' } });
+    fireEvent.change(input(container, 'confirmPassword'), { target: { value: 'Парола-1234' } });
+    expect(screen.getAllByText(/Сила на паролата: средна/).length).toBeGreaterThan(0);
+    await waitFor(() => expect(container.querySelector('#password-error')).toBeNull());
+    toasts.length = 0;
+    auth.signUp.mockResolvedValueOnce({
+      error: { code: 'weak_password', message: 'Password should be at least 6 characters.' },
+    });
+    fireEvent.submit(form(container));
+    await waitFor(() => expect(toasts).toHaveLength(1));
+    expect(toasts[0]?.description).toBe(bg.auth.passwordRefusedByServer);
     expect(latinWords(container)).toEqual([]);
   });
 
@@ -216,6 +234,8 @@ describe('Bulgarian render check: the sign-in pages show no English', () => {
       ['longenough', 'passwordNeedsUppercase'],
       ['LONGENOUGH', 'passwordNeedsLowercase'],
       ['Longenough', 'passwordNeedsNumber'],
+      ['Longenough1', 'passwordNeedsSpecial'],
+      ['ПАРОЛА-1234', 'passwordNeedsLowercase'],
     ] as const) {
       fireEvent.change(input(container, 'password'), { target: { value: pwd } });
       fireEvent.change(input(container, 'confirmPassword'), { target: { value: '' } });
@@ -227,12 +247,27 @@ describe('Bulgarian render check: the sign-in pages show no English', () => {
       expect(latinWords(container)).toEqual([]);
     }
 
+    // The server refuses the password: a Bulgarian reason, never its English text.
+    fireEvent.change(input(container, 'password'), { target: { value: 'Парола-1234' } });
+    fireEvent.change(input(container, 'confirmPassword'), { target: { value: 'Парола-1234' } });
+    for (const [code, key] of [
+      ['same_password', 'passwordSameAsOld'],
+      ['weak_password', 'passwordRefusedByServer'],
+    ] as const) {
+      auth.updateUser.mockResolvedValueOnce({
+        error: { code, message: 'New password should be different from the old password.' },
+      });
+      fireEvent.submit(form(container));
+      await waitFor(() => expect(toasts).toHaveLength(1));
+      expect(toasts[0]?.description).toBe(bg.auth[key]);
+      expect(latinWords(container)).toEqual([]);
+      toasts.length = 0;
+    }
+
     // A link that expired between opening the page and submitting it.
     auth.updateUser.mockResolvedValueOnce({
       error: { message: 'Token has expired or is invalid' },
     });
-    fireEvent.change(input(container, 'password'), { target: { value: 'Longenough1' } });
-    fireEvent.change(input(container, 'confirmPassword'), { target: { value: 'Longenough1' } });
     fireEvent.submit(form(container));
     await waitFor(() => expect(toasts).toHaveLength(1));
     expect(toasts[0]?.description).toBe(bg.auth.resetLinkInvalid);

@@ -1333,7 +1333,7 @@
     "strengthWeak": "Weak",
     "strengthMedium": "Medium",
     "strengthStrong": "Strong",
-    "passwordRules": "Min 8 characters, 1 uppercase, 1 number, 1 special character",
+    "passwordRules": "At least 8 characters: an upper and a lower case letter (Cyrillic ones count too), a number and a special character",
     "createAccount": "Create account",
     "creatingAccount": "Creating account...",
     "haveAccount": "Already have an account?",
@@ -1366,7 +1366,6 @@
     "newPasswordLabel": "New password",
     "newPasswordPlaceholder": "Enter your new password",
     "confirmNewPasswordPlaceholder": "Confirm your new password",
-    "newPasswordRules": "At least 8 characters with uppercase, lowercase, and number",
     "confirmPasswordRequired": "Please confirm your password",
     "resetSubmit": "Reset password",
     "resetSubmitting": "Updating password...",
@@ -1397,7 +1396,9 @@
     "inactivityTitle": "Are you still there?",
     "inactivityBody": "You'll be logged out in <b>{time}</b> due to inactivity.",
     "inactivityReason": "Your session will expire to protect your financial data on shared devices.",
-    "stayLoggedIn": "Stay logged in"
+    "stayLoggedIn": "Stay logged in",
+    "passwordRefusedByServer": "This password is not allowed. Choose a different one.",
+    "passwordSameAsOld": "The new password must be different from your current one."
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",

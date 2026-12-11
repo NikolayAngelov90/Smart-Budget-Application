@@ -138,10 +138,6 @@ function asciiLetterRegexes(src: string): string[] {
 
 /** Where an ASCII letter class is legitimately NOT a name rule. Each entry says why. */
 const ASCII_CLASS_ALLOWED: Record<string, string> = {
-  'src/app/(auth)/signup/page.tsx':
-    'password strength rules - board item (Cyrillic letters must count), own auth PR',
-  'src/app/(auth)/reset-password/page.tsx':
-    'password strength rules - board item (Cyrillic letters must count), own auth PR',
   'src/app/api/allowance/route.ts': 'ISO 4217 currency codes are ASCII capitals by standard',
   'src/app/api/transactions/route.ts': 'ISO 4217 currency codes are ASCII capitals by standard',
   'src/lib/services/exchangeRateService.ts':
