@@ -11,7 +11,6 @@ import { startOfMonth, subMonths, addDays, min as minDate, format } from 'date-f
 import { createClient } from '@/lib/supabase/server';
 import { generateHouseholdInsights } from '@/lib/ai/householdInsightEngine';
 import { logger } from '@/lib/utils/logger';
-import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import type { HouseholdInsight, HouseholdPeriodTotal } from '@/types/database.types';
 
 /** Earlier than any transaction: the start of the "before last month" window. */
@@ -72,17 +71,7 @@ export async function getHouseholdInsights(
     throw new Error('Failed to load household spending');
   }
 
-  const { data: profile } = await supabase
-    .from('user_profiles')
-    .select('preferences')
-    .eq('id', userId)
-    .maybeSingle();
-  const prefs = (profile?.preferences ?? {}) as { currency_format?: unknown };
-  const currency =
-    typeof prefs.currency_format === 'string' ? prefs.currency_format : DEFAULT_CURRENCY;
-
   return generateHouseholdInsights({
-    currency,
     current: (currentRes.data ?? []) as HouseholdPeriodTotal[],
     previous: (previousRes.data ?? []) as HouseholdPeriodTotal[],
     earlier: (earlierRes.data ?? []) as HouseholdPeriodTotal[],

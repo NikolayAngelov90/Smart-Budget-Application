@@ -68,7 +68,9 @@ export function PendingInviteBanner() {
         >
           <HStack justify="space-between" align="center" flexWrap="wrap" gap={2}>
             <Text fontSize="sm" color="fg">
-              {t('invitedToJoin', { household: inv.householdName })}
+              {inv.householdName
+                ? t('invitedToJoin', { household: inv.householdName })
+                : t('invitedToJoinNoName')}
             </Text>
             <Button
               size="sm"

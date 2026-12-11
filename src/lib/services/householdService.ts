@@ -40,30 +40,27 @@ export class NotHouseholdMemberError extends Error {
 }
 
 /**
- * Story 13.4: name keywords that mark a category as a "bill" (rent/utilities) for the
- * Roommates preset (shared by default; everything else private). Substring, case-insensitive.
+ * Story 13.4: words that mark a category as a "bill" for the Roommates preset (bills
+ * shared by default, everything else private).
+ *
+ * WHOLE WORDS of the stored name. It used to look anywhere inside the name, so
+ * "Parenting" counted as rent and would have been shown to the household (2026-12-11;
+ * no category in production was affected). A missed bill stays private and can be
+ * shared by hand; a wrong match shows somebody's spending.
  */
-export const BILL_KEYWORDS = [
-  'rent',
-  'mortgage',
-  'utilities',
-  'electric',
-  'power',
-  'water',
-  'gas',
-  'internet',
-  'wifi',
-  'broadband',
-  'council tax',
-  'trash',
-  'garbage',
-  'sewage',
-  'heating',
-];
+export const BILL_WORDS: readonly string[] = (
+  'rent,mortgage,utility,utilities,electric,electricity,power,water,gas,internet,wifi,' +
+  'wi fi,broadband,council tax,trash,garbage,sewage,heating,' +
+  'наем,ипотека,ток,електричество,вода,газ,парно,отопление,интернет,комунални,боклук'
+).split(',');
 
-function isBillCategory(name: string): boolean {
-  const n = name.toLowerCase();
-  return BILL_KEYWORDS.some((k) => n.includes(k));
+/** "Rent & gas" is " rent gas ": letters and digits only, a space around each word. */
+const words = (text: string) =>
+  ` ${(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')} `;
+
+export function isBillCategory(name: string): boolean {
+  const own = words(name);
+  return BILL_WORDS.some((word) => own.includes(words(word)));
 }
 
 function presetVisibility(preset: HouseholdPreset, name: string): VisibilityLevel {

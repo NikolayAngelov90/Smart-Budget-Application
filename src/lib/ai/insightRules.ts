@@ -118,7 +118,7 @@ export function detectSpendingIncrease(input: RuleInput): InsightInsert | null {
     previous_month: format(subMonths(currentMonth, 1), 'yyyy-MM'),
   };
 
-  // These stored sentences are English (Phase B, PR 7 moves them to messages).
+  // Stored in English, as a fallback; people read insightText.ts in their language.
   const name = shownName({ categoryName, categoryKey }, ENGLISH_SERVER_COPY);
 
   return {
@@ -255,7 +255,7 @@ export function recommendBudgetLimit(input: BudgetRuleInput): InsightInsert | nu
     months_analyzed: monthsAnalyzed,
   };
 
-  // These stored sentences are English (Phase B, PR 7 moves them to messages).
+  // Stored in English, as a fallback; people read insightText.ts in their language.
   const name = shownName({ categoryName, categoryKey }, ENGLISH_SERVER_COPY);
 
   return {
@@ -370,7 +370,7 @@ function buildUnusualExpenseInsight(
 
   const typicalAmount = Math.round(mean);
 
-  // These stored sentences are English (Phase B, PR 7 moves them to messages).
+  // Stored in English, as a fallback; people read insightText.ts in their language.
   const name = shownName({ categoryName, categoryKey }, ENGLISH_SERVER_COPY);
 
   return {
@@ -454,7 +454,7 @@ export function generatePositiveReinforcement(input: BudgetRuleInput): InsightIn
     current_month: format(currentMonth, 'yyyy-MM'),
   };
 
-  // These stored sentences are English (Phase B, PR 7 moves them to messages).
+  // Stored in English, as a fallback; people read insightText.ts in their language.
   const name = shownName({ categoryName, categoryKey }, ENGLISH_SERVER_COPY);
 
   return {

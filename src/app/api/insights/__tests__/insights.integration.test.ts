@@ -115,7 +115,13 @@ describe('Insights API Integration Tests (AC-10.9.5)', () => {
 
   /** The client for this test, whose single `insights` query returns `result`. */
   function insightsReturn(result: QueryResult) {
-    db = createSupabaseMock({ tables: { insights: result }, user: { id: userId } });
+    db = createSupabaseMock({
+      tables: {
+        insights: result,
+        user_profiles: { data: { preferences: { currency_format: 'EUR' } }, error: null },
+      },
+      user: { id: userId },
+    });
     mockCreateClient.mockResolvedValue(db.client);
   }
 
@@ -198,14 +204,33 @@ describe('Insights API Integration Tests (AC-10.9.5)', () => {
       expect(calls('eq')).toContainEqual(['is_dismissed', true]);
     });
 
-    test('applies search filter to title and description', async () => {
-      insightsReturn({ data: [mockInsights[0]], error: null, count: 1 });
+    describe('search matches what the reader sees', () => {
+      const search = async (query: string, language?: string) => {
+        insightsReturn({ data: mockInsights, error: null, count: mockInsights.length });
+        const request = createMockRequest(
+          `http://localhost:3000/api/insights?${new URLSearchParams(query)}`
+        );
+        if (language) request.headers.set('cookie', `NEXT_LOCALE=${language}`);
+        const { insights, total } = await (await GET(request)).json();
+        return { types: insights.map((i: { type: string }) => i.type), total };
+      };
 
-      const request = createMockRequest('http://localhost:3000/api/insights?search=Food');
-      const response = await GET(request);
+      test.each([
+        ['search=ОБМИСЛЕТЕ БЮДЖЕТ', 'bg', ['budget_recommendation']],
+        ['search=transport', undefined, ['budget_recommendation']],
+        ['search=275,00 €', 'bg', ['budget_recommendation']], // a plain space finds a no-break one
+        ['search=Based on your 3-month', 'bg', []], // the stored sentence, which nobody sees
+      ])('%s in %s', async (query, language, types) => {
+        expect(await search(query, language)).toEqual({ types, total: types.length });
+      });
 
-      expect(response.status).toBe(200);
-      expect(calls('or')).toContainEqual([expect.stringContaining('title.ilike.%Food%')]);
+      test('pages are cut AFTER matching, and the total counts all matches', async () => {
+        const all = await search('search=e');
+        expect(all.total).toBeGreaterThan(1);
+        expect(calls('range')).toContainEqual([0, 999]);
+        const second = await search('search=e&limit=1&offset=1');
+        expect(second).toEqual({ types: [all.types[1]], total: all.total });
+      });
     });
 
     test('applies pagination via limit and offset', async () => {

@@ -11,15 +11,11 @@
  * an English sentence at a call site is a type error.
  */
 
-import { createTranslator } from 'next-intl';
-import en from '../../../messages/en.json';
-import bg from '../../../messages/bg.json';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/config';
 import { APP_SHORT_NAME } from '@/lib/pwa/appName';
 import { nudgeText } from '@/lib/nudges/nudgeText';
 import type { NudgePayload } from '@/types/database.types';
-
-const MESSAGES = { en, bg } as const;
+import { serverTranslator, type Translate } from '@/i18n/serverTranslator';
 
 /** Web push payloads are small (about 4 KB); a long name or list must not exceed it. */
 const TITLE_MAX = 120;
@@ -46,8 +42,6 @@ export type PushMessage =
   | { event: 'removed_from_household'; household: string | null }
   | { event: 'test' };
 
-type Translate = (key: string, values?: Record<string, string | number>) => string;
-
 export function toSupportedLocale(language: unknown): SupportedLocale {
   return SUPPORTED_LOCALES.includes(language as SupportedLocale)
     ? (language as SupportedLocale)
@@ -67,13 +61,9 @@ export function localise(
   write: (t: Translate) => { title: string; body: string }
 ): LocalisedText | null {
   let failed = false;
-  const t = createTranslator({
-    locale,
-    messages: MESSAGES[locale],
-    onError: () => {
-      failed = true;
-    },
-  }) as unknown as Translate;
+  const t = serverTranslator(locale, () => {
+    failed = true;
+  });
   const { title, body } = write(t);
   if (failed) return null;
   return { title: clip(title, TITLE_MAX), body: clip(body, BODY_MAX) } as LocalisedText;

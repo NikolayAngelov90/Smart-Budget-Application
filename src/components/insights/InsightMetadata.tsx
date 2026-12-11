@@ -281,7 +281,11 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
 
             <Box bg="accent.subtle" p={3} borderRadius="md" w="full">
               <Text fontSize="xs" color="accent">
-                {meta.calculation_explanation ?? t('calculationFallback')}
+                {meta.three_month_average
+                  ? t('meta_calculation', {
+                      average: formatCurrency(meta.three_month_average, locale, currencyCode),
+                    })
+                  : t('calculationFallback')}
               </Text>
             </Box>
 

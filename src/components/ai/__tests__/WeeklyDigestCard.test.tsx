@@ -117,10 +117,11 @@ describe('WeeklyDigestCard', () => {
     expect(screen.getByText('Dining')).toBeInTheDocument();
   });
 
-  it('shows actionable highlight', () => {
+  it('writes the highlight itself, and never shows the stored English sentence', () => {
     mockUseWeeklyDigest.mockReturnValue({ digest: baseDigest, isLoading: false, error: undefined });
     renderWithChakra(<WeeklyDigestCard />);
-    expect(screen.getByText(baseDigest.actionable_highlight)).toBeInTheDocument();
+    expect(screen.getByText('highlightUp')).toBeInTheDocument();
+    expect(screen.queryByText(baseDigest.actionable_highlight)).not.toBeInTheDocument();
   });
 
   it('shows up-arrow icon and positive text when spending_change_pct > 0 (AC6)', () => {

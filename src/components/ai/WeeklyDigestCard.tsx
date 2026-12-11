@@ -33,6 +33,7 @@ import { formatAmount } from '@/lib/utils/formatAmount';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import { digestHighlight } from '@/lib/utils/digestHighlight';
 
 // ============================================================================
 // HELPERS
@@ -182,17 +183,13 @@ export function WeeklyDigestCard() {
             </>
           )}
 
-          {digest.actionable_highlight && (
-            <>
-              <Divider />
-              <Box>
-                <Text fontSize="xs" color="fg.subtle" mb={1}>
-                  {t('highlight')}
-                </Text>
-                <Text fontSize="sm">{digest.actionable_highlight}</Text>
-              </Box>
-            </>
-          )}
+          <Divider />
+          <Box>
+            <Text fontSize="xs" color="fg.subtle" mb={1}>
+              {t('highlight')}
+            </Text>
+            <Text fontSize="sm">{digestHighlight(digest, t, locale)}</Text>
+          </Box>
         </VStack>
       </CardBody>
     </Card>

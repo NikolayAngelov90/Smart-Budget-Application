@@ -3,22 +3,19 @@
  * Story 13.10: Household-Level AI Insights
  *
  * Pure, deterministic functions (no DB, no external AI) that turn aggregate household
- * spending totals into household-framed insights ("Your household spent 20% more on
- * Groceries this month"). The inputs are membership-gated aggregates that already exclude
- * private categories (household_category_period_totals), so the engine structurally cannot
- * leak any member's private data.
+ * spending totals into household-framed insights. They are FACTS: the sentences are in
+ * householdInsightText.ts, in the reader's language.
  *
- * Coaching tone is mandatory: encouraging, never shaming.
+ * The inputs are membership-gated aggregates that already exclude private categories
+ * (household_category_period_totals), so the engine structurally cannot leak any
+ * member's private data.
+ *
+ * Coaching tone is mandatory in the texts: encouraging, never shaming.
  */
 
-import { formatAmount } from '@/lib/utils/formatAmount';
 import type { HouseholdPeriodTotal, HouseholdInsight } from '@/types/database.types';
-import { ENGLISH_SERVER_COPY } from '@/i18n/config';
-import { categoryName } from '@/lib/categories/categoryName';
 
 export interface HouseholdInsightInput {
-  /** ISO 4217 currency code used to format amounts (the viewer's preference). */
-  currency: string;
   /** Per-category totals for the current month window. */
   current: HouseholdPeriodTotal[];
   /** Per-category totals for the previous month window. */
@@ -56,7 +53,7 @@ function comparableIds(earlier: HouseholdPeriodTotal[]): Set<string> {
  * vs last month (with a baseline floor to avoid noise). Largest swing first, capped.
  */
 export function detectHouseholdCategoryChanges(input: HouseholdInsightInput): HouseholdInsight[] {
-  const { currency, current, previous, earlier } = input;
+  const { current, previous, earlier } = input;
   const prevById = new Map(previous.map((p) => [p.category_id, Number(p.total)]));
   const comparable = comparableIds(earlier);
 
@@ -72,28 +69,17 @@ export function detectHouseholdCategoryChanges(input: HouseholdInsightInput): Ho
     .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))
     .slice(0, MAX_CATEGORY_INSIGHTS);
 
-  return changes.map(({ id, category, cur, prev, pct }) => {
-    const name = categoryName(category, ENGLISH_SERVER_COPY);
-    const rounded = Math.round(Math.abs(pct));
-    const direction = pct > 0 ? 'more' : 'less';
-    const tail =
-      pct > 0
-        ? 'Worth a quick chat as a household about whether that fits the plan — no judgement!'
-        : "Nice — that's less than last month. Keep it up!";
-    return {
-      type: 'household_category_change' as const,
-      title: `Your household spent ${rounded}% ${direction} on ${name} this month`,
-      description: `Your household spent ${formatAmount(Math.round(cur), currency, ENGLISH_SERVER_COPY)} on ${name} this month — about ${rounded}% ${direction} than last month (${formatAmount(Math.round(prev), currency, ENGLISH_SERVER_COPY)}). ${tail}`,
-      metadata: {
-        category_id: id,
-        category_name: category.category_name,
-        category_key: category.category_key,
-        current_amount: Math.round(cur),
-        previous_amount: Math.round(prev),
-        percent_change: Math.round(pct),
-      },
-    } satisfies HouseholdInsight;
-  });
+  return changes.map(({ id, category, cur, prev, pct }) => ({
+    type: 'household_category_change',
+    metadata: {
+      category_id: id,
+      category_name: category.category_name,
+      category_key: category.category_key,
+      current_amount: Math.round(cur),
+      previous_amount: Math.round(prev),
+      percent_change: Math.round(pct),
+    },
+  }));
 }
 
 /**
@@ -102,7 +88,7 @@ export function detectHouseholdCategoryChanges(input: HouseholdInsightInput): Ho
  * compared is enough to leave it out.
  */
 export function detectHouseholdSpendChange(input: HouseholdInsightInput): HouseholdInsight[] {
-  const { currency, current, previous, earlier } = input;
+  const { current, previous, earlier } = input;
   const comparable = comparableIds(earlier);
   const spentIn = [...current, ...previous].filter((t) => Number(t.total) > 0);
   if (spentIn.some((t) => !comparable.has(t.category_id))) return [];
@@ -114,19 +100,15 @@ export function detectHouseholdSpendChange(input: HouseholdInsightInput): Househ
   const pct = ((cur - prev) / prev) * 100;
   if (Math.abs(pct) < THRESHOLD_PCT) return [];
 
-  const rounded = Math.round(Math.abs(pct));
-  const direction = pct > 0 ? 'higher' : 'lower';
   return [
     {
-      type: 'household_spend_change' as const,
-      title: `Your household's shared spending is ${rounded}% ${direction} than last month`,
-      description: `Your household's shared spending so far this month is ${formatAmount(Math.round(cur), currency, ENGLISH_SERVER_COPY)} — about ${rounded}% ${direction} than last month (${formatAmount(Math.round(prev), currency, ENGLISH_SERVER_COPY)}).`,
+      type: 'household_spend_change',
       metadata: {
         current_amount: Math.round(cur),
         previous_amount: Math.round(prev),
         percent_change: Math.round(pct),
       },
-    } satisfies HouseholdInsight,
+    },
   ];
 }
 

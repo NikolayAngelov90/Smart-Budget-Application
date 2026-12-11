@@ -12,9 +12,9 @@ export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 export const DEFAULT_LOCALE: SupportedLocale = 'en';
 
 /**
- * The language of text the SERVER still writes in English (insight sentences,
- * digest highlights; Phase B classes 6 and 7 move them to message keys).
- * Numbers inside those sentences are formatted in the same language as the
- * sentence. Named, so every such place is findable and none is a silent default.
+ * The language of text the SERVER writes in English. NOBODY READS IT IN THE APP since
+ * Phase B, PR 7: the stored insight and digest sentences are required columns and a
+ * fallback for rows without metadata, and the rest is for API clients and logs. Named,
+ * so every such place is findable and none is a silent default.
  */
 export const ENGLISH_SERVER_COPY: SupportedLocale = 'en';

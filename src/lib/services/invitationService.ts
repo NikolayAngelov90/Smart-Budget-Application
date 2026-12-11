@@ -292,7 +292,7 @@ export async function listMyPendingInvitations(userEmail: string): Promise<MyInv
     .filter((inv) => new Date((inv as { expires_at: string }).expires_at).getTime() >= now)
     .map((inv) => {
       const row = inv as { id: string; token: string; households?: { name?: string } | null };
-      return { id: row.id, token: row.token, householdName: row.households?.name ?? 'a household' };
+      return { id: row.id, token: row.token, householdName: row.households?.name ?? null };
     });
 }
 

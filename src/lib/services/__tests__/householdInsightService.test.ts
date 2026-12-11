@@ -44,7 +44,6 @@ it('generates household insights from current vs previous month totals', async (
   const db = createSupabaseMock({
     tables: {
       household_members: { data: { household_id: 'h-1' }, error: null },
-      user_profiles: { data: { preferences: { currency_format: 'EUR' } }, error: null },
     },
   });
   // The factory's client carries `rpc` precisely so it can be overridden per
@@ -68,7 +67,10 @@ it('generates household insights from current vs previous month totals', async (
 
   const insights = await getHouseholdInsights('u', new Date('2026-06-15T12:00:00'));
   expect(insights.length).toBeGreaterThan(0);
-  expect(insights.some((i) => i.title.includes('100% more on Groceries'))).toBe(true);
+  expect(insights).toContainEqual({
+    type: 'household_category_change',
+    metadata: expect.objectContaining({ category_name: 'Groceries', percent_change: 100 }),
+  });
   // Equal-length windows: current MTD (June 1–15) vs previous same span (May 1–15).
   expect(rpc).toHaveBeenCalledTimes(3);
   expect(rpc.mock.calls[0]![1]).toMatchObject({ p_start: '2026-06-01', p_end: '2026-06-16' });

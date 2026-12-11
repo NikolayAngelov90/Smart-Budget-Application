@@ -1088,7 +1088,8 @@ export type HouseholdInvitationWithState = HouseholdInvitation & {
 export interface MyInvitation {
   id: string;
   token: string;
-  householdName: string;
+  /** Null when its name could not be read. */
+  householdName: string | null;
 }
 
 // Story 13.4: aggregate result from household_category_totals() (sums, never rows)
@@ -1240,8 +1241,7 @@ export interface HouseholdPeriodTotal {
 /** A generated household insight (computed on-demand; not persisted). */
 export interface HouseholdInsight {
   type: 'household_category_change' | 'household_spend_change';
-  title: string;
-  description: string;
+  /** Facts only: householdInsightText.ts writes the sentences. */
   metadata: {
     category_id?: string;
     category_name?: StoredCategoryName;
