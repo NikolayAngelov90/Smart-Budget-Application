@@ -130,6 +130,12 @@ if (typeof global.Headers === 'undefined') {
 // Load actual English translations so existing tests that query for English text continue to work
 jest.mock('next-intl', () => {
   const messages = jest.requireActual('./messages/en.json');
+  // {count, plural, one {# day} other {# days}}, for English; the real rules are in *.icu.test.ts
+  const plurals = (text, values) =>
+    String(text).replace(
+      /\{(\w+), plural, one \{([^{}]*)\} other \{([^{}]*)\}\}/g,
+      (_, name, one, other) => (values[name] === 1 ? one : other).split('#').join(values[name])
+    );
   return {
     useTranslations: jest.fn((namespace) => {
       // No namespace: the key is the full path ("errors.generic"), like next-intl.
@@ -142,7 +148,7 @@ jest.mock('next-intl', () => {
         if (params) {
           return Object.entries(params).reduce(
             (str, [k, v]) => String(str).replace(`{${k}}`, String(v)),
-            value
+            plurals(value, params)
           );
         }
         return value;

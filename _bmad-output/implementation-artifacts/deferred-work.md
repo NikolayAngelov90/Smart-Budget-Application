@@ -633,16 +633,20 @@ widen before the silent 89 are touched at all.
 
 ---
 
+## ON THE BOARD: seen in Bulgarian on the local app, while checking Phase C's first batch (2026-12-11)
+
+- source_spec: `docs/bg-glossary-and-style.md`, section 2
+  summary: Three older texts do not follow the style yet. The dashboard's recent transactions show the date as "дек 09, 2026" (rule 8: 09.12.2026 or 9 декември 2026; `formatDate(short)` uses the English order). The dashboard's change against last month shows "4.1%" with a point. The dashboard card is titled "AI Бюджетен съветник" (rule 4: no Title Case).
+  evidence: Screenshots of the app on the local database, in Bulgarian.
+  status: OPEN, for Phase C's next batch.
+
 ## ON THE BOARD: left over from the exports, Phase B PR 6 (2026-12-11)
 
-- source_spec: `src/components/settings/sections/DataSection.tsx` (the monthly PDF report)
-  summary: The report adds up amounts of different currencies as if they were one, and shows each of them with the symbol of the person's own currency: 12 USD is printed as 12,00 EUR.
-  evidence: Read from the code: the sums and the list of largest expenses use `t.amount` and ignore `currency` and `exchange_rate`. Production, read-only, 2026-12-11: 1 household expense in USD, the rest in EUR. The CSV is right: it has the currency and the converted amount per row.
-  status: OPEN. The same class as the live-rate items at the top of this file.
 - source_spec: `src/lib/services/exportService.ts` (the CSV)
   summary: A CSV with commas opens in ONE column in Excel on a Windows with Bulgarian regional settings, where the list separator is ";". Switching to ";" would break it on an English Windows, and Excel's `sep=` line can make it ignore the UTF-8 mark. Amounts are text with a currency sign, so they cannot be summed in a spreadsheet either. A real .xlsx file would solve all of it.
   evidence: .NET's culture data: bg-BG list separator ";", en-US ",". Not tried in an Excel with Bulgarian settings.
-  status: OPEN. A product question for Niki.
+  decision: Niki, 2026-12-11: LATER, only if someone asks.
+  status: OPEN, waiting for somebody to ask.
 
 ## ON THE BOARD, NOT STARTED: goal progress is arithmetic over possibly-different currencies
 
@@ -690,6 +694,18 @@ found and agreed on 2026-11-16, and a test comment pointed readers to "the board
 item in deferred-work.md" — but the item was not written until 2026-11-18, when a
 check of that pointer found nothing. A pointer in code to a board item is a claim;
 it was unverified for two days.
+
+**The same class elsewhere: amounts of different currencies added up as if they were
+one** (Niki, 2026-12-11: one item, not three). Unlike goals, these rows DO record
+their currency and rate; the code ignores them.
+
+- The monthly PDF report (`DataSection.tsx`): its sums and its list of largest
+  expenses use `t.amount` and print the person's own currency, so 12 USD is printed
+  as 12,00 EUR. The CSV is right.
+- The household total, `household_contributions()` and the household insights: they
+  sum `transactions.amount` and label the sum with the viewer's currency.
+- Production, read-only, 2026-12-11: 182 of the 183 household expenses are in EUR and
+  1 is in USD (12.00, not that month).
 
 **Residual holes in `current_amount == SUM(goal_contributions)`** (added
 2026-11-19, from `spec-household-creator-account-deletion`). Migration
@@ -1016,7 +1032,8 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
 - source_spec: `src/lib/push/pushText.ts`
   summary: A person who never used the language switch gets English pushes even when they see the app in Bulgarian. The sign-up trigger (`handle_new_user`, migration 007) and the profile fallback in `settingsService.ts` store `language: 'en'` for everyone; the language found from the browser goes only into the NEXT_LOCALE cookie. Account notices have had the same gap since they were written.
   evidence: Read from the code. Production, read-only, 2026-12-11: 3 profiles, 1 with Bulgarian stored and 2 with English; the only one with push turned on is the Bulgarian one, so nobody is affected today. Proposed fix: the trigger takes `raw_user_meta_data->>'locale'`, which the sign-up page already sends for the emails, and the OAuth callback stores the cookie's language at the first sign-in, where it already stores the email language. A small migration, apply-first.
-  status: OPEN.
+  decision: Niki, 2026-12-11: yes, fix it; existing accounts are not changed.
+  status: FIXED by `supabase/migrations/20261211140000_signup_language.sql` (#136, in production since 2026-12-11).
 - source_spec: the same texts
   summary: "Digest" has three Bulgarian forms: "Седмичен обзор" (the card), "Седмично резюме" (notification settings) and "Седмичен дайджест" (settings). The push uses "седмичният ви обзор", the card's word, because the card is what it opens. One form needs to go into the glossary.
   decision: Niki, 2026-12-11: "обзор".
@@ -1044,10 +1061,6 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
 
 ## ON THE BOARD: left over from the household-totals migration (2026-12-11)
 
-- source_spec: `supabase/migrations/20261211100000_household_totals_count_visible.sql`
-  summary: The household total adds amounts of different currencies as if they were one, and the screen then labels the sum with the viewer's currency. Same in `household_contributions()` and in the household insights.
-  evidence: Both functions sum `transactions.amount` and never read `currency` or `exchange_rate`. Production, read-only, 2026-12-11: 182 of the 183 household expenses are in EUR and 1 is in USD (12.00, not this month), so the figure on the screen is right today.
-  status: OPEN, low. The same class as the live-rate items at the top of this file.
 - source_spec: the password-reset check after the email templates (#123 to #127)
   summary: NOT PROVEN: the password reset from start to finish on Niki's own account (ask for the email, open it, follow the link, save a new password, sign in with it). The QA account must not be used for it: its password feeds the smoke test.
   decision: Niki: NOT NOW (decided 2026-12-10, confirmed 2026-12-11). Do not ask again; he will say when.

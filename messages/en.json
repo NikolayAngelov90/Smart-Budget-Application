@@ -595,7 +595,7 @@
     "refreshUpToDateTitle": "All caught up!",
     "refreshUpToDateDesc": "No new insights at this time.",
     "refreshDoneTitle": "Insights updated!",
-    "refreshDoneDesc": "{count} new insights generated.",
+    "refreshDoneDesc": "{count, plural, one {# new insight generated.} other {# new insights generated.}}",
     "meta_spending_details_for": "Spending Details for {category}",
     "meta_budget_recommendation_for": "Budget Recommendation for {category}",
     "meta_unusual_expense_in": "Unusual Expense in {category}",

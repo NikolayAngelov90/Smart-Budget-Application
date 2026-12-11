@@ -8,10 +8,9 @@
  * so a new text used „споделена“ on 2026-12-10. A decision nobody enforces is
  * only a memory.
  *
- * Two lists, both by KEY, never by word:
- *   ALLOWED: the form is right there, because it means something else. With why.
- *   PENDING: texts older than this test, waiting for Phase C's first batch. It can
- *            only SHRINK: a key that no longer matches must be deleted from it.
+ * One list, by KEY, never by word. ALLOWED: the form is right there, because it
+ * means something else. With why. Nothing else is excused: the second list, of older
+ * texts that waited for Phase C's first batch, was emptied on 2026-12-11 and removed.
  */
 import bg from '../../../messages/bg.json';
 
@@ -47,72 +46,6 @@ const ALLOWED: Record<string, Record<string, string>> = {
   },
 };
 
-/** Phase C, first batch (insight -> анализ, shared -> общ). Delete a key when its text is fixed. */
-const PENDING: Record<string, string[]> = {
-  прегледи: [
-    'navigation.insights',
-    'insights.title',
-    'insights.unableToLoad',
-    'insights.keepTrackingDescription',
-    'insights.seeAllInsights',
-    'insights.pageTitle',
-    'insights.failedToLoad',
-    'insights.noMatchingInsights',
-    'insights.noInsightsYet',
-    'insights.allCaughtUpDescription',
-    'insights.dismissed',
-    'insights.restored',
-    'insights.failedToDismiss',
-    'insights.failedToRestore',
-    'insights.updated',
-    'insights.refresh',
-    'insights.insightType',
-    'insights.searchPlaceholder',
-    'insights.restoreInsight',
-    'insights.dismissInsight',
-    'insights.loading',
-    'insights.failedToLoadHint',
-    'insights.refreshUpToDateDesc',
-    'insights.refreshDoneTitle',
-    'insights.refreshDoneDesc',
-    'onboarding.step3Description',
-  ],
-  прозрение: [
-    'householdInsights.heading',
-    'householdInsights.none',
-    'settings.allDataDeleted',
-    'disclaimer.full',
-    'disclaimer.settingsHeading',
-    'analytics.subtitle',
-    'analytics.insightEngagement',
-  ],
-  споделен: [
-    'household.presetHint',
-    'household.presetApplied',
-    'household.removeConfirmBody',
-    'householdDashboard.subtitle',
-    'householdDashboard.sharedGoals',
-    'householdDashboard.noSharedCategories',
-    'householdDashboard.noSharedGoals',
-    'householdDashboard.noHousehold',
-    'householdDashboard.goalsTitle',
-    'householdGoals.heading',
-    'householdGoals.none',
-    'householdGoals.created',
-    'householdInsights.none',
-    'contribution.hint',
-    'transactions.allowancePrivacyHint',
-    'categories.sharedWithHousehold',
-    'categories.sharedBadge',
-    'categories.visibilityShared',
-    'categories.sharedLabel',
-    'categories.sharedToHousehold',
-    'categories.unsharedFromHousehold',
-    'notifications.categoryHouseholdDescription',
-    'auth.inactivityReason',
-  ],
-};
-
 type Messages = { [key: string]: string | Messages };
 
 const flatten = (messages: Messages, prefix = ''): Array<[string, string]> =>
@@ -125,7 +58,7 @@ function rejected(messages: Messages): string[] {
   return flatten(messages).flatMap(([key, text]) =>
     Object.entries(RULES)
       .filter(([, { pattern }]) => pattern.test(text))
-      .filter(([rule]) => !ALLOWED[rule]?.[key] && !PENDING[rule]?.includes(key))
+      .filter(([rule]) => !ALLOWED[rule]?.[key])
       .map(([rule, { instead }]) => `${key}: „${rule}“ -> „${instead}“`)
   );
 }
@@ -134,12 +67,10 @@ test('no rejected form in messages/bg.json', () => {
   expect(rejected(bg)).toEqual([]);
 });
 
-test('every key on a list still needs it (the lists can only shrink)', () => {
+test('every allowed key still needs it', () => {
   const texts = new Map(flatten(bg));
-  const stale = [
-    ...Object.entries(ALLOWED).flatMap(([rule, keys]) => Object.keys(keys).map((k) => [rule, k])),
-    ...Object.entries(PENDING).flatMap(([rule, keys]) => keys.map((k) => [rule, k])),
-  ]
+  const stale = Object.entries(ALLOWED)
+    .flatMap(([rule, keys]) => Object.keys(keys).map((k) => [rule, k]))
     .filter(([rule, key]) => !RULES[rule!]!.pattern.test(texts.get(key!) ?? ''))
     .map(([rule, key]) => `${key} (${rule})`);
   expect(stale).toEqual([]);
