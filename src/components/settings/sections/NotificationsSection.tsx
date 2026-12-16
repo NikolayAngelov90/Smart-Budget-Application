@@ -38,6 +38,7 @@ import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { apiErrorFromBody } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
+import { readResponseJson } from '@/lib/http/readResponseJson';
 
 type PushPreferenceField =
   | 'push_nudges_enabled'
@@ -89,7 +90,7 @@ export function NotificationsSection() {
     setIsTesting(true);
     try {
       const res = await fetch('/api/push/test', { method: 'POST' });
-      const json = await res.json().catch(() => null);
+      const json = (await readResponseJson(res)) as { data?: { sent?: number } } | null;
       if (!res.ok) {
         throw apiErrorFromBody(res.status, json);
       }

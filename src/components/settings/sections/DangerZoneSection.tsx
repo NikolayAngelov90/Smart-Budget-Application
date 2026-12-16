@@ -18,6 +18,7 @@ import {
   type SettingsTranslate,
 } from '@/components/settings/deletionRefusalMessage';
 import { ShownError } from '@/lib/errors/clientErrors';
+import { readResponseJson } from '@/lib/http/readResponseJson';
 
 export function DangerZoneSection() {
   const t = useTranslations('settings');
@@ -50,7 +51,7 @@ export function DangerZoneSection() {
 
       // A non-JSON body (e.g. a platform error page) must not surface as a raw
       // SyntaxError message in the dialog.
-      const data = await response.json().catch(() => null);
+      const data = await readResponseJson(response);
 
       if (!response.ok) {
         // A refusal that moved the household or shared objects left the cached

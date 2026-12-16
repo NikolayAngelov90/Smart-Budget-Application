@@ -11,6 +11,7 @@ import { createClient } from '@/lib/supabase/server';
 import { contributeToHouseholdGoal, GoalNotFoundError } from '@/lib/services/householdGoalService';
 import { NotHouseholdMemberError } from '@/lib/services/householdService';
 import { logger } from '@/lib/utils/logger';
+import { invalidJsonResponse, readJsonBody } from '@/lib/http/readJsonBody';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +32,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const { id } = await params;
-    const body = await request.json().catch(() => null);
+    const read = await readJsonBody(request);
+    if (!read.ok) return invalidJsonResponse();
+    const body = read.body;
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(

@@ -5,6 +5,8 @@
  * to fetch", a JSON parse error, a bug - is English and never shown.
  */
 
+import { readResponseJson } from '@/lib/http/readResponseJson';
+
 /** A response that was not ok. Its English message is for the console only. */
 export class ApiError extends Error {
   constructor(
@@ -34,5 +36,5 @@ export function apiErrorFromBody(status: number, body: unknown): ApiError {
 
 /** For a response that is not ok and has not been read. A body that is not JSON gives no code. */
 export async function apiErrorFrom(response: Response): Promise<ApiError> {
-  return apiErrorFromBody(response.status, await response.json().catch(() => null));
+  return apiErrorFromBody(response.status, await readResponseJson(response));
 }

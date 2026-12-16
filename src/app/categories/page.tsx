@@ -68,6 +68,7 @@ import { apiErrorFrom } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import { sortByCategoryName } from '@/lib/categories/categoryName';
+import { readResponseJson } from '@/lib/http/readResponseJson';
 
 // Throws on HTTP errors so SWR surfaces the error state instead of treating
 // an error payload as a successful (empty) categories response.
@@ -258,7 +259,12 @@ export default function CategoriesPage() {
 
       // 409 = the category is in use; switch the dialog to reassign mode.
       if (response.status === 409) {
-        const result = await response.json().catch(() => ({}));
+        const result = ((await readResponseJson(response)) ?? {}) as {
+          sharedInUse?: boolean;
+          otherMemberTransactionCount?: number;
+          requiresReassign?: boolean;
+          transactionCount?: number;
+        };
 
         // DW-5 #3: a shared category still labelling other members' spending is
         // refused outright. Reassigning on their behalf would rewrite someone

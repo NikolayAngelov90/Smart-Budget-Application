@@ -1018,6 +1018,18 @@ try {
 
 ### Server-Side Error Handling
 
+**Reading a request body (2026-12-16).** Use `readJsonBody(request)` from
+`src/lib/http/readJsonBody.ts`, never `request.json().catch(() => null)`. A body that
+is not JSON gets `400` with the stable code `INVALID_JSON` (`invalidJsonResponse()`,
+nested or `'flat'` shape to match the route). `{ optional: true }` accepts a request
+with no body at all, but a body that is sent must still be JSON. Only a parse error
+becomes `INVALID_JSON`; anything else is rethrown to the route's own `catch`.
+`src/app/api/__tests__/invalid-json-body.test.ts` finds every handler that reads a
+body, sends each one malformed JSON, and fails if any route goes back to
+`.json().catch(`. In the browser, `readResponseJson(response)` from
+`src/lib/http/readResponseJson.ts` is the one place where a response that is not
+JSON becomes `null`.
+
 ```typescript
 export async function POST(request: Request) {
   try {
@@ -1030,8 +1042,10 @@ export async function POST(request: Request) {
       );
     }
 
-    // Parse request
-    const body = await request.json();
+    // Parse request: a body that is not JSON is a 400 INVALID_JSON, never "nothing"
+    const read = await readJsonBody(request);
+    if (!read.ok) return invalidJsonResponse();
+    const body = read.body;
 
     // Validate
     if (!body.amount || body.amount <= 0) {

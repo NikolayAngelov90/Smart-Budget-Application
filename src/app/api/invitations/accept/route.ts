@@ -22,6 +22,7 @@ import {
 } from '@/lib/services/invitationService';
 import { logger } from '@/lib/utils/logger';
 import { errorBody, type ErrorCode } from '@/lib/errors/errorCodes';
+import { invalidJsonResponse, readJsonBody } from '@/lib/http/readJsonBody';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(errorBody('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
-    const body = await request.json().catch(() => null);
+    const read = await readJsonBody(request);
+
+    if (!read.ok) return invalidJsonResponse();
+
+    const body = read.body;
     const parsed = acceptSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
