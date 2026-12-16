@@ -101,6 +101,7 @@ import { createSupabaseMock } from '@/test-utils/supabaseChain';
 
 beforeEach(() => {
   jest.clearAllMocks();
+  process.env.VAPID_SUBJECT = 'mailto:test@test.dev';
   process.env.VAPID_PRIVATE_KEY = 'test-private';
   process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = 'test-public';
 });

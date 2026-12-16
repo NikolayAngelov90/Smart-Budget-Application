@@ -163,11 +163,13 @@ describe('sendPushToUser', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    process.env.VAPID_SUBJECT = 'mailto:test@test.dev';
     process.env.VAPID_PRIVATE_KEY = 'test-private';
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = 'test-public';
   });
 
   afterEach(() => {
+    delete process.env.VAPID_SUBJECT;
     delete process.env.VAPID_PRIVATE_KEY;
     delete process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   });
