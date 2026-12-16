@@ -80,7 +80,12 @@
       "a stray LIMIT in dump-catalog.sql. The two sides would agree perfectly. Only",
       "an absolute floor sees that, and only if it sits above the truncated value.",
       "The remaining maintenance tail is therefore bought knowingly, for the one",
-      "failure mode the property cannot cover — not left behind by accident."
+      "failure mode the property cannot cover — not left behind by accident.",
+      "",
+      "2026-12-16, the blind-spot kinds, at about two thirds of the counts read on both",
+      "sides that day (production / migrations): function_owners 40/40, function_grant_entries",
+      "97/97, constraints 128/128, indexes 109/108, roles 5/5 (all five app roles must exist,",
+      "so its floor is the full count), default_privilege_entries 92/92."
     ],
     "tables": 20,
     "columns": 180,
@@ -88,7 +93,13 @@
     "functions": 20,
     "triggers": 10,
     "table_grant_entries": 200,
-    "column_grant_entries": 8
+    "column_grant_entries": 8,
+    "function_owners": 26,
+    "function_grant_entries": 64,
+    "constraints": 85,
+    "indexes": 72,
+    "roles": 5,
+    "default_privilege_entries": 60
   },
   "cross_side_agreement": {
     "$comment": [
@@ -168,6 +179,18 @@
       "direction": "ENVIRONMENT DIFFERENCE, not application schema. Same function, different schema qualification.",
       "why_tolerated": "23 findings from ONE cause, and a uniform delta across independent objects is the signature of a systematic difference rather than 23 independent ones. 001_initial_schema.sql says `CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\";` with no schema, so locally it lands in public and pg_get_expr renders the default unqualified. Supabase-managed projects place extensions in the `extensions` schema, so production renders it qualified. The generated value is identical; only the rendered qualification differs. Deliberately NOT normalised away in the comparator: stripping a schema prefix from a default expression would also mask a genuine change of default, and this is narrow enough to state as an exception instead.",
       "resolves_when": "001 is changed to `CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\" WITH SCHEMA extensions;` so the local stack matches production — which needs the extensions schema to exist locally first, so it is a real change rather than a one-liner. Then delete this entry. Note the match tokens are specific to uuid_generate_v4, so a default changed to anything else still fails."
+    },
+    {
+      "id": "schema-reader-login",
+      "object": "role schema_reader: LOGIN in production, NOLOGIN in the migrations",
+      "match": [
+        "role",
+        "schema_reader",
+        "login=true inherit=false bypassrls=false super=false createrole=false createdb=false replication=false connlimit=-1\t(none)"
+      ],
+      "direction": "production has LOGIN, the migrations do not",
+      "why_tolerated": "INTENTIONAL (Niki, 2026-12-16). Production's schema_reader is the drift check's own login: this workflow and account-notice-health.yml connect with it. The migrations create it NOLOGIN so that no stack made from the repo has a login nobody set a password for. Every other attribute and its memberships are compared. The match is production's WHOLE attribute set and memberships, so any other change to the role (BYPASSRLS, INHERIT, a membership) no longer matches and fails.",
+      "resolves_when": "Never, while the drift check logs in as schema_reader. If it ever stops, the role in production goes back to NOLOGIN and this entry is deleted."
     }
   ],
   "resolved_findings": {
@@ -191,6 +214,12 @@
         "object": "column public.detected_subscriptions.currency, and the 8 column-grant entries consequent on it",
         "outcome": "RESOLVED 2026-09-24 - migration 20260924110000 applied. Verified: character varying(3), NOT NULL, default 'EUR'; table at 10 columns; column-grant entries 72 -> 80 as predicted.",
         "note": "Deleted from allowed_drift the same day it was applied, per the rule that a resolved item left in an allowlist becomes permanent noise."
+      },
+      {
+        "id": "migration-ledger-divergence",
+        "object": "supabase_migrations.schema_migrations - 20260924100000 not recorded",
+        "outcome": "RESOLVED: production records 20260924100000 (close_drifted_production_policies), read-only 2026-11-19 and again 2026-12-16.",
+        "note": "Deleted from known_conditions_not_checked on 2026-12-16, per its own resolves_when."
       }
     ]
   },
@@ -202,16 +231,7 @@
       "would sit permanently in the 'unmatched' hygiene report and make that report",
       "meaningless, which is how a signal becomes noise."
     ],
-    "entries": [
-      {
-        "id": "migration-ledger-divergence",
-        "object": "supabase_migrations.schema_migrations - 20260924100000 is NOT recorded although its effects are present in production",
-        "direction": "effect applied, ledger not updated",
-        "why_tolerated": "The security fix was applied as raw SQL rather than through the migration pipeline, so production has the change without the record. Harmless for correctness here because every statement in it is idempotent (DROP POLICY IF EXISTS, CREATE OR REPLACE FUNCTION, DROP+CREATE TRIGGER), so a later push re-applying it is a no-op.",
-        "resolves_when": "The version is inserted into schema_migrations, or the migration is applied through the pipeline so it records itself. Then delete this entry.",
-        "$note": "Recorded here because it means 'which migrations has production applied' is unreliable in a SECOND way, independent of schema drift. 012 is recorded and did nothing; 20260924100000 did something and is not recorded. The ledger cannot be trusted in either direction, which is an argument for the drift check comparing CATALOGS rather than consulting the ledger at all."
-      }
-    ]
+    "entries": []
   },
   "divergence_axes": {
     "$comment": [

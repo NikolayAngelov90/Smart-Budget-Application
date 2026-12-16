@@ -88,5 +88,35 @@
     "file": "scripts/schema-drift/compare.mjs",
     "old": "  if (ageDays > PENDING_MAX_DAYS) {",
     "new": "  if (false) {"
+  },
+  {
+    "name": "G16 roles and default privileges become pending again",
+    "file": "scripts/schema-drift/compare.mjs",
+    "old": "const NO_PENDING_KINDS = new Set(['ROLE', 'DEFACL']);",
+    "new": "const NO_PENDING_KINDS = new Set([]);"
+  },
+  {
+    "name": "G17 the ROLE floor is not checked",
+    "file": "scripts/schema-drift/compare.mjs",
+    "old": "  roles: 'ROLE',\n",
+    "new": ""
+  },
+  {
+    "name": "G18 constraints keyed by the whole record (a change reads as add + remove)",
+    "file": "scripts/schema-drift/compare.mjs",
+    "old": "      CONSTRAINT: 2,\n",
+    "new": "      CONSTRAINT: 4,\n"
+  },
+  {
+    "name": "G19 indexes keyed by the whole record",
+    "file": "scripts/schema-drift/compare.mjs",
+    "old": "      INDEX: 2,\n",
+    "new": "      INDEX: 3,\n"
+  },
+  {
+    "name": "G20 the PRODUCTION_LACKS findings are never reported",
+    "file": "scripts/schema-drift/compare.mjs",
+    "old": "emit(\n  'PRODUCTION_LACKS',\n  'PRODUCTION LACKS A ROLE OR DEFAULT PRIVILEGE THE MIGRATIONS HAVE — hard fail',\n  'fatal'\n);\n",
+    "new": ""
   }
 ]

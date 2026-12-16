@@ -42,6 +42,16 @@
  *   G14 age gate: drop the epoch's resolved date              1 of 26
  *   G15 age gate: never overdue                               1 of 26
  *
+ * 2026-12-16, the blind-spot kinds, through the same harness (42 tests):
+ *   G16 roles and default privileges become pending again       1 of 42
+ *   G17 the ROLE floor is not checked                         1 of 42
+ *   G18 constraints keyed by the whole record                 2 of 42
+ *   G19 indexes keyed by the whole record                     1 of 42
+ *   G20 the PRODUCTION_LACKS findings are never reported      1 of 42
+ * G18 and G19 were GREEN on the first run: a re-keyed change still failed, as an
+ * add plus a removal, and the must-finds only looked for a section heading that is
+ * printed either way. They now require the finding's DIRECTION to be MODIFIED.
+ *
  * THE RE-RUN FOUND TWO GUARDS NO TEST COVERED. Both passed through a different
  * code path than the one they named — the same defect as #64's own allowlist
  * test, in the suite that was written to fix it:
@@ -93,7 +103,15 @@ function baseline(): string[] {
       lines.push(`POLICY\t${tbl}\tpol${p}\tSELECT\tPUBLIC\t(uid = user_id)\tNULL`);
     }
     for (const role of ['anon', 'authenticated']) {
-      for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'REFERENCES', 'TRIGGER', 'TRUNCATE']) {
+      for (const priv of [
+        'SELECT',
+        'INSERT',
+        'UPDATE',
+        'DELETE',
+        'REFERENCES',
+        'TRIGGER',
+        'TRUNCATE',
+      ]) {
         lines.push(`TGRANT\t${tbl}\t${role}\t${priv}`);
       }
       for (let c = 0; c < 8; c++) {
@@ -109,6 +127,47 @@ function baseline(): string[] {
   for (let g = 0; g < 12; g++) {
     lines.push(`TRIGGER\tt00\ttrg${g}\ttrgmd5${g}`);
   }
+  // The blind-spot kinds (2026-12-16), each above its floor.
+  for (let f = 0; f < 40; f++) {
+    lines.push(`FOWNER\tpublic.fn${f}()\tpostgres`);
+    lines.push(`FGRANT\tpublic.fn${f}()\tservice_role\tEXECUTE`);
+    lines.push(`FGRANT\tpublic.fn${f}()\tauthenticated\tEXECUTE`);
+  }
+  for (let t = 0; t < 26; t++) {
+    const tbl = `t${String(t).padStart(2, '0')}`;
+    lines.push(`CONSTRAINT\t${tbl}\t${tbl}_pkey\tp\tPRIMARY KEY (c0)`);
+    lines.push(
+      `CONSTRAINT\t${tbl}\t${tbl}_c1_fkey\tf\tFOREIGN KEY (c1) REFERENCES t00(c0) ON DELETE CASCADE`
+    );
+    lines.push(`CONSTRAINT\t${tbl}\t${tbl}_c2_check\tc\tCHECK ((c2 >= 0))`);
+    lines.push(`CONSTRAINT\t${tbl}\t${tbl}_c3_key\tu\tUNIQUE (c3)`);
+    for (let i = 0; i < 3; i++) {
+      lines.push(
+        `INDEX\t${tbl}\tidx_${tbl}_${i}\tCREATE INDEX idx_${tbl}_${i} ON public.${tbl} USING btree (c${i})`
+      );
+    }
+  }
+  for (const role of ['anon', 'authenticated', 'service_role', 'authenticator', 'schema_reader']) {
+    const login = role === 'authenticator';
+    lines.push(
+      `ROLE\t${role}\tlogin=${login} inherit=true bypassrls=${role === 'service_role'} super=false createrole=false createdb=false replication=false connlimit=-1\t${login ? 'anon,authenticated,service_role' : '(none)'}`
+    );
+  }
+  for (const objtype of ['r', 'S', 'f']) {
+    for (const role of ['postgres', 'anon', 'authenticated', 'service_role']) {
+      for (const priv of [
+        'SELECT',
+        'INSERT',
+        'UPDATE',
+        'DELETE',
+        'REFERENCES',
+        'TRIGGER',
+        'TRUNCATE',
+      ]) {
+        lines.push(`DEFACL\tpostgres\t${objtype}\t${role}\t${priv}`);
+      }
+    }
+  }
   // Environment records. server_version_num is REQUIRED — the comparator treats
   // its absence as a hard failure, because an assertion that cannot run is not an
   // assertion. Values are production's real ones as of 2026-09-24.
@@ -117,7 +176,9 @@ function baseline(): string[] {
   lines.push('SETTING\tsearch_path\t"$user", public, extensions');
   lines.push('SETTING\tTimeZone\tUTC');
   lines.push('SETTING\trow_security\ton');
-  lines.push('DBPROPS\tcollation\tencoding=UTF8 collate=en_US.UTF-8 ctype=en_US.UTF-8 locale_provider=i');
+  lines.push(
+    'DBPROPS\tcollation\tencoding=UTF8 collate=en_US.UTF-8 ctype=en_US.UTF-8 locale_provider=i'
+  );
   lines.push('EXTENSION\tuuid-ossp\t1.1 schema=extensions');
   lines.push('EXTENSION\tpgcrypto\t1.3 schema=extensions');
   return lines;
@@ -223,10 +284,7 @@ describe('schema drift check — server version', () => {
     // So the planted drift here is a PRODUCTION_ONLY policy — the dangerous
     // direction, the one both 2026-09-24 vulnerabilities arrived by — and it must
     // appear in the output DESPITE the version difference.
-    const prod = [
-      ...baseline(),
-      'POLICY\tt00\tdanger_open_to_all\tSELECT\tPUBLIC\ttrue\tNULL',
-    ];
+    const prod = [...baseline(), 'POLICY\tt00\tdanger_open_to_all\tSELECT\tPUBLIC\ttrue\tNULL'];
     const mig = withVersion(baseline(), '170011', '17.11');
 
     const { code, out } = run(prod, mig);
@@ -243,10 +301,7 @@ describe('schema drift check — server version', () => {
     // "Fail at the end with both results stated." A run that reported only the
     // first reason would get the version pinned, go green on the next run, and
     // the policy would still be there — fixed one surprise into another.
-    const prod = [
-      ...baseline(),
-      'POLICY\tt00\tdanger_open_to_all\tSELECT\tPUBLIC\ttrue\tNULL',
-    ];
+    const prod = [...baseline(), 'POLICY\tt00\tdanger_open_to_all\tSELECT\tPUBLIC\ttrue\tNULL'];
     const mig = withVersion(baseline(), '170011', '17.11');
 
     const { code, out } = run(prod, mig);
@@ -349,7 +404,9 @@ describe('schema drift check', () => {
   it('FAILS when RLS is switched off in production but on in the migrations', () => {
     // A table with perfect policies and RLS disabled has no protection, and the
     // policy list alone cannot show it.
-    const prod = baseline().map((l) => (l === 'RLS\tt00\ttrue\tfalse' ? 'RLS\tt00\tfalse\tfalse' : l));
+    const prod = baseline().map((l) =>
+      l === 'RLS\tt00\ttrue\tfalse' ? 'RLS\tt00\tfalse\tfalse' : l
+    );
     const { code, out } = run(prod, baseline());
     expect(out).toContain('PRESENT ON BOTH SIDES AND DIFFERENT');
     expect(code).toBe(1);
@@ -360,7 +417,9 @@ describe('schema drift check', () => {
     // the real state of patch_user_preferences and record_feature_activity:
     // production's stored body lacks the migration file's inline comments.
     const prod = baseline().map((l) =>
-      l.startsWith('FUNCTION\tpublic.fn0()') ? 'FUNCTION\tpublic.fn0()\tRAWDIFF\tnorm0\tfalse\tsearch_path=public' : l
+      l.startsWith('FUNCTION\tpublic.fn0()')
+        ? 'FUNCTION\tpublic.fn0()\tRAWDIFF\tnorm0\tfalse\tsearch_path=public'
+        : l
     );
     const { code, out } = run(prod, baseline());
     expect(out).toContain('BEHAVIOUR DOES NOT');
@@ -370,7 +429,9 @@ describe('schema drift check', () => {
   it('FAILS when a function body differs BEHAVIOURALLY', () => {
     // normalised hash differs — that is a real change, never cosmetic.
     const prod = baseline().map((l) =>
-      l.startsWith('FUNCTION\tpublic.fn0()') ? 'FUNCTION\tpublic.fn0()\tRAWDIFF\tNORMDIFF\tfalse\tsearch_path=public' : l
+      l.startsWith('FUNCTION\tpublic.fn0()')
+        ? 'FUNCTION\tpublic.fn0()\tRAWDIFF\tNORMDIFF\tfalse\tsearch_path=public'
+        : l
     );
     const { code, out } = run(prod, baseline());
     expect(out).toContain('PRESENT ON BOTH SIDES AND DIFFERENT');
@@ -443,7 +504,9 @@ describe('schema drift check', () => {
     // migrations do not, so applying forward would REGRESS 038's hardening. Same
     // body would not save it — proconfig is compared separately for this reason.
     const mig = baseline().map((l) =>
-      l.startsWith('FUNCTION\tpublic.fn0()') ? 'FUNCTION\tpublic.fn0()\traw0\tnorm0\tfalse\t(none)' : l
+      l.startsWith('FUNCTION\tpublic.fn0()')
+        ? 'FUNCTION\tpublic.fn0()\traw0\tnorm0\tfalse\t(none)'
+        : l
     );
     const { code, out } = run(baseline(), mig);
     expect(out).toContain('PRESENT ON BOTH SIDES AND DIFFERENT');
@@ -606,6 +669,12 @@ describe('schema drift check', () => {
       triggers: 'TRIGGER',
       table_grant_entries: 'TGRANT',
       column_grant_entries: 'CGRANT',
+      function_owners: 'FOWNER',
+      function_grant_entries: 'FGRANT',
+      constraints: 'CONSTRAINT',
+      indexes: 'INDEX',
+      roles: 'ROLE',
+      default_privilege_entries: 'DEFACL',
     };
 
     const rows = baseline();
@@ -613,7 +682,7 @@ describe('schema drift check', () => {
     // comparator's FLOOR_KINDS, every count would be 0 and the assertions would
     // be about nothing.
     const counted = Object.entries(kinds).filter(([name]) => typeof floors[name] === 'number');
-    expect(counted.length).toBe(7);
+    expect(counted.length).toBe(13);
 
     for (const [name, kind] of counted) {
       // `floors[name]` is `number | undefined` under noUncheckedIndexedAccess.
@@ -756,5 +825,127 @@ describe('schema drift check', () => {
     const { out } = run(baseline(), baseline());
     expect(out).toContain('allowlist hygiene');
     expect(out).toContain('UNMATCHED');
+  });
+});
+
+/**
+ * THE BLIND SPOTS (2026-12-16). Each kind has a must-find: a planted difference
+ * goes red, with an unchanged CONTROL (the baseline passes, tested above). The
+ * kinds' non-vacuity is the floors test above, which now counts all 13.
+ */
+describe('schema drift check: the blind-spot kinds', () => {
+  const replace = (lines: string[], from: string, to: string) => {
+    const i = lines.findIndex((l) => l === from);
+    if (i < 0) throw new Error(`fixture has no line ${from}`);
+    lines[i] = to;
+    return lines;
+  };
+
+  it.each([
+    [
+      'a function owner changed (SECURITY DEFINER runs as its owner)',
+      'FOWNER\tpublic.fn3()\tpostgres',
+      'FOWNER\tpublic.fn3()\tsupabase_admin',
+      'FOWNER public.fn3()',
+    ],
+    [
+      'a FK lost its ON DELETE CASCADE',
+      'CONSTRAINT\tt05\tt05_c1_fkey\tf\tFOREIGN KEY (c1) REFERENCES t00(c0) ON DELETE CASCADE',
+      'CONSTRAINT\tt05\tt05_c1_fkey\tf\tFOREIGN KEY (c1) REFERENCES t00(c0)',
+      'CONSTRAINT t05\tt05_c1_fkey',
+    ],
+    [
+      'a CHECK changed',
+      'CONSTRAINT\tt05\tt05_c2_check\tc\tCHECK ((c2 >= 0))',
+      'CONSTRAINT\tt05\tt05_c2_check\tc\tCHECK ((c2 > 0))',
+      'CONSTRAINT t05\tt05_c2_check',
+    ],
+    [
+      "a partial index's predicate changed (idx_invitations_active)",
+      'INDEX\tt07\tidx_t07_1\tCREATE INDEX idx_t07_1 ON public.t07 USING btree (c1)',
+      'INDEX\tt07\tidx_t07_1\tCREATE INDEX idx_t07_1 ON public.t07 USING btree (c1) WHERE (c2 = 1)',
+      'INDEX t07\tidx_t07_1',
+    ],
+    [
+      'an app role gained BYPASSRLS',
+      'ROLE\tauthenticated\tlogin=false inherit=true bypassrls=false super=false createrole=false createdb=false replication=false connlimit=-1\t(none)',
+      'ROLE\tauthenticated\tlogin=false inherit=true bypassrls=true super=false createrole=false createdb=false replication=false connlimit=-1\t(none)',
+      'ROLE authenticated',
+    ],
+  ])('MUST-FIND: %s', (_what, from, to, named) => {
+    const { code, out } = run(replace(baseline(), from, to), baseline());
+    expect(out).toContain(`FAIL     ${named}`);
+    // Reported as ONE changed object, with both sides, not as an add plus a removal.
+    expect(out).toContain('DIRECTION  : MODIFIED');
+    expect(out).not.toContain('DIRECTION  : PRODUCTION_ONLY');
+    expect(out).not.toContain('PENDING ');
+    expect(code).toBe(1);
+  });
+
+  it('MUST-FIND: production grants EXECUTE to anon that the migrations revoke', () => {
+    const prod = baseline();
+    prod.push('FGRANT\tpublic.fn9()\tanon\tEXECUTE');
+    const { code, out } = run(prod, baseline());
+    expect(out).toContain('PRODUCTION HAS OBJECTS THE MIGRATIONS DO NOT');
+    expect(out).toContain('FAIL     FGRANT public.fn9()\tanon\tEXECUTE');
+    expect(code).toBe(1);
+  });
+
+  it('MUST-FIND: an index that exists only in production', () => {
+    const prod = baseline();
+    prod.push('INDEX\tt03\tidx_extra\tCREATE INDEX idx_extra ON public.t03 USING btree (c5)');
+    const { code, out } = run(prod, baseline());
+    expect(out).toContain('FAIL     INDEX t03\tidx_extra');
+    expect(code).toBe(1);
+  });
+
+  it('MUST-FIND: production stopped the default grants on new tables, and it fails AT ONCE', () => {
+    // What Supabase announced for existing projects (2026-10-30). A missing record
+    // would otherwise be "pending" and pass until the age gate.
+    const prod = baseline().filter((l) => !l.startsWith('DEFACL\tpostgres\tr\tanon\t'));
+    const { code, out } = run(prod, baseline(), Math.floor(Date.now() / 1000));
+    expect(out).toContain('PRODUCTION LACKS A ROLE OR DEFAULT PRIVILEGE THE MIGRATIONS HAVE');
+    expect(out).toContain('FAIL     DEFACL postgres\tr\tanon\tSELECT');
+    expect(out).not.toContain('PENDING  DEFACL');
+    expect(code).toBe(1);
+  });
+
+  it('MUST-FIND: a read that lost an app role trips the ROLE floor (all five must exist)', () => {
+    const short = (lines: string[]) => lines.filter((l) => !l.startsWith('ROLE\tschema_reader\t'));
+    const { code, out } = run(short(baseline()), short(baseline()));
+    expect(out).toMatch(/BELOW FLOOR ROLE +floor=5 +production=4 +migrations=4/);
+    expect(code).toBe(1);
+  });
+
+  it('a constraint only in the migrations is still PENDING: a migration in flight', () => {
+    const mig = baseline();
+    mig.push('CONSTRAINT\tt04\tt04_new_check\tc\tCHECK ((c4 > 0))');
+    const { code, out } = run(baseline(), mig, Math.floor(Date.now() / 1000));
+    expect(out).toContain('PENDING  CONSTRAINT t04\tt04_new_check');
+    expect(code).toBe(0);
+  });
+
+  it("schema_reader's LOGIN is the one allowed role difference, and only LOGIN", () => {
+    const attrs = (login: boolean, extra = '') =>
+      `ROLE\tschema_reader\tlogin=${login} inherit=false bypassrls=false super=false createrole=false createdb=false replication=false connlimit=-1\t(none)${extra}`;
+    const withReader = (line: string) =>
+      baseline().map((l) => (l.startsWith('ROLE\tschema_reader\t') ? line : l));
+    const migrations = withReader(attrs(false));
+    // CONTROL: production's real record, LOGIN and nothing else.
+    const allowed = run(withReader(attrs(true)), migrations);
+    expect(allowed.out).toContain('ALLOWED  ROLE schema_reader');
+    expect(allowed.code).toBe(0);
+    // MUST-FIND: LOGIN plus BYPASSRLS. The allowlist names the whole record, so the
+    // second attribute cannot ride along on the first one's exemption.
+    const bypass = run(
+      withReader(attrs(true).replace('bypassrls=false', 'bypassrls=true')),
+      migrations
+    );
+    expect(bypass.out).toContain('FAIL     ROLE schema_reader');
+    expect(bypass.code).toBe(1);
+    // MUST-FIND: LOGIN plus a membership in service_role.
+    const member = run(withReader(attrs(true).replace('(none)', 'service_role')), migrations);
+    expect(member.out).toContain('FAIL     ROLE schema_reader');
+    expect(member.code).toBe(1);
   });
 });

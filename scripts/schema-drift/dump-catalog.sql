@@ -237,3 +237,101 @@ SELECT 'EXTENSION', e.extname, e.extversion || ' schema=' || n.nspname
 FROM pg_catalog.pg_extension e
 JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
 ORDER BY e.extname;
+
+-- ============================================================================
+-- THE BLIND SPOTS, CLOSED (2026-12-16). The last migrations were verified by
+-- hand-run before/after snapshots of exactly these; now they are compared every
+-- day. Each kind has a non-vacuity floor and a must-find in compare.test.ts.
+-- All read pg_catalog, which schema_reader may read without any grant (checked
+-- by running these as schema_reader on production's Postgres image).
+--
+--   FOWNER      function owner                 (SECURITY DEFINER runs as the owner)
+--   FGRANT      EXECUTE per role, incl. PUBLIC (a dropped REVOKE on a definer function)
+--   CONSTRAINT  CHECK, FK with its ON DELETE / ON UPDATE, UNIQUE, PK, EXCLUDE
+--   INDEX       the full definition, incl. a partial index's predicate
+--   ROLE        attributes and memberships of the app's roles
+--   DEFACL      default privileges in public: what a NEW table gets. Supabase
+--               announced it would stop exposing new tables for existing projects
+--               from 2026-10-30; production still grants (2026-12-16). If it ever
+--               switches, this kind goes red the next day.
+-- SECURITY DEFINER and the function's settings (search_path) are already in the
+-- FUNCTION kind above.
+-- ============================================================================
+
+-- FOWNER: who owns each function in public and private.
+SELECT 'FOWNER',
+       n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+       pg_get_userbyid(p.proowner)
+FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname IN ('public', 'private')
+ORDER BY 2;
+
+-- FGRANT: EXECUTE per role. acldefault fills in what a NULL proacl means (PUBLIC may
+-- execute), so "never revoked" and "granted" read the same on both sides.
+SELECT 'FGRANT',
+       n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+       CASE WHEN ae.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(ae.grantee) END,
+       ae.privilege_type
+FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) ae
+WHERE n.nspname IN ('public', 'private')
+  AND (ae.grantee = 0 OR pg_get_userbyid(ae.grantee) IN
+       ('anon', 'authenticated', 'service_role', 'schema_reader'))
+ORDER BY 2, 3;
+
+-- CONSTRAINT: CHECK, FOREIGN KEY (with ON DELETE / ON UPDATE), UNIQUE, PRIMARY KEY,
+-- EXCLUDE, as Postgres itself writes them.
+SELECT 'CONSTRAINT',
+       CASE WHEN n.nspname = 'public' THEN c.relname ELSE n.nspname || '.' || c.relname END,
+       co.conname,
+       co.contype::text,
+       regexp_replace(pg_get_constraintdef(co.oid), '\s+', ' ', 'g')
+FROM pg_catalog.pg_constraint co
+JOIN pg_catalog.pg_class c ON c.oid = co.conrelid
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname IN ('public', 'private') AND co.contype IN ('c', 'f', 'u', 'p', 'x')
+ORDER BY 2, 3;
+
+-- INDEX: the full definition, including partial-index predicates and expressions.
+SELECT 'INDEX',
+       CASE WHEN n.nspname = 'public' THEN t.relname ELSE n.nspname || '.' || t.relname END,
+       i.relname,
+       regexp_replace(pg_get_indexdef(x.indexrelid), '\s+', ' ', 'g')
+FROM pg_catalog.pg_index x
+JOIN pg_catalog.pg_class i ON i.oid = x.indexrelid
+JOIN pg_catalog.pg_class t ON t.oid = x.indrelid
+JOIN pg_catalog.pg_namespace n ON n.oid = t.relnamespace
+WHERE n.nspname IN ('public', 'private')
+ORDER BY 2, 3;
+
+-- ROLE: the attributes of the app's roles, and which of them each one is a member of.
+SELECT 'ROLE',
+       r.rolname,
+       'login=' || r.rolcanlogin || ' inherit=' || r.rolinherit || ' bypassrls=' || r.rolbypassrls
+       || ' super=' || r.rolsuper || ' createrole=' || r.rolcreaterole
+       || ' createdb=' || r.rolcreatedb || ' replication=' || r.rolreplication
+       || ' connlimit=' || r.rolconnlimit,
+       coalesce((SELECT string_agg(g.rolname, ',' ORDER BY g.rolname)
+                 FROM pg_catalog.pg_auth_members m
+                 JOIN pg_catalog.pg_roles g ON g.oid = m.roleid
+                 WHERE m.member = r.oid
+                   AND g.rolname IN ('anon', 'authenticated', 'service_role', 'authenticator',
+                                     'schema_reader')), '(none)')
+FROM pg_catalog.pg_roles r
+WHERE r.rolname IN ('anon', 'authenticated', 'service_role', 'authenticator', 'schema_reader')
+ORDER BY 2;
+
+-- DEFACL: the default privileges in public (what a NEW table, sequence or function gets).
+SELECT 'DEFACL',
+       pg_get_userbyid(d.defaclrole),
+       d.defaclobjtype::text,
+       CASE WHEN ae.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(ae.grantee) END,
+       ae.privilege_type
+FROM pg_catalog.pg_default_acl d
+JOIN pg_catalog.pg_namespace n ON n.oid = d.defaclnamespace
+CROSS JOIN LATERAL aclexplode(d.defaclacl) ae
+WHERE n.nspname = 'public'
+  AND pg_get_userbyid(d.defaclrole) IN ('postgres', 'supabase_admin')
+ORDER BY 2, 3, 4, 5;

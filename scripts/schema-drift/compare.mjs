@@ -81,7 +81,9 @@ const PENDING_MAX_DAYS = 7;
 
 const [prodPath, migPath, newestMigrationEpoch] = process.argv.slice(2);
 if (!prodPath || !migPath) {
-  console.error('usage: compare.mjs <production.tsv> <migrations.tsv> [newest-migration-epoch-seconds]');
+  console.error(
+    'usage: compare.mjs <production.tsv> <migrations.tsv> [newest-migration-epoch-seconds]'
+  );
   process.exit(2);
 }
 
@@ -110,7 +112,27 @@ function parse(path) {
     if (!byKind.has(kind)) byKind.set(kind, new Map());
     // Key = everything that IDENTIFIES the object; value = the whole record, so a
     // same-key different-value pair is a MODIFIED rather than a pair of adds.
-    const keyLen = { TABLE: 1, COLUMN: 1, RLS: 1, POLICY: 3, TGRANT: 3, 'TGRANT-DEFAULT': 1, CGRANT: 4, FUNCTION: 1, TRIGGER: 2, SETTING: 1, DBPROPS: 1, EXTENSION: 1, ROLESETTING: 1 }[kind];
+    const keyLen = {
+      TABLE: 1,
+      COLUMN: 1,
+      RLS: 1,
+      POLICY: 3,
+      TGRANT: 3,
+      'TGRANT-DEFAULT': 1,
+      CGRANT: 4,
+      FUNCTION: 1,
+      TRIGGER: 2,
+      SETTING: 1,
+      DBPROPS: 1,
+      EXTENSION: 1,
+      ROLESETTING: 1,
+      FOWNER: 1,
+      FGRANT: 3,
+      CONSTRAINT: 2,
+      INDEX: 2,
+      ROLE: 1,
+      DEFACL: 4,
+    }[kind];
     const key = parts.slice(1, 1 + (keyLen ?? parts.length - 1)).join('\t');
     byKind.get(kind).set(key, parts.slice(1).join('\t'));
   }
@@ -167,6 +189,12 @@ const FLOOR_KINDS = {
   triggers: 'TRIGGER',
   table_grant_entries: 'TGRANT',
   column_grant_entries: 'CGRANT',
+  function_owners: 'FOWNER',
+  function_grant_entries: 'FGRANT',
+  constraints: 'CONSTRAINT',
+  indexes: 'INDEX',
+  roles: 'ROLE',
+  default_privilege_entries: 'DEFACL',
 };
 const floors = allowlist.non_vacuity_floors ?? {};
 const counts = Object.fromEntries(
@@ -183,7 +211,9 @@ for (const [name, { kind, p, m }] of Object.entries(counts)) {
   if (typeof min !== 'number') continue;
   const bad = p < min || m < min;
   if (bad) vacuous = true;
-  floorReport.push(`  ${bad ? 'BELOW FLOOR' : 'ok         '} ${kind.padEnd(16)} floor=${String(min).padEnd(5)} production=${String(p).padEnd(5)} migrations=${m}`);
+  floorReport.push(
+    `  ${bad ? 'BELOW FLOOR' : 'ok         '} ${kind.padEnd(16)} floor=${String(min).padEnd(5)} production=${String(p).padEnd(5)} migrations=${m}`
+  );
 }
 
 console.log('=== non-vacuity part 1: absolute floors (total failure) ===');
@@ -312,7 +342,9 @@ let minorMismatch = null;
 
 if (majorOf(prodVer) !== majorOf(migVer)) {
   console.error('');
-  console.error(`HARD FAILURE: Postgres version mismatch — local ${pretty(migVer)}, production ${pretty(prodVer)}.`);
+  console.error(
+    `HARD FAILURE: Postgres version mismatch — local ${pretty(migVer)}, production ${pretty(prodVer)}.`
+  );
   console.error('');
   console.error('Every catalog comparison below is unreliable while this holds: privilege');
   console.error('sets, default rendering and system views all change between majors.');
@@ -359,12 +391,26 @@ function findAllowance(kind, key, record) {
   return null;
 }
 
-const findings = { PRODUCTION_ONLY: [], MIGRATIONS_ONLY: [], MODIFIED: [], COSMETIC: [] };
+const findings = {
+  PRODUCTION_ONLY: [],
+  MIGRATIONS_ONLY: [],
+  PRODUCTION_LACKS: [],
+  MODIFIED: [],
+  COSMETIC: [],
+};
 
 // Environment kinds are owned by the ENVIRONMENT AXES section below and by the
 // version assertion above. Leaving them in the generic loop would ALSO fail them
 // as MODIFIED, so a reported-not-failed axis would be reported and failed.
 const ENV_KINDS = new Set(['SETTING', 'DBPROPS', 'EXTENSION', 'ROLESETTING']);
+
+// "In the migrations, not yet in production" is PENDING because a migration that
+// adds an object waits for its apply. No migration changes the app roles or the
+// default privileges, so for these kinds a missing production record is not a
+// migration in flight: it is production changing under us (Supabase stopping the
+// default grants on new tables, a role losing an attribute). It fails at once,
+// not after the pending age gate.
+const NO_PENDING_KINDS = new Set(['ROLE', 'DEFACL']);
 const kinds = new Set([...prod.byKind.keys(), ...mig.byKind.keys()]);
 for (const kind of [...kinds].sort()) {
   if (ENV_KINDS.has(kind)) continue;
@@ -388,7 +434,11 @@ for (const kind of [...kinds].sort()) {
       findings.MODIFIED.push({ kind, key, rec, other: m.get(key) });
     }
   }
-  for (const [key, rec] of m) if (!p.has(key)) findings.MIGRATIONS_ONLY.push({ kind, key, rec });
+  for (const [key, rec] of m) {
+    if (p.has(key)) continue;
+    if (NO_PENDING_KINDS.has(kind)) findings.PRODUCTION_LACKS.push({ kind, key, rec });
+    else findings.MIGRATIONS_ONLY.push({ kind, key, rec });
+  }
 }
 
 // ============================================================================
@@ -426,8 +476,13 @@ function emit(bucket, label, mode) {
     if (mode === 'fatal') {
       hardFailures++;
       console.log(`  FAIL     ${f.kind} ${f.key}`);
-      console.log(`           production : ${f.rec}`);
-      if (f.other !== undefined) console.log(`           migrations : ${f.other}`);
+      if (bucket === 'PRODUCTION_LACKS') {
+        console.log(`           production : (absent)`);
+        console.log(`           migrations : ${f.rec}`);
+      } else {
+        console.log(`           production : ${f.rec}`);
+        if (f.other !== undefined) console.log(`           migrations : ${f.other}`);
+      }
       console.log(`           DIRECTION  : ${bucket}`);
     } else if (mode === 'pending') {
       pending++;
@@ -454,7 +509,8 @@ function emit(bucket, label, mode) {
     const p = prod.byKind.get(kind) ?? new Map();
     const m = mig.byKind.get(kind) ?? new Map();
     for (const key of new Set([...p.keys(), ...m.keys()])) {
-      if (kind === 'SETTING' && (key === 'server_version_num' || key === 'server_version')) continue;
+      if (kind === 'SETTING' && (key === 'server_version_num' || key === 'server_version'))
+        continue;
       const pv = p.get(key);
       const mv = m.get(key);
       if (pv !== mv) rows.push({ kind, key, pv: pv ?? '(absent)', mv: mv ?? '(absent)' });
@@ -472,6 +528,11 @@ function emit(bucket, label, mode) {
 
 emit('PRODUCTION_ONLY', 'PRODUCTION HAS OBJECTS THE MIGRATIONS DO NOT — hard fail', 'fatal');
 emit('MODIFIED', 'PRESENT ON BOTH SIDES AND DIFFERENT — hard fail', 'fatal');
+emit(
+  'PRODUCTION_LACKS',
+  'PRODUCTION LACKS A ROLE OR DEFAULT PRIVILEGE THE MIGRATIONS HAVE — hard fail',
+  'fatal'
+);
 emit('MIGRATIONS_ONLY', 'IN THE MIGRATIONS, NOT YET IN PRODUCTION — pending', 'pending');
 emit('COSMETIC', 'FUNCTION TEXT DIFFERS, BEHAVIOUR DOES NOT — cosmetic', 'cosmetic');
 
@@ -480,7 +541,9 @@ emit('COSMETIC', 'FUNCTION TEXT DIFFERS, BEHAVIOUR DOES NOT — cosmetic', 'cosm
 const stale = [...allowed.keys()].filter((id) => !matchedAllowlistIds.has(id));
 console.log('');
 console.log(`=== allowlist hygiene`);
-console.log(`  entries: ${allowed.size}   matched: ${matchedAllowlistIds.size}   unmatched: ${stale.length}`);
+console.log(
+  `  entries: ${allowed.size}   matched: ${matchedAllowlistIds.size}   unmatched: ${stale.length}`
+);
 for (const id of stale) {
   console.log(`  UNMATCHED  ${id}`);
   console.log(`             This drift no longer exists. DELETE THE ENTRY — a resolved`);
@@ -508,7 +571,9 @@ if (pending > 0 && newestMigrationEpoch) {
   // throughout; the date would have named the wrong commit on sight.
   const asOf = new Date(Number(newestMigrationEpoch) * 1000).toISOString().slice(0, 19);
   console.log(`  epoch given: ${newestMigrationEpoch} (${asOf}Z)`);
-  console.log(`  newest migration file is ${ageDays.toFixed(1)} days old; threshold ${PENDING_MAX_DAYS}`);
+  console.log(
+    `  newest migration file is ${ageDays.toFixed(1)} days old; threshold ${PENDING_MAX_DAYS}`
+  );
   if (ageDays > PENDING_MAX_DAYS) {
     pendingOverdue = true;
     console.log(`  OVERDUE - ${pending} object(s) the migrations define are still absent`);
@@ -522,7 +587,9 @@ if (pending > 0 && newestMigrationEpoch) {
 console.log('');
 console.log('================ RESULT ================');
 console.log(`hard failures : ${hardFailures}`);
-console.log(`pending       : ${pending}   (fail once older than ${PENDING_MAX_DAYS} days — see PENDING_MAX_DAYS)`);
+console.log(
+  `pending       : ${pending}   (fail once older than ${PENDING_MAX_DAYS} days — see PENDING_MAX_DAYS)`
+);
 console.log(`cosmetic      : ${cosmetic}   (reported, never failed, never counted as pending)`);
 console.log(`unmatched allowlist entries: ${stale.length}`);
 console.log(`postgres      : ${minorMismatch ? `MINOR MISMATCH — ${minorMismatch}` : 'match'}`);
