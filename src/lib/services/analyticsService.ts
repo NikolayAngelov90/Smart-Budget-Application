@@ -109,7 +109,10 @@ export function getBufferedEvents(): BufferedEvent[] {
   try {
     const buffer = localStorage.getItem(EVENT_BUFFER_KEY);
     return buffer ? JSON.parse(buffer) : [];
-  } catch {
+  } catch (error) {
+    // A corrupt or unreadable buffer reads as empty (the next bufferEvent rewrites
+    // it). Analytics only, but an unexpected state, so it is logged.
+    logger.warn('Analytics', '[ANALYTICS_BUFFER_UNREADABLE]', error);
     return [];
   }
 }

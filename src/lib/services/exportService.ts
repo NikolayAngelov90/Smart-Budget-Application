@@ -265,7 +265,8 @@ export async function exportTransactionsToCSV(
 
     // AC-9.5.1, AC-9.5.5: Track CSV export (fire-and-forget, don't break export)
     trackCSVExported(totalTransactions).catch(() => {
-      // Analytics failure should not break export
+      // swallow-ok: the export already finished (file saved above); trackEvent logs
+      // its own failures in analyticsService, and analytics must not fail an export.
     });
   } catch (error) {
     logger.error('ExportService', 'Error exporting transactions to CSV:', error);
@@ -493,7 +494,8 @@ export async function exportMonthlyReportToPDF(
 
     // AC-9.5.2, AC-9.5.5: Track PDF export (fire-and-forget, don't break export)
     trackPDFExported(reportData.month, pageCount).catch(() => {
-      // Analytics failure should not break export
+      // swallow-ok: the export already finished (file saved above); trackEvent logs
+      // its own failures in analyticsService, and analytics must not fail an export.
     });
   } catch (error) {
     logger.error('ExportService', 'Error generating PDF report:', error);

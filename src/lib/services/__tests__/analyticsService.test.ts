@@ -4,6 +4,7 @@
  * Story 9-5: Add Export and PWA Analytics (AC-9.5.7)
  */
 
+import { logger } from '@/lib/utils/logger';
 import {
   detectDeviceType,
   getSessionId,
@@ -354,6 +355,18 @@ describe('analyticsService', () => {
       const events = [{ event_name: 'test', timestamp: '2026-02-04T12:00:00.000Z' }];
       localStorageStore['analytics_event_buffer'] = JSON.stringify(events);
       expect(getBufferedEvents()).toEqual(events);
+    });
+
+    it('a corrupt buffer reads as empty AND is logged with its code (silent-catch story)', () => {
+      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+      localStorageStore['analytics_event_buffer'] = '{not json';
+      expect(getBufferedEvents()).toEqual([]);
+      expect(warn).toHaveBeenCalledWith(
+        'Analytics',
+        '[ANALYTICS_BUFFER_UNREADABLE]',
+        expect.objectContaining({ name: 'SyntaxError' })
+      );
+      warn.mockRestore();
     });
 
     it('clearBufferedEvents removes events from localStorage', () => {

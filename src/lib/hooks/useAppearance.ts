@@ -46,7 +46,8 @@ export function readAppearance(): Appearance {
     const stored = window.localStorage.getItem(APPEARANCE_KEY);
     if (isAppearance(stored)) return stored;
   } catch {
-    // fall through to the session value
+    // swallow-ok: localStorage throws when storage is blocked (private mode,
+    // disabled cookies); the in-memory session value below is the fallback.
   }
   return sessionPreference ?? 'system';
 }
@@ -104,7 +105,8 @@ export const appearanceColorModeManager = {
     try {
       window.localStorage.setItem('chakra-ui-color-mode', value);
     } catch {
-      /* storage unavailable — the resolver above still drives the mode */
+      // swallow-ok: this only mirrors the mode for Chakra's pre-hydration script;
+      // our own key stays the source of truth and the resolver above drives the mode.
     }
   },
 };
@@ -151,7 +153,8 @@ export function useAppearance() {
     try {
       window.localStorage.setItem(APPEARANCE_KEY, next);
     } catch {
-      // Private mode / quota — the choice applies for this session but won't persist.
+      // swallow-ok: storage blocked or full (private mode / quota). sessionPreference
+      // (set above) applies the choice for this session; it just won't persist.
     }
     notify();
   }, []);

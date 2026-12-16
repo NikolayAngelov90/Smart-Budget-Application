@@ -202,6 +202,9 @@ export function loadPersistedEntries(): Array<[string, any]> {
       return [];
     }
   } catch {
+    // swallow-ok: storage is blocked (private mode, disabled cookies), so start with
+    // no persisted cache, which is exactly the uncached behaviour: every key is
+    // fetched fresh. Persisting a cache whose version cannot be checked would be worse.
     return [];
   }
 
