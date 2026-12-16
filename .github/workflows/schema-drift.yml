@@ -181,6 +181,30 @@ jobs:
           set -o pipefail
           node scripts/schema-drift/compare.mjs production.tsv migrations.tsv "$NEWEST_MIGRATION_EPOCH" 2>&1 | tee compare.log
 
+      # Production's service versions against supabase/service-versions.json, the
+      # images the local and CI stacks run: Auth within one minor version, Postgres
+      # on the same major. Read with NO privileged key: Postgres with the same
+      # read-only connection as the catalog, Auth from its public health endpoint.
+      # PostgREST's version is in no public answer, so it is pinned and compared by
+      # hand (docs/schema-drift-check.md). The secret key does not go into checks.
+      - name: Production's service versions against the pinned ones
+        if: always()
+        env:
+          PGPASSWORD: ${{ secrets.SCHEMA_READER_PASSWORD }}
+          PRODUCTION_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          PRODUCTION_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          set -o pipefail
+          PRODUCTION_POSTGRES_VERSION=$(psql \
+            --host=aws-1-eu-north-1.pooler.supabase.com \
+            --port=5432 \
+            --username=schema_reader.rlcgqvqpuqkkxtczalpi \
+            --dbname=postgres \
+            --set=sslmode=require \
+            -At -v ON_ERROR_STOP=1 -c 'select version()') || PRODUCTION_POSTGRES_VERSION=""
+          export PRODUCTION_POSTGRES_VERSION
+          node scripts/ci/service-versions.mjs production 2>&1 | tee versions.log
+
       - name: Upload both catalogs on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -233,7 +257,7 @@ jobs:
           # cause's fingerprint. For the 21-night outage every night would have
           # produced the same one line - `BELOW FLOOR TGRANT` - and so the same
           # signature, which is exactly what makes a scoped silence possible.
-          CAUSE=$(grep -E '^(HARD FAILURE|DRIFT CHECK FAILED)|^  (BELOW FLOOR|DISAGREE)' compare.log | sort -u || true)
+          CAUSE=$( { grep -E '^(HARD FAILURE|DRIFT CHECK FAILED)|^  (BELOW FLOOR|DISAGREE)' compare.log; grep -h '^::error::' versions.log 2>/dev/null; } | sort -u || true)
 
           if [ -z "$CAUSE" ]; then
             SIG=unclassified
