@@ -16,14 +16,15 @@ const fs = jest.requireActual('fs') as typeof import('fs');
 const path = jest.requireActual('path') as typeof import('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-/** The real secret being read. A placeholder value under the same name is not it. */
-const SECRET = /secrets\.(SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY)\b/;
+/**
+ * The real secret's VALUE being read. Not it: a placeholder under the same name, and a
+ * comparison with '' (`secrets.X != ''`), which hands the step only whether it is set.
+ */
+const SECRET = /secrets\.(SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY)\b(?!\s*[!=]=\s*'')/;
 
 /** file -> the steps allowed to see it, each with what it does with it. */
 const ALLOWED: Record<string, Record<string, string>> = {
   '.github/workflows/test.yml': {
-    'Check required environment variables':
-      'scripts/check-env-vars.js: only that it is set; runs on pull requests from this repo too',
     'Run pre-deployment checks': 'scripts/pre-deployment-check.js, deploy job, main only',
     'Build Project Artifacts': 'vercel build --prod, deploy job, main only',
   },
@@ -83,6 +84,19 @@ test('MUST-FIND: a check that is given the key', () => {
     '        run: echo hi',
   ].join('\n');
   expect(uses(planted)).toEqual(["Production's service versions against the pinned ones"]);
+});
+
+test('MUST-NOT-FIND: only whether it is set, as the required-variables check gets it', () => {
+  const presence = [
+    '      - name: Check required environment variables',
+    '        env:',
+    "          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY != '' && 'set-in-github-secrets' || '' }}",
+  ].join('\n');
+  expect(uses(presence)).toEqual([]);
+  // ...but the value itself, in the same step, is found.
+  expect(uses(presence.replace(" != '' && 'set-in-github-secrets' || ''", ''))).toEqual([
+    'Check required environment variables',
+  ]);
 });
 
 test('MUST-NOT-FIND: a placeholder under the same name, as the benchmark build uses', () => {

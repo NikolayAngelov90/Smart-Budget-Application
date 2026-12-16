@@ -107,7 +107,10 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          # Only WHETHER it is set (Niki, 2026-12-16): this check needs a yes/no, and
+          # every step that holds the real key is one more place it could leak.
+          # The comparison runs in the workflow; the step gets a fixed word or nothing.
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY != '' && 'set-in-github-secrets' || '' }}
           NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_VAPID_PUBLIC_KEY || 'test-vapid-public' }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY || 'test-vapid-private' }}
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT || 'mailto:test@example.com' }}
