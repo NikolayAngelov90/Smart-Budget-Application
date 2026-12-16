@@ -5,6 +5,8 @@
  * in the same file, what anon, authenticated and service_role may do with it.
  * It runs in the ordinary test job, so a migration PR that breaks it is red.
  */
+export {};
+
 const fs = jest.requireActual('fs') as typeof import('fs');
 const path = jest.requireActual('path') as typeof import('path');
 const { execFileSync } = jest.requireActual('child_process') as typeof import('child_process');
