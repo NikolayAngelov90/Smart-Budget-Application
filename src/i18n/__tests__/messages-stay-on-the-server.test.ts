@@ -6,6 +6,7 @@
  * module, ships both files to everybody. exportService.ts did, by importing the app's
  * name from the manifest module (2026-12-11).
  */
+export {}; // a module, so its names cannot clash with another test file's
 const fs = jest.requireActual('fs') as typeof import('fs');
 const path = jest.requireActual('path') as typeof import('path');
 const ROOT = process.cwd();
