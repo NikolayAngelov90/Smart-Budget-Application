@@ -52,12 +52,15 @@ function load(env: Record<string, string | undefined>) {
   let webpush!: { setVapidDetails: jest.Mock };
   let logger!: { error: jest.Mock };
   let serviceClient!: jest.Mock;
+  // require(), not import: isolateModules needs a fresh copy of each module per load.
+  /* eslint-disable @typescript-eslint/no-require-imports */
   jest.isolateModules(() => {
     mod = require('../pushService');
     webpush = require('web-push').default;
     logger = require('@/lib/utils/logger').logger;
     serviceClient = require('@/lib/supabase/server').createServiceRoleClient;
   });
+  /* eslint-enable @typescript-eslint/no-require-imports */
   return { mod, webpush, logger, serviceClient, restore: () => (process.env = before) };
 }
 
