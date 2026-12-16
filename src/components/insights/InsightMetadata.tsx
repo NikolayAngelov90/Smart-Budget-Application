@@ -74,6 +74,8 @@ const formatMonth = (monthStr: string, locale: SupportedLocale): string => {
     const date = new Date(monthStr + '-01');
     return format(date, 'MMMM yyyy', { locale: getDateLocale(locale) });
   } catch {
+    // swallow-ok: date-fns throws RangeError for an invalid month; the raw "yyyy-MM"
+    // value is shown instead, which is still the true month, just unformatted.
     return monthStr;
   }
 };

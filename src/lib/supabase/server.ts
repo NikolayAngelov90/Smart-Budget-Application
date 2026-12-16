@@ -68,8 +68,9 @@ export const createClient = async () => {
         try {
           cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
         } catch {
-          // Handle cookie setting errors in server environment
-          // This can happen in Server Components during render
+          // swallow-ok: Next.js throws when a Server Component sets a cookie during
+          // render. That is Supabase's documented SSR case: src/middleware.ts refreshes
+          // the session cookies on every page request, so nothing is lost here.
         }
       },
     },

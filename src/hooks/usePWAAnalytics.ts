@@ -44,6 +44,9 @@ async function estimateCachedDataSize(): Promise<number> {
 
     return totalSize;
   } catch {
+    // swallow-ok: 0 is also what this returns above when the Cache API is absent;
+    // the number only feeds the offline_mode_active analytics property, nothing
+    // the person sees.
     return 0;
   }
 }
@@ -69,7 +72,9 @@ export function usePWAAnalytics(): void {
     // AC-9.5.3, AC-9.5.8: Handle PWA installation event
     const handleAppInstalled = () => {
       trackPWAInstalled().catch(() => {
-        // Non-blocking - don't break app if tracking fails
+        // swallow-ok: analytics is best-effort; trackEvent logs its own failures
+        // (logger.warn in analyticsService) and keeps the event buffered. This only stops
+        // an unexpected throw from escaping a window event handler.
       });
     };
 
@@ -83,7 +88,9 @@ export function usePWAAnalytics(): void {
 
       const cachedSize = await estimateCachedDataSize();
       trackOfflineModeActive(cachedSize).catch(() => {
-        // Non-blocking - don't break app if tracking fails
+        // swallow-ok: analytics is best-effort; trackEvent logs its own failures
+        // (logger.warn in analyticsService) and keeps the event buffered. This only stops
+        // an unexpected throw from escaping a window event handler.
       });
     };
 
@@ -91,7 +98,9 @@ export function usePWAAnalytics(): void {
     const handleOnline = () => {
       hasTrackedOffline.current = false;
       flushBufferedEvents().catch(() => {
-        // Non-blocking - don't break app if flush fails
+        // swallow-ok: a failed flush keeps its events in the buffer (flushBufferedEvents
+        // re-buffers them with a retry count and logs when it drops one); the next
+        // 'online' event or mount tries again.
       });
     };
 
@@ -103,7 +112,9 @@ export function usePWAAnalytics(): void {
     // AC-9.5.9: Flush any existing buffered events on mount if online
     if (isOnline()) {
       flushBufferedEvents().catch(() => {
-        // Non-blocking
+        // swallow-ok: a failed flush keeps its events in the buffer (flushBufferedEvents
+        // re-buffers them with a retry count and logs when it drops one); the next
+        // 'online' event or mount tries again.
       });
     }
 

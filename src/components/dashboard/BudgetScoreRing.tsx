@@ -108,7 +108,8 @@ export function BudgetScoreRing() {
     mutate((current) => (current ? { ...current, newlyUnlocked: [] } : current), {
       revalidate: false,
     }).catch(() => {
-      // Cache rewrite failure is cosmetic — worst case the ref still guards this mount
+      // swallow-ok: only scrubs newlyUnlocked from the cached payload; toastedRef (set
+      // above) still stops a second toast on this mount, and the next fetch replaces it.
     });
   }, [enabled, newlyUnlocked, toastAchievements, mutate]);
 

@@ -72,7 +72,9 @@ export function AccountSection() {
                       );
                     }
                   } catch {
-                    // Invalid date, don't display
+                    // swallow-ok: format throws only for an invalid date (already
+                    // filtered by isNaN above); the "member since" line is then left
+                    // out rather than shown wrong.
                   }
                   return null;
                 })()}

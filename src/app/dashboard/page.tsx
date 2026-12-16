@@ -60,6 +60,7 @@ import { isDashboardPeriod, type DashboardPeriod } from '@/lib/utils/dashboardPe
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import TransactionEntryModal from '@/components/transactions/TransactionEntryModal';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { logger } from '@/lib/utils/logger';
 
 /** Section eyebrow per period — a lookup, because Bulgarian inflects these. */
 const PERIOD_EYEBROW: Record<DashboardPeriod, string> = {
@@ -195,8 +196,8 @@ export default function DashboardPage() {
             }
           }
         } catch (error) {
-          // Silently fail if marks don't exist
-          console.debug('Performance measurement failed:', error);
+          // The marks may not exist (e.g. a remount). Dev-only diagnostics.
+          logger.debug('Dashboard', '[PERF_MARK_FAILED]', error);
         }
       }, 0);
 
@@ -390,7 +391,8 @@ export default function DashboardPage() {
                 : current,
             { revalidate: true }
           ).catch(() => {
-            // Revalidation failure is non-fatal; the next focus/refresh reconciles
+            // swallow-ok: this only revalidates the optimistic streak; the POST already
+            // recorded the transaction server-side, and the next focus/refresh refetches.
           });
           await Promise.all([
             // Prefix match — see the pull-to-refresh note above.
