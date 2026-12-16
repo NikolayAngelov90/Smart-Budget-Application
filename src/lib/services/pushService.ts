@@ -19,17 +19,51 @@ import {
 } from '@/lib/push/pushText';
 import { logger } from '@/lib/utils/logger';
 
-// Configure VAPID once at module init (env vars validated at runtime)
-if (
-  process.env.VAPID_SUBJECT &&
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY &&
-  process.env.VAPID_PRIVATE_KEY
-) {
-  webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT,
-    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
-    process.env.VAPID_PRIVATE_KEY
-  );
+/**
+ * THE PUSH KEYS ARE APPLIED ON THE FIRST SEND, never when this module loads
+ * (Niki, 2026-12-16). They used to be applied at import, and `next build` imports
+ * every route while collecting page data: a preview build, whose private key
+ * `vercel pull` does not hand over as it is, failed with "Vapid private key must be
+ * a URL safe Base 64". Now no build needs the private key.
+ *
+ * Without valid keys a send FAILS CLOSED: a logged reason with a stable code, and
+ * the 'unconfigured' outcome every caller already handles (the crons stop before
+ * touching anyone, notice pushes are released and counted as not delivered). Never
+ * a silent no-op, never a crash at page load.
+ */
+export type PushKeys =
+  | { ok: true }
+  | { ok: false; code: 'PUSH_KEYS_MISSING' | 'PUSH_KEYS_INVALID'; reason: string };
+
+/** The keys last applied, so a send does not re-apply them; null until the first. */
+let appliedKeys: string | null = null;
+
+export function applyPushKeys(): PushKeys {
+  const subject = process.env.VAPID_SUBJECT;
+  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  const missing = [
+    !subject && 'VAPID_SUBJECT',
+    !publicKey && 'NEXT_PUBLIC_VAPID_PUBLIC_KEY',
+    !privateKey && 'VAPID_PRIVATE_KEY',
+  ].filter(Boolean);
+  if (missing.length > 0) {
+    return { ok: false, code: 'PUSH_KEYS_MISSING', reason: `${missing.join(', ')} not set` };
+  }
+  const keys = `${subject}\n${publicKey}\n${privateKey}`;
+  if (appliedKeys === keys) return { ok: true };
+  try {
+    webpush.setVapidDetails(subject!, publicKey!, privateKey!);
+    appliedKeys = keys;
+    return { ok: true };
+  } catch (err) {
+    appliedKeys = null;
+    return {
+      ok: false,
+      code: 'PUSH_KEYS_INVALID',
+      reason: err instanceof Error ? err.message : String(err),
+    };
+  }
 }
 
 export interface PushRequest {
@@ -125,7 +159,8 @@ export type PushSendResult =
  * docs/api-conventions.md, Scheduled Work (cron) — Observability.
  */
 export function isPushConfigured(): boolean {
-  return Boolean(process.env.VAPID_PRIVATE_KEY && process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
+  // The same answer a send gets: all three keys present AND accepted by web-push.
+  return applyPushKeys().ok;
 }
 
 /**
@@ -302,8 +337,9 @@ export async function sendPushToUser(
   userId: string,
   payload: PushPayload
 ): Promise<PushSendResult> {
-  if (!isPushConfigured()) {
-    logger.error('PushService', 'VAPID keys not configured — push disabled');
+  const keys = applyPushKeys();
+  if (!keys.ok) {
+    logger.error('PushService', `push not sent [${keys.code}]: ${keys.reason}`);
     return 'unconfigured';
   }
 
