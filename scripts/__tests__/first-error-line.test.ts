@@ -20,7 +20,7 @@ const { firstErrorLine } = require(path.join(ROOT, 'scripts/ci/first-error-line.
 
 /** The real log of #153's preview build (run 49827429860), token already masked. */
 const REAL_FAILURE = fs.readFileSync(
-  path.join(ROOT, 'scripts/__tests__/fixtures/preview-build-failure.log'),
+  path.join(ROOT, 'scripts/__tests__/fixtures/preview-build-failure.txt'),
   'utf8'
 );
 
