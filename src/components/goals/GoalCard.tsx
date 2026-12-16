@@ -36,6 +36,7 @@ import type { Goal } from '@/types/database.types';
 import { GoalProgress } from './GoalProgress';
 import { GoalForm } from './GoalForm';
 import { ContributionModal } from './ContributionModal';
+import { logger } from '@/lib/utils/logger';
 // M1: lazy-load per ADR-020 (gamification components must not inflate initial bundle)
 const MilestoneOverlay = dynamic(
   () => import('./MilestoneOverlay').then((m) => ({ default: m.MilestoneOverlay })),
@@ -102,8 +103,23 @@ export function GoalCard({ goal, currency, onMutate }: GoalCardProps) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ threshold }),
           })
-            .then(() => onMutate())
-            .catch(() => onMutate());
+            .then((response) => {
+              if (!response.ok) {
+                logger.warn(
+                  'Goals',
+                  `[GOAL_MILESTONE_SAVE_FAILED] goal ${goal.id} ${threshold}%: status ${response.status}`
+                );
+              }
+              onMutate();
+            })
+            .catch((error: unknown) => {
+              logger.warn(
+                'Goals',
+                `[GOAL_MILESTONE_SAVE_FAILED] goal ${goal.id} ${threshold}%`,
+                error
+              );
+              onMutate();
+            });
           break; // Only one milestone at a time
         }
       }

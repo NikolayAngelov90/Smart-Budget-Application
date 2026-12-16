@@ -10,6 +10,11 @@ import { ChakraProvider } from '@chakra-ui/react';
 import { ComebackChallengeCard } from '@/components/dashboard/ComebackChallengeCard';
 import { useComeback } from '@/lib/hooks/useComeback';
 import { useGamification } from '@/lib/hooks/useGamification';
+import { logger } from '@/lib/utils/logger';
+
+jest.mock('@/lib/utils/logger', () => ({
+  logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
 
 jest.mock('@/lib/hooks/useComeback', () => ({
   useComeback: jest.fn(),
@@ -164,5 +169,22 @@ describe('ComebackChallengeCard', () => {
     await waitFor(() => {
       expect(screen.getByText(/Welcome back/)).toBeInTheDocument(); // rolled back
     });
+    expect(logger.warn).toHaveBeenCalledWith('Comeback', '[COMEBACK_DISMISS_FAILED] status 500');
+  });
+
+  it('a dismiss that never reaches the server comes back too, and is logged', async () => {
+    (global.fetch as jest.Mock).mockRejectedValue(new TypeError('Failed to fetch'));
+    mockUseComeback.mockReturnValue(hookResult({ data: { challenge: CHALLENGE, loggedCount: 0 } }));
+    renderWithChakra(<ComebackChallengeCard />);
+
+    fireEvent.click(screen.getByText('Not now'));
+    await waitFor(() => {
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Comeback',
+        '[COMEBACK_DISMISS_FAILED]',
+        expect.objectContaining({ message: 'Failed to fetch' })
+      );
+    });
+    expect(screen.getByText(/Welcome back/)).toBeInTheDocument();
   });
 });

@@ -44,6 +44,7 @@ import { createServiceRoleClient } from '@/lib/supabase/server';
 import { toSupportedLocale } from '@/lib/push/pushText';
 import { dispatchCategorizedPush } from '@/lib/services/pushService';
 import { claimDelivery, releaseDelivery } from '@/lib/services/notificationDeliveryService';
+import { logger } from '@/lib/utils/logger';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import enMessages from '../../../../messages/en.json';
 import bgMessages from '../../../../messages/bg.json';
@@ -201,6 +202,12 @@ describe('deliverAccountNoticePushes', () => {
 
     expect(mockDispatch).not.toHaveBeenCalled();
     expect(result).toMatchObject({ notDelivered: 1, sent: 0 });
+    // Counted AND explained: the cause is in the log, with a stable code.
+    expect(logger.warn).toHaveBeenCalledWith(
+      'AccountNotices',
+      '[NOTICE_CLAIM_FAILED] notice n-1',
+      expect.objectContaining({ message: 'delivery claim failed' })
+    );
   });
 
   test('an already-delivered notice is not claimed or sent again', async () => {

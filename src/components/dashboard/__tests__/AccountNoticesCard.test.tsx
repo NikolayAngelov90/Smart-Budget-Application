@@ -12,6 +12,11 @@ import { ChakraProvider } from '@chakra-ui/react';
 import { SWRConfig } from 'swr';
 import { AccountNoticesCard } from '@/components/dashboard/AccountNoticesCard';
 import type { AccountNotice } from '@/lib/accountNotices/noticeMessage';
+import { logger } from '@/lib/utils/logger';
+
+jest.mock('@/lib/utils/logger', () => ({
+  logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
 
 jest.mock('next-intl', () => ({
   useLocale: () => 'en',
@@ -149,6 +154,7 @@ describe('AccountNoticesCard', () => {
     renderCard();
 
     await waitFor(() => expect(noticeHeadings()).toHaveLength(1));
+    (logger.warn as jest.Mock).mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'accountNotices.dismiss' }));
 
     // Optimistically hidden while the server is still answering...
@@ -158,6 +164,11 @@ describe('AccountNoticesCard', () => {
     release();
     await waitFor(() => expect(noticeHeadings()).toHaveLength(1));
     expect(noticeHeadings()[0]!.textContent).toContain('householdTransferredTitle');
+    expect(logger.warn).toHaveBeenCalledWith(
+      'AccountNotices',
+      '[NOTICE_DISMISS_FAILED] t',
+      expect.objectContaining({ message: 'Failed to dismiss notice' })
+    );
   });
 });
 

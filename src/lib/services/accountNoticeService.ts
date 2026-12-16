@@ -176,8 +176,9 @@ export async function deliverAccountNoticePushes(
         let claimed: boolean;
         try {
           claimed = await claimDelivery(supabase, 'account_notice', notice.id, recipient);
-        } catch {
+        } catch (error) {
           result.notDelivered++; // claim failed closed; the next run retries
+          logger.warn('AccountNotices', `[NOTICE_CLAIM_FAILED] notice ${notice.id}`, error);
           continue;
         }
         if (!claimed) {

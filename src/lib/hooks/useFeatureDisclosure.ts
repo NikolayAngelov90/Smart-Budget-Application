@@ -17,6 +17,7 @@
 import useSWR, { type KeyedMutator } from 'swr';
 import type { DisclosureResponse } from '@/types/database.types';
 import type { FeatureKey } from '@/lib/ai/disclosureCatalog';
+import { logger } from '@/lib/utils/logger';
 
 export const DISCLOSURE_KEY = '/api/feature-disclosure';
 
@@ -58,13 +59,18 @@ export function useFeatureDisclosure(): UseFeatureDisclosureResult {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ feature: key }),
       });
-      if (!res.ok) return; // leave the cache; the intro re-shows next load
+      if (!res.ok) {
+        // Leave the cache; the intro re-shows next load.
+        logger.warn('Disclosure', `[DISCLOSURE_ACK_FAILED] ${key}: status ${res.status}`);
+        return;
+      }
       const updated = (await res.json()) as DisclosureResponse;
       // Persist-first already done server-side; scrub the pending entry locally
       // with no revalidation (the response IS the truth).
       await mutate(updated, { revalidate: false });
-    } catch {
-      // Non-fatal — acknowledgment retries on the next dismiss
+    } catch (error) {
+      // Non-fatal: the intro re-shows on the next load, and that dismiss retries.
+      logger.warn('Disclosure', `[DISCLOSURE_ACK_FAILED] ${key}`, error);
     }
   };
 

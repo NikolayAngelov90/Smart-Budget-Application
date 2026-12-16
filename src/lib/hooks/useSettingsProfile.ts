@@ -18,6 +18,7 @@ import { PROFILE_KEY, refreshProfile } from '@/hooks/useUserProfile';
 import { DISCLOSURE_KEY } from '@/lib/hooks/useFeatureDisclosure';
 import type { UserProfile } from '@/types/user.types';
 import type { SupportedLocale } from '@/i18n/routing';
+import { apiErrorFrom } from '@/lib/errors/clientErrors';
 import { checkName, normalizeName, type NameProblem } from '@/lib/validation/names';
 
 export type SettingsProfileStatus = 'loading' | 'failed' | 'ready';
@@ -253,17 +254,16 @@ export function useSettingsProfile() {
     [profile, mutate, toast, t]
   );
 
-  // AC-10.1.4, AC-10.1.5: Update language preference and persist
+  // AC-10.1.4, AC-10.1.5: Update language preference and persist. A refusal or a
+  // network failure THROWS: LanguageSwitcher must not reload into a language that
+  // was never stored (push and notice texts follow the stored one).
   const updateLanguage = useCallback(async (newLocale: SupportedLocale) => {
-    try {
-      await fetch('/api/user/profile', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ preferences: { language: newLocale } }),
-      });
-    } catch (err) {
-      console.error('Error saving language preference:', err);
-    }
+    const response = await fetch('/api/user/profile', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preferences: { language: newLocale } }),
+    });
+    if (!response.ok) throw await apiErrorFrom(response);
   }, []);
 
   // Mirrors the three branches the pre-split page rendered at the top of the

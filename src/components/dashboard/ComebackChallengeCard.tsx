@@ -15,6 +15,7 @@ import { useTranslations } from 'next-intl';
 import { useComeback } from '@/lib/hooks/useComeback';
 import { useGamification } from '@/lib/hooks/useGamification';
 import { RESTORE_FRACTION } from '@/lib/ai/comebackEngine';
+import { logger } from '@/lib/utils/logger';
 
 export function ComebackChallengeCard() {
   const t = useTranslations('comeback');
@@ -47,9 +48,12 @@ export function ComebackChallengeCard() {
       });
       if (!response.ok) {
         // Server didn't dismiss (offline/500) — un-hide so the user can retry
+        logger.warn('Comeback', `[COMEBACK_DISMISS_FAILED] status ${response.status}`);
         setDismissedId(null);
       }
-    } catch {
+    } catch (error) {
+      // The card comes back (the screen does not pretend); the next dismiss retries.
+      logger.warn('Comeback', '[COMEBACK_DISMISS_FAILED]', error);
       setDismissedId(null);
     } finally {
       mutate().catch(() => {
