@@ -5,8 +5,13 @@
  * call Notification.requestPermission when permission is already 'denied'.
  */
 
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import { usePushNotifications } from '@/lib/hooks/usePushNotifications';
+import { logger } from '@/lib/utils/logger';
+
+jest.mock('@/lib/utils/logger', () => ({
+  logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
 
 describe('usePushNotifications — AC4 never re-prompt', () => {
   const originalNotification = (global as Record<string, unknown>).Notification;
@@ -134,6 +139,36 @@ describe('usePushNotifications — AC4 never re-prompt', () => {
       await act(() => unsaved.current.subscribe());
       expect(unsaved.current.error).toBe('turnOnFailed');
       expect(unsaved.current.isSubscribed).toBe(false);
+    });
+
+    it('a failed service-worker registration is logged, and subscribing still goes on', async () => {
+      global.fetch = jest.fn(async () => ({ ok: true, status: 200 })) as unknown as typeof fetch;
+      const result = setup('granted', pm());
+      (navigator.serviceWorker.register as jest.Mock).mockRejectedValueOnce(new Error('sw.js 404'));
+      await act(() => result.current.subscribe());
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Push',
+        '[SW_REGISTER_FAILED]',
+        expect.objectContaining({ message: 'sw.js 404' })
+      );
+      // A worker registered earlier became ready, so the subscription went through.
+      expect(result.current.isSubscribed).toBe(true);
+    });
+
+    it('an unreadable subscription state is logged, and shown as off', async () => {
+      const result = setup(
+        'granted',
+        pm({ getSubscription: async () => Promise.reject(new Error('state unreadable')) })
+      );
+      await waitFor(() =>
+        expect(logger.warn).toHaveBeenCalledWith(
+          'Push',
+          '[PUSH_STATE_UNKNOWN] could not read this device subscription',
+          expect.objectContaining({ message: 'state unreadable' })
+        )
+      );
+      expect(result.current.isSubscribed).toBe(false);
     });
 
     it('turning off fails', async () => {

@@ -307,7 +307,11 @@ export function localHourIn(timeZone: string | undefined, now: Date = new Date()
     const parsed = Number.parseInt(hour, 10);
     // 'en-US' with hour12:false renders midnight as 24 in some ICU versions.
     return Number.isNaN(parsed) ? now.getUTCHours() : parsed % 24;
-  } catch {
+  } catch (error) {
+    // A zone Intl does not know (RangeError). UTC is the documented fallback
+    // (see isWithinQuietHours), but it can put a push inside the person's quiet
+    // hours, so it is logged, not silent.
+    logger.warn('PushService', `[TIMEZONE_UNRECOGNISED] ${timeZone}`, error);
     return now.getUTCHours();
   }
 }

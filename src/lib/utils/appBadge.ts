@@ -34,6 +34,9 @@ export async function setAppBadge(count: number): Promise<boolean> {
     }
     return true;
   } catch {
+    // swallow-ok: false IS this function's "badge not set" result (documented
+    // above). The browser rejects when the page may not badge (NotAllowedError);
+    // the badge is cosmetic and its one caller (InsightsPageContent) needs no more.
     return false;
   }
 }
@@ -51,6 +54,8 @@ export async function clearAppBadge(): Promise<boolean> {
     await navigator.clearAppBadge();
     return true;
   } catch {
+    // swallow-ok: false IS this function's "badge not cleared" result (documented
+    // above); see setAppBadge. Nothing else depends on the badge.
     return false;
   }
 }
