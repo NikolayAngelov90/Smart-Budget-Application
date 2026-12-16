@@ -5,6 +5,8 @@
  * to avoid UTC offset shifting the date (e.g. 11pm local = next day UTC).
  */
 
+import { logger } from '@/lib/utils/logger';
+
 /** Formats a Date to YYYY-MM-DD using LOCAL date components, not UTC. */
 export function toLocalISODate(date: Date): string {
   const year = date.getFullYear();
@@ -91,8 +93,11 @@ function todayInTimeZone(timeZone: string | null | undefined, now: Date): Date |
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
     const resolved = new Date(`${day}T12:00:00`);
     return Number.isNaN(resolved.getTime()) ? null : resolved;
-  } catch {
-    // Unknown or malformed zone — fall through to the clamped `today`.
+  } catch (error) {
+    // Unknown or malformed zone (Intl throws RangeError), e.g. a zone newer than
+    // the server's tz data. Fall through to the clamped `today`, but say so: a
+    // person whose zone is never recognised gets the bounded fallback every time.
+    logger.warn('Date', `[TIMEZONE_UNRECOGNISED] ${timeZone}`, error);
     return null;
   }
 }
@@ -112,6 +117,9 @@ export function clientTimeZoneParam(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
   } catch {
+    // swallow-ok: '' is this function's "no zone" value (also returned above when
+    // Intl reports none); the server then takes the clamped ?today= path in
+    // resolveClientToday. Only a browser without Intl time-zone support gets here.
     return '';
   }
 }

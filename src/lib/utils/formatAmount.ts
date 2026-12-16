@@ -17,6 +17,9 @@ export function formatAmount(amount: number, currency: string, locale: Supported
       minimumFractionDigits: 2,
     }).format(amount);
   } catch {
+    // swallow-ok: Intl throws RangeError for a currency code it does not know; the
+    // TRUE amount is still shown, with the code as given ("XYZ 12.00"). Nothing is
+    // converted or hidden, and logging here would fire on every render.
     return `${currency} ${amount.toFixed(2)}`;
   }
 }

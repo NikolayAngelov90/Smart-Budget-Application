@@ -101,24 +101,28 @@ export async function fetchRatesFromApi(baseCurrency: string): Promise<ExchangeR
  * AC-10.5.9: API rate limiting
  */
 async function isRateLimited(baseCurrency: string): Promise<boolean> {
-  if (!isRedisConfigured()) {
-    // Fall back to in-memory rate limit
-    const lastFetchTime = memoryRateLimit.get(baseCurrency);
-    if (lastFetchTime) {
-      const elapsed = (Date.now() - lastFetchTime) / 1000;
-      return elapsed < RATE_LIMIT_SECONDS;
-    }
-    return false;
-  }
+  if (!isRedisConfigured()) return isMemoryRateLimited(baseCurrency);
 
   try {
     const client = getRedisClient() as UpstashRedis;
     const key = `${RATE_LIMIT_KEY_PREFIX}:${baseCurrency}`;
     const lastFetch = await client.get<string>(key);
     return lastFetch !== null;
-  } catch {
-    return false;
+  } catch (error) {
+    // Silent-catch story: this used to return false, so a Redis outage LIFTED
+    // the hourly limit on the external API. Fall back to the in-memory marker,
+    // which setRateLimit always writes, exactly as an unconfigured Redis does.
+    logger.warn('ExchangeRate', '[REDIS_UNAVAILABLE] rate-limit read', error);
+    markRedisConnectionFailed();
+    return isMemoryRateLimited(baseCurrency);
   }
+}
+
+/** The in-memory rate-limit marker: set on every fetch, Redis or not. */
+function isMemoryRateLimited(baseCurrency: string): boolean {
+  const lastFetchTime = memoryRateLimit.get(baseCurrency);
+  if (!lastFetchTime) return false;
+  return (Date.now() - lastFetchTime) / 1000 < RATE_LIMIT_SECONDS;
 }
 
 /**
@@ -136,7 +140,8 @@ async function setRateLimit(baseCurrency: string): Promise<void> {
     await client.set(key, new Date().toISOString(), {
       ex: RATE_LIMIT_SECONDS,
     });
-  } catch {
+  } catch (error) {
+    logger.warn('ExchangeRate', '[REDIS_UNAVAILABLE] rate-limit write', error);
     markRedisConnectionFailed();
   }
 }
@@ -155,7 +160,8 @@ async function getCachedRates(baseCurrency: string): Promise<ExchangeRateData | 
       if (cached) {
         return cached;
       }
-    } catch {
+    } catch (error) {
+      logger.warn('ExchangeRate', '[REDIS_UNAVAILABLE] cache read', error);
       markRedisConnectionFailed();
     }
   }
@@ -184,7 +190,8 @@ async function setCachedRates(baseCurrency: string, data: ExchangeRateData): Pro
       await client.set(key, data, {
         ex: CACHE_TTL_SECONDS,
       });
-    } catch {
+    } catch (error) {
+      logger.warn('ExchangeRate', '[REDIS_UNAVAILABLE] cache write', error);
       markRedisConnectionFailed();
     }
   }

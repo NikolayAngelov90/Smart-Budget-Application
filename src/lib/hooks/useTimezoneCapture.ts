@@ -20,6 +20,9 @@ export function detectBrowserTimezone(): string | undefined {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
   } catch {
+    // swallow-ok: undefined is this function's "zone unknown" value (also returned
+    // above when Intl reports none). useTimezoneCapture then stores nothing, so a
+    // wrong zone is never saved. Only a browser without Intl time-zone support gets here.
     return undefined;
   }
 }

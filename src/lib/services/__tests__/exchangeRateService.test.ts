@@ -24,7 +24,15 @@ jest.mock('@/lib/redis/client', () => ({
   getRedisClient: jest.fn().mockReturnValue(null),
   isRedisConfigured: jest.fn().mockReturnValue(false),
   getRedisProvider: jest.fn().mockReturnValue('none'),
+  markRedisConnectionFailed: jest.fn(),
 }));
+
+jest.mock('@/lib/utils/logger', () => ({
+  logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
+
+import { getRedisClient, isRedisConfigured, markRedisConnectionFailed } from '@/lib/redis/client';
+import { logger } from '@/lib/utils/logger';
 
 // Mock global fetch
 const mockFetch = jest.fn();
@@ -222,6 +230,48 @@ describe('exchangeRateService', () => {
   // ============================================================
   // AC-10.5.3: convertCurrency utility function
   // ============================================================
+  // ============================================================
+  // Silent-catch story (2026-12-16): a Redis that fails
+  // ============================================================
+  describe('when Redis is configured but failing', () => {
+    const RATES = { base: 'EUR', rates: { USD: 1.1, GBP: 0.85 }, date: '2026-12-16' };
+    const down = () => Promise.reject(new Error('redis down'));
+
+    beforeEach(() => {
+      (isRedisConfigured as jest.Mock).mockReturnValue(true);
+      (getRedisClient as jest.Mock).mockReturnValue({ get: jest.fn(down), set: jest.fn(down) });
+      mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => RATES });
+    });
+    afterEach(() => {
+      (isRedisConfigured as jest.Mock).mockReturnValue(false);
+      (getRedisClient as jest.Mock).mockReturnValue(null);
+    });
+
+    test('must-find: a Redis outage does not lift the hourly limit on the rates API', async () => {
+      await getExchangeRates('EUR');
+      const second = await getExchangeRates('EUR');
+
+      // The in-memory marker (written on every fetch) still limits: one API call.
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(second.cached).toBe(true);
+    });
+
+    test('each Redis failure is logged with REDIS_UNAVAILABLE and marks Redis failed', async () => {
+      await getExchangeRates('EUR');
+
+      const logged = (logger.warn as jest.Mock).mock.calls.map((c) => c.slice(0, 2));
+      expect(logged).toEqual(
+        expect.arrayContaining([
+          ['ExchangeRate', '[REDIS_UNAVAILABLE] cache read'],
+          ['ExchangeRate', '[REDIS_UNAVAILABLE] rate-limit read'],
+          ['ExchangeRate', '[REDIS_UNAVAILABLE] cache write'],
+          ['ExchangeRate', '[REDIS_UNAVAILABLE] rate-limit write'],
+        ])
+      );
+      expect(markRedisConnectionFailed).toHaveBeenCalled();
+    });
+  });
+
   describe('convertCurrency', () => {
     beforeEach(() => {
       // Set up API response for conversion tests
