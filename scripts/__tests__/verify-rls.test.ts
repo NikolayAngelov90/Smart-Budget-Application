@@ -47,7 +47,8 @@ function verify(rlsCommand: string, withCredentials: boolean) {
   const r = spawnSync(process.execPath, [VERIFY], {
     cwd: ROOT,
     encoding: 'utf8',
-    env: { ...env, VERIFY_STEPS: steps },
+    // The project types process.env with a required NODE_ENV; a child's env need not have it.
+    env: { ...env, VERIFY_STEPS: steps } as unknown as NodeJS.ProcessEnv,
   });
   fs.rmSync(dir, { recursive: true, force: true });
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
