@@ -23,15 +23,15 @@ import type { Database } from '@/types/database.types';
  */
 export const createClient = () => {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  // Modern publishable key (sb_publishable_...) preferred; the legacy anon
-  // name is the fallback so either env naming works during migration.
-  // `||` not `??`: an empty-string var must fall through.
-  const supabaseAnonKey =
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // The publishable key (sb_publishable_...), and nothing else: the legacy anon
+  // key is disabled for this project, and a fallback to it once let a missing
+  // key ship a site that could not sign in. next.config.ts refuses to build
+  // without it.
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey) {
     throw new Error(
-      'Missing Supabase credentials. Ensure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY) are set.'
+      'Missing Supabase credentials. Ensure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY are set.'
     );
   }
 

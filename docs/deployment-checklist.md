@@ -21,7 +21,7 @@ Verify all required environment variables are set for the target environment.
 
 **Required (All Environments):**
 - [ ] `NEXT_PUBLIC_SUPABASE_URL` - Supabase project URL
-- [ ] `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Supabase anonymous key
+- [ ] `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` - the publishable key (`sb_publishable_...`); the build refuses to run without it
 
 **Required (Production):**
 - [ ] `GOOGLE_CLIENT_ID` - Google OAuth client ID

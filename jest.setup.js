@@ -237,7 +237,7 @@ jest.mock('@chakra-ui/react', () => {
 
 // Set test environment variables
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co'
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-anon-key';
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'test-publishable-key';
 
 // Mock matchMedia for Chakra UI responsive hooks.
 // Guarded so this setup is safe under the `node` test environment (used by the

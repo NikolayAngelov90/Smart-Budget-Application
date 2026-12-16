@@ -154,7 +154,6 @@ describe('the environment of the local app', () => {
     );
     expect(JSON.parse(out)).toEqual({
       NEXT_PUBLIC_SUPABASE_URL: LOCAL,
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon',
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'anon',
       SUPABASE_SECRET_KEY: 'service',
       NEXT_PUBLIC_APP_URL: 'http://localhost:3013',

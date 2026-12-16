@@ -136,11 +136,27 @@ The deployment will use environment variables from:
 
 Make sure all required environment variables are set in Vercel:
 - `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: the publishable key (`sb_publishable_...`), for
+  Production, Preview and Development. The build refuses to run without it.
+- `SUPABASE_SECRET_KEY`: the secret key (`sb_secret_...`), server only
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
 - `NEXT_PUBLIC_APP_URL`
+
+### The publishable key's history (2026-12-16)
+
+The legacy JWT anon and service_role keys are disabled for this project, and the app
+no longer reads `NEXT_PUBLIC_SUPABASE_ANON_KEY` (it was deleted from Vercel, with the
+unused `SUPABASE_JWT_SECRET`).
+
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is a **Config-type variable created by hand**
+for Production, Preview and Development. The one the Supabase integration had made was
+Production-only and could not be edited, so it was deleted. Vercel does not store a
+`NEXT_PUBLIC_` value as a secret, which is right: the key is public by design.
+
+**If the key is ever rotated, update this variable by hand:** the integration does not
+manage it. The integration still owns `SUPABASE_PUBLISHABLE_KEY` and the `POSTGRES_*`
+variables (Production only); the app reads none of them.
 
 ## Why This Approach?
 

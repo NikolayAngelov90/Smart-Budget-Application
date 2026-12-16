@@ -17,7 +17,7 @@ const path = require('path');
 // Required environment variables for production deployment
 const REQUIRED_VARS = [
   'NEXT_PUBLIC_SUPABASE_URL',
-  'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
   'SUPABASE_SERVICE_ROLE_KEY',
   'GOOGLE_CLIENT_ID',
   'GOOGLE_CLIENT_SECRET',
@@ -35,7 +35,6 @@ const REQUIRED_VARS = [
 // Modern Supabase API key names satisfy the legacy requirement: either name
 // present counts (publishable sb_publishable_... / secret sb_secret_...).
 const VAR_ALIASES = {
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: ['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'],
   SUPABASE_SERVICE_ROLE_KEY: ['SUPABASE_SECRET_KEY'],
 };
 

@@ -43,10 +43,27 @@ if (process.env.NODE_ENV !== 'test' && !process.env.NEXT_PUBLIC_SUPABASE_URL) {
   );
 }
 
+/**
+ * The same for the publishable key (2026-12-16). The client, the server and the
+ * middleware read it, and nothing else since the legacy anon key was disabled. A
+ * build without it would inline `undefined` into the client bundle and ship a site
+ * that cannot sign in, so it is refused here, before anything is published. On
+ * Vercel it is a Config-type variable, created by hand for Production, Preview and
+ * Development, not by the Supabase integration: if the key is rotated, update it by
+ * hand.
+ */
+if (process.env.NODE_ENV !== 'test' && !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+  throw new Error(
+    'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is not set. Refusing to build: it is ' +
+      'inlined into the client bundle, so this build would ship an app that cannot ' +
+      'sign in. (The legacy NEXT_PUBLIC_SUPABASE_ANON_KEY is no longer read.)'
+  );
+}
+
 const supabaseHostname = process.env.NEXT_PUBLIC_SUPABASE_URL
   ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
-  // Only reachable under NODE_ENV=test, where remotePatterns is never used.
-  : 'localhost';
+  : // Only reachable under NODE_ENV=test, where remotePatterns is never used.
+    'localhost';
 
 const nextConfig: NextConfig = {
   experimental: {
