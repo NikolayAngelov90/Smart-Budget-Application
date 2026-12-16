@@ -35,7 +35,7 @@ describe('middleware', () => {
     process.env = {
       ...originalEnv,
       NEXT_PUBLIC_SUPABASE_URL: 'https://test.supabase.co',
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-anon-key',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
       NODE_ENV: 'development',
     };
   });
@@ -55,6 +55,14 @@ describe('middleware', () => {
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toContain('/login');
     expect(response.headers.get('location')).toContain('redirect=%2Fdashboard');
+  });
+
+  it('MUST-FIND: without the publishable key it refuses, and the old name is not read', async () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'sb_publishable_old_name';
+    await expect(middleware(new NextRequest('http://localhost:3000/dashboard'))).rejects.toThrow(
+      'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY are set'
+    );
   });
 
   it('passes /api routes through WITHOUT a Supabase auth round-trip', async () => {

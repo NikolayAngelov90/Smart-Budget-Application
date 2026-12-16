@@ -98,7 +98,8 @@ jobs:
         run: node scripts/check-env-vars.js
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://test.supabase.co' }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'test-anon-key' }}
+          # The GitHub secret still has its old name; it holds the publishable key.
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'test-publishable-key' }}
           NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL || 'http://localhost:3000' }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
@@ -378,7 +379,7 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://test.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: test-anon-key
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: test-publishable-key
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           UPSTASH_REDIS_REST_URL: https://test.upstash.io
           UPSTASH_REDIS_REST_TOKEN: test-token
@@ -392,7 +393,7 @@ jobs:
           npx wait-on http://localhost:3000 --timeout 60000
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://test.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: test-anon-key
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: test-publishable-key
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           UPSTASH_REDIS_REST_URL: https://test.upstash.io
           UPSTASH_REDIS_REST_TOKEN: test-token
@@ -404,7 +405,7 @@ jobs:
         run: npm run benchmark
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://test.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: test-anon-key
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: test-publishable-key
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           BENCHMARK_MODE: 'true'
 

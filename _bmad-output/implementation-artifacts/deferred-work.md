@@ -1081,6 +1081,14 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   how: by hand, `npx supabase@2.105.0 services` (LINKED column), when Supabase announces a PostgREST upgrade or when the Auth or Postgres check fires. If a public way appears (a version header), automate it then.
   status: OPEN, by decision (Niki, 2026-12-16).
 
+## ON THE BOARD: PR preview deployments have not been built for a while (2026-12-16)
+
+- source_spec: `.github/workflows/test.yml`, step "Deploy Vercel preview and post URL"
+  summary: Every recent PR's preview build fails at "Collecting page data" with `Error: Vapid private key must be a URL safe Base 64 (without "=")` (seen on #146, #151, #152, #153). So no preview exists to check. The step catches the failure and prints "Preview deployment skipped (Vercel secrets may not be configured)", and the job stays green: a failure that looks like a skip.
+  evidence: The logs of those runs. Vercel's Preview `VAPID_PRIVATE_KEY` is a sensitive variable; its value was not read. Production builds are not affected (the deploy job builds with its own environment).
+  options: Niki re-enters a valid VAPID private key for Preview in Vercel's web UI; and the step should say "FAILED: <first error line>" rather than "skipped" when `vercel build` exits non-zero.
+  status: OPEN.
+
 ## ON THE BOARD: left over from the household-totals migration (2026-12-11)
 
 - source_spec: the password-reset check after the email templates (#123 to #127)

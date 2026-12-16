@@ -19,7 +19,7 @@ jest.spyOn(nodeFs, 'existsSync').mockImplementation((...args: unknown[]) => {
   return originalExistsSync(...args);
 });
 
-const ALIAS_VARS = ['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY'];
+const ALIAS_VARS = ['NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SECRET_KEY'];
 
 describe('check-env-vars', () => {
   const originalEnv = process.env;
@@ -40,7 +40,7 @@ describe('check-env-vars', () => {
   describe('REQUIRED_VARS', () => {
     it('includes all critical environment variables', () => {
       expect(REQUIRED_VARS).toContain('NEXT_PUBLIC_SUPABASE_URL');
-      expect(REQUIRED_VARS).toContain('NEXT_PUBLIC_SUPABASE_ANON_KEY');
+      expect(REQUIRED_VARS).toContain('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
       expect(REQUIRED_VARS).toContain('UPSTASH_REDIS_REST_URL');
       expect(REQUIRED_VARS).toContain('UPSTASH_REDIS_REST_TOKEN');
       expect(REQUIRED_VARS).toContain('CRON_SECRET');
@@ -75,7 +75,7 @@ describe('check-env-vars', () => {
 
     it('does NOT include Supabase vars (always required)', () => {
       expect(DEV_OPTIONAL).not.toContain('NEXT_PUBLIC_SUPABASE_URL');
-      expect(DEV_OPTIONAL).not.toContain('NEXT_PUBLIC_SUPABASE_ANON_KEY');
+      expect(DEV_OPTIONAL).not.toContain('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
     });
   });
 
@@ -85,13 +85,13 @@ describe('check-env-vars', () => {
       // Supabase vars are always required, so at least those should be missing
       expect(result.missing.length).toBeGreaterThan(0);
       expect(result.missing).toContain('NEXT_PUBLIC_SUPABASE_URL');
-      expect(result.missing).toContain('NEXT_PUBLIC_SUPABASE_ANON_KEY');
+      expect(result.missing).toContain('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
     });
 
     it('treats dev-optional vars as warnings in non-strict mode', () => {
       // Set only required (non-optional) vars
       process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-key';
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'test-key';
       process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3001';
 
       const result = checkEnvVars(false);
@@ -127,7 +127,7 @@ describe('check-env-vars', () => {
     it('reports dev-optional vars as missing in strict mode', () => {
       // Set only Supabase vars
       process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-key';
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'test-key';
       process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3001';
 
       const result = checkEnvVars(true);
@@ -160,16 +160,21 @@ describe('check-env-vars', () => {
       expect(result.present).toContain('SUPABASE_SERVICE_ROLE_KEY');
     });
 
-    it('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY satisfies the anon key requirement', () => {
+    it('the legacy NEXT_PUBLIC_SUPABASE_ANON_KEY no longer satisfies the publishable key', () => {
+      // The legacy anon key is disabled for this project, so its name is not read: a
+      // deploy whose only key is under the old name is refused here, before Vercel
+      // publishes (2026-12-16).
       REQUIRED_VARS.forEach((v: string) => {
         process.env[v] = 'test-value';
       });
-      delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+      delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'sb_publishable_under_the_old_name';
 
       const result = checkEnvVars(true);
-      expect(result.missing).toHaveLength(0);
-      expect(result.present).toContain('NEXT_PUBLIC_SUPABASE_ANON_KEY');
+      expect(result.missing).toEqual(['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY']);
+      // CONTROL: under its own name it is present.
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+      expect(checkEnvVars(true).missing).toEqual([]);
     });
 
     it('an alias holding only a placeholder does not satisfy the requirement', () => {

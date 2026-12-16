@@ -240,7 +240,7 @@ Once Epic 2 login/signup UI is implemented, complete these tests:
 - **Fix:**
   - Verify middleware is running (check browser Network tab for middleware execution)
   - Check browser cookies - should see `sb-*-auth-token` cookie
-  - Verify `.env.local` has correct `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+  - Verify `.env.local` has correct `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
 ---
 

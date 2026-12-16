@@ -36,8 +36,8 @@ export function localEnvironment(status, envFiles, port) {
   return {
     ...Object.fromEntries(envFiles.flatMap(namesIn).map((name) => [name, ''])),
     NEXT_PUBLIC_SUPABASE_URL: stack.API_URL,
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: stack.ANON_KEY,
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: stack.ANON_KEY, // the app reads either name
+    // The local stack's key (it calls it ANON_KEY), under the one name the app reads.
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: stack.ANON_KEY,
     SUPABASE_SECRET_KEY: stack.SERVICE_ROLE_KEY,
     NEXT_PUBLIC_APP_URL: `http://localhost:${port}`,
   };

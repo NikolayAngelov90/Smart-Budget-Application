@@ -94,10 +94,10 @@ To get a local copy up and running, follow these simple steps.
     NEXT_PUBLIC_APP_URL=http://localhost:3001
     ```
 
-    > Use the **modern** key names above. The legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-    > / `SUPABASE_SERVICE_ROLE_KEY` names are still read as fallbacks, but the
-    > legacy JWT anon key is **disabled on this project**, so a legacy value will
-    > not authenticate. `SUPABASE_SECRET_KEY` bypasses RLS — server only, never
+    > Use exactly these names. The app does not read the legacy
+    > `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and the build refuses to run without
+    > `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. The legacy JWT keys are **disabled on
+    > this project**. `SUPABASE_SECRET_KEY` bypasses RLS — server only, never
     > exposed to the browser.
 
     Push notifications and the cron routes need VAPID keys and `CRON_SECRET` as
