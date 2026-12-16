@@ -14,6 +14,11 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import { GoalCard } from '@/components/goals/GoalCard';
 import type { Goal } from '@/types/database.types';
+import { logger } from '@/lib/utils/logger';
+
+jest.mock('@/lib/utils/logger', () => ({
+  logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
 
 // ============================================================================
 // MOCKS
@@ -261,6 +266,45 @@ describe('GoalCard', () => {
       })
     );
   });
+
+  it.each([
+    [
+      'refused (500)',
+      () => Promise.resolve({ ok: false, status: 500 }),
+      ['[GOAL_MILESTONE_SAVE_FAILED] goal goal-1 50%: status 500'],
+    ],
+    [
+      'unreachable',
+      () => Promise.reject(new TypeError('Failed to fetch')),
+      [
+        '[GOAL_MILESTONE_SAVE_FAILED] goal goal-1 50%',
+        expect.objectContaining({ message: 'Failed to fetch' }),
+      ],
+    ],
+  ])(
+    'a milestone save that is %s is logged with its code, and the goal still revalidates',
+    async (_label, celebrate, logged: unknown[]) => {
+      (global.fetch as jest.Mock).mockImplementation(celebrate);
+      const below = {
+        ...sampleGoal,
+        current_amount: 400,
+        target_amount: 1000,
+        milestones_celebrated: [25],
+      };
+      const above = { ...below, current_amount: 550 };
+      const { rerender } = renderWithChakra(
+        <GoalCard goal={below} currency="EUR" onMutate={onMutate} />
+      );
+      rerender(
+        <ChakraProvider>
+          <GoalCard goal={above} currency="EUR" onMutate={onMutate} />
+        </ChakraProvider>
+      );
+
+      await waitFor(() => expect(onMutate).toHaveBeenCalled());
+      expect(logger.warn).toHaveBeenCalledWith('Goals', ...logged);
+    }
+  );
 
   it('fires only the first uncelebrated threshold when multiple are crossed at once', async () => {
     (global.fetch as jest.Mock).mockResolvedValue({ ok: true });

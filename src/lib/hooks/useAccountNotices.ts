@@ -18,6 +18,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import { byPriority, type AccountNotice } from '@/lib/accountNotices/noticeMessage';
+import { logger } from '@/lib/utils/logger';
 
 export const ACCOUNT_NOTICES_KEY = '/api/notices';
 
@@ -55,8 +56,9 @@ export function useAccountNotices(): UseAccountNoticesResult {
         if (!res.ok) throw new Error('Failed to dismiss notice');
         // Accepted: keep it hidden; bring the persisted cache up to date.
         void mutate();
-      } catch {
+      } catch (error) {
         // Refused (or offline): show THIS one again; the next dismiss retries.
+        logger.warn('AccountNotices', `[NOTICE_DISMISS_FAILED] ${id}`, error);
         setHidden((prev) => {
           const next = new Set(prev);
           next.delete(id);

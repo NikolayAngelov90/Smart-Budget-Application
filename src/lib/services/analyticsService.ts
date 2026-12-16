@@ -186,6 +186,9 @@ export async function flushBufferedEvents(): Promise<void> {
         failedEvents.push({ ...event, retry_count: retryCount + 1 });
       }
     } catch {
+      // swallow-ok: the event goes back into the buffer with retry_count + 1 and is
+      // dropped with a logger.warn after MAX_RETRY_COUNT tries (top of this loop);
+      // a network failure per analytics event is not worth a log line of its own.
       failedEvents.push({ ...event, retry_count: retryCount + 1 });
     }
   }

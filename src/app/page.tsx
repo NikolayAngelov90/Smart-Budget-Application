@@ -18,6 +18,7 @@ import { useTranslations } from 'next-intl';
 import { createClient } from '@/lib/supabase/client';
 import { OnboardingModal } from '@/components/common/OnboardingModal';
 import type { User } from '@supabase/supabase-js';
+import { logger } from '@/lib/utils/logger';
 
 export default function Home() {
   const supabase = createClient();
@@ -139,19 +140,29 @@ export default function Home() {
   const handleOnboardingSkip = async () => {
     setShowOnboarding(false);
 
-    // Still mark as completed even if skipped (dual storage: auth metadata + DB preferences)
-    await supabase.auth.updateUser({
+    // Still mark as completed even if skipped (dual storage: auth metadata + DB preferences).
+    // Neither failure blocks the way to the dashboard: auth metadata is the ONLY
+    // value read (the check above), so a failure there shows onboarding again on
+    // the next visit, and the profile copy is never read for routing. Both are
+    // logged so a failure is visible, not silent.
+    const { error: metadataError } = await supabase.auth.updateUser({
       data: { onboarding_completed: true },
     });
+    if (metadataError) {
+      logger.warn('Onboarding', '[ONBOARDING_FLAG_SAVE_FAILED]', metadataError);
+    }
 
     try {
-      await fetch('/api/user/profile', {
+      const response = await fetch('/api/user/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ preferences: { onboarding_completed: true } }),
       });
-    } catch {
-      // Non-blocking — auth metadata is the primary check
+      if (!response.ok) {
+        logger.warn('Onboarding', `[ONBOARDING_PREF_SAVE_FAILED] status ${response.status}`);
+      }
+    } catch (error) {
+      logger.warn('Onboarding', '[ONBOARDING_PREF_SAVE_FAILED]', error);
     }
 
     // Story 11.1 AC#6: Initialize progressive disclosure state even on skip
