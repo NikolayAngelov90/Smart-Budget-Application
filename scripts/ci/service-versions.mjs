@@ -12,6 +12,7 @@
  *   node scripts/ci/service-versions.mjs running     the running stack must report exactly
  *                                                     the file's versions (after start)
  *   node scripts/ci/service-versions.mjs production  the file must be close to production's
+ *                                                     Auth and Postgres versions
  *                                                     versions (in the drift workflow)
  *
  * `running` exists because the override files are the CLI's internal mechanism: a CLI that
@@ -87,7 +88,6 @@ export function compareProduction(versions, production) {
       'one minor version',
     ],
     ['postgres', 'Postgres', production.postgres, (a, b) => a[0] === b[0], 'no major version'],
-    ['rest', 'PostgREST', production.rest, (a, b) => a[0] === b[0], 'no major version'],
   ];
   const problems = [];
   for (const [key, name, theirs, close, allowed] of rules) {
@@ -111,25 +111,30 @@ function fail(problems) {
   process.exit(1);
 }
 
+/**
+ * Production's versions, read with NO privileged key (Niki, 2026-12-16: the secret key
+ * does not go into checks). Auth: its public health endpoint, with the publishable key.
+ * Postgres: `select version()`, run by the workflow as schema_reader.
+ *
+ * PostgREST is NOT read: its version is in no public answer (checked with real
+ * requests: `Proxy-Status: PostgREST; error=PGRST205` names it without a version,
+ * Cloudflare replaces `Server`, the root wants the secret key, and in production its
+ * connection is named just "postgrest"). It stays pinned and the `running` check holds
+ * CI to the file; production's PostgREST is compared by hand (docs/schema-drift-check.md).
+ */
 async function production() {
   const url = process.env.PRODUCTION_SUPABASE_URL;
   const publishable = process.env.PRODUCTION_PUBLISHABLE_KEY;
-  const secret = process.env.PRODUCTION_SECRET_KEY;
-  const read = async (pathname, key) => {
+  let auth;
+  if (url && publishable) {
     try {
-      const res = await fetch(`${url}${pathname}`, {
-        headers: { apikey: key, Authorization: `Bearer ${key}` },
-      });
-      return res.ok ? await res.json() : null;
+      const res = await fetch(`${url}/auth/v1/health`, { headers: { apikey: publishable } });
+      auth = res.ok ? (await res.json())?.version : undefined;
     } catch {
-      return null;
+      auth = undefined;
     }
-  };
-  return {
-    auth: url && publishable ? (await read('/auth/v1/health', publishable))?.version : undefined,
-    rest: url && secret ? (await read('/rest/v1/', secret))?.info?.version : undefined,
-    postgres: process.env.PRODUCTION_POSTGRES_VERSION,
-  };
+  }
+  return { auth, postgres: process.env.PRODUCTION_POSTGRES_VERSION };
 }
 
 async function main() {
@@ -167,14 +172,15 @@ async function main() {
 
   if (command === 'production') {
     const theirs = await production();
-    console.log(`production: Auth ${theirs.auth}, PostgREST ${theirs.rest}, ${theirs.postgres}`);
+    console.log(`production: Auth ${theirs.auth}, ${theirs.postgres}`);
+    console.log(`local/CI:   Auth ${versions.gotrue}, Postgres ${versions.postgres}`);
     console.log(
-      `local/CI:   Auth ${versions.gotrue}, PostgREST ${versions.rest}, Postgres ${versions.postgres}`
+      `PostgREST:  pinned at ${versions.rest}; production's is compared by hand (no public way to read it)`
     );
     const problems = compareProduction(versions, theirs);
     if (problems.length > 0) fail(problems);
     console.log(
-      'production and the local stack agree (Auth within a minor, Postgres and PostgREST on the same major)'
+      'production and the local stack agree (Auth within a minor, Postgres on the same major)'
     );
     return;
   }

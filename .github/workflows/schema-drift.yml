@@ -182,18 +182,17 @@ jobs:
           node scripts/schema-drift/compare.mjs production.tsv migrations.tsv "$NEWEST_MIGRATION_EPOCH" 2>&1 | tee compare.log
 
       # Production's service versions against supabase/service-versions.json, the
-      # images the local and CI stacks run. Auth may be one minor version apart,
-      # Postgres and PostgREST no major version. Postgres is read with the same
-      # read-only connection as the catalog; Auth from its public health endpoint;
-      # PostgREST from its root, which only the secret key may read (its version
-      # is in no public answer and, in production, not in its connection name).
+      # images the local and CI stacks run: Auth within one minor version, Postgres
+      # on the same major. Read with NO privileged key: Postgres with the same
+      # read-only connection as the catalog, Auth from its public health endpoint.
+      # PostgREST's version is in no public answer, so it is pinned and compared by
+      # hand (docs/schema-drift-check.md). The secret key does not go into checks.
       - name: Production's service versions against the pinned ones
         if: always()
         env:
           PGPASSWORD: ${{ secrets.SCHEMA_READER_PASSWORD }}
           PRODUCTION_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           PRODUCTION_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          PRODUCTION_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
           set -o pipefail
           PRODUCTION_POSTGRES_VERSION=$(psql \

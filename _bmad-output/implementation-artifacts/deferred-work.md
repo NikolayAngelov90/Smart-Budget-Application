@@ -1073,6 +1073,14 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   evidence: #147's first CI run failed on exactly this; the test was made to hold under either count, so nothing is red today. No user is affected: production is the newest of the three.
   status: OPEN, next small item.
 
+## ON THE BOARD: production's PostgREST version is compared by hand (2026-12-16)
+
+- source_spec: the CI service-version pin (#149), `scripts/ci/service-versions.mjs`
+  summary: The drift workflow compares production's Auth (public health endpoint) and Postgres (`select version()` as schema_reader) with `supabase/service-versions.json` every day. PostgREST is pinned there and CI is held to it, but production's PostgREST is NOT read automatically: its version is in no public answer, and the one reader, the root with the secret key, was rejected (the secret key does not go into checks; `secret-key-footprint.test.ts` enforces it).
+  evidence: Real requests with the publishable key, 2026-12-16: `Proxy-Status: PostgREST; error=PGRST205` (no version), `Server: cloudflare`, `content-profile`, `sb-gateway-version: 1`; the root answers 401 "Secret API key required"; production's connection is named "postgrest". Production runs v14.5, the pin says v14.5.
+  how: by hand, `npx supabase@2.105.0 services` (LINKED column), when Supabase announces a PostgREST upgrade or when the Auth or Postgres check fires. If a public way appears (a version header), automate it then.
+  status: OPEN, by decision (Niki, 2026-12-16).
+
 ## ON THE BOARD: left over from the household-totals migration (2026-12-11)
 
 - source_spec: the password-reset check after the email templates (#123 to #127)

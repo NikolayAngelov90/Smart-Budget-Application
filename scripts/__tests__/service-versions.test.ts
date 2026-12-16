@@ -37,7 +37,6 @@ function call(fn: string, ...args: unknown[]): unknown {
 const SAME = { gotrue: 'v2.199.0', postgres: '17.6.1.044', rest: 'v14.5', storage: 'v1.109.3' };
 const PRODUCTION = {
   auth: 'v2.199.0',
-  rest: '14.5',
   postgres: 'PostgreSQL 17.6 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 13.2.0, 64-bit',
 };
 
@@ -59,15 +58,19 @@ describe('production against the versions file', () => {
     ["Auth, CI's old default", { gotrue: 'v2.189.0' }, 'Auth: production runs v2.199.0'],
     ['Auth, another major version', { gotrue: 'v3.199.0' }, 'Auth'],
     ['Postgres, another major version', { postgres: '16.4.1.000' }, 'Postgres: production runs'],
-    ['PostgREST, another major version', { rest: 'v12.2' }, 'PostgREST: production runs 14.5'],
   ])('MUST-FIND: %s fails', (_what, planted, says) => {
     const found = problems({ ...SAME, ...planted });
     expect(found).toHaveLength(1);
     expect(found[0]).toContain(says);
   });
 
-  test('a newer minor of Postgres or PostgREST passes: only the major is pinned', () => {
-    expect(problems({ ...SAME, postgres: '17.11.0.006', rest: 'v14.12' })).toEqual([]);
+  test('a newer minor of Postgres passes: only the major is pinned', () => {
+    expect(problems({ ...SAME, postgres: '17.11.0.006' })).toEqual([]);
+  });
+
+  test('PostgREST is not compared with production: no public way to read it', () => {
+    // It stays pinned; the running check holds CI to the file (below).
+    expect(problems({ ...SAME, rest: 'v12.2' })).toEqual([]);
   });
 
   test('when production moved, the message names the one line to change', () => {
@@ -79,8 +82,8 @@ describe('production against the versions file', () => {
   });
 
   test('a version production did not report fails: nothing was compared', () => {
-    expect(problems(SAME, { ...PRODUCTION, rest: undefined })).toEqual([
-      "PostgREST: production's version could not be read, so nothing was compared.",
+    expect(problems(SAME, { ...PRODUCTION, auth: undefined })).toEqual([
+      "Auth: production's version could not be read, so nothing was compared.",
     ]);
   });
 });
@@ -123,8 +126,6 @@ describe('the command CI runs in the drift workflow', () => {
     server = http.createServer((req, res) => {
       res.setHeader('content-type', 'application/json');
       if (req.url === '/auth/v1/health') return res.end(JSON.stringify({ version: 'v2.199.0' }));
-      if (req.url === '/rest/v1/' && req.headers.apikey === 'secret')
-        return res.end(JSON.stringify({ info: { version: '14.5' } }));
       res.statusCode = 401;
       res.end('{}');
     });
@@ -144,7 +145,6 @@ describe('the command CI runs in the drift workflow', () => {
           SERVICE_VERSIONS_FILE: file,
           PRODUCTION_SUPABASE_URL: url,
           PRODUCTION_PUBLISHABLE_KEY: 'publishable',
-          PRODUCTION_SECRET_KEY: 'secret',
           PRODUCTION_POSTGRES_VERSION: PRODUCTION.postgres,
         },
       });
@@ -159,7 +159,8 @@ describe('the command CI runs in the drift workflow', () => {
 
   test('CONTROL: the repo file passes against production as it is', async () => {
     const { code, out } = await run(JSON.parse(fs.readFileSync(REPO_FILE, 'utf8')));
-    expect(out).toContain('production: Auth v2.199.0, PostgREST 14.5, PostgreSQL 17.6');
+    expect(out).toContain('production: Auth v2.199.0, PostgreSQL 17.6');
+    expect(out).toContain("PostgREST:  pinned at v14.5; production's is compared by hand");
     expect(code).toBe(0);
   });
 
@@ -174,4 +175,10 @@ describe('the command CI runs in the drift workflow', () => {
 
 test('the repo file has all four services', () => {
   expect(call('readVersions', fs.readFileSync(REPO_FILE, 'utf8'))).toEqual(SAME);
+});
+
+test('the version check takes no privileged key: the secret key does not go into checks', () => {
+  const source = fs.readFileSync(SCRIPT, 'utf8');
+  expect(source).not.toMatch(/SECRET|service_role|SERVICE_ROLE/);
+  expect(source).toContain('PRODUCTION_PUBLISHABLE_KEY'); // CONTROL: it does read its inputs
 });

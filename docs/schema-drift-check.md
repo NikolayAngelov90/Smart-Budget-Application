@@ -85,7 +85,17 @@ So the CLI stays, and the images are pinned in `supabase/service-versions.json`
 | Check | Where | Fails when |
 |---|---|---|
 | `running` | the shared action, after start (RLS and drift jobs) | a running container's tag differs from the file: the CLI ignored its override files |
-| `production` | this workflow, every day and on every merge | production's Auth is more than one minor version away, or Postgres or PostgREST another major version |
+| `production` | this workflow, every day and on every merge | production's Auth is more than one minor version away, or Postgres another major version |
+
+**PostgREST is pinned but not compared with production automatically.** Its version
+is in no public answer (checked with real requests, 2026-12-16: `Proxy-Status:
+PostgREST; error=…` without a version, Cloudflare's `Server`, the root wants the secret
+key, and production names its connection just "postgrest"). Reading it with the secret
+key was rejected: the secret key does not go into checks (Niki, standing rule), and
+`scripts/__tests__/secret-key-footprint.test.ts` fails any new step given it. So:
+compare it by hand (`npx supabase@2.105.0 services`, the LINKED column) when Supabase
+announces an upgrade, or when the Auth or Postgres check fires; they usually move
+together.
 
 **When `production` fails because production moved, the fix is one line in
 `supabase/service-versions.json`.** The message names it. Take the exact tag from
