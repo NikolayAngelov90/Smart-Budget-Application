@@ -414,6 +414,9 @@ Supabase address, its secret key and its Redis. Next.js reads that file by itsel
 - `GET /api/health/backend` says which backend a running app was **built** for. The
   scripts below ask it first and refuse anything whose parsed host is not exactly
   `127.0.0.1`, `localhost` or `[::1]`.
+- The local stack runs production's service versions (`supabase/service-versions.json`;
+  `node scripts/ci/service-versions.mjs write`, then restart the stack). See
+  `docs/schema-drift-check.md`.
 - `npm run dev:local` starts the app on the local stack. It empties every variable of
   `.env.local` by name, and refuses a port that is already in use.
 - `npm run look -- steps.mjs` opens a browser that reaches nothing but this machine:

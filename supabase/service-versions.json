@@ -1,0 +1,7 @@
+{
+  "$comment": "The Supabase service images of the local and CI stacks: production's versions (supabase services, 2026-12-16). The CLI stays 2.105.0 (see .github/actions/local-supabase). When the drift check says production moved, change the one line it names.",
+  "gotrue": "v2.199.0",
+  "postgres": "17.6.1.044",
+  "rest": "v14.5",
+  "storage": "v1.109.3"
+}

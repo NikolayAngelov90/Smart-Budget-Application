@@ -13,11 +13,10 @@
  * calls a password good that the server then rejects. (The app is stricter; the other
  * direction is allowed.)
  *
- * Auth versions differ in HOW they count the 8: v2.198 (this machine's stack, pinned by
- * `supabase link`) counts characters, the CLI's default image counts BYTES, and a
- * Cyrillic letter is two bytes, so „абвгде“ (6) passes there (CI, 2026-12-11). The boundary
- * is therefore pinned with Latin letters, where both agree, and Cyrillic passwords are
- * checked by the property above, which holds under either count.
+ * Auth versions differ in HOW they count the 8: the CLI's default image (v2.189.0) counts
+ * BYTES, and a Cyrillic letter is two, so 7 Cyrillic letters passed in CI while production
+ * (v2.199.0) refuses them (#147). The stacks now run production's Auth
+ * (supabase/service-versions.json), and the test below pins that it counts characters.
  */
 import { createClient as createSupabaseClient, type SupabaseClient } from '@supabase/supabase-js';
 import { passwordProblems } from '@/lib/validation/password';
@@ -61,6 +60,12 @@ rlsDescribe('passwords: the app and the server agree', () => {
     expect(await serverRefuses('abcdefg')).toBe('weak_password'); // 7
     expect(await serverRefuses('abcdefgh')).toBeNull(); // 8, lower case only
     expect(await serverRefuses('абвгдежз')).toBeNull(); // Cyrillic only: no character types
+  });
+
+  test('the server counts characters, as production does, not bytes', async () => {
+    // 7 Cyrillic letters are 14 bytes: an Auth that counts bytes accepts them (v2.189.0).
+    expect(await serverRefuses('абвгдеж')).toBe('weak_password');
+    expect(await serverRefuses('абвгдежз')).toBeNull(); // 8: the CONTROL
   });
 
   test('a mixed Cyrillic and Latin password that the app accepts, the server accepts', async () => {

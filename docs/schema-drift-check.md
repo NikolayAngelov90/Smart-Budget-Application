@@ -69,6 +69,32 @@ SECURITY DEFINER and `search_path` were already in `FUNCTION`.
 - **What `schema_reader` can read:** all of this is in pg_catalog, readable without a
   grant (run as schema_reader on production's Postgres image).
 
+## The service images are production's (2026-12-16)
+
+The CLI pin is not enough: each CLI release brings its own images, and 2.105.0's are
+not production's. CI ran Supabase Auth **v2.189.0** against production's **v2.199.0**,
+and the older one counts the password minimum in bytes, so 7 Cyrillic letters passed in
+CI and failed in production (#147). Measured across CLI releases, none brings
+production's Auth without moving PostgREST two majors away (v16) and Postgres to 17.12.
+
+So the CLI stays, and the images are pinned in `supabase/service-versions.json`
+(Auth, Postgres, PostgREST, Storage), written into the CLI's override files
+(`supabase/.temp/<service>-version`) by the shared action before `supabase start`
+(`scripts/ci/service-versions.mjs`):
+
+| Check | Where | Fails when |
+|---|---|---|
+| `running` | the shared action, after start (RLS and drift jobs) | a running container's tag differs from the file: the CLI ignored its override files |
+| `production` | this workflow, every day and on every merge | production's Auth is more than one minor version away, or Postgres or PostgREST another major version |
+
+**When `production` fails because production moved, the fix is one line in
+`supabase/service-versions.json`.** The message names it. Take the exact tag from
+`npx supabase@2.105.0 services` (the LINKED column).
+
+**Locally:** `supabase link` once wrote these override files, which is why this machine
+matched production and CI did not. Run `node scripts/ci/service-versions.mjs write`, then
+`supabase stop` and `start`.
+
 ## The Postgres version pin is a maintained value, not a frozen one
 
 Both this workflow and [`rls.yml`](../.github/workflows/rls.yml) pin

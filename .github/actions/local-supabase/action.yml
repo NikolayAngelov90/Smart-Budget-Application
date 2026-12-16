@@ -120,6 +120,20 @@ runs:
           echo "::warning::Docker Hub pulls are anonymous; the rate limit is unmitigated. See docs/schema-drift-check.md"
         fi
 
+    # THE SERVICE IMAGES, PINNED TO PRODUCTION'S (Niki, 2026-12-16).
+    #
+    # The CLI's own default images are not production's: under 2.105.0 CI ran Auth
+    # v2.189.0, which counts the password minimum in BYTES, against production's
+    # v2.199.0, which counts characters (#147). No CLI release brings production's
+    # versions without moving PostgREST two majors away and Postgres to 17.12, so the
+    # CLI stays and the images are pinned through the CLI's override files
+    # (supabase/.temp/<service>-version, what `supabase link` writes), from
+    # supabase/service-versions.json. The drift workflow checks that file against
+    # production every day.
+    - name: Pin the service images to production's (supabase/service-versions.json)
+      shell: bash
+      run: node scripts/ci/service-versions.mjs write
+
     # The output is captured so the rate limit can be NAMED when it bites.
     # Without this the step fails with a pull error buried in stack startup
     # noise, which looks like a flake and gets re-run instead of fixed.
@@ -142,6 +156,13 @@ runs:
           # it stops being survivable.
           echo "Docker Hub rate limit was hit ${HITS}x during the pull; the stack came up anyway."
         fi
+
+    # The override files are the CLI's internal mechanism. A CLI that ignored them
+    # would run its own defaults and every check after this would still pass, so the
+    # RUNNING containers are read here and must match the file exactly.
+    - name: The running stack reports the pinned versions
+      shell: bash
+      run: node scripts/ci/service-versions.mjs running
 
     # Everything the stack prints that either caller needs, exported once.
     # schema-drift.yml uses LOCAL_DB_URL; rls.yml uses the RLS_TEST_* trio. Both
