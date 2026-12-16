@@ -8,6 +8,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { logger } from '@/lib/utils/logger';
 
 /** Converts a base64 URL-encoded VAPID public key to a Uint8Array for the PushManager API. */
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
@@ -71,7 +72,13 @@ export function usePushNotifications(): UsePushNotificationsResult {
     navigator.serviceWorker.ready
       .then((reg) => reg.pushManager.getSubscription())
       .then((sub) => setIsSubscribed(sub !== null))
-      .catch(() => setIsSubscribed(false))
+      .catch((error: unknown) => {
+        // The state is unknown, and "off" is a guess. It is a safe one: turning
+        // push on re-sends this device's existing subscription, which the server
+        // upserts on (user_id, endpoint). Logged so an unreadable state is visible, not silent.
+        logger.warn('Push', '[PUSH_STATE_UNKNOWN] could not read this device subscription', error);
+        setIsSubscribed(false);
+      })
       .finally(() => {
         clearTimeout(timeout);
         setIsLoading(false);
@@ -106,7 +113,12 @@ export function usePushNotifications(): UsePushNotificationsResult {
 
       // Ensure the SW is registered (App-Router auto-register is unreliable), then wait for
       // it to activate — but never hang the button: time out with a clear error after 10s.
-      await navigator.serviceWorker.register('/sw.js').catch(() => {});
+      // A failed registration is not the end: a worker registered earlier can
+      // still become ready. If none does, the 10 s race below tells the person
+      // ('notReady'); this log keeps the REASON.
+      await navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
+        logger.warn('Push', '[SW_REGISTER_FAILED]', error);
+      });
       const reg = await Promise.race([
         navigator.serviceWorker.ready,
         new Promise<ServiceWorkerRegistration>((_, reject) =>

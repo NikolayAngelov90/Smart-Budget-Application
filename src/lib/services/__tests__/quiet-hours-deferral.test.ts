@@ -22,6 +22,7 @@ jest.mock('@/lib/utils/logger', () => ({
 }));
 
 import { isWithinQuietHours, localHourIn } from '@/lib/services/pushService';
+import { logger } from '@/lib/utils/logger';
 import { dayPeriodKey, weekPeriodKey } from '@/lib/services/notificationDeliveryService';
 
 /** 09:00 UTC — inside a 22-08 window for Sofia (12:00 local), outside for UTC. */
@@ -47,6 +48,20 @@ describe('localHourIn', () => {
     expect(localHourIn(undefined, AT_0900_UTC)).toBe(9);
     expect(localHourIn('Not/AZone', AT_0900_UTC)).toBe(9);
     expect(localHourIn('', AT_0900_UTC)).toBe(9);
+  });
+
+  it('a malformed zone is logged with its code; a missing one is not (silent-catch story)', () => {
+    (logger.warn as jest.Mock).mockClear();
+    localHourIn(undefined, AT_0900_UTC);
+    localHourIn('Europe/Sofia', AT_0900_UTC);
+    expect(logger.warn).not.toHaveBeenCalled();
+
+    localHourIn('Not/AZone', AT_0900_UTC);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'PushService',
+      '[TIMEZONE_UNRECOGNISED] Not/AZone',
+      expect.objectContaining({ name: 'RangeError' })
+    );
   });
 
   it('normalises midnight to 0, not 24', () => {
