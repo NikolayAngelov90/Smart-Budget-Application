@@ -110,20 +110,25 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           so globals.css paints the right canvas in the very first paint, and
           (b) mirrors the resolved value into Chakra's own storage key so Chakra
           initialises in agreement instead of flashing light then correcting.
+
+          Its catches live in a STRING, out of the no-silent-catch lint rule's
+          reach; each carries a swallow-ok reason by hand (no logger exists before
+          hydration), and src/app/__tests__/layout-inline-script-catches.test.ts
+          fails if a catch in it loses one.
         */}
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){
 var p='system';
-try{var v=localStorage.getItem('smart-budget-appearance');if(v==='light'||v==='dark'||v==='system'){p=v;}}catch(e){}
+try{var v=localStorage.getItem('smart-budget-appearance');if(v==='light'||v==='dark'||v==='system'){p=v;}}catch(e){/* swallow-ok: storage blocked (private mode, policy): p stays 'system', the documented default */}
 var m=p;
 if(p==='system'){m=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
 /* Stamp FIRST and outside the storage try: if localStorage throws (Lockdown
    Mode, partitioned context, enterprise policy) the paint must still happen,
    otherwise the CSS falls through to the prefers-color-scheme default and then
    snaps back after hydration — a flash in the opposite direction. */
-try{document.documentElement.dataset.theme=m;document.documentElement.style.colorScheme=m;}catch(e){}
-try{localStorage.setItem('chakra-ui-color-mode',m);}catch(e){}
+try{document.documentElement.dataset.theme=m;document.documentElement.style.colorScheme=m;}catch(e){/* swallow-ok: a browser without dataset/colorScheme: globals.css falls back to prefers-color-scheme */}
+try{localStorage.setItem('chakra-ui-color-mode',m);}catch(e){/* swallow-ok: only mirrors the mode for Chakra; our own key stays the source of truth */}
 })();`,
           }}
         />
