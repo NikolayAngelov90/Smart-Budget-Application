@@ -65,6 +65,15 @@ been backfilled so it reflects reality.
   ledger stays empty for that file, and the integration tries to apply it again
   on the next push.
 
+**A migration that creates a public table says what each API role may do with it**
+(Niki, 2026-12-16): a GRANT or a REVOKE naming the table, for `anon`, `authenticated`
+and `service_role`, in the same file. Supabase announced that new public tables stop
+being exposed by default (existing projects from 2026-10-30; this project not yet, and
+the drift check's DEFACL kind is the alarm). A table left to the defaults would then be
+invisible to the app. `scripts/ci/migration-grants.mjs` enforces it in the test job, for
+every migration after `20261216100000`. Of the 27 tables created before it, 26 left at
+least one role to the defaults.
+
 **Release order: every migration PR declares one** (enforced by the *Migration
 PR check*, `.github/workflows/migration-pr.yml`, which also posts one comment on
 the PR: "MERGING IT APPLIES IT TO PRODUCTION"). The PR body carries one line:
