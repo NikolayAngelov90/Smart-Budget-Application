@@ -57,6 +57,14 @@ describe('middleware', () => {
     expect(response.headers.get('location')).toContain('redirect=%2Fdashboard');
   });
 
+  it('MUST-FIND: without the publishable key it refuses, and the old name is not read', async () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'sb_publishable_old_name';
+    await expect(middleware(new NextRequest('http://localhost:3000/dashboard'))).rejects.toThrow(
+      'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY are set'
+    );
+  });
+
   it('passes /api routes through WITHOUT a Supabase auth round-trip', async () => {
     // Every API route self-authenticates (getUser → 401, or CRON_SECRET).
     // The middleware skipping getUser here removes a full Supabase Auth
