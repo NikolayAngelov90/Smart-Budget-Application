@@ -38,7 +38,11 @@ function verify(rlsCommand: string, withCredentials: boolean) {
       rls: { name: 'RLS suite', run: rlsCommand },
     })
   );
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !RLS.includes(k)));
+  const env: Record<string, string> = Object.fromEntries(
+    Object.entries(process.env).filter(
+      (entry): entry is [string, string] => !RLS.includes(entry[0]) && entry[1] !== undefined
+    )
+  );
   if (withCredentials) for (const k of RLS) env[k] = 'http://127.0.0.1:54321';
   const r = spawnSync(process.execPath, [VERIFY], {
     cwd: ROOT,
