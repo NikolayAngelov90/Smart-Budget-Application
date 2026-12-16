@@ -3,16 +3,34 @@
   "workflow": ".github/workflows/test.yml",
   "job": "test",
   "run": [
-    { "name": "Install dependencies", "run": "npm ci" },
-    { "name": "Run type check", "run": "npm run type-check" },
-    { "name": "Run linter", "run": "npm run lint" },
-    { "name": "Check formatting", "run": "npm run format:check" },
-    { "name": "Run tests", "run": "npm run test:coverage" },
+    {
+      "name": "Install dependencies",
+      "run": "npm ci"
+    },
+    {
+      "name": "Run type check",
+      "run": "npm run type-check"
+    },
+    {
+      "name": "Run linter",
+      "run": "npm run lint"
+    },
+    {
+      "name": "Check formatting",
+      "run": "npm run format:check"
+    },
+    {
+      "name": "Run tests",
+      "run": "npm run test:coverage"
+    },
     {
       "name": "Check coverage scope (test-support excluded, product included)",
       "run": "node scripts/ci/check-coverage-scope.mjs"
     },
-    { "name": "Check coverage threshold", "run": "node scripts/ci/check-coverage-threshold.mjs" },
+    {
+      "name": "Check coverage threshold",
+      "run": "node scripts/ci/check-coverage-threshold.mjs"
+    },
     {
       "name": "Security audit dependencies",
       "run": "npm audit --audit-level=critical",
@@ -24,5 +42,10 @@
       "name": "Check required environment variables",
       "why": "Needs CI's secrets (GOOGLE_CLIENT_*, CRON_SECRET, UPSTASH_*, SUPABASE_SECRET_KEY...). Run locally it would check your .env, not CI's, and a pass would mean nothing about CI."
     }
-  ]
+  ],
+  "rls": {
+    "name": "RLS suite (the separate RLS workflow, on the local stack)",
+    "run": "npm run test:rls",
+    "why": "Inside 'Run tests' the RLS suites are SKIPPED, not passed: they need the local stack's credentials (RLS_TEST_*). With them set, verify runs this too; without them it says, loudly, that it did not run (the rule from #107: verify plus the RLS suite before every push that touches what the RLS tests cover)."
+  }
 }
