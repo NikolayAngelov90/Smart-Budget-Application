@@ -42,6 +42,33 @@ merged.
 The check is doing its job in both cases. It is worth stating because "merge the
 migration, then apply it" is the habit, and for removals the habit is now wrong.
 
+## The blind spots, closed (2026-12-16)
+
+The last migrations were verified with hand-run before/after snapshots of exactly
+these, so they are now compared every day, in the same dump and the same comparator:
+
+| Kind | What | Why it matters |
+|---|---|---|
+| `FOWNER` | each function's owner (public, private) | a SECURITY DEFINER function runs as its owner |
+| `FGRANT` | EXECUTE per role: anon, authenticated, service_role, schema_reader, PUBLIC | a dropped REVOKE on a definer function opens it to the API |
+| `CONSTRAINT` | CHECK, FOREIGN KEY with ON DELETE/UPDATE, UNIQUE, PRIMARY KEY, EXCLUDE | the data rules production enforces |
+| `INDEX` | the full definition, a partial index's predicate included | `idx_invitations_active` differed for months, unseen |
+| `ROLE` | attributes and memberships of anon, authenticated, service_role, authenticator, schema_reader | a role gaining BYPASSRLS or a membership |
+| `DEFACL` | default privileges in public: what a new table gets | Supabase announced it would stop exposing new tables in existing projects from 2026-10-30; production still grants (read 2026-12-16), and this goes red the day that changes |
+
+SECURITY DEFINER and `search_path` were already in `FUNCTION`.
+
+- **Non-vacuity:** each kind has a floor (about two thirds of the count read on both
+  sides; ROLE's is all five) and takes part in the cross-side agreement.
+- **Must-finds:** `compare.test.ts` plants a difference of each kind and requires it red,
+  as ONE changed object where it is one (G18/G19).
+- **No pending for ROLE and DEFACL:** no migration changes them, so a record production
+  lacks is production changing, not a migration in flight. It fails at once.
+- **`schema_reader` LOGIN** is the one allowed role difference. The allowlist names
+  production's whole record, so a second change to the role does not ride along.
+- **What `schema_reader` can read:** all of this is in pg_catalog, readable without a
+  grant (run as schema_reader on production's Postgres image).
+
 ## The Postgres version pin is a maintained value, not a frozen one
 
 Both this workflow and [`rls.yml`](../.github/workflows/rls.yml) pin
