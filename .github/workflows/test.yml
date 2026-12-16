@@ -508,16 +508,34 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          # A FAILED PREVIEW IS RED, WITH ITS REAL ERROR (Niki, 2026-12-16). This step
+          # used to catch every failure and print "Preview deployment skipped (Vercel
+          # secrets may not be configured)", so the check stayed green while every
+          # preview build failed for weeks on an invalid Preview VAPID key. Only a
+          # missing Vercel token (a PR from a fork) is a real skip, and it says so.
           script: |
-            const { execSync } = require('child_process');
+            const { execSync, spawnSync } = require('child_process');
+            const { firstErrorLine } = require(`${process.env.GITHUB_WORKSPACE}/scripts/ci/first-error-line.cjs`);
+            if (!process.env.VERCEL_TOKEN) {
+              core.notice('Preview not deployed: no Vercel token in this run (a pull request from a fork).');
+              return;
+            }
+            /** Runs a command, shows its output, and fails the step with its first error line. */
+            const run = (label, command) => {
+              const r = spawnSync(command, { shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+              const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+              process.stdout.write(out);
+              if (r.status === 0) return r.stdout.trim();
+              const firstError = firstErrorLine(out, r.status);
+              throw new Error(`Preview ${label} FAILED: ${firstError}`);
+            };
             try {
               execSync('npm install --global vercel@latest', { stdio: 'inherit' });
-              execSync('vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}', { stdio: 'inherit' });
-              execSync('vercel build --token=${{ secrets.VERCEL_TOKEN }}', { stdio: 'inherit' });
-              const previewUrl = execSync(
-                'vercel deploy --prebuilt --token=${{ secrets.VERCEL_TOKEN }}',
-                { encoding: 'utf8' }
-              ).trim();
+              run('pull', 'vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}');
+              run('build', 'vercel build --token=${{ secrets.VERCEL_TOKEN }}');
+              const previewUrl = run('deploy', 'vercel deploy --prebuilt --token=${{ secrets.VERCEL_TOKEN }}')
+                .split('\n')
+                .pop();
 
               await github.rest.issues.createComment({
                 issue_number: context.issue.number,
@@ -526,7 +544,7 @@ jobs:
                 body: `## 🚀 Vercel Preview Deployment\n\nPreview URL: ${previewUrl}\n\nThis preview will be updated on each push to this PR.`
               });
             } catch (err) {
-              console.log('Preview deployment skipped (Vercel secrets may not be configured):', err.message);
+              core.setFailed(err.message);
             }
 
       # ======================================================================

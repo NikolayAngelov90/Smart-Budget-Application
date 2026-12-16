@@ -1,0 +1,31 @@
+./node_modules/@supabase/ssr/dist/module/index.js
+
+./node_modules/@supabase/supabase-js/dist/module/index.js
+A Node.js API is used (process.version at line: 24) which is not supported in the Edge Runtime.
+Learn more: https://nextjs.org/docs/api-reference/edge-runtime
+
+Import trace for requested module:
+./node_modules/@supabase/supabase-js/dist/module/index.js
+./node_modules/@supabase/ssr/dist/module/createBrowserClient.js
+./node_modules/@supabase/ssr/dist/module/index.js
+
+   Linting and checking validity of types ...
+   Collecting page data ...
+Error: Vapid private key must be a URL safe Base 64 (without "=")
+    at Object.m [as validatePrivateKey] (.next/server/chunks/8975.js:1:81869)
+    at m.setVapidDetails (.next/server/chunks/8975.js:4:1876)
+    at 48686 (.next/server/chunks/8156.js:1:4366)
+    at c (.next/server/webpack-runtime.js:1:143)
+    at 62643 (.next/server/app/api/achievements/route.js:1:7456)
+    at c (.next/server/webpack-runtime.js:1:143)
+    at 3957 (.next/server/app/api/achievements/route.js:1:657)
+    at c (.next/server/webpack-runtime.js:1:143)
+    at <unknown> (.next/server/app/api/achievements/route.js:1:8946)
+    at c.X (.next/server/webpack-runtime.js:1:1285)
+
+> Build error occurred
+[Error: Failed to collect page data for /api/achievements] {
+  type: 'Error'
+}
+Error: [BUILD_UTILS_SPAWN_1] Command "npm run build" exited with 1
+Preview deployment skipped (Vercel secrets may not be configured): Command failed: vercel build --token=***
