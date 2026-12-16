@@ -121,6 +121,7 @@ rlsDescribe('the stored language of a new account', () => {
 
   beforeAll(() => {
     restoreEnv = pinAppServiceRoleToLocalStack();
+    process.env.VAPID_SUBJECT = 'mailto:test@test.dev';
     process.env.VAPID_PRIVATE_KEY = 'test-private';
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = 'test-public';
     svc = createServiceClient();
@@ -128,6 +129,7 @@ rlsDescribe('the stored language of a new account', () => {
   afterAll(async () => {
     for (const id of users) await deleteTestUser(id);
     restoreEnv?.();
+    process.env.VAPID_SUBJECT = env.VAPID_SUBJECT;
     process.env.VAPID_PRIVATE_KEY = env.VAPID_PRIVATE_KEY;
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   });
