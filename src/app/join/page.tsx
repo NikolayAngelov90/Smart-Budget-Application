@@ -29,6 +29,8 @@ import type { InvitationValidation } from '@/lib/services/invitationService';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { apiErrorFrom } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
+import { readResponseJson } from '@/lib/http/readResponseJson';
+import { logger } from '@/lib/utils/logger';
 
 function JoinContent() {
   const t = useTranslations('join');
@@ -44,6 +46,8 @@ function JoinContent() {
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [validation, setValidation] = useState<InvitationValidation | null>(null);
   const [isAccepting, setIsAccepting] = useState(false);
+  const [checkFailed, setCheckFailed] = useState(false);
+  const tCommon = useTranslations('common');
   const errorText = useErrorText();
 
   // Require auth; send to login and return to this exact link afterward.
@@ -59,20 +63,38 @@ function JoinContent() {
     });
   }, [router, token]);
 
-  // Validate the token (read-only) once authenticated.
-  useEffect(() => {
-    if (checkingAuth) return;
+  // Validate the token (read-only). "Invalid" is shown ONLY when the server
+  // answered that it is invalid. A check that failed (network, a 5xx, an answer
+  // without data) says just that, with a retry: the code does not know the
+  // invitation is invalid, so the page must not say so (silent-catch story).
+  const validate = useCallback(async () => {
+    setCheckFailed(false);
+    setValidation(null);
     if (!token) {
       setValidation({ valid: false, reason: 'invalid' });
       return;
     }
-    fetch(`/api/invitations/accept?token=${encodeURIComponent(token)}`)
-      .then((r) => r.json())
-      .then((json) =>
-        setValidation((json?.data as InvitationValidation) ?? { valid: false, reason: 'invalid' })
-      )
-      .catch(() => setValidation({ valid: false, reason: 'invalid' }));
-  }, [checkingAuth, token]);
+    try {
+      const response = await fetch(`/api/invitations/accept?token=${encodeURIComponent(token)}`);
+      const json = response.ok
+        ? ((await readResponseJson(response)) as { data?: InvitationValidation } | null)
+        : null;
+      if (!json?.data) {
+        logger.warn('Join', `[INVITATION_CHECK_FAILED] status ${response.status}`);
+        setCheckFailed(true);
+        return;
+      }
+      setValidation(json.data);
+    } catch (error) {
+      logger.warn('Join', '[INVITATION_CHECK_FAILED]', error);
+      setCheckFailed(true);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (checkingAuth) return;
+    void validate();
+  }, [checkingAuth, validate]);
 
   const handleAccept = useCallback(async () => {
     setIsAccepting(true);
@@ -123,7 +145,25 @@ function JoinContent() {
               {t('title')}
             </Heading>
 
-            {checkingAuth || validation === null ? (
+            {checkFailed ? (
+              <>
+                <Box
+                  bg="danger.subtle"
+                  border="1px"
+                  borderColor="danger.fg"
+                  borderRadius="md"
+                  p={4}
+                >
+                  <Text color="danger.fg">{t('errorUnverified')}</Text>
+                </Box>
+                <Button colorScheme="brand" onClick={() => void validate()}>
+                  {tCommon('retry')}
+                </Button>
+                <Button as="a" href="/dashboard" variant="outline">
+                  {t('goToDashboard')}
+                </Button>
+              </>
+            ) : checkingAuth || validation === null ? (
               <Skeleton height="80px" borderRadius="md" />
             ) : validation.valid ? (
               <>
