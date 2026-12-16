@@ -8,10 +8,11 @@
  * page composes cleanly and the core surface renders in both states.
  */
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import DashboardPage from '@/app/dashboard/page';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { logger } from '@/lib/utils/logger';
 
 // Core children → stubs (their own suites cover them)
 jest.mock('@/components/dashboard/BalanceFlowHero', () => ({
@@ -191,5 +192,32 @@ describe('Dashboard shows the account-notices card (spec-account-deletion-notifi
       expect(screen.getByRole('region', { name: 'What changed for you' })).toBeInTheDocument();
       unmount();
     }
+  });
+});
+
+describe('Dashboard performance marks (silent-catch story)', () => {
+  it('a missing start mark is logged with PERF_MARK_FAILED, and the page still renders', async () => {
+    // performance.measure throws (a DOMException named SyntaxError in browsers)
+    // when a named mark does not exist, e.g. after a remount.
+    const missing = Object.assign(new Error("The mark 'dashboard-render-start' does not exist."), {
+      name: 'SyntaxError',
+    });
+    Object.assign(window.performance, {
+      mark: jest.fn(),
+      measure: jest.fn(() => {
+        throw missing;
+      }),
+      getEntriesByName: jest.fn(() => []),
+    });
+    const debug = jest.spyOn(logger, 'debug').mockImplementation(() => {});
+    mockUsePrefs.mockReturnValue(prefs(false));
+
+    renderPage();
+
+    await waitFor(() =>
+      expect(debug).toHaveBeenCalledWith('Dashboard', '[PERF_MARK_FAILED]', missing)
+    );
+    expect(screen.getByTestId('balance-hero')).toBeInTheDocument();
+    debug.mockRestore();
   });
 });
