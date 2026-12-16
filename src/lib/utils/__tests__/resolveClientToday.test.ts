@@ -15,6 +15,11 @@
 import fs from 'fs';
 import path from 'path';
 import { clientTimeZoneParam, clientTodayParam, resolveClientToday, toLocalISODate } from '../date';
+import { logger } from '@/lib/utils/logger';
+
+jest.mock('@/lib/utils/logger', () => ({
+  logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
 
 const ROOT = path.resolve(__dirname, '../../../..');
 
@@ -188,6 +193,23 @@ describe('resolveClientToday with a time zone', () => {
     expect(toLocalISODate(resolveClientToday('2026-07-16', ''))).toBe('2026-07-16');
     // And the clamp still applies on that path.
     expect(toLocalISODate(resolveClientToday('2026-01-05', null))).toBe('2026-07-15');
+  });
+
+  it('an unrecognised zone is logged with its code; an absent one is not (silent-catch story)', () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-07-15T09:00:00Z'));
+    (logger.warn as jest.Mock).mockClear();
+
+    resolveClientToday('2026-07-16', 'Not/AZone');
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Date',
+      '[TIMEZONE_UNRECOGNISED] Not/AZone',
+      expect.objectContaining({ name: 'RangeError' })
+    );
+
+    (logger.warn as jest.Mock).mockClear();
+    resolveClientToday('2026-07-16', null);
+    resolveClientToday('2026-07-16', 'Europe/Sofia');
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 
   it('clientTimeZoneParam emits something resolveClientToday accepts', () => {
