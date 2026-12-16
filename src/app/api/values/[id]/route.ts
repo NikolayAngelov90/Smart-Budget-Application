@@ -21,6 +21,7 @@ import { createClient } from '@/lib/supabase/server';
 import { updateValue, deleteValue } from '@/lib/services/valuesService';
 import { logger } from '@/lib/utils/logger';
 import { errorBody } from '@/lib/errors/errorCodes';
+import { invalidJsonResponse, readJsonBody } from '@/lib/http/readJsonBody';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +46,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
 
     const { id } = await params;
-    const body = await request.json().catch(() => null);
+    const read = await readJsonBody(request);
+    if (!read.ok) return invalidJsonResponse();
+    const body = read.body;
     const parsed = updateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(

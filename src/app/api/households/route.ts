@@ -18,6 +18,7 @@ import {
   HouseholdExistsError,
 } from '@/lib/services/householdService';
 import { logger } from '@/lib/utils/logger';
+import { invalidJsonResponse, readJsonBody } from '@/lib/http/readJsonBody';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,7 +39,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
     }
 
-    const body = await request.json().catch(() => null);
+    const read = await readJsonBody(request);
+
+    if (!read.ok) return invalidJsonResponse();
+
+    const body = read.body;
     const parsed = createHouseholdSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(

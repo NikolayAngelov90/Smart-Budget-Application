@@ -19,6 +19,7 @@ import { nameProblemOf, nameSchema } from '@/lib/validation/names';
 import { logger } from '@/lib/utils/logger';
 import { flatErrorBody } from '@/lib/errors/errorCodes';
 import { asStoredName, storedName } from '@/lib/categories/categoryName';
+import { invalidJsonResponse, readJsonBody } from '@/lib/http/readJsonBody';
 
 // Validation schema for update
 const updateCategorySchema = z.object({
@@ -198,15 +199,13 @@ export async function DELETE(
     }
 
     // Optional reassign target (DELETE may carry a small JSON body).
-    let reassignTo: string | null = null;
-    try {
-      const body = await request.json();
-      if (body && typeof body.reassignTo === 'string' && body.reassignTo) {
-        reassignTo = body.reassignTo;
-      }
-    } catch {
-      // No body — a delete for a category with no transactions.
-    }
+    // No body at all is fine (a category with no transactions); a body that is not
+    // JSON is a 400, not silently "no reassign target".
+    const read = await readJsonBody(request, { optional: true });
+    if (!read.ok) return invalidJsonResponse('flat');
+    const body = read.body as { reassignTo?: unknown } | undefined;
+    const reassignTo =
+      typeof body?.reassignTo === 'string' && body.reassignTo ? body.reassignTo : null;
 
     // Story 13.5: RLS scopes visibility (own OR shared-in-household); members can delete shared.
     const { data: category, error: fetchError } = await supabase

@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { updateStatus, WishlistItemNotFoundError } from '@/lib/services/wishlistService';
 import { logger } from '@/lib/utils/logger';
+import { invalidJsonResponse, readJsonBody } from '@/lib/http/readJsonBody';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +34,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return NextResponse.json({ error: { message: 'Invalid wishlist item id' } }, { status: 400 });
     }
 
-    const body = await request.json().catch(() => null);
+    const read = await readJsonBody(request);
+
+    if (!read.ok) return invalidJsonResponse();
+
+    const body = read.body;
     const parsed = patchSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(

@@ -17,6 +17,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { invalidJsonResponse, readJsonBody } from '@/lib/http/readJsonBody';
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
@@ -129,7 +130,9 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
     }
 
-    const parsed = patchSchema.safeParse(await request.json().catch(() => null));
+    const read = await readJsonBody(request);
+    if (!read.ok) return invalidJsonResponse();
+    const parsed = patchSchema.safeParse(read.body);
     if (!parsed.success) {
       return NextResponse.json({ error: { message: 'Invalid action' } }, { status: 400 });
     }

@@ -14,6 +14,8 @@ export const ERROR_MESSAGE_KEYS = {
   // Anyone
   UNAUTHORIZED: 'errors.signedOut',
   INVALID_INPUT: 'errors.invalidInput',
+  /** The request body is not JSON (readJsonBody). */
+  INVALID_JSON: 'errors.invalidInput',
   INTERNAL_ERROR: null,
   // Categories
   HOUSEHOLD_REQUIRED: 'errors.householdRequired',
