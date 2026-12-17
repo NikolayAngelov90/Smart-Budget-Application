@@ -296,3 +296,13 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 ### 10.4 Changes to section 9's order
 - Step 2 (the save path) includes the pending state, T5, T10, the two conversion triggers and the rate source chosen in 10.3.
 - Every later step that shows a total also shows the pending count (T10).
+
+## 11. Mechanics decided while building step 1 (#168)
+
+- **The database owns the conversion columns.** A trigger fills them on every write: a row in the base currency converts at exactly 1, any other row is `pending`.
+  - A signed-in user's write can never store a rate; whatever the browser sends is reset.
+  - Only `service_role` (the server's conversion path) stores a foreign rate.
+  - CHECKs keep the arithmetic true even if a trigger is bypassed.
+  - **This replaces 7.3's "every write path sets the columns":** no write path can forget. The app's job shrinks to converting pending rows with a real rate.
+- **The window between step 1 and step 2:** a foreign-currency transaction saved by the deployed app becomes `pending` (its browser rate isn't trusted). It still carries `exchange_rate`, so today's screens are unaffected. Step 2 converts it.
+- **Goals:** `GOAL_CURRENCY_FIXED` and `CONTRIBUTION_RATE_REQUIRED` are raised by the database, so even a path the app hasn't been changed for can't add a foreign contribution raw. Step 3 turns `CONTRIBUTION_RATE_REQUIRED` into T6 for the person.
