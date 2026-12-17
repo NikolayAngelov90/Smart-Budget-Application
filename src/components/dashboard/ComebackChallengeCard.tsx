@@ -57,7 +57,9 @@ export function ComebackChallengeCard() {
       setDismissedId(null);
     } finally {
       mutate().catch(() => {
-        // Revalidation failure is non-fatal — server state reconciles on focus
+        // swallow-ok: only revalidates the challenge cache. The dismissal itself was
+        // handled above (kept hidden, or logged and shown again); useComeback has
+        // revalidateOnFocus: true, so the next focus refetches.
       });
     }
   };

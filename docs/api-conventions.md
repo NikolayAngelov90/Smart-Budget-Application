@@ -965,6 +965,23 @@ Lint blocks the old way ("Raw error text"), and `src/lib/errors/__tests__/` chec
 that every code has its message in both languages and that the routes behind these
 screens send one.
 
+### Silent catches (no-silent-catch, 2026-12-16)
+
+Every `catch`, and every `.catch(callback)`, in product code must rethrow,
+return the error, tell the person (toast / setError / ...), or log it
+(`logger.warn(tag, '[CODE] context', error)`; the error as an object, never
+`error.message`). A catch that deliberately does none of these carries
+`// swallow-ok: <a reason a reviewer can check against the code>` inside it; a
+swallow-ok without a real reason fails too. `npm run lint` enforces this at 0
+(rule: `scripts/ci/eslint-rules/no-silent-catch.js`, self-tested in every product
+directory).
+
+**Its 0 is not full coverage.** Code inside a string is outside its reach: the
+inline appearance `<script>` in `src/app/layout.tsx` is handled by hand and
+guarded by `src/app/__tests__/layout-inline-script-catches.test.ts`. Tests,
+test-utils and `__mocks__` are out of scope. And the rule proves only that a
+failure is not silent, not that the handling is right.
+
 ### Degradation Policy (query failures vs. missing data)
 
 > Adopted at the epic-14 retrospective (2026-07-02) after the "fabricated numbers

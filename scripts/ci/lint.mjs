@@ -77,10 +77,20 @@ if (args.includes('--print-scope')) process.exit(0);
 // ignore:false so .eslintignore's `scripts/` (production tooling, deliberately
 // unlinted) does not also hide the __tests__/ directories Jest runs inside it.
 // Every path passed here was derived above; nothing else is reached.
+// no-silent-catch (silent-catch story, 2026-12-16) is a custom rule, loaded
+// HERE through rulePaths and switched on for product code only. It is not in
+// .eslintrc.json, so `next build` does not need to find it. Its docs, including
+// what it cannot see (code inside strings), are in the rule file.
+const PRODUCT_FILES = ['src/**/*.ts', 'src/**/*.tsx'];
+const NOT_PRODUCT = ['**/__tests__/**', '**/*.test.ts', '**/*.test.tsx', '**/test-utils/**', '**/__mocks__/**'];
 const eslint = new ESLint({
   cwd: ROOT,
   extensions: ['.js', '.jsx', '.ts', '.tsx'],
   ignore: false,
+  rulePaths: [path.join(ROOT, 'scripts', 'ci', 'eslint-rules')],
+  overrideConfig: {
+    overrides: [{ files: PRODUCT_FILES, excludedFiles: NOT_PRODUCT, rules: { 'no-silent-catch': 'error' } }],
+  },
   cache: args.includes('--cache'),
   cacheLocation: path.join(ROOT, '.eslintcache'),
 });
@@ -185,7 +195,71 @@ if (litBlind.length || productDirs.tsx.size === 0) {
 }
 console.log(`literal-text rule self-test: 14/14 shapes + parseFloat + library English 8/8 + raw error 14/14 caught and 0 look-alikes flagged in all ${productDirs.tsx.size} product .tsx directories; toast + parseFloat + raw error in all ${productDirs.ts.size} covered .ts directories`);
 
+// --- self-test: no-silent-catch fires in EVERY product directory -------------
+// Linted as if the fixture lived in each directory holding product code, as .ts
+// and .tsx: the must-find gives exactly its 8 hits (bare, (e), comment-only,
+// reasonless swallow-ok, token reason, .catch(() => {}), .catch(() => null), a
+// throw only in a nested function); the must-not-find gives none. A config
+// change that stops the rule reaching some directory exits NOT MEASURED.
+const SC = (res) => res.flatMap((r) => r.messages).filter((m) => m.ruleId === 'no-silent-catch').length;
+const scMustFind = readFileSync(path.join(FIX, 'silent-catch.must-find.ts'), 'utf8');
+const scMustNot = readFileSync(path.join(FIX, 'silent-catch.must-not-find.ts'), 'utf8');
+const allProductDirs = new Set();
+(function walkAll(dir) {
+  for (const e of readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+    const p = dir + '/' + e.name;
+    if (e.isDirectory()) {
+      if (!['__tests__', '__mocks__', 'test-utils'].includes(e.name)) walkAll(p);
+    } else if (/\.tsx?$/.test(e.name) && !/\.(test|d)\.tsx?$/.test(e.name)) allProductDirs.add(dir);
+  }
+})('src');
+// A virtual fixture is not in the TypeScript program, and three product trees
+// lint with type information (parserOptions.project), which refuses it. So the
+// self-test uses the same config with type information switched off - which
+// cannot weaken it: the rule comes from overrideConfig, which no .eslintrc
+// override can replace; what is proven here is that its globs reach every
+// product directory.
+const scEslint = new ESLint({
+  cwd: ROOT,
+  extensions: ['.ts', '.tsx'],
+  ignore: false,
+  rulePaths: [path.join(ROOT, 'scripts', 'ci', 'eslint-rules')],
+  overrideConfig: {
+    overrides: [
+      { files: PRODUCT_FILES, excludedFiles: NOT_PRODUCT, rules: { 'no-silent-catch': 'error' } },
+      {
+        files: PRODUCT_FILES,
+        parserOptions: { project: null },
+        rules: { '@typescript-eslint/no-floating-promises': 'off' },
+      },
+    ],
+  },
+});
+const scBlind = [];
+for (const dir of [...allProductDirs].sort()) {
+  for (const ext of ['.ts', '.tsx']) {
+    const filePath = path.join(ROOT, dir, '__silent_catch_selftest__' + ext);
+    const mf = await scEslint.lintText(scMustFind, { filePath });
+    const fatal = mf.flatMap((r) => r.messages).find((m) => m.fatal);
+    if (fatal) {
+      scBlind.push(`${dir} (${ext}): ${fatal.message.split('\n')[0]}`);
+      continue;
+    }
+    const found = SC(mf);
+    const falsePos = SC(await scEslint.lintText(scMustNot, { filePath }));
+    if (found !== 8 || falsePos !== 0) scBlind.push(`${dir} (${ext}): must-find ${found}/8, must-not-find ${falsePos}/0`);
+  }
+}
+if (scBlind.length || allProductDirs.size === 0) {
+  console.error('::error::NOT MEASURED - the no-silent-catch rule does not fire as defined in:');
+  scBlind.forEach((b) => console.error('  ' + b));
+  process.exit(2);
+}
+console.log(`no-silent-catch self-test: 8/8 shapes caught and 0 look-alikes flagged in all ${allProductDirs.size} product directories (.ts and .tsx)`);
+
 const results = await eslint.lintFiles(scope);
+const silent = results.reduce((n, r) => n + r.messages.filter((m) => m.ruleId === 'no-silent-catch').length, 0);
+console.log(`no-silent-catch: ${silent} silent catch(es) in product code (blocking; the meter is this number)`);
 const formatter = await eslint.loadFormatter('stylish');
 const out = await formatter.format(results);
 if (out) console.log(out);
