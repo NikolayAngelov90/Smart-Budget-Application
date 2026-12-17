@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getExchangeRates } from '@/lib/services/exchangeRateService';
 import { logger } from '@/lib/utils/logger';
+import { getEnabledCurrencies, isSelectableCurrency } from '@/lib/config/currencies';
 
 /**
  * GET /api/exchange-rates
@@ -38,11 +39,12 @@ export async function GET(request: NextRequest) {
     const baseCurrency = (searchParams.get('base') || 'EUR').toUpperCase();
 
     // Validate base currency
-    const validCurrencies = ['EUR', 'USD', 'GBP'];
-    if (!validCurrencies.includes(baseCurrency)) {
+    // The same list every picker offers (src/lib/config/currencies.ts).
+    if (!isSelectableCurrency(baseCurrency)) {
+      const supported = getEnabledCurrencies().map((c) => c.code);
       return NextResponse.json(
         {
-          error: `Invalid base currency: ${baseCurrency}. Supported: ${validCurrencies.join(', ')}`,
+          error: `Invalid base currency: ${baseCurrency}. Supported: ${supported.join(', ')}`,
         },
         { status: 400 }
       );

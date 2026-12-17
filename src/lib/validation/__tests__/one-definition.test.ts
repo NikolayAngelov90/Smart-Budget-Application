@@ -140,8 +140,6 @@ function asciiLetterRegexes(src: string): string[] {
 const ASCII_CLASS_ALLOWED: Record<string, string> = {
   'src/app/api/allowance/route.ts': 'ISO 4217 currency codes are ASCII capitals by standard',
   'src/app/api/transactions/route.ts': 'ISO 4217 currency codes are ASCII capitals by standard',
-  'src/lib/services/exchangeRateService.ts':
-    'ISO 4217 currency codes are ASCII capitals by standard',
   'src/lib/hooks/useSettingsProfile.ts': 'reads the NEXT_LOCALE cookie; locale codes are ASCII',
 };
 

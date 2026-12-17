@@ -430,8 +430,8 @@ export default function TransactionEntryModal({
             category_id: data.category_id,
             date: data.date,
             notes: data.notes || undefined,
+            // The rate is the server's business (ECB, entry day), never sent.
             currency: selectedCurrency,
-            exchange_rate: exchangeRate,
           }),
         });
       } else {
@@ -445,8 +445,8 @@ export default function TransactionEntryModal({
             category_id: data.category_id,
             date: data.date,
             notes: data.notes || undefined,
+            // The rate is the server's business (ECB, entry day), never sent.
             currency: selectedCurrency,
-            exchange_rate: exchangeRate,
             // Story 13.6: tag as private allowance spending when the toggle is eligible + on.
             allowance_id:
               canTagAllowance && useAllowanceTag ? allowanceStatus?.allowance?.id : undefined,
@@ -476,13 +476,27 @@ export default function TransactionEntryModal({
         toastAchievements((responseData as { achievements?: AchievementKey[] }).achievements);
       }
 
-      // Success!
-      toast({
-        title: mode === 'edit' ? t('updatedSuccess') : t('addedSuccess'),
-        status: 'success',
-        duration: 3000,
-        isClosable: true,
-      });
+      // Success! A row in another currency with no ECB rate yet is saved and
+      // waits: say so (T5), rather than implying it already counts in totals.
+      const saved = (responseData as { data?: { conversion_status?: string | null } }).data;
+      if (saved?.conversion_status === 'pending') {
+        toast({
+          title: t('savedPendingConversion', {
+            currency: selectedCurrency,
+            base: preferredCurrency,
+          }),
+          status: 'info',
+          duration: 6000,
+          isClosable: true,
+        });
+      } else {
+        toast({
+          title: mode === 'edit' ? t('updatedSuccess') : t('addedSuccess'),
+          status: 'success',
+          duration: 3000,
+          isClosable: true,
+        });
+      }
 
       // Reset form only if creating (for quick next entry)
       if (mode === 'create') {

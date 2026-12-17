@@ -10,7 +10,11 @@
 import { Card, CardBody, FormControl, FormLabel, Select, Text, VStack } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import useSWR from 'swr';
-import { SUPPORTED_CURRENCIES, getEnabledCurrencies } from '@/lib/config/currencies';
+import {
+  SUPPORTED_CURRENCIES,
+  getEnabledCurrencies,
+  isSelectableCurrency,
+} from '@/lib/config/currencies';
 import { formatExchangeRate } from '@/lib/utils/currency';
 import { LanguageSwitcher } from '@/components/settings/LanguageSwitcher';
 import { useSettingsProfile } from '@/lib/hooks/useSettingsProfile';
@@ -54,9 +58,13 @@ export function PreferencesSection() {
                 }}
               >
                 {SUPPORTED_CURRENCIES.map((currency) => (
-                  <option key={currency.code} value={currency.code} disabled={!currency.enabled}>
+                  <option
+                    key={currency.code}
+                    value={currency.code}
+                    disabled={!isSelectableCurrency(currency.code)}
+                  >
                     {currency.code} ({currency.symbol})
-                    {!currency.enabled ? ` - ${tCommon('comingSoon')}` : ''}
+                    {!isSelectableCurrency(currency.code) ? ` - ${tCommon('comingSoon')}` : ''}
                   </option>
                 ))}
               </Select>

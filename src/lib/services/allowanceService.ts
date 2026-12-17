@@ -17,7 +17,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { NotHouseholdMemberError } from '@/lib/services/householdService';
 import { logger } from '@/lib/utils/logger';
-import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } from '@/lib/utils/constants';
+import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
+import { isSelectableCurrency } from '@/lib/config/currencies';
 import type { PersonalAllowance, AllowanceStatus } from '@/types/database.types';
 
 export interface UpsertAllowanceInput {
@@ -63,10 +64,7 @@ export async function upsertAllowance(
   if (!Number.isFinite(amount) || amount < 0) {
     throw new Error('Allowance amount must be a non-negative number');
   }
-  const currency =
-    input.currency && (SUPPORTED_CURRENCIES as readonly string[]).includes(input.currency)
-      ? input.currency
-      : DEFAULT_CURRENCY;
+  const currency = isSelectableCurrency(input.currency) ? input.currency : DEFAULT_CURRENCY;
 
   const supabase = await createClient();
 

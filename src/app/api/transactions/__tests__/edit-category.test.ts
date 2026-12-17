@@ -5,6 +5,13 @@
  * writes. The same rules through the real policies, including who can then SEE the
  * row, are in src/lib/test-utils/__tests__/transaction-edit.rls.test.ts.
  */
+// The ECB conversion after a write is its own seam, tested on the real stack
+// (currency-save-path.rls.test.ts); this suite is about other behaviour.
+jest.mock('@/lib/services/transactionConversion', () => ({
+  convertAfterWrite: jest.fn().mockResolvedValue('converted'),
+  convertPendingTransactions: jest.fn(),
+}));
+
 jest.mock('@/lib/supabase/server', () => ({ createClient: jest.fn() }));
 jest.mock('@/lib/utils/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },

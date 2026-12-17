@@ -22,6 +22,8 @@ import { categoryName } from '@/lib/categories/categoryName';
 import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 import { logger } from '@/lib/utils/logger';
 import { flatErrorBody } from '@/lib/errors/errorCodes';
+import { isSelectableCurrency } from '@/lib/config/currencies';
+import { convertAfterWrite } from '@/lib/services/transactionConversion';
 
 // Type definitions
 interface UpdateTransactionRequest {
@@ -211,8 +213,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     // Story 10-6: Handle currency update (AC-10.6.8)
     if (body.currency !== undefined) {
-      const validCurrencies = ['EUR', 'USD', 'GBP'];
-      if (!validCurrencies.includes(body.currency)) {
+      if (!isSelectableCurrency(body.currency)) {
         return NextResponse.json(flatErrorBody('INVALID_INPUT', 'Invalid currency code'), {
           status: 400,
         });
@@ -220,8 +221,17 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       updateData.currency = body.currency;
     }
 
-    if (body.exchange_rate !== undefined) {
-      updateData.exchange_rate = body.exchange_rate;
+    // No rate from the browser, ever (Niki, 2026-12-17). The form sends the
+    // currency on every edit, so compare with what is stored: only a NEW currency
+    // drops the old rate (convertAfterWrite below asks the ECB for the new one).
+    if (body.currency !== undefined) {
+      const { data: stored } = await supabase
+        .from('transactions')
+        .select('currency')
+        .eq('id', id)
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (stored && stored.currency !== body.currency) updateData.exchange_rate = null;
     }
 
     // Update timestamp
@@ -270,7 +280,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       });
     }
 
-    return NextResponse.json({ data: transaction }, { status: 200 });
+    // An edited currency leaves the row pending until it has an ECB rate.
+    const conversion = await convertAfterWrite(user.id, transaction.id);
+    return NextResponse.json(
+      { data: { ...transaction, conversion_status: conversion } },
+      { status: 200 }
+    );
   } catch (error) {
     logger.error('Transactions', 'Unexpected error in PUT /api/transactions/[id]:', error);
     return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Internal server error'), {

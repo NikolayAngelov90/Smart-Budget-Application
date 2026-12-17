@@ -32,7 +32,8 @@ import { LockIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import { useAllowance } from '@/lib/hooks/useAllowance';
 import { formatAmount } from '@/lib/utils/formatAmount';
-import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } from '@/lib/utils/constants';
+import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
+import { getEnabledCurrencies } from '@/lib/config/currencies';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { apiErrorFrom } from '@/lib/errors/clientErrors';
@@ -137,9 +138,9 @@ export function AllowanceCard() {
               maxW={{ base: 'full', sm: '100px' }}
               minH={{ base: '44px', sm: '40px' }}
             >
-              {SUPPORTED_CURRENCIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
+              {getEnabledCurrencies().map(({ code }) => (
+                <option key={code} value={code}>
+                  {code}
                 </option>
               ))}
             </Select>

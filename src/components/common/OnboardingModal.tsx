@@ -34,14 +34,11 @@ import {
 import { useTranslations } from 'next-intl';
 import { checkName, optionalNameSchema } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
-import {
-  getEnabledCurrencies,
-  DEFAULT_CURRENCY,
-  SUPPORTED_CURRENCIES,
-} from '@/lib/config/currencies';
+import { getEnabledCurrencies, DEFAULT_CURRENCY } from '@/lib/config/currencies';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 
-const supportedCodes = SUPPORTED_CURRENCIES.map((c) => c.code) as [string, ...string[]];
+// Only what the picker offers may be submitted.
+const supportedCodes = getEnabledCurrencies().map((c) => c.code) as [string, ...string[]];
 
 const onboardingSchema = z.object({
   // Optional; when given, the shared name rule applies (spec-cyrillic-names).

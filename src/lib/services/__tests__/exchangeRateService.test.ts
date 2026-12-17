@@ -1,4 +1,6 @@
 /**
+ * @jest-environment node
+ *
  * Exchange Rate Service Unit Tests
  * Story 10-5: Exchange Rate Integration & Currency Conversion
  *
@@ -33,6 +35,12 @@ jest.mock('@/lib/utils/logger', () => ({
 
 import { getRedisClient, isRedisConfigured, markRedisConnectionFailed } from '@/lib/redis/client';
 import { logger } from '@/lib/utils/logger';
+
+/** Frankfurter v2's real response shape: one entry per quote (checked 2026-12-17). */
+const ecb = (base: string, date: string, rates: Record<string, number>) =>
+  Object.entries(rates)
+    .filter(([quote]) => quote !== base)
+    .map(([quote, rate]) => ({ date, base, quote, rate }));
 
 // Mock global fetch
 const mockFetch = jest.fn();
@@ -72,11 +80,7 @@ describe('exchangeRateService', () => {
     test('fetches rates from API and returns structured data', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          base: 'EUR',
-          date: '2025-01-15',
-          rates: { USD: 1.08, GBP: 0.86, EUR: 1 },
-        }),
+        json: async () => ecb('EUR', '2025-01-15', { USD: 1.08, GBP: 0.86, EUR: 1 }),
       });
 
       const result = await fetchRatesFromApi('EUR');
@@ -120,11 +124,7 @@ describe('exchangeRateService', () => {
     test('calls correct API URL with base currency', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          base: 'USD',
-          date: '2025-01-15',
-          rates: { EUR: 0.93, GBP: 0.79 },
-        }),
+        json: async () => ecb('USD', '2025-01-15', { EUR: 0.93, GBP: 0.79 }),
       });
 
       await fetchRatesFromApi('USD');
@@ -143,11 +143,7 @@ describe('exchangeRateService', () => {
     test('fetches from API when no cache exists', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          base: 'EUR',
-          date: '2025-01-15',
-          rates: { USD: 1.08, GBP: 0.86 },
-        }),
+        json: async () => ecb('EUR', '2025-01-15', { USD: 1.08, GBP: 0.86 }),
       });
 
       const result = await getExchangeRates('EUR');
@@ -161,11 +157,7 @@ describe('exchangeRateService', () => {
       // First call - fetches from API
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          base: 'EUR',
-          date: '2025-01-15',
-          rates: { USD: 1.08 },
-        }),
+        json: async () => ecb('EUR', '2025-01-15', { USD: 1.08 }),
       });
 
       await getExchangeRates('EUR');
@@ -194,11 +186,7 @@ describe('exchangeRateService', () => {
       // First call succeeds
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          base: 'EUR',
-          date: '2025-01-15',
-          rates: { USD: 1.1 },
-        }),
+        json: async () => ecb('EUR', '2025-01-15', { USD: 1.1 }),
       });
 
       await getExchangeRates('EUR');
@@ -215,11 +203,7 @@ describe('exchangeRateService', () => {
     test('defaults to EUR when no base currency specified', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          base: 'EUR',
-          date: '2025-01-15',
-          rates: { USD: 1.08 },
-        }),
+        json: async () => ecb('EUR', '2025-01-15', { USD: 1.08 }),
       });
 
       const result = await getExchangeRates();
@@ -234,7 +218,7 @@ describe('exchangeRateService', () => {
   // Silent-catch story (2026-12-16): a Redis that fails
   // ============================================================
   describe('when Redis is configured but failing', () => {
-    const RATES = { base: 'EUR', rates: { USD: 1.1, GBP: 0.85 }, date: '2026-12-16' };
+    const RATES = ecb('EUR', '2026-12-16', { USD: 1.1, GBP: 0.85 });
     const down = () => Promise.reject(new Error('redis down'));
 
     beforeEach(() => {
@@ -277,11 +261,7 @@ describe('exchangeRateService', () => {
       // Set up API response for conversion tests
       mockFetch.mockResolvedValue({
         ok: true,
-        json: async () => ({
-          base: 'EUR',
-          date: '2025-01-15',
-          rates: { USD: 1.08, GBP: 0.86, EUR: 1 },
-        }),
+        json: async () => ecb('EUR', '2025-01-15', { USD: 1.08, GBP: 0.86, EUR: 1 }),
       });
     });
 

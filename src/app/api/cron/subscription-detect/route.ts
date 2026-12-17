@@ -39,6 +39,7 @@ import {
 } from '@/lib/services/subscriptionService';
 import { logger } from '@/lib/utils/logger';
 import { deliverAccountNoticePushes } from '@/lib/services/accountNoticeService';
+import { convertPendingTransactions } from '@/lib/services/transactionConversion';
 
 /**
  * GET handler for scheduled cron job
@@ -75,6 +76,18 @@ export async function GET(request: NextRequest) {
       return null;
     });
 
+    // Currencies (spec-currencies-goals-pdf.md 10.1): the daily sweep of
+    // transactions still waiting for an ECB rate. This job is the existing daily
+    // slot (Vercel Hobby allows two crons; both are used). Like the notices, it
+    // runs before this job's own work, so its early returns cannot skip it, and
+    // it never fails it: a row it cannot convert stays pending.
+    const conversions = await convertPendingTransactions(createServiceRoleClient(), {
+      limit: 1000,
+    }).catch((error: unknown) => {
+      logger.error('SubscriptionCron', 'pending conversion failed (non-fatal):', error);
+      return null;
+    });
+
     // 2. Query all user IDs from user_profiles
     const supabase = createServiceRoleClient();
     const { data: users, error: usersError } = await supabase
@@ -99,6 +112,7 @@ export async function GET(request: NextRequest) {
           subscriptionsDetected: 0,
           subscriptionsFlagged: 0,
           noticePushes,
+          conversions,
           errors: [],
           errorCount: 0,
           elapsedMs: Date.now() - startTime,
@@ -161,6 +175,7 @@ export async function GET(request: NextRequest) {
         subscriptionsDetected: totalDetected,
         subscriptionsFlagged: totalFlagged,
         noticePushes,
+        conversions,
         errors: errors.length > 0 ? errors.slice(0, 10) : [],
         errorCount: errors.length,
         elapsedMs,

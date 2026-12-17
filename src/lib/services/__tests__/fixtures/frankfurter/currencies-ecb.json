@@ -1,0 +1,407 @@
+[
+  {
+    "iso_code": "ARS",
+    "iso_numeric": "032",
+    "name": "Argentine Peso",
+    "symbol": "$",
+    "type": "currency",
+    "start_date": "2000-01-13",
+    "end_date": "2020-10-30"
+  },
+  {
+    "iso_code": "AUD",
+    "iso_numeric": "036",
+    "name": "Australian Dollar",
+    "symbol": "$",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "BGN",
+    "iso_numeric": "975",
+    "name": "Bulgarian Lev",
+    "symbol": "лв.",
+    "type": "currency",
+    "start_date": "2000-07-19",
+    "end_date": "2025-12-31"
+  },
+  {
+    "iso_code": "BRL",
+    "iso_numeric": "986",
+    "name": "Brazilian Real",
+    "symbol": "R$",
+    "type": "currency",
+    "start_date": "2000-01-13",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "CAD",
+    "iso_numeric": "124",
+    "name": "Canadian Dollar",
+    "symbol": "$",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "CHF",
+    "iso_numeric": "756",
+    "name": "Swiss Franc",
+    "symbol": "CHF",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "CNY",
+    "iso_numeric": "156",
+    "name": "Chinese Renminbi Yuan",
+    "symbol": "¥",
+    "type": "currency",
+    "start_date": "2000-01-13",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "CYP",
+    "iso_numeric": "196",
+    "name": "Cypriot Pound",
+    "symbol": "£",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2007-12-31"
+  },
+  {
+    "iso_code": "CZK",
+    "iso_numeric": "203",
+    "name": "Czech Koruna",
+    "symbol": "Kč",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "DKK",
+    "iso_numeric": "208",
+    "name": "Danish Krone",
+    "symbol": "kr.",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "DZD",
+    "iso_numeric": "012",
+    "name": "Algerian Dinar",
+    "symbol": "د.ج",
+    "type": "currency",
+    "start_date": "2000-01-13",
+    "end_date": "2020-10-30"
+  },
+  {
+    "iso_code": "EEK",
+    "iso_numeric": "233",
+    "name": "Estonian Kroon",
+    "symbol": "KR",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2010-12-31"
+  },
+  {
+    "iso_code": "EUR",
+    "iso_numeric": "978",
+    "name": "Euro",
+    "symbol": "€",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "GBP",
+    "iso_numeric": "826",
+    "name": "British Pound",
+    "symbol": "£",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "GRD",
+    "iso_numeric": "300",
+    "name": "Greek Drachma",
+    "symbol": "₯",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2000-12-29"
+  },
+  {
+    "iso_code": "HKD",
+    "iso_numeric": "344",
+    "name": "Hong Kong Dollar",
+    "symbol": "$",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "HRK",
+    "iso_numeric": "191",
+    "name": "Croatian Kuna",
+    "symbol": "kn",
+    "type": "currency",
+    "start_date": "2000-01-13",
+    "end_date": "2022-12-30"
+  },
+  {
+    "iso_code": "HUF",
+    "iso_numeric": "348",
+    "name": "Hungarian Forint",
+    "symbol": "Ft",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "IDR",
+    "iso_numeric": "360",
+    "name": "Indonesian Rupiah",
+    "symbol": "Rp",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "ILS",
+    "iso_numeric": "376",
+    "name": "Israeli New Shekel",
+    "symbol": "₪",
+    "type": "currency",
+    "start_date": "2000-01-13",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "INR",
+    "iso_numeric": "356",
+    "name": "Indian Rupee",
+    "symbol": "₹",
+    "type": "currency",
+    "start_date": "2000-01-13",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "ISK",
+    "iso_numeric": "352",
+    "name": "Icelandic Króna",
+    "symbol": "kr.",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "JPY",
+    "iso_numeric": "392",
+    "name": "Japanese Yen",
+    "symbol": "¥",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "KRW",
+    "iso_numeric": "410",
+    "name": "South Korean Won",
+    "symbol": "₩",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "LTL",
+    "iso_numeric": "440",
+    "name": "Lithuanian Litas",
+    "symbol": "Lt",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2014-12-31"
+  },
+  {
+    "iso_code": "LVL",
+    "iso_numeric": "428",
+    "name": "Latvian Lats",
+    "symbol": "Ls",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2013-12-31"
+  },
+  {
+    "iso_code": "MAD",
+    "iso_numeric": "504",
+    "name": "Moroccan Dirham",
+    "symbol": "د.م.",
+    "type": "currency",
+    "start_date": "2000-01-13",
+    "end_date": "2020-10-30"
+  },
+  {
+    "iso_code": "MTL",
+    "iso_numeric": "470",
+    "name": "Maltese Lira",
+    "symbol": "₤",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2007-12-31"
+  },
+  {
+    "iso_code": "MXN",
+    "iso_numeric": "484",
+    "name": "Mexican Peso",
+    "symbol": "$",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "MYR",
+    "iso_numeric": "458",
+    "name": "Malaysian Ringgit",
+    "symbol": "RM",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "NOK",
+    "iso_numeric": "578",
+    "name": "Norwegian Krone",
+    "symbol": "kr",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "NZD",
+    "iso_numeric": "554",
+    "name": "New Zealand Dollar",
+    "symbol": "$",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "PHP",
+    "iso_numeric": "608",
+    "name": "Philippine Peso",
+    "symbol": "₱",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "PLN",
+    "iso_numeric": "985",
+    "name": "Polish Złoty",
+    "symbol": "zł",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "RON",
+    "iso_numeric": "946",
+    "name": "Romanian Leu",
+    "symbol": "Lei",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "RUB",
+    "iso_numeric": "643",
+    "name": "Russian Ruble",
+    "symbol": "₽",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2022-03-01"
+  },
+  {
+    "iso_code": "SEK",
+    "iso_numeric": "752",
+    "name": "Swedish Krona",
+    "symbol": "kr",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "SGD",
+    "iso_numeric": "702",
+    "name": "Singapore Dollar",
+    "symbol": "$",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "SIT",
+    "iso_numeric": "705",
+    "name": "Slovenian Tolar",
+    "symbol": "SIT",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2006-12-29"
+  },
+  {
+    "iso_code": "SKK",
+    "iso_numeric": "703",
+    "name": "Slovak Koruna",
+    "symbol": "Sk",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2008-12-31"
+  },
+  {
+    "iso_code": "THB",
+    "iso_numeric": "764",
+    "name": "Thai Baht",
+    "symbol": "฿",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "TRY",
+    "iso_numeric": "949",
+    "name": "Turkish Lira",
+    "symbol": "₺",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "TWD",
+    "iso_numeric": "901",
+    "name": "New Taiwan Dollar",
+    "symbol": "$",
+    "type": "currency",
+    "start_date": "2000-01-13",
+    "end_date": "2020-10-30"
+  },
+  {
+    "iso_code": "USD",
+    "iso_numeric": "840",
+    "name": "United States Dollar",
+    "symbol": "$",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  },
+  {
+    "iso_code": "ZAR",
+    "iso_numeric": "710",
+    "name": "South African Rand",
+    "symbol": "R",
+    "type": "currency",
+    "start_date": "1999-01-04",
+    "end_date": "2026-12-16"
+  }
+]

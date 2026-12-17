@@ -306,3 +306,32 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
   - **This replaces 7.3's "every write path sets the columns":** no write path can forget. The app's job shrinks to converting pending rows with a real rate.
 - **The window between step 1 and step 2:** a foreign-currency transaction saved by the deployed app becomes `pending` (its browser rate isn't trusted). It still carries `exchange_rate`, so today's screens are unaffected. Step 2 converts it.
 - **Goals:** `GOAL_CURRENCY_FIXED` and `CONTRIBUTION_RATE_REQUIRED` are raised by the database, so even a path the app hasn't been changed for can't add a foreign contribution raw. Step 3 turns `CONTRIBUTION_RATE_REQUIRED` into T6 for the person.
+
+## 12. Step 2 (the save path): Niki's answers and what building it decided
+
+**Niki, 2026-12-17:**
+- Rates come from Frankfurter (ECB reference rates).
+- T5 and T10 are approved as drafted.
+- Every currency offered must be in the ECB's list.
+- The server is the only caller of the rate source.
+
+**Mechanics:**
+- **`src/lib/services/ecbRates.ts` is the only code that calls Frankfurter** (v2, `providers=ecb`). It throws if run in a browser, and returns `null`, never a fallback, on any failure or unexpected answer.
+  - The stored date is the one the ECB published. Checked: a Saturday request gets Friday's rate with `"date":"2026-12-11"`.
+  - A guard test checks that the address appears only in `ecbRates.ts`, and that no `'use client'` module reaches it, following real imports; `import type` is erased at build, so it doesn't count.
+- **The entry form's preview** now also comes from the ECB, through `fetchEcbLatest` (display only). The old exchangerate-api source is gone; no `EXCHANGE_RATE_API_URL` existed in Vercel.
+- **Conversion** (`transactionConversion.ts`) converts pending rows at the **entry day's** rate (`created_at`, UTC), with all needed targets in one request per currency and day. It writes through the service role, and sets the old `exchange_rate` to the server's rate for screens not yet moved to `base_amount`.
+  - **Trigger 1:** after every transaction POST/PUT, the person's own pending rows, the new one included.
+  - **Trigger 2:** the existing daily `subscription-detect` job, for everyone (limit 1000).
+- **The browser never sends a rate.**
+  - POST ignores `exchange_rate`.
+  - PUT drops the old rate only when the currency really changes; the form sends the currency on every edit.
+  - The response carries `conversion_status`, and the form shows T5 when it is `pending`.
+- **One currency list:** `getEnabledCurrencies()` = enabled AND in `ECB_REFERENCE_CURRENCIES`. Every picker and every server validation uses it or `isSelectableCurrency`.
+  - The second list in `constants.ts` is removed. It had the allowance picker offering GBP.
+  - A third list was found by the new scan in `/api/exchange-rates`, and is fixed.
+  - `currencies-ecb.test.ts` compares the list to the real Frankfurter response, and fails if any product file keeps its own list.
+- **A defect in the #163 logger bridge, found and fixed here:** it counted a mocked logger's calls from a number taken before the test file's own `beforeEach`. A suite that runs `jest.clearAllMocks()` then hid any swallow following a logging test.
+  - The fix: compare the calls array itself.
+  - The control fixture now clears its mocks, so the old counting fails the control (`CONTROL FAILED: stale, …`).
+  - One swallow it had hidden (`pushService.test.ts`, "internal errors are swallowed…") is now marked and asserted.

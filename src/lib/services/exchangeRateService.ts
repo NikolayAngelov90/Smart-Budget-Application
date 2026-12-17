@@ -16,14 +16,12 @@ import { getRedisClient, isRedisConfigured, markRedisConnectionFailed } from '@/
 import { Redis as UpstashRedis } from '@upstash/redis';
 import { toLocalISODate } from '@/lib/utils/date';
 import { logger } from '@/lib/utils/logger';
+import { fetchEcbLatest } from '@/lib/services/ecbRates';
 import type {
   ExchangeRateData,
   ExchangeRateResponse,
   ConversionResult,
 } from '@/types/exchangeRate.types';
-
-/** Default API URL for exchange rates */
-const DEFAULT_API_URL = 'https://api.exchangerate-api.com/v4/latest';
 
 /** Cache TTL in seconds (1 hour) */
 const CACHE_TTL_SECONDS = 3600;
@@ -44,56 +42,22 @@ const memoryCache = new Map<string, ExchangeRateData>();
 const memoryRateLimit = new Map<string, number>();
 
 /**
- * Get the exchange rate API URL from environment or default
- */
-function getApiUrl(baseCurrency: string): string {
-  const baseUrl = process.env.EXCHANGE_RATE_API_URL || DEFAULT_API_URL;
-  // If the URL already ends with a currency code, use as-is; otherwise append
-  if (baseUrl.match(/\/[A-Z]{3}$/)) {
-    return baseUrl;
-  }
-  return `${baseUrl}/${baseCurrency}`;
-}
-
-/**
- * Fetch exchange rates from the external API
- * AC-10.5.1: Integrate free exchange rate API
+ * Fetch the latest rates for display, from the ECB via ecbRates (the one module
+ * that calls the rate source; Niki, 2026-12-17). Stored conversions never come
+ * from here: they use the entry day's ECB rate (transactionConversion).
  *
  * @param baseCurrency - Base currency code (e.g., 'EUR')
  * @returns Exchange rate data or null if fetch fails
  */
 export async function fetchRatesFromApi(baseCurrency: string): Promise<ExchangeRateData | null> {
-  try {
-    const url = getApiUrl(baseCurrency);
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(10000), // 10s timeout
-    });
-
-    if (!response.ok) {
-      logger.error('ExchangeRate', `API returned ${response.status}: ${response.statusText}`);
-      return null;
-    }
-
-    const data = await response.json();
-
-    // exchangerate-api.com returns: { base, date, rates: { USD: 1.08, ... } }
-    if (!data.base || !data.rates) {
-      logger.error('ExchangeRate', 'Invalid API response format');
-      return null;
-    }
-
-    const rateData: ExchangeRateData = {
-      base: data.base,
-      date: data.date,
-      rates: data.rates,
-      fetchedAt: new Date().toISOString(),
-    };
-
-    return rateData;
-  } catch (error) {
-    logger.error('ExchangeRate', 'Failed to fetch rates:', error);
-    return null;
-  }
+  const latest = await fetchEcbLatest(baseCurrency);
+  if (!latest) return null;
+  return {
+    base: baseCurrency,
+    date: latest.date,
+    rates: latest.rates,
+    fetchedAt: new Date().toISOString(),
+  };
 }
 
 /**

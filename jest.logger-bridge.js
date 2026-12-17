@@ -88,7 +88,10 @@ beforeEach(() => {
     if (typeof fn !== 'function') continue;
     if (jest.isMockFunction(fn)) {
       // 1. Mocked: record through an implementation, unless the test set its own.
-      baselines.set(m, fn.mock.calls.length);
+      // The calls array AND its length: a test file's own beforeEach (which runs
+      // after this one) may jest.clearAllMocks(), and Jest then REPLACES the
+      // array. A bare count would skip that many of the test's own calls.
+      baselines.set(m, { calls: fn.mock.calls, from: fn.mock.calls.length });
       if (!fn.getMockImplementation()) {
         const recorder = (...args) => {
           recorded.push({ method: m, how: 'logger mocked', args, stack: callStack() });
@@ -122,11 +125,11 @@ afterEach(() => {
   const found = [];
   // Mocked methods: read mock.calls too, so a test's own implementation cannot
   // hide a call (it is reported, without a stack).
-  for (const [m, from] of baselines) {
+  for (const [m, base] of baselines) {
     const fn = logger[m];
     if (!jest.isMockFunction(fn)) continue;
     const unused = recorded.filter((r) => r.method === m && r.how === 'logger mocked');
-    for (const args of fn.mock.calls.slice(from)) {
+    for (const args of fn.mock.calls.slice(fn.mock.calls === base.calls ? base.from : 0)) {
       const i = unused.findIndex((r) => sameArgs(r.args, args));
       if (i >= 0) found.push(unused.splice(i, 1)[0]);
       else found.push({ method: m, how: 'logger mocked, own implementation', args, stack: '' });

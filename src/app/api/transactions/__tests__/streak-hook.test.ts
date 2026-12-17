@@ -8,6 +8,13 @@
  * fail the POST. The response carries `streak` like it carries `nudge`.
  */
 
+// The ECB conversion after a write is its own seam, tested on the real stack
+// (currency-save-path.rls.test.ts); this suite is about other behaviour.
+jest.mock('@/lib/services/transactionConversion', () => ({
+  convertAfterWrite: jest.fn().mockResolvedValue('converted'),
+  convertPendingTransactions: jest.fn(),
+}));
+
 jest.mock('next/server', () => ({
   // The route schedules insight generation with `after()`. Running the
   // callback here matches production: the work happens, just not before

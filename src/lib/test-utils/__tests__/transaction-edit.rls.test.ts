@@ -25,6 +25,11 @@ import {
 
 let caller: SupabaseClient;
 jest.mock('@/lib/supabase/server', () => ({ createClient: async () => caller }));
+// The ECB conversion after a write is its own seam, tested on the real stack in
+// currency-save-path.rls.test.ts; this suite is about the category check.
+jest.mock('@/lib/services/transactionConversion', () => ({
+  convertAfterWrite: jest.fn().mockResolvedValue('converted'),
+}));
 
 /* eslint-disable import/first */
 import { PUT } from '@/app/api/transactions/[id]/route';

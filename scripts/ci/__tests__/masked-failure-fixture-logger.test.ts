@@ -23,6 +23,12 @@ function bestEffortViaLogger(): string {
 }
 
 describe('masked-failure detector control, mocked logger', () => {
+  // Like many real suites. It runs AFTER the bridge's own beforeEach and replaces
+  // the mock's calls array; the bridge once counted from the old length and so
+  // missed a test's swallow after a logging test (found 2026-12-17). The marked
+  // tests below then read as STALE, and the control fails.
+  beforeEach(() => jest.clearAllMocks());
+
   it('PASSES while a mocked logger absorbs a non-fatal failure', () => {
     expect(bestEffortViaLogger()).toBe('swallowed');
     // The test may still assert on its mock: the bridge does not change mock.calls.
