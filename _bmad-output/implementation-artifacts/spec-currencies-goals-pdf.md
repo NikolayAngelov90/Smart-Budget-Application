@@ -1,6 +1,6 @@
 # Spec: currencies in goals and the PDF report
 
-Status: INVESTIGATION DONE, waiting for Niki's answers. No code until he has answered.
+Status: Niki ANSWERED Q1–Q7 (2026-12-17, all four recommendations). The design below waits for his approval of section 7 (the household question) and section 8 (texts). No code before that.
 Started 2026-12-17, Niki's pick after the silent-catch story.
 
 ---
@@ -138,3 +138,114 @@ They aren't goals or the PDF, but they are the same defect: trends, month-over-m
 - **Migrations:** they follow #116's rules and declare `migration-order`. Goals and contributions have 0 rows, and `base_currency` backfills from the evidence (0 changed settings), so the migration can be `apply-first`. The app PR follows.
 - **The #103 trigger:** it is rewritten to sum the goal-currency column. Its RLS test is extended so the invariant is proven in the new unit, with a contribution in a second currency.
 - **Testing:** every change is tested through the real route with a row in a second currency, with mutants and controls as before.
+
+---
+
+## 6. Niki's answers (2026-12-17)
+
+1. **The currency setting IS the base currency.** Other currencies convert at the rate of the day of entry. When someone changes their currency, older amounts are converted **once**, at that day's rate, and stored.
+2. **Goals:** one currency, fixed at creation. A shared goal takes its creator's. Each contribution is converted into the goal currency at that day's rate and stored. If no rate is available, the contribution is refused with a clear message. A goal keeps its currency when the person changes theirs.
+3. **The PDF** reports everything in the base currency and lists the currencies used, so it matches the dashboard and the CSV.
+4. **Scope:** all the raw sums are fixed in this story, one PR per area, through ONE shared conversion path, plus a guard.
+5. **Approved mechanics:** the server works out the rate itself, never trusting one from the browser. Migrations follow #116, and the #103 trigger is tested on a contribution in a second currency.
+
+## 7. Design
+
+### 7.1 Never lose the original
+A transaction keeps two kinds of fact.
+
+| Columns | What they are | Changes? |
+|---|---|---|
+| `amount`, `currency` | What actually happened | **Never.** Only an edit by the person changes them. |
+| `entry_rate`, `entry_base_currency`, `entry_rate_date` | The rate fixed at entry, **and the currency it converts into**, and the date the rate source reported | **Never.** This is today's `exchange_rate`, with its target recorded. |
+| `base_amount`, `base_currency`, `base_rate`, `base_rate_date` | The stored conversion into the person's **current** base currency | Recomputed only by a currency change |
+
+- **Invariant:** `base_amount = round(amount × base_rate, 2)`, in `base_currency`. A row in the base currency has `base_rate = 1` and `base_amount = amount`.
+- **The EUR→GBP defect becomes impossible.** Every sum uses `base_amount`, which is always in the base currency, and no code ever applies a rate without knowing its target.
+- **A currency change** is one server-only database function, run in **one transaction**:
+  - It converts every row of that person from its ORIGINAL `amount`/`currency` into the new base, at that day's rate. Never converting the old base amount means there is never a conversion of a conversion.
+  - A row in the new base gets rate 1 and its exact original.
+  - A row whose `entry_base_currency` equals the new base gets its **entry rate back**. So EUR → USD → EUR restores every EUR-based total exactly.
+  - The same transaction converts the person's base-currency money settings: budget limits (`category_budgets`), wishlist prices, and their allowance amount. Without that, a 500 € budget would silently become a 500 $ budget. **This extends answer 1; Niki may object.** Goals do not convert (answer 2).
+  - Every change is logged in a new `currency_changes` table: who, when, from, to, and the rate used per currency.
+  - If any needed rate is unavailable, the whole change is refused and nothing moves (text T3).
+- **The required test:** change EUR → USD → EUR. Every `amount`/`currency`/`entry_*` value is byte-identical before and after. EUR rows return to their exact original base amounts. The log holds both changes with their rates.
+
+### 7.2 Where the rate comes from
+- **On save, the server looks the rate up itself** (`exchangeRateService`, cached). The `exchange_rate` field the browser sends is ignored, and then removed.
+- **Only a real fetched or cached rate, with its date, may be stored.** The service also has hard-coded fallback rates. Storing one of those as "that day's rate" would be false, so it counts as **no rate**.
+- **A foreign-currency transaction with no rate available is refused** (text T5). That is the same rule as for contributions. A same-currency transaction needs no rate and is never affected.
+  - This changes today's behaviour: the form currently says "You can still save the transaction." That text becomes false and is replaced (T5). **Niki, say so if you'd rather keep saving and convert later** (cost: a "not yet converted" state plus a retry job).
+- **"The day of entry"** means the day the transaction is saved, not its date field. A purchase dated last month and entered today uses today's rate, as it does now.
+  - Editing the amount keeps the stored rate.
+  - Editing the currency fetches a new rate at the edit.
+
+### 7.3 Do stored base amounts make every sum simple? Yes, and here is the cost
+**Agreed.** Every sum becomes `SUM(base_amount)`, in TypeScript and in SQL alike. It's one column and no per-row conversion, and no live-rate lookups on read, so the dashboard is a little faster. The household SQL totals become a plain `SUM`, with one exception: members with different base currencies (section 7.5).
+
+**Cost:**
+- 7 columns on `transactions` (numbers, no new table rows). The backfill for 395 rows: 391 EUR rows get `base_amount = amount`; the **4 USD rows** get `amount × exchange_rate`, with `entry_base_currency = EUR`. Those 4 will be checked by hand in the migration report.
+- Every write path that creates or edits a transaction sets the columns: the transaction POST/PUT, the savings expense from a goal contribution, and anything else found by searching for `.from('transactions').insert|update`. A database CHECK enforces the invariant, so a path that forgets fails loudly.
+- The currency-change function (7.1).
+- `currencyConversion.ts` shrinks to the save-time conversion. The read-time live-rate fallback goes away, because every row is converted at save or at backfill.
+
+### 7.4 Goals
+- **`goals`:** add `currency` (NOT NULL, set at creation; a shared goal takes its creator's base currency).
+- **`goal_contributions`:** add `currency` (what the person paid in), `rate`, `rate_date` and `goal_amount` (the amount in the goal's currency). `amount` stays the original.
+- **Totals:** a personal goal's `current_amount` and a shared goal's total both become sums of `goal_amount`.
+- **The #103 trigger** becomes `current_amount = SUM(goal_amount)`. Its RLS test adds a contribution in a second currency and proves the invariant still holds after a cascade delete.
+- **The savings expense a contribution creates** is an ordinary transaction in the contributor's currency, stored through the same save path, so it gets its own base amount.
+- **Production has 0 goals and 0 contributions**, so the migration is apply-first and needs no backfill.
+
+### 7.5 Household totals, in whose currency? (the question for Niki)
+Members can have different base currencies, so one member's `base_amount` and another's are different units.
+
+| Option | What it means | Cost |
+|---|---|---|
+| **A. The household owner's base currency (recommended, Niki's lean)** | A transaction saved into a household also stores a `household_amount`, converted into the owner's base currency at the day of entry. Household totals sum `household_amount`. | 3 more columns, set when `household_id` is set at save time (the save path already writes it once). It is recomputed once, in one transaction, when **the owner changes currency** or **ownership moves to someone with another currency**. The account-deletion transfer from #103 calls the same function. |
+| B. A household currency setting | The owner picks a household currency, independent of their own. | The same columns as A, plus a setting, a screen and new text. It also raises "what if it changes", which A answers the same way. |
+| C. One base currency per household | Joining requires the household's currency. | Simple, but restrictive. Someone who moves country must leave or convert. |
+| D. A separate total per currency | No conversion at all. | You can't add the lines up, and that's unlike every other screen. |
+
+**Recommendation: A.** It mirrors "a shared goal takes its creator's", and it converts at the day of entry. Today all 3 users are on EUR, so nothing breaks while Niki decides. **Niki: A, B, C or D?**
+
+### 7.6 The guard: which mechanism, and what covers SQL
+- **A branded type can't do it alone.** In TypeScript a branded `number & { __brand }` still adds with `+` and `reduce` like any number, so `sum + tx.amount` would compile either way. Only an opaque object type would block it, and that would rewrite every money line in the app.
+- **TypeScript side, a lint rule, `no-original-amount-arithmetic`:** in product code, any `+`, `+=`, `-`, `-=` or `reduce` accumulation that reads a property named `amount` is an error, outside the save-time conversion module. Sums use `base_amount`, `goal_amount` or `household_amount`. A justified exception carries `// original-amount-ok: <reason>`, the same pattern as swallow-ok, with a reason required. It gets must-finds (`s + t.amount`, `s += row.amount`, `reduce((a, t) => a + t.amount, 0)`, a subtraction) and look-alikes (`a + t.base_amount`, `t.amount.toFixed`, display of a single row), and a self-test in every product directory. It lands at 0 after the last area PR.
+- **SQL side, a migration check, like #152's GRANT check:** a script fails any migration after the schema migration that applies `SUM`/`AVG`/`+` to a transactions or contributions `amount` column, unless the line carries `-- original-amount-ok: <reason>`. Must-finds: `SUM(t.amount)`, `SUM(gc.amount)`. Look-alike: `SUM(t.base_amount)`. The existing SQL functions summing raw amounts (two household totals, `household_goal_breakdown`, the #103 trigger) are rewritten in this story. The check then keeps new ones out.
+- **Why not one mechanism for both:** no TypeScript type reaches SQL. The two checks share one definition of what may be summed (the three stored-amount columns), written in both files and tested by each one's must-finds.
+
+## 8. New texts, for Niki's approval
+
+| Key | English | Bulgarian (proposed) |
+|---|---|---|
+| T1 `settings.currencyFormat` (label) | Base currency | Основна валута |
+| T2 `settings.currencyDescription` | Every total is shown in this currency. Amounts in other currencies are converted at the rate of the day they were entered. | Всички суми се показват в тази валута. Сумите в други валути се превръщат по курса от деня, в който са въведени. |
+| T3 the confirmation when changing it | Change your base currency to {currency}? Amounts you have already entered will be converted once, at today's rate. The original amounts are kept as you entered them, and goals keep their own currency. | Да смените ли основната си валута на {currency}? Вече въведените суми ще бъдат превърнати еднократно по днешния курс. Оригиналните суми се запазват така, както сте ги въвели, а целите запазват своята валута. |
+| T4 change refused (no rate) | Today's exchange rates are not available, so your currency was not changed. Please try again later. | Днешните обменни курсове не са налични, затова валутата ви не беше сменена. Опитайте отново по-късно. |
+| T5 transaction refused (replaces "You can still save the transaction.") | Today's exchange rate for {currency} is not available, so the transaction was not saved. Please try again later. | Днешният обменен курс за {currency} не е наличен, затова транзакцията не беше запазена. Опитайте отново по-късно. |
+| T6 contribution refused | Today's exchange rate from {from} to {to} is not available, so the contribution was not saved. Please try again later. | Днешният обменен курс от {from} към {to} не е наличен, затова вноската не беше запазена. Опитайте отново по-късно. |
+| T7 PDF currencies line | Currencies: {currencies}. Amounts in other currencies are converted to {base} at the rate of the day they were entered. | Валути: {currencies}. Сумите в други валути са превърнати в {base} по курса от деня, в който са въведени. |
+| T8 goal form, currency field | Goal currency | Валута на целта |
+| T9 goal form, help text | Set when the goal is created and does not change. | Задава се при създаването на целта и не се променя. |
+
+Notes:
+- T5 replaces `transactions.exchangeRateError`, whose "You can still save" stops being true (7.2).
+- Placeholders such as `{currency}` take codes (EUR, USD). No personal names, so the „…“ rule doesn't apply.
+
+## 9. Order, once Niki approves sections 7.5 and 8
+
+1. **The schema migration** (apply-first): the transactions columns and backfill (with the 4 USD rows checked by hand in the report), the goal and contribution columns (0 rows), `currency_changes`, the invariant CHECKs, and the #103 trigger on `goal_amount` with its second-currency test.
+2. **The save path:** the server-side rate, every transaction write sets the base columns, T5.
+3. **Goals:** currency at creation, contributions converted and stored, T6, T8, T9.
+4. **The PDF:** sums `base_amount`, lists the currencies (T7).
+5. **The currency change:** the function, the settings flow (T1–T4), and the EUR → USD → EUR test.
+6. **The other areas, one PR each,** all summing `base_amount`:
+   - dashboard trends, month-over-month, forecast and seasonal;
+   - budget score, values and recovery plan;
+   - insights, digest, heatmap and projections;
+   - allowances;
+   - the household SQL totals (per 7.5).
+7. **The guard at 0:** the lint rule and the SQL migration check.
+
+Each migration declares `migration-order`. App-first changes ship as two PRs, per #116.
