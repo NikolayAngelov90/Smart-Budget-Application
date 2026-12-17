@@ -1,6 +1,6 @@
 # Spec: silent catches
 
-Status: in progress. Started 2026-12-16. Niki accepted the census the same day. Merged: #157–#161. Open: #162 (join page), #163 (logger bridge), then the lint rule PR (after #162).
+Status: complete when #165 (the lint rule) and the agent must-find PR merge. Started 2026-12-16; Niki accepted the census the same day. Merged: #156–#164.
 
 ## Census (2026-12-16)
 
@@ -86,13 +86,13 @@ Log form: `logger.warn(tag, '[CODE] context', error)`. The error goes in as an o
 
 **Rejected option (Niki, 2026-12-17):** telling the person that their appearance choice won't persist in private mode. It applies for the session, nothing they rely on is lost, and it doesn't justify a new text. It stays `swallow-ok`.
 
-## PR 6: the join page (#162)
+## PR 6: the join page (#162, merged)
 
 **Before:** any failed check (network, 5xx, 200 without data) showed **"This invitation link is invalid."**, which the code didn't know.
 
 **Now:** "invalid" appears only for an invalid answer. A failed check shows `join.errorUnverified` (Niki approved the text: "We couldn't check this invitation. Please try again." / „Поканата не можа да бъде проверена. Опитайте отново.“) with a Retry button (`common.retry`). It logs `[INVITATION_CHECK_FAILED]`.
 
-## PR 7: the blocking lint rule (after #162)
+## PR 7: the blocking lint rule (#165)
 
 `scripts/ci/eslint-rules/no-silent-catch.js` is loaded by `scripts/ci/lint.mjs` through `rulePaths`, for product code only.
 - **What counts as handled:** the census definitions (rethrow / return the error / tell the person / log), or `// swallow-ok: <reason>`. A reason shorter than 15 characters, or a token word such as "intentional", fails.
@@ -100,7 +100,7 @@ Log form: `logger.warn(tag, '[CODE] context', error)`. The error goes in as an o
 - **On main the census and the rule find the same catches.** The one tier 1 missed, the comeback card's revalidation `.catch`, now has its reason. My listing had filtered by file name, which hid a second catch in a file I'd already touched.
 - **`app/layout.tsx`:** its inline script is a string, so the rule can't see it. Its 3 catches carry their reasons by hand, and `layout-inline-script-catches.test.ts` guards them. The rule file and `docs/api-conventions.md` both say string-embedded scripts are outside the rule's reach.
 
-## PR 8: the recording logger mock (#163)
+## PR 8: the recording logger mock (#163, merged)
 
 - **What was blind:** `jest.logger-bridge.js` makes the detector see logger calls that a mock (96 files) or the test log level hides. The real logger prints only `error` under test, and 12 of 17 `(non-fatal)` sites use `warn`.
 - **The control:** it now requires 8 behaviours. Mutants B1–B5 each turn it red.
@@ -109,6 +109,33 @@ Log form: `logger.warn(tag, '[CODE] context', error)`. The error goes in as an o
   - 9 deliberate swallows, now marked and asserted.
 - **Also found:** Jest 30 uses a summary reporter for AI agents. The scanner then read no PASS lines, so the control failed for any agent-run scan. The script now passes `--reporters=default`.
 
+## Evidence: why the logger bridge exists
+
+On its **first run** over the suite, the bridge found **two real masked failures**. Before it, both were invisible.
+
+- **Where:** both budget-score test suites (`score/__tests__/route.test.ts` and `shared-goal-achievements.test.ts`).
+- **What broke:** unlocking an achievement sends one push (Story 15.5). In both suites that push died on `createServiceRoleClient is not a function`, because the test's server mock lacked the function.
+- **Why it stayed hidden:** the dispatcher's non-fatal catch logged the failure through a **mocked** logger, so nothing printed. Every test still passed, and the push path had never actually been exercised.
+- **Fix (#163):** the dispatcher is now mocked at its seam, and one push per batch is asserted (`count: 4` and `count: 2`).
+
+That is the whole case for the bridge: a swallow behind a mocked logger is exactly what the detector existed to find, and it could not see it. The same run exposed 9 deliberate swallows. Each is now marked `detector: expected-swallow` and asserts on its log line.
+
+## Lesson: who runs the tool is part of the proof
+
+Jest 30 shortens its output when it detects an AI agent (`AI_AGENT`, `CLAUDECODE` and 9 other variables). With no `PASS <file>` lines, the scanner read no markers, so its control failed NOT MEASURED **when an agent ran it**. CI and Niki saw it working.
+
+It is the "proof environment is not the production validator" lesson once more. This time it isn't about the database or the browser: it's about **who runs the tool**.
+
+**The fix is in `detect-masked-failures.sh`, plus a must-find:**
+- `--reporters=default` is pinned on every Jest run.
+- The control runs **twice**: as a person or CI would (all 11 variables unset), and as an agent would (`AI_AGENT=1`). Every planted swallow must be found both times.
+- A probe line reports whether this Jest still shortens agent output, so the agent run is known not to be vacuous.
+- The scanner now says NOT MEASURED for a run with tests but no PASS lines, rather than reporting it clean.
+
+**Mutants:**
+- A1, the pin removed from the control: the person run passes, and the agent run fails all eight behaviours, which is exactly the blind spot.
+- A2, the pin removed from the scan: NOT MEASURED.
+
 ## Still to do
 
-- Merge #162, then rebase and open the lint rule PR. It lands at 0.
+- Merge #165 (the lint rule) and the agent must-find PR. Then the story is complete.
