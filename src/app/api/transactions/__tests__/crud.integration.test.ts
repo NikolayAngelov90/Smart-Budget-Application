@@ -235,7 +235,7 @@ describe('Transaction CRUD Integration Tests (AC-10.9.2)', () => {
       expect(response.status).toBe(400);
     });
 
-    test('stores currency and exchange_rate when provided', async () => {
+    test('stores the currency, and NEVER the rate the browser sends (currencies step 2)', async () => {
       wire({
         data: { ...mockTransaction, currency: 'USD', exchange_rate: 1.08 },
         error: null,
@@ -249,7 +249,9 @@ describe('Transaction CRUD Integration Tests (AC-10.9.2)', () => {
       const response = await POST(request);
 
       expect(response.status).toBe(201);
-      expect(tx('insert').length).toBeGreaterThan(0);
+      const inserted = tx('insert')[0]![0] as Record<string, unknown>;
+      expect(inserted.currency).toBe('USD');
+      expect(inserted).not.toHaveProperty('exchange_rate');
     });
 
     test('enforces user_id from session (not from body)', async () => {
@@ -270,6 +272,34 @@ describe('Transaction CRUD Integration Tests (AC-10.9.2)', () => {
 
   describe('PUT /api/transactions/[id] — update transaction', () => {
     const params = Promise.resolve({ id: txId });
+
+    describe('currency (currencies step 2)', () => {
+      // The route requires one of amount/type/category/date/notes (the currency
+      // alone does not count, unchanged here); the form always sends all of them.
+      const put = (body: Record<string, unknown>) =>
+        PUT(createMockRequest(`http://localhost:3000/api/transactions/${txId}`, 'PUT', body), {
+          params,
+        });
+
+      test('a NEW currency drops the old rate (the server asks the ECB for the new one)', async () => {
+        wire({ data: { currency: 'EUR' }, error: null }, { data: mockTransaction, error: null });
+        const res = await put({ notes: 'n', currency: 'USD', exchange_rate: 99 });
+        expect(res.status).toBe(200);
+        expect(tx('update')[0]![0]).toMatchObject({ currency: 'USD', exchange_rate: null });
+      });
+
+      test('the SAME currency (the form always sends it) keeps the stored rate', async () => {
+        wire({ data: { currency: 'USD' }, error: null }, { data: mockTransaction, error: null });
+        await put({ notes: 'n', currency: 'USD', exchange_rate: 99 });
+        expect(tx('update')[0]![0]).not.toHaveProperty('exchange_rate');
+      });
+
+      test('a currency no picker offers is refused', async () => {
+        const res = await put({ notes: 'n', currency: 'GBP' });
+        expect(res.status).toBe(400);
+        expect(tx('update')).toEqual([]);
+      });
+    });
 
     test('updates transaction fields and returns 200', async () => {
       wire({

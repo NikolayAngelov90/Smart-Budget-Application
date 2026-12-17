@@ -73,6 +73,11 @@ describe('fetchEcbRates', () => {
     await expect(fetchEcbRates('USD', '2026-12-12', ['EUR'])).resolves.toBeNull();
   });
 
+  it('refuses a date that is not yyyy-MM-dd, before asking anyone', async () => {
+    await expect(fetchEcbRates('USD', '12/12/2026', ['EUR'])).rejects.toThrow('not a yyyy-MM-dd');
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
   it('refuses to run in a browser', async () => {
     const g = globalThis as { window?: unknown };
     g.window = {};
@@ -97,6 +102,18 @@ describe('fetchEcbLatest (display only)', () => {
 
   it('gives null when the source is down', async () => {
     mockFetch.mockImplementation(() => respond(503, {}));
+    await expect(fetchEcbLatest('EUR')).resolves.toBeNull();
+  });
+
+  it.each([
+    [
+      'an entry that is not a rate',
+      () => respond(200, [{ date: '2026-12-16', base: 'EUR', quote: 'USD', rate: -1 }]),
+    ],
+    ['an empty answer', () => respond(200, [])],
+    ['the network fails', () => Promise.reject(new TypeError('fetch failed'))],
+  ])('must-find: %s gives null', async (_label, answer) => {
+    mockFetch.mockImplementation(answer);
     await expect(fetchEcbLatest('EUR')).resolves.toBeNull();
   });
 });
