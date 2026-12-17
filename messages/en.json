@@ -222,6 +222,7 @@
     "acceptFailed": "Couldn't accept the invitation. Please try again.",
     "goToDashboard": "Go to dashboard",
     "errorInvalid": "This invitation link is invalid.",
+    "errorUnverified": "We couldn't check this invitation. Please try again.",
     "errorUsed": "This invitation has already been used or was revoked.",
     "errorExpired": "This invitation has expired.",
     "errorEmailMismatch": "This invitation was sent to a different email address. Log in with that address to accept.",
