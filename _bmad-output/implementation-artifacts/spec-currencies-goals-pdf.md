@@ -1,6 +1,6 @@
 # Spec: currencies in goals and the PDF report
 
-Status: Niki ANSWERED Q1–Q7 (2026-12-17, all four recommendations). The design below waits for his approval of section 7 (the household question) and section 8 (texts). No code before that.
+Status: APPROVED 2026-12-17 (Q1–Q7, household option A, texts T1–T9 with the „преизчисляване“ fix, and pending conversion instead of refusal). Building in the order of section 9. One open question: the rate source (section 10.3).
 Started 2026-12-17, Niki's pick after the silent-catch story.
 
 ---
@@ -220,12 +220,12 @@ Members can have different base currencies, so one member's `base_amount` and an
 | Key | English | Bulgarian (proposed) |
 |---|---|---|
 | T1 `settings.currencyFormat` (label) | Base currency | Основна валута |
-| T2 `settings.currencyDescription` | Every total is shown in this currency. Amounts in other currencies are converted at the rate of the day they were entered. | Всички суми се показват в тази валута. Сумите в други валути се превръщат по курса от деня, в който са въведени. |
-| T3 the confirmation when changing it | Change your base currency to {currency}? Amounts you have already entered will be converted once, at today's rate. The original amounts are kept as you entered them, and goals keep their own currency. | Да смените ли основната си валута на {currency}? Вече въведените суми ще бъдат превърнати еднократно по днешния курс. Оригиналните суми се запазват така, както сте ги въвели, а целите запазват своята валута. |
+| T2 `settings.currencyDescription` | Every total is shown in this currency. Amounts in other currencies are converted at the rate of the day they were entered. | Всички суми се показват в тази валута. Сумите в други валути се преизчисляват по курса от деня, в който са въведени. |
+| T3 the confirmation when changing it | Change your base currency to {currency}? Amounts you have already entered will be converted once, at today's rate. The original amounts are kept as you entered them, and goals keep their own currency. | Да смените ли основната си валута на {currency}? Вече въведените суми ще бъдат преизчислени еднократно по днешния курс. Оригиналните суми се запазват така, както сте ги въвели, а целите запазват своята валута. |
 | T4 change refused (no rate) | Today's exchange rates are not available, so your currency was not changed. Please try again later. | Днешните обменни курсове не са налични, затова валутата ви не беше сменена. Опитайте отново по-късно. |
 | T5 transaction refused (replaces "You can still save the transaction.") | Today's exchange rate for {currency} is not available, so the transaction was not saved. Please try again later. | Днешният обменен курс за {currency} не е наличен, затова транзакцията не беше запазена. Опитайте отново по-късно. |
 | T6 contribution refused | Today's exchange rate from {from} to {to} is not available, so the contribution was not saved. Please try again later. | Днешният обменен курс от {from} към {to} не е наличен, затова вноската не беше запазена. Опитайте отново по-късно. |
-| T7 PDF currencies line | Currencies: {currencies}. Amounts in other currencies are converted to {base} at the rate of the day they were entered. | Валути: {currencies}. Сумите в други валути са превърнати в {base} по курса от деня, в който са въведени. |
+| T7 PDF currencies line | Currencies: {currencies}. Amounts in other currencies are converted to {base} at the rate of the day they were entered. | Валути: {currencies}. Сумите в други валути са преизчислени в {base} по курса от деня, в който са въведени. |
 | T8 goal form, currency field | Goal currency | Валута на целта |
 | T9 goal form, help text | Set when the goal is created and does not change. | Задава се при създаването на целта и не се променя. |
 
@@ -249,3 +249,50 @@ Notes:
 7. **The guard at 0:** the lint rule and the SQL migration check.
 
 Each migration declares `migration-order`. App-first changes ship as two PRs, per #116.
+
+---
+
+## 10. Niki's second round (2026-12-17)
+
+1. **Household totals: option A.** The household owner's currency. It is recomputed once when the owner changes currency or when ownership moves; the deletion transfer calls the same function.
+2. **A foreign-currency transaction with no rate is SAVED, never refused.** A recorded expense must never be lost, and the app works offline. This replaces T5's refusal (10.1).
+   - Contributions stay refused with T6.
+   - The currency change stays refused with T4; nothing is lost.
+3. **Texts T1–T9 approved, with one fix everywhere:** „превръщат / превърнати“ becomes „преизчисляват / преизчислени“, matching the CSV's „Преизчислена сума“. The glossary gains: conversion = „преизчислявам“. Section 8 is updated.
+4. **The extension is accepted** (a currency change also converts budget limits, wishlist prices and the allowance). Goals don't convert.
+
+### 10.1 The "not yet converted" state
+- **The state is explicit:** `conversion_status` is `'converted'` or `'pending'`.
+  - A pending row keeps its `amount` and `currency` and its `entry_base_currency` (the person's base when saved). Its `base_*` and `entry_rate` columns stay NULL.
+  - A CHECK enforces it: converted means every base column is set and the invariant holds; pending means none is set.
+  - No fallback rate is ever stored. The service's hard-coded rates count as "no rate".
+- **Sums never pretend.** They sum converted rows only. Wherever a total is shown, it carries a count of pending rows, and the screen shows T10 when that count is above 0.
+- **When the conversion happens: existing triggers only, no new job** (we're on Vercel Hobby, and both cron slots are used):
+  1. **The person's next transaction write** (POST/PUT) first converts their own pending rows, which is cheap: usually 0 rows, at most a handful.
+  2. **The existing daily `/api/cron/subscription-detect` job** (02:00) sweeps every pending row at the start of its run.
+
+  Reads never write. A GET that converted rows would put writes on the read path and race the SWR cache.
+- **Which day's rate:** the entry day's, if the source can give it (10.3). The rate actually used and **the date the source reports for it** are stored (`entry_rate_date`, `base_rate_date`). If only today's rate is available, that is what the date says, so the record never claims an entry-day rate it didn't get.
+
+### 10.2 Two new texts, for Niki's approval
+
+| Key | English | Bulgarian (proposed) |
+|---|---|---|
+| T5 (replaces the refusal; shown after saving) | Saved. Today's exchange rate for {currency} is not available yet, so this amount will be recalculated into {base} as soon as it is. | Запазено. Обменният курс за {currency} все още не е наличен, затова сумата ще бъде преизчислена в {base}, щом курсът стане наличен. |
+| T10 the pending note, next to any total | {count, plural, one {# amount not yet converted} other {# amounts not yet converted}} | {count, plural, one {# сума все още не е преизчислена} other {# суми все още не са преизчислени}} |
+
+### 10.3 The rate source: it cannot give historical rates (question for Niki)
+- **Today the app uses `api.exchangerate-api.com/v4/latest`.** It returns **only the latest rates**. Fetched 2026-12-17, it answered `"date":"2026-12-17"` with a `WARNING_UPGRADE_TO_V6`. Its documentation says historical rates are "only available to users on our Pro, Business or Volume plans". **So with the current source, a pending row can only get the rate of the day it is converted**, and its `entry_rate_date` will say so.
+- **Frankfurter** (`api.frankfurter.dev`, rates from the European Central Bank, no key, free) **does give historical rates.** Checked 2026-12-17:
+  - asked for USD→EUR on Friday 2026-12-11, it answered `{"date":"2026-12-11","rates":{"EUR":0.92421,"GBP":0.77177}}`;
+  - asked for Saturday 2026-12-12, it answered with **the same rate and `"date":"2026-12-11"`**. A weekend or holiday gets the last published reference rate, and the response says which day it is.
+- **Recommendation:** switch the stored conversions to Frankfurter, at save (today's date) and for pending rows (the entry date). One source, and every stored rate is the official reference rate for that day.
+  - **Cost:** a small change in `exchangeRateService`: one URL plus a date parameter.
+  - The settings page's "rates updated" line would show the ECB date.
+  - Frankfurter has no API key, so it has no account and no limit we can see. If it fails, rows go pending and convert later, so nothing is lost.
+- **Alternative:** keep the current source and accept "the rate of the day it was converted" for pending rows, recorded as such.
+- **Niki: switch to Frankfurter, or keep the current source?** The schema migration and the pending state don't depend on the answer. Only the save path does.
+
+### 10.4 Changes to section 9's order
+- Step 2 (the save path) includes the pending state, T5, T10, the two conversion triggers and the rate source chosen in 10.3.
+- Every later step that shows a total also shows the pending count (T10).

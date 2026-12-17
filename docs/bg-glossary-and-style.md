@@ -41,6 +41,7 @@ appears in `messages/bg.json`.
 | character (of a text) | знак | 2026-12-10 |
 | digest | обзор | 2026-12-11. Седмичен обзор |
 | at most | най-много | 2026-12-10. Not „максимум“ or „макс.“ |
+| **conversion** (of an amount into another currency), to convert | **преизчисляване**, **преизчислявам** | 2026-12-17. „Преизчислена сума“ in the CSV. Not „превръщам“ or „конвертирам“ |
 
 ## 2. Style
 
@@ -91,6 +92,8 @@ appears in `messages/bg.json`.
 | „…“ | „...“ | one form of ellipsis |
 | „прави кавички“ | „„…““ | straight quotes; Bulgarian ones are „…“ |
 | „σ“ | „стандартни отклонения“ | a symbol a reader may not know |
+| „превръщ“ | „преизчислявам“ | one form for converting an amount |
+| „конвертир“ | „преизчислявам“ | one form for converting an amount |
 
 <!-- rejected-forms -->
 

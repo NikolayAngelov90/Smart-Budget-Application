@@ -34,6 +34,9 @@ const RULES: Record<string, { pattern: RegExp; instead: string }> = {
   // '' is how ICU writes one straight quote, so both spellings are covered.
   'прави кавички': { pattern: /"|'[^']*\{\w+\}[^']*'/, instead: '„…“' },
   σ: { pattern: /σ/, instead: 'стандартни отклонения' },
+  // 2026-12-17: one form for converting an amount into another currency.
+  превръщ: { pattern: /превръщ|превърн/i, instead: 'преизчислявам' },
+  конвертир: { pattern: /конвертир/i, instead: 'преизчислявам' },
 };
 
 /** The form is correct here: it means something else. */
@@ -104,6 +107,9 @@ describe('MUST-FIND: a planted rejected form', () => {
     ['прави кавички', "Категория ''{name}'' е създадена"],
     ['прави кавички', 'Бутонът "Запази"'],
     ['σ', '{value} σ над средното'],
+    ['превръщ', 'Сумите се превръщат по курса'],
+    ['превръщ', 'Сумата е превърната в {base}'],
+    ['конвертир', 'Конвертирана сума'],
   ])('%s', (rule, text) => {
     expect(rejected({ planted: { key: text } })).toEqual([
       `planted.key: „${rule}“ -> „${RULES[rule]!.instead}“`,
