@@ -856,6 +856,8 @@ explicit profile delete. Production apply is pending, under the standing rule.
 
 ## ON THE BOARD, NOT STARTED: the masked-failure detector is blind in 76 of 261 test files
 
+status: FIXED 2026-12-17 by the logger bridge (silent-catch story, item c). `jest.logger-bridge.js` records the calls a mocked logger, or the test log level, hides (96 files mocked the logger by then; and the REAL logger prints only `error` under test, so the 12 `(non-fatal)` sites that log with `warn` were invisible in EVERY file). It prints the ones carrying a detector signature, with the call-time stack and the running test's name. The detector's control requires 8 behaviours now, including a swallow behind a mocked logger, one through the real `warn`, and one with no test-file frame attributed by name. Running it over the suite exposed 11 swallows: 2 real masked failures (both score-route suites: the unlock push died on a server mock without `createServiceRoleClient`; now mocked at the seam and asserted) and 9 deliberate ones, now marked and asserting on the log. Also found: Jest 30 switches to a summary-only reporter for AI agents (`CLAUDECODE` / `AI_AGENT`), which made the control fail NOT MEASURED for any agent-run scan; the script now passes `--reporters=default`.
+
 **The finding (2026-11-18, item 4):** the detector reads only what reaches the
 console. **76 of 261 test files mock `@/lib/utils/logger`**, so a swallow routed
 through the logger in those files never prints, and the detector cannot see it.

@@ -25,6 +25,14 @@ jest.mock('@/lib/services/streakService', () => ({
   getStreak: jest.fn(),
 }));
 
+// The unlock push (Story 15.5) is a seam: without this mock the real dispatcher
+// ran, died on a createServiceRoleClient the server mock does not have, and the
+// non-fatal catch absorbed it, so the push path was never exercised. Found by
+// the masked-failure detector's logger bridge (2026-12-17).
+jest.mock('@/lib/services/pushService', () => ({
+  dispatchCategorizedPush: jest.fn().mockResolvedValue('sent'),
+}));
+
 jest.mock('@/lib/utils/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
@@ -36,6 +44,8 @@ import { AVERAGE_WINDOW_MONTHS } from '@/lib/ai/spendingAnalysis';
 import { toLocalISODate } from '@/lib/utils/date';
 import { GET } from '../route';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
+import { dispatchCategorizedPush } from '@/lib/services/pushService';
+import { logger } from '@/lib/utils/logger';
 
 /**
  * GET now takes the request so it can read `?today=` — the client's local day,
@@ -202,6 +212,13 @@ describe('GET /api/gamification/score', () => {
       ],
       { onConflict: 'user_id,achievement_key', ignoreDuplicates: true }
     );
+    // ONE push for the whole batch of new unlocks.
+    expect(dispatchCategorizedPush).toHaveBeenCalledTimes(1);
+    expect(dispatchCategorizedPush).toHaveBeenCalledWith(
+      'user-1',
+      'milestones',
+      expect.objectContaining({ message: { event: 'achievements', count: 4 } })
+    );
   });
 
   it('an EXPIRED reached goal still unlocks goal achievements but never scores the goals factor', async () => {
@@ -240,6 +257,7 @@ describe('GET /api/gamification/score', () => {
     expect(goalsFactor.status).toBe('unscored'); // expired -> not an active goal
   });
 
+  // detector: expected-swallow — the non-fatal contract IS the subject: achievement loading is made to fail, the score must survive
   it('achievement enrichment failure leaves the score intact (200, newlyUnlocked [])', async () => {
     const supabase = makeSupabase({
       transactions: [
@@ -261,6 +279,11 @@ describe('GET /api/gamification/score', () => {
     expect(res.status).toBe(200);
     expect(body.budgetScore).not.toBeNull();
     expect(body.newlyUnlocked).toEqual([]);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'BudgetScoreAPI',
+      expect.stringContaining('Achievement evaluation failed (non-fatal)'),
+      expect.objectContaining({ message: 'Failed to load achievements' })
+    );
   });
 
   it('returns hasData:false for a user with no activity at all', async () => {

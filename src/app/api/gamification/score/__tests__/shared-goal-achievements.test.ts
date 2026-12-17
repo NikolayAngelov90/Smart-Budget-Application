@@ -31,6 +31,13 @@ jest.mock('next/server', () => ({
 
 jest.mock('@/lib/supabase/server', () => ({ createClient: jest.fn() }));
 jest.mock('@/lib/services/streakService', () => ({ getStreak: jest.fn() }));
+// The unlock push (Story 15.5) is a seam: without this mock the real dispatcher
+// ran, died on a createServiceRoleClient the server mock does not have, and the
+// non-fatal catch absorbed it, so the push path was never exercised. Found by
+// the masked-failure detector's logger bridge (2026-12-17).
+jest.mock('@/lib/services/pushService', () => ({
+  dispatchCategorizedPush: jest.fn().mockResolvedValue('sent'),
+}));
 jest.mock('@/lib/utils/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
@@ -41,6 +48,7 @@ import { isoWeekKey, localDayKey } from '@/lib/ai/streakEngine';
 import { logger } from '@/lib/utils/logger';
 import { GET } from '../route';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
+import { dispatchCategorizedPush } from '@/lib/services/pushService';
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>;
 const mockGetStreak = getStreak as jest.MockedFunction<typeof getStreak>;
@@ -131,6 +139,11 @@ describe('shared-goal achievements', () => {
     const body = await (await GET(getRequest())).json();
 
     expect(body.newlyUnlocked).toEqual(expect.arrayContaining(['first_goal', 'goal_reached']));
+    expect(dispatchCategorizedPush).toHaveBeenCalledWith(
+      'user-1',
+      'milestones',
+      expect.objectContaining({ message: { event: 'achievements', count: 2 } })
+    );
   });
 
   it('unlocks nothing for a member who never contributed', async () => {

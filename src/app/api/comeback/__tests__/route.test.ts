@@ -51,6 +51,7 @@ import {
 import { unlockAchievements } from '@/lib/services/achievementService';
 import { localDayKey } from '@/lib/ai/streakEngine';
 import { GET, PATCH } from '../route';
+import { logger } from '@/lib/utils/logger';
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>;
 const mockGetStreak = getStreak as jest.MockedFunction<typeof getStreak>;
@@ -227,6 +228,7 @@ describe('GET /api/comeback — self-heal (15-4 review)', () => {
     expect(body.challenge.status).toBe('completed');
   });
 
+  // detector: expected-swallow — the swallowed lazy-expiry failure IS the subject: creation must be skipped after it
   it('skips creation when the lazy-expiry write failed (no expired-but-active resurrection)', async () => {
     mockCreateClient.mockResolvedValue(makeSupabase() as never);
     mockGetStreak.mockResolvedValue(STALE_STREAK); // would be eligible
@@ -241,5 +243,10 @@ describe('GET /api/comeback — self-heal (15-4 review)', () => {
     expect(res.status).toBe(200);
     expect(mockCreate).not.toHaveBeenCalled();
     expect(body.challenge).toBeNull();
+    expect(logger.warn).toHaveBeenCalledWith(
+      'ComebackAPI',
+      expect.stringContaining('lazy expiry failed (non-fatal)'),
+      expect.objectContaining({ message: 'blip' })
+    );
   });
 });

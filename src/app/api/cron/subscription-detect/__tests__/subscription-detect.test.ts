@@ -54,6 +54,7 @@ import {
   flagUnusedSubscriptions,
   hasEnoughHistory,
 } from '@/lib/services/subscriptionService';
+import { logger } from '@/lib/utils/logger';
 
 const mockCreateServiceRoleClient = createServiceRoleClient as jest.MockedFunction<
   typeof createServiceRoleClient
@@ -144,6 +145,7 @@ describe('GET /api/cron/subscription-detect', () => {
     );
   });
 
+  // detector: expected-swallow — the non-fatal contract IS the subject: the notice retry is made to fail, the job must still succeed
   it('a failing notice retry never fails this job', async () => {
     (deliverAccountNoticePushes as jest.Mock).mockRejectedValueOnce(new Error('regression'));
     mockCreateServiceRoleClient.mockReturnValue(
@@ -155,6 +157,11 @@ describe('GET /api/cron/subscription-detect', () => {
     expect(mockJsonResponse).toHaveBeenCalledWith(
       expect.objectContaining({ success: true, noticePushes: null }),
       expect.objectContaining({ status: 200 })
+    );
+    expect(logger.error).toHaveBeenCalledWith(
+      'SubscriptionCron',
+      expect.stringContaining('account notice retry failed (non-fatal)'),
+      expect.objectContaining({ message: 'regression' })
     );
   });
 

@@ -68,6 +68,7 @@ import {
 } from '@/lib/services/comebackService';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import { asStoredName } from '@/lib/categories/categoryName';
+import { logger } from '@/lib/utils/logger';
 
 const mockGetLatestChallenge = getLatestChallenge as jest.MockedFunction<typeof getLatestChallenge>;
 const mockCreateChallenge = createChallenge as jest.MockedFunction<typeof createChallenge>;
@@ -182,6 +183,7 @@ it('records feature-disclosure activity with the SAME resolved day key (Story 15
   );
 });
 
+// detector: expected-swallow — the non-fatal contract IS the subject: feature activity is made to fail, the POST must still succeed
 it('feature-activity failure is non-fatal: POST still 201', async () => {
   mockRecordFeatureActivity.mockRejectedValueOnce(new Error('feature_state table missing'));
   mockCreateClient.mockResolvedValue(makeClient(EXPENSE_CAT) as never);
@@ -192,6 +194,11 @@ it('feature-activity failure is non-fatal: POST still 201', async () => {
   const body = await res.json();
   expect(res.status).toBe(201);
   expect(body.data).toBeDefined();
+  expect(logger.warn).toHaveBeenCalledWith(
+    'Transactions',
+    expect.stringContaining('Feature activity recording failed (non-fatal)'),
+    expect.objectContaining({ message: 'feature_state table missing' })
+  );
 });
 
 it('records logging activity for an expense transaction too', async () => {
@@ -204,6 +211,7 @@ it('records logging activity for an expense transaction too', async () => {
   expect(mockRecordLogActivity).toHaveBeenCalledTimes(1);
 });
 
+// detector: expected-swallow — the non-fatal contract IS the subject: streak recording is made to fail, the POST must still succeed
 it('streak failure is non-fatal: POST still 201 with streak null', async () => {
   mockRecordLogActivity.mockRejectedValue(new Error('streaks table missing'));
   mockCreateClient.mockResolvedValue(makeClient(EXPENSE_CAT) as never);
@@ -216,6 +224,11 @@ it('streak failure is non-fatal: POST still 201 with streak null', async () => {
   expect(res.status).toBe(201);
   expect(body.streak).toBeNull();
   expect(body.data).toBeDefined();
+  expect(logger.warn).toHaveBeenCalledWith(
+    'Transactions',
+    expect.stringContaining('Streak recording failed (non-fatal)'),
+    expect.objectContaining({ message: 'streaks table missing' })
+  );
 });
 
 it('returns newly unlocked achievements in the 201 envelope (Story 15.3)', async () => {
@@ -255,6 +268,7 @@ it('already-unlocked achievements are not re-reported', async () => {
   expect(mockUnlockAchievements).not.toHaveBeenCalled();
 });
 
+// detector: expected-swallow — the non-fatal contract IS the subject: achievement evaluation is made to fail, the POST must still succeed
 it('achievement evaluation failure is non-fatal: POST still 201 with achievements []', async () => {
   mockGetUnlocked.mockRejectedValue(new Error('achievements table missing'));
   mockCreateClient.mockResolvedValue(makeClient(EXPENSE_CAT) as never);
@@ -267,6 +281,11 @@ it('achievement evaluation failure is non-fatal: POST still 201 with achievement
   expect(res.status).toBe(201);
   expect(body.achievements).toEqual([]);
   expect(body.data).toBeDefined();
+  expect(logger.warn).toHaveBeenCalledWith(
+    'Transactions',
+    expect.stringContaining('Achievement prereq fetch failed (non-fatal)'),
+    expect.objectContaining({ message: 'achievements table missing' })
+  );
 });
 
 it('completes the comeback challenge at target: service helper + Phoenix + envelope (Story 15.4)', async () => {
@@ -305,6 +324,7 @@ it('below target: helper returns null, comeback null in envelope', async () => {
   expect(body.achievements).not.toContain('comeback');
 });
 
+// detector: expected-swallow — the non-fatal contract IS the subject: comeback completion is made to fail, the POST must still succeed
 it('comeback evaluation failure is non-fatal: POST still 201 with comeback null', async () => {
   mockGetLatestChallenge.mockResolvedValue(ACTIVE_CHALLENGE as never);
   mockComplete.mockRejectedValue(new Error('boom'));
@@ -318,6 +338,11 @@ it('comeback evaluation failure is non-fatal: POST still 201 with comeback null'
   expect(res.status).toBe(201);
   expect(body.comeback).toBeNull();
   expect(body.data).toBeDefined();
+  expect(logger.warn).toHaveBeenCalledWith(
+    'Transactions',
+    expect.stringContaining('Comeback completion failed (non-fatal)'),
+    expect.objectContaining({ message: 'boom' })
+  );
 });
 
 it('create-on-log: a returning user whose FIRST action is a log still gets the challenge (15-4 review)', async () => {
