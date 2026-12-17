@@ -71,26 +71,55 @@ if [ ! -f "$FIXTURE" ] || [ ! -f "$FIXTURE_LOGGER" ] || [ ! -f "$FIXTURE_REALWAR
   exit 1
 fi
 
-CONTROL_LOG=$(mktemp)
-# --testPathIgnorePatterns OVERRIDES jest.config.js's ignore of this
-# fixture, which is what lets the control run at all.
-npx jest "$FIXTURE" "$FIXTURE_LOGGER" "$FIXTURE_REALWARN" --reporters=default --testPathIgnorePatterns '/node_modules/' --silent=false > "$CONTROL_LOG" 2>&1 || true
+# WHO RUNS THE TOOL IS PART OF THE PROOF (2026-12-17). Jest 30 shortens its
+# output when it detects an AI agent (any of the variables below), and the
+# scanner then read no PASS lines: this detector was blind when an agent ran it,
+# while CI and Niki saw it working. The reporter is pinned on every run, and the
+# control runs TWICE - as a person/CI would (none of the variables set) and as
+# an agent would (AI_AGENT=1) - and must find every planted swallow both times.
+# Jest's list, from @jest/core detectAgent():
+AGENT_VARS=(AI_AGENT AUGMENT_AGENT CLAUDE_CODE CLAUDECODE CODEX_SANDBOX CODEX_THREAD_ID CURSOR_AGENT GEMINI_CLI GOOSE_PROVIDER OPENCODE REPL_ID)
+UNSET_AGENT=()
+for v in "${AGENT_VARS[@]}"; do UNSET_AGENT+=(-u "$v"); done
 
-# Eight must-finds: an unmarked missing method, an unmarked swallow, a MARKED
-# swallow explained, a STALE marker caught, and - through jest.logger-bridge.js -
-# a swallow behind a MOCKED logger found, a marked one explained, and a swallow
-# through the REAL logger's warn (never printed in tests) found, and a marked
-# swallow with no test-file frame (after an await) attributed by test name. Any one
-# missing and nothing below can be trusted.
-if ! node "$SCANNER" --mode control "$CONTROL_LOG" | sed 's/^/  /'; then
-  echo "::error::NOT MEASURED - the control fixture did not demonstrate every behaviour, so this detector is not reading what it claims to read. Fix the detector or the fixture; do NOT treat a clean scan as clean."
-  echo "--- control output ---"
-  tail -40 "$CONTROL_LOG"
-  rm -f "$CONTROL_LOG"
-  exit 1
+run_control() { # $1 = label; the rest = the env(1) arguments for this run
+  local label="$1"; shift
+  local log; log=$(mktemp)
+  # --testPathIgnorePatterns OVERRIDES jest.config.js's ignore of the fixtures,
+  # which is what lets the control run at all.
+  env "$@" npx jest "$FIXTURE" "$FIXTURE_LOGGER" "$FIXTURE_REALWARN" --reporters=default --testPathIgnorePatterns '/node_modules/' --silent=false > "$log" 2>&1 || true
+  echo "  -- run $label"
+  # Eight must-finds: an unmarked missing method, an unmarked swallow, a MARKED
+  # swallow explained, a STALE marker caught, and - through jest.logger-bridge.js -
+  # a swallow behind a MOCKED logger found, a marked one explained, a swallow
+  # through the REAL logger's warn (never printed in tests) found, and a marked
+  # swallow with no test-file frame attributed by test name. Any one missing and
+  # nothing below can be trusted.
+  if ! node "$SCANNER" --mode control "$log" | sed 's/^/    /'; then
+    echo "::error::NOT MEASURED - run $label: the control fixture did not demonstrate every behaviour, so this detector is not reading what it claims to read. Fix the detector or the fixture; do NOT treat a clean scan as clean."
+    echo "--- control output ---"
+    tail -40 "$log"
+    rm -f "$log"
+    exit 1
+  fi
+  rm -f "$log"
+}
+
+run_control "as a person or CI would (no agent variable set)" "${UNSET_AGENT[@]}"
+run_control "as an AI agent would (AI_AGENT=1)" AI_AGENT=1
+
+# Non-vacuity of the agent run, informational: does THIS Jest still shorten its
+# output for an agent? (If a future Jest stops, the run above proves less, and
+# this line says so instead of the run looking like a test of something.)
+PROBE=$(mktemp)
+env AI_AGENT=1 npx jest "$FIXTURE_REALWARN" --testPathIgnorePatterns '/node_modules/' > "$PROBE" 2>&1 || true
+if grep -qE '^(PASS|FAIL) ' "$PROBE"; then
+  echo "  note: this Jest no longer shortens its output for agents, so the agent run proves only that pinning does no harm"
+else
+  echo "  agent mode is live in this Jest: without --reporters=default an agent run prints no PASS lines (the hazard the pin closes)"
 fi
-echo "  ok: all eight behaviours demonstrated, so a clean scan below is meaningful"
-rm -f "$CONTROL_LOG"
+rm -f "$PROBE"
+echo "  ok: all eight behaviours demonstrated in BOTH runs, so a clean scan below is meaningful"
 
 # -----------------------------------------------------------------------------
 # THE REAL SCAN

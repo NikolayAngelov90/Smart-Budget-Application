@@ -99,6 +99,14 @@ for (let i = 0; i < lines.length; i++) {
 if (cur) blocks.push(cur);
 const hits = blocks.filter((b) => b.kind.size > 0);
 
+// NOT MEASURED, not clean: a run with tests but no PASS/FAIL lines (e.g. Jest's
+// shortened agent output, if the reporter pin is ever lost) means no file is
+// known to have run, so no marker was read and nothing below means anything.
+if (mode === 'main' && ranFiles.size === 0 && lines.some((l) => /^Tests:\s+\d/.test(l))) {
+  console.log('NOT MEASURED - the log has a Tests: summary but no PASS/FAIL lines, so no marker could be read. Is the reporter pinned (--reporters=default)?');
+  process.exit(1);
+}
+
 // FALLBACK ATTRIBUTION for the logger bridge (jest.logger-bridge.js). A logger
 // call made after an async boundary (a .catch callback, a fire-and-forget) has no
 // test-file frame in its recorded stack, but the bridge printed the RUNNING test:
