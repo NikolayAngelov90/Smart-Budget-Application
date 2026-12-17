@@ -48,15 +48,25 @@
 # =============================================================================
 set -uo pipefail
 
+# --reporters=default on BOTH runs below. The scanner reads the PASS/FAIL lines
+# to know which files ran (and so which markers to read). Jest 30 switches to a
+# summary-only reporter when it detects an AI agent (CLAUDECODE / AI_AGENT in the
+# environment), and the control then failed NOT MEASURED for any agent-run scan
+# (found 2026-12-17). Naming the reporter makes the output independent of who runs it.
+
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FIXTURE="$SELF_DIR/__tests__/masked-failure-fixture.test.ts"
+# The logger half: a swallow through a MOCKED logger (jest.logger-bridge.js).
+FIXTURE_LOGGER="$SELF_DIR/__tests__/masked-failure-fixture-logger.test.ts"
+# ...and a swallow through the REAL logger's warn, which tests never print.
+FIXTURE_REALWARN="$SELF_DIR/__tests__/masked-failure-fixture-realwarn.test.ts"
 SCANNER="$SELF_DIR/masked-failures-scan.mjs"
 
 # -----------------------------------------------------------------------------
 # THE MUST-FIND CONTROL, first. Nothing below is admissible without it.
 # -----------------------------------------------------------------------------
 echo "=== must-find control: a fixture with one instance of every behaviour ==="
-if [ ! -f "$FIXTURE" ]; then
+if [ ! -f "$FIXTURE" ] || [ ! -f "$FIXTURE_LOGGER" ] || [ ! -f "$FIXTURE_REALWARN" ]; then
   echo "::error::NOT MEASURED - the control fixture $FIXTURE is missing, so this script cannot show it detects anything. A clean result from it would mean nothing."
   exit 1
 fi
@@ -64,11 +74,14 @@ fi
 CONTROL_LOG=$(mktemp)
 # --testPathIgnorePatterns OVERRIDES jest.config.js's ignore of this
 # fixture, which is what lets the control run at all.
-npx jest "$FIXTURE" --testPathIgnorePatterns '/node_modules/' --silent=false > "$CONTROL_LOG" 2>&1 || true
+npx jest "$FIXTURE" "$FIXTURE_LOGGER" "$FIXTURE_REALWARN" --reporters=default --testPathIgnorePatterns '/node_modules/' --silent=false > "$CONTROL_LOG" 2>&1 || true
 
-# Four must-finds: an unmarked missing method, an unmarked swallow, a MARKED
-# swallow explained, and a STALE marker caught. Any one missing and nothing
-# below can be trusted.
+# Eight must-finds: an unmarked missing method, an unmarked swallow, a MARKED
+# swallow explained, a STALE marker caught, and - through jest.logger-bridge.js -
+# a swallow behind a MOCKED logger found, a marked one explained, and a swallow
+# through the REAL logger's warn (never printed in tests) found, and a marked
+# swallow with no test-file frame (after an await) attributed by test name. Any one
+# missing and nothing below can be trusted.
 if ! node "$SCANNER" --mode control "$CONTROL_LOG" | sed 's/^/  /'; then
   echo "::error::NOT MEASURED - the control fixture did not demonstrate every behaviour, so this detector is not reading what it claims to read. Fix the detector or the fixture; do NOT treat a clean scan as clean."
   echo "--- control output ---"
@@ -76,7 +89,7 @@ if ! node "$SCANNER" --mode control "$CONTROL_LOG" | sed 's/^/  /'; then
   rm -f "$CONTROL_LOG"
   exit 1
 fi
-echo "  ok: all four behaviours demonstrated, so a clean scan below is meaningful"
+echo "  ok: all eight behaviours demonstrated, so a clean scan below is meaningful"
 rm -f "$CONTROL_LOG"
 
 # -----------------------------------------------------------------------------
@@ -87,7 +100,7 @@ echo "=== scanning: npx jest ${*:-<whole suite>} ==="
 RUN_LOG=$(mktemp)
 # jest.config.js already ignores the fixture, so the real scan needs no
 # exclusion of its own - one definition, in the config.
-npx jest "$@" > "$RUN_LOG" 2>&1
+npx jest "$@" --reporters=default > "$RUN_LOG" 2>&1
 JEST_EXIT=$?
 
 TALLY=$(grep -E '^Tests:' "$RUN_LOG" | tail -1 || true)

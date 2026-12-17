@@ -59,6 +59,7 @@ import { createServiceRoleClient } from '@/lib/supabase/server';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import { generateDigestForUser } from '@/lib/services/digestService';
 import { deliverAccountNoticePushes } from '@/lib/services/accountNoticeService';
+import { logger } from '@/lib/utils/logger';
 
 const mockCreateServiceRoleClient = createServiceRoleClient as jest.MockedFunction<
   typeof createServiceRoleClient
@@ -142,6 +143,7 @@ describe('GET /api/cron/weekly-digest', () => {
     expect(((await response.json()) as { noticePushes: unknown }).noticePushes).toEqual(counts);
   });
 
+  // detector: expected-swallow — the non-fatal contract IS the subject: the notice retry is made to fail, the job must still succeed
   it('a failing notice retry never fails the digest', async () => {
     (deliverAccountNoticePushes as jest.Mock).mockRejectedValueOnce(new Error('regression'));
     mockCreateServiceRoleClient.mockReturnValue(digestDb({ data: [], error: null }) as never);
@@ -153,6 +155,11 @@ describe('GET /api/cron/weekly-digest', () => {
 
     expect(response.status).toBe(200);
     expect(((await response.json()) as { noticePushes: unknown }).noticePushes).toBeNull();
+    expect(logger.error).toHaveBeenCalledWith(
+      'WeeklyDigestCron',
+      expect.stringContaining('account notice retry failed (non-fatal)'),
+      expect.objectContaining({ message: 'regression' })
+    );
   });
 
   it('returns 401 when CRON_SECRET is wrong', async () => {

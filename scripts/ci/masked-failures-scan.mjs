@@ -73,13 +73,22 @@ for (let i = 0; i < lines.length; i++) {
   if (pf) ranFiles.add(norm(pf[2]));
   if (START.test(l) || BOUNDARY.test(l)) {
     if (cur) blocks.push(cur);
-    cur = START.test(l) ? { start: i + 1, kind: new Set(), frames: [] } : null;
+    cur = START.test(l) ? { start: i + 1, kind: new Set(), frames: [], bridged: false } : null;
     continue;
   }
   const sig = [];
   if (l.includes(PAT_TYPEERROR)) sig.push('MISSING-CHAIN-METHOD');
   if (l.includes(PAT_SWALLOWED)) sig.push('SWALLOWED-FAILURE');
   if (cur) {
+    // jest.logger-bridge.js: a logger call a mock or the test log level hid.
+    if (l.includes('[masked-failure-bridge]')) cur.bridged = true;
+    if (l.includes('[masked-failure-bridge] logger.warn (warn not printed in tests)')) cur.realWarn = true;
+    const bt = l.match(/\[masked-failure-bridge:test\] (.+?) :: (.*)$/);
+    // First match only: Jest's code frame of the console call ALSO shows the
+    // bridge's template line (`${testPath} :: ...`), which must not overwrite it.
+    if (bt && !cur.bridgeTest && !bt[1].includes('${')) {
+      cur.bridgeTest = { file: norm(bt[1].trim()), name: bt[2].trim() };
+    }
     sig.forEach((s) => cur.kind.add(s));
     for (const m of l.matchAll(TESTFRAME))
       cur.frames.push({ file: norm(m[1]), line: Number(m[2]) });
@@ -89,6 +98,44 @@ for (let i = 0; i < lines.length; i++) {
 }
 if (cur) blocks.push(cur);
 const hits = blocks.filter((b) => b.kind.size > 0);
+
+// FALLBACK ATTRIBUTION for the logger bridge (jest.logger-bridge.js). A logger
+// call made after an async boundary (a .catch callback, a fire-and-forget) has no
+// test-file frame in its recorded stack, but the bridge printed the RUNNING test:
+// its file and full name. Resolve that to the one it()/test() whose title ends
+// the full name. Used ONLY when there is no frame, and only on a unique match;
+// anything else stays UNATTRIBUTABLE (a finding, never quietly explained).
+function testLine(file, fullName) {
+  if (!existsSync(file)) return null;
+  const text = readFileSync(file, 'utf8');
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const lines = [];
+  const visit = (node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      ['it', 'test'].includes(node.expression.text) &&
+      node.arguments[0] &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      const title = node.arguments[0].text;
+      if (fullName === title || fullName.endsWith(' ' + title)) {
+        lines.push(sf.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return lines.length === 1 ? lines[0] : null;
+}
+for (const h of hits) {
+  if (h.frames.length || !h.bridgeTest) continue;
+  const line = testLine(h.bridgeTest.file, h.bridgeTest.name);
+  if (line) {
+    h.frames.push({ file: h.bridgeTest.file, line });
+    h.viaTestName = true;
+  }
+}
 
 // -------------------------------------------------- markers in the files that ran
 const markers = []; // { file, name, from, to, reason, explained }
@@ -141,8 +188,11 @@ for (const h of hits) {
   const m = markers.find((k) =>
     h.frames.some((f) => f.file === k.file && f.line >= k.from && f.line <= k.to)
   );
-  if (m) m.explained++;
-  else findings.push(h);
+  if (m) {
+    m.explained++;
+    if (h.bridged) m.explainedBridged = (m.explainedBridged ?? 0) + 1;
+    if (h.viaTestName) m.explainedByName = (m.explainedByName ?? 0) + 1;
+  } else findings.push(h);
 }
 const stale = markers.filter((m) => m.explained === 0);
 
@@ -177,6 +227,11 @@ const summary = {
   missingChainMethod: count('MISSING-CHAIN-METHOD'),
   swallowedFailure: count('SWALLOWED-FAILURE'),
   explained: markers.reduce((n, m) => n + m.explained, 0),
+  // Through jest.logger-bridge.js: invisible to this detector before it.
+  bridged: findings.filter((f) => f.bridged).length,
+  bridgedRealWarn: findings.filter((f) => f.realWarn).length,
+  bridgedExplained: markers.reduce((n, m) => n + (m.explainedBridged ?? 0), 0),
+  explainedByTestName: markers.reduce((n, m) => n + (m.explainedByName ?? 0), 0),
   markers: markers.length,
   stale: stale.length,
   problems: problems.length,
@@ -191,6 +246,14 @@ if (mode === 'control') {
     swallowedFailure: summary.swallowedFailure >= 1,
     explained: summary.explained >= 1,
     stale: summary.stale === 1,
+    // The logger half (masked-failure-fixture-logger.test.ts): a swallow through
+    // a MOCKED logger must be found, and a marked one explained.
+    bridged: summary.bridged >= 1,
+    // masked-failure-fixture-realwarn.test.ts: a REAL logger.warn, which tests never print.
+    bridgedRealWarn: summary.bridgedRealWarn >= 1,
+    bridgedExplained: summary.bridgedExplained >= 1,
+    // ...and one with no test-file frame (after an await), attributed by name.
+    explainedByTestName: summary.explainedByTestName >= 1,
   };
   const bad = Object.entries(want)
     .filter(([, ok]) => !ok)

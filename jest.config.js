@@ -7,7 +7,9 @@ const createJestConfig = nextJest({
 
 // Add any custom config to be passed to Jest
 const customJestConfig = {
-  setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+  // jest.logger-bridge.js: lets the masked-failure detector see logger calls a
+  // mock or the test log level would hide (silent-catch story).
+  setupFilesAfterEnv: ['<rootDir>/jest.setup.js', '<rootDir>/jest.logger-bridge.js'],
   testEnvironment: 'jest-environment-jsdom',
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',

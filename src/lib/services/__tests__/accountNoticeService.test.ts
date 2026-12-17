@@ -372,6 +372,7 @@ describe('deliverAccountNoticePushes', () => {
     expect(payload.title.length).toBeLessThanOrEqual(120);
   });
 
+  // detector: expected-swallow — the point of this test: a failure is swallowed (and logged), never thrown
   test('never throws', async () => {
     (createServiceRoleClient as jest.Mock).mockImplementation(() => {
       throw new Error('no service key');
@@ -383,6 +384,12 @@ describe('deliverAccountNoticePushes', () => {
       notDelivered: 0,
       skipped: 0,
     });
+    // Swallowed, but not silently: the cause reaches the log.
+    expect(logger.error).toHaveBeenCalledWith(
+      'AccountNotices',
+      expect.stringContaining('(non-fatal)'),
+      expect.objectContaining({ message: 'no service key' })
+    );
   });
 });
 
