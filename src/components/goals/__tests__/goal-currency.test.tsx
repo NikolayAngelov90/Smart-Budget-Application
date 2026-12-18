@@ -153,6 +153,33 @@ describe('a contribution refused for want of a rate (T6)', () => {
     );
   });
 
+  it('CONTROL: on the shared card, any other failure keeps its usual message', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ error: { message: 'x', code: 'INTERNAL_ERROR' } }),
+    }) as unknown as typeof fetch;
+    mockGoals.mockReturnValue({
+      goals: [{ goal: { ...GOAL, household_id: 'h-1' }, breakdown: [] }],
+      isLoading: false,
+      error: undefined,
+      mutate: jest.fn(),
+    });
+    wrap(<SharedGoalsCard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Contribute' }));
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Couldn't add your contribution. Please try again.",
+          status: 'error',
+        })
+      )
+    );
+  });
+
   it('CONTROL: any other failure keeps the usual message', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
