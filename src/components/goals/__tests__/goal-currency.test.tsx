@@ -91,6 +91,26 @@ describe('a goal is shown in its own currency', () => {
   });
 });
 
+describe('the shared-goals card shows the goal’s currency', () => {
+  it('total and each member’s part are in the goal’s EUR for a USD viewer', () => {
+    mockGoals.mockReturnValue({
+      goals: [
+        {
+          goal: { ...GOAL, household_id: 'h-1', current_amount: 146.21 },
+          breakdown: [{ user_id: 'u-2', email: 'member@example.test', contributed: 46.21 }],
+        },
+      ],
+      isLoading: false,
+      error: undefined,
+      mutate: jest.fn(),
+    });
+    wrap(<SharedGoalsCard />);
+    expect(document.body.textContent).toContain('€146.21');
+    expect(document.body.textContent).toContain('€46.21');
+    expect(document.body.textContent).not.toContain('$');
+  });
+});
+
 describe('a contribution refused for want of a rate (T6)', () => {
   it('the personal contribution form names both currencies', async () => {
     refuse();
