@@ -11,6 +11,8 @@ import { createClient } from '@/lib/supabase/server';
 import { contributeToHouseholdGoal, GoalNotFoundError } from '@/lib/services/householdGoalService';
 import { NotHouseholdMemberError } from '@/lib/services/householdService';
 import { logger } from '@/lib/utils/logger';
+import { errorBody } from '@/lib/errors/errorCodes';
+import { isContributionRateRefusal } from '@/lib/services/contributionRate';
 import { invalidJsonResponse, readJsonBody } from '@/lib/http/readJsonBody';
 
 export const dynamic = 'force-dynamic';
@@ -51,6 +53,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     if (error instanceof NotHouseholdMemberError) {
       return NextResponse.json({ error: { message: error.message } }, { status: 403 });
+    }
+    // No ECB rate into the goal's currency today: refused, nothing stored (T6).
+    if (isContributionRateRefusal(error)) {
+      return NextResponse.json(
+        errorBody('CONTRIBUTION_RATE_UNAVAILABLE', 'No exchange rate into the goal currency today'),
+        { status: 503 }
+      );
     }
     logger.error('HouseholdGoalContribute', 'POST failed:', error);
     return NextResponse.json({ error: { message: 'Failed to contribute' } }, { status: 500 });

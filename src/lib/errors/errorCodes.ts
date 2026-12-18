@@ -40,6 +40,12 @@ export const ERROR_MESSAGE_KEYS = {
   TRANSACTION_NOT_FOUND: 'errors.transactionNotFound',
   // Goals, values
   GOAL_NOT_FOUND: 'errors.goalNotFound',
+  /**
+   * No ECB rate today from the contributor's currency into the goal's (T6). The
+   * text needs both currencies, which the contribution form knows, so the form
+   * renders it itself (goals.contributionRateUnavailable); no generic text.
+   */
+  CONTRIBUTION_RATE_UNAVAILABLE: null,
   DEADLINE_NOT_FUTURE: 'validation.deadlineFuture',
   VALUE_NAME_TAKEN: 'values.duplicateName',
   // Invitations

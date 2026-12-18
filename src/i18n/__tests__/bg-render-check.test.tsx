@@ -396,6 +396,8 @@ describe('Bulgarian render check: the components that showed English literals', 
   it('the contribution dialog', async () => {
     renderBg(
       <ContributionModal
+        goalCurrency="EUR"
+        contributorCurrency="EUR"
         isOpen
         onClose={() => {}}
         goalId="g1"

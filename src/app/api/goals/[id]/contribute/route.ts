@@ -14,6 +14,7 @@ import { createClient } from '@/lib/supabase/server';
 import { addContribution } from '@/lib/services/goalService';
 import { logger } from '@/lib/utils/logger';
 import { errorBody } from '@/lib/errors/errorCodes';
+import { isContributionRateRefusal } from '@/lib/services/contributionRate';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -50,6 +51,13 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const updatedGoal = await addContribution(supabase, user.id, id, { amount, note });
     return NextResponse.json(updatedGoal);
   } catch (error) {
+    // No ECB rate into the goal's currency today: refused, nothing stored (T6).
+    if (isContributionRateRefusal(error)) {
+      return NextResponse.json(
+        errorBody('CONTRIBUTION_RATE_UNAVAILABLE', 'No exchange rate into the goal currency today'),
+        { status: 503 }
+      );
+    }
     const msg = error instanceof Error ? error.message : '';
     if (msg === 'Goal not found' || msg.includes('Goal not found')) {
       return NextResponse.json(errorBody('GOAL_NOT_FOUND', 'Not found'), { status: 404 });

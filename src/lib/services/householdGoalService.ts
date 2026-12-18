@@ -18,6 +18,7 @@ import { logSavingsContribution } from '@/lib/services/savingsTransactionService
 import { dispatchCategorizedPush } from '@/lib/services/pushService';
 import { logger } from '@/lib/utils/logger';
 import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
+import { rateForContribution } from '@/lib/services/contributionRate';
 import { checkName, nameApiMessage } from '@/lib/validation/names';
 import type {
   Goal,
@@ -160,7 +161,7 @@ export async function contributeToHouseholdGoal(
   // The goal must exist and be shared; the caller must belong to its household.
   const { data: goal, error: goalError } = await admin
     .from('goals')
-    .select('id, name, household_id, target_amount')
+    .select('id, name, household_id, target_amount, currency')
     .eq('id', goalId)
     .maybeSingle();
   if (goalError) {
@@ -177,11 +178,24 @@ export async function contributeToHouseholdGoal(
     .maybeSingle();
   if (!membership) throw new NotHouseholdMemberError();
 
+  // Paid in the member's base currency, converted into the goal's (the
+  // creator's) at today's ECB rate; refused when there is none (T6).
+  const base = await resolveCurrency(userId);
+  const rate = await rateForContribution(base, (goal as { currency: string }).currency);
+
   // Insert the contribution (capture id to link the Savings expense).
   const { data: contribution, error: contribError } = await admin
     .from('goal_contributions')
-    .insert({ goal_id: goalId, user_id: userId, amount, note: input.note ?? null })
-    .select('id')
+    .insert({
+      goal_id: goalId,
+      user_id: userId,
+      amount,
+      note: input.note ?? null,
+      currency: rate.currency,
+      rate: rate.rate,
+      rate_date: rate.rateDate,
+    })
+    .select('id, goal_amount')
     .single();
   if (contribError || !contribution) {
     logger.error('HouseholdGoalService', `contribution insert failed: ${contribError?.message}`);
@@ -190,13 +204,12 @@ export async function contributeToHouseholdGoal(
 
   // Log the contributor's Savings expense (best-effort — never lose the contribution).
   try {
-    const currency = await resolveCurrency(userId);
     await logSavingsContribution(admin, {
       userId,
       amount,
       goalName: goal.name,
       goalContributionId: contribution.id,
-      currency,
+      currency: base,
     });
   } catch (savingsError) {
     logger.error(
@@ -206,16 +219,17 @@ export async function contributeToHouseholdGoal(
     );
   }
 
-  // Recompute current_amount = SUM(contributions) — authoritative across concurrent members.
+  // Recompute current_amount = SUM(goal_amount), in the goal's currency (the #103
+  // invariant) — authoritative across concurrent members.
   const { data: sumRows, error: sumError } = await admin
     .from('goal_contributions')
-    .select('amount')
+    .select('goal_amount')
     .eq('goal_id', goalId);
   if (sumError) {
     logger.error('HouseholdGoalService', `sum query failed: ${sumError.message}`);
     throw new Error('Failed to total contributions');
   }
-  const total = (sumRows ?? []).reduce((sum, r) => sum + Number(r.amount), 0);
+  const total = (sumRows ?? []).reduce((sum, r) => sum + Number(r.goal_amount), 0);
 
   const { data: updated, error: updateError } = await admin
     .from('goals')
@@ -234,7 +248,8 @@ export async function contributeToHouseholdGoal(
   try {
     const target = Number((goal as { target_amount?: number }).target_amount ?? 0);
     if (target > 0) {
-      const beforePct = ((total - amount) / target) * 100;
+      const goalAmount = Number((contribution as { goal_amount: number }).goal_amount);
+      const beforePct = ((total - goalAmount) / target) * 100;
       const afterPct = (total / target) * 100;
       // Same thresholds as the client goal celebration (milestones_celebrated).
       // EPSILON on the before-side: float subtraction can re-derive 24.999…

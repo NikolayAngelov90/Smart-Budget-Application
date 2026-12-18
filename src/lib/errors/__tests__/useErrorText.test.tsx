@@ -148,7 +148,9 @@ describe('on screen, in Bulgarian', () => {
 
   test('the goal form: validation messages, then a refusal', async () => {
     refuse(400, errorBody('DEADLINE_NOT_FUTURE', 'deadline must be a valid future date'));
-    render(<GoalForm isOpen onClose={jest.fn()} onSuccess={jest.fn()} />, { wrapper: Bg });
+    render(<GoalForm currency="EUR" isOpen onClose={jest.fn()} onSuccess={jest.fn()} />, {
+      wrapper: Bg,
+    });
     const form = document.querySelector('form')!;
     fireEvent.submit(form);
     expect(await screen.findByText(bg.validation.amountRequired)).toBeInTheDocument();

@@ -21,6 +21,8 @@ import type {
 import { logSavingsContribution } from '@/lib/services/savingsTransactionService';
 import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import { logger } from '@/lib/utils/logger';
+import { rateForContribution } from '@/lib/services/contributionRate';
+import { createServiceRoleClient } from '@/lib/supabase/server';
 
 /** PostgREST "no rows found" error code */
 const PGRST116 = 'PGRST116';
@@ -133,12 +135,18 @@ export async function deleteGoal(
 }
 
 /**
- * Adds a contribution to a goal and increments current_amount.
+ * Adds a contribution to a goal and increments current_amount, IN THE GOAL'S
+ * CURRENCY (spec-currencies-goals-pdf.md, Q3/Q4).
  *
- * Two-step operation: INSERT contribution → re-fetch current → UPDATE goal amount.
+ * The goal is read first (its owner, name and currency), so nothing is written
+ * for a goal that is not the caller's. The contribution is paid in the caller's
+ * base currency; when that differs from the goal's, it is converted at today's
+ * ECB rate, stored with the rate, and refused (ContributionRateUnavailableError,
+ * shown as T6) when there is none. The total adds goal_amount, never amount.
+ *
  * Not atomic (no RPC), but acceptable for single-user scope.
  *
- * @throws on DB error at any step
+ * @throws on DB error at any step, and ContributionRateUnavailableError
  */
 export async function addContribution(
   supabase: SupabaseClient,
@@ -146,39 +154,58 @@ export async function addContribution(
   goalId: string,
   input: AddContributionInput
 ): Promise<Goal> {
-  // Step 1: Insert contribution record (capture its id to link the Savings expense)
-  const { data: contribution, error: contribError } = await supabase
+  // Step 1: the goal, as the caller can see it (RLS + owner filter).
+  const { data: current, error: fetchError } = await supabase
+    .from('goals')
+    .select('current_amount, name, currency')
+    .eq('id', goalId)
+    .eq('user_id', userId)
+    .single();
+  if (fetchError) {
+    if (fetchError.code === PGRST116) throw new Error('Goal not found');
+    throw fetchError;
+  }
+  if (!current) throw new Error('Goal not found');
+  const goal = current as { current_amount: number; name?: string; currency: string };
+
+  // Step 2: what the caller pays in, and the rate into the goal's currency.
+  const { data: profile } = await supabase
+    .from('user_profiles')
+    .select('preferences')
+    .eq('id', userId)
+    .maybeSingle();
+  const prefs = (profile?.preferences ?? {}) as { currency_format?: unknown };
+  const base = typeof prefs.currency_format === 'string' ? prefs.currency_format : DEFAULT_CURRENCY;
+  const rate = await rateForContribution(base, goal.currency);
+
+  // Step 3: the contribution. A foreign one carries the server's rate, which only
+  // the service role may store (the database ignores a signed-in user's rate);
+  // ownership was checked in step 1.
+  const writer =
+    rate.currency === goal.currency
+      ? supabase
+      : (createServiceRoleClient() as unknown as SupabaseClient);
+  const { data: contribution, error: contribError } = await writer
     .from('goal_contributions')
     .insert({
       goal_id: goalId,
       user_id: userId,
       amount: input.amount,
       note: input.note ?? null,
+      currency: rate.currency,
+      rate: rate.rate,
+      rate_date: rate.rateDate,
     })
-    .select('id')
+    .select('id, goal_amount')
     .single();
-
   if (contribError) throw contribError;
 
-  // Step 2: Fetch current goal amount + name (name used for the Savings expense note)
-  const { data: current, error: fetchError } = await supabase
-    .from('goals')
-    .select('current_amount, name')
-    .eq('id', goalId)
-    .eq('user_id', userId)
-    .single();
-
-  if (fetchError) {
-    if (fetchError.code === PGRST116) throw new Error('Goal not found');
-    throw fetchError;
-  }
-  if (!current) throw new Error('Goal not found after contribution insert');
-
-  // Step 3: Increment current_amount.
+  // Step 4: the total, in the goal's currency.
   // NOTE: If this UPDATE fails after the INSERT above succeeded, the contribution
   // record persists but current_amount is not updated (data inconsistency).
   // Acceptable for single-user scope; no rollback is attempted.
-  const newAmount = Number(current.current_amount) + Number(input.amount);
+  const goalAmount = Number((contribution as { goal_amount: number }).goal_amount);
+  const newAmount = Number(goal.current_amount) + goalAmount;
   const { data: updated, error: updateError } = await supabase
     .from('goals')
     .update({ current_amount: newAmount })
@@ -195,20 +222,14 @@ export async function addContribution(
   // hiccup (the contribution + current_amount already persisted).
   if (contribution?.id) {
     try {
-      const { data: profile } = await supabase
-        .from('user_profiles')
-        .select('preferences')
-        .eq('id', userId)
-        .maybeSingle();
-      const prefs = (profile?.preferences ?? {}) as { currency_format?: unknown };
-      const currency =
-        typeof prefs.currency_format === 'string' ? prefs.currency_format : DEFAULT_CURRENCY;
+      // The money left the person's budget in THEIR currency: the expense is the
+      // amount paid, in the base currency (its own conversion is at rate 1).
       await logSavingsContribution(supabase, {
         userId,
         amount: Number(input.amount),
-        goalName: (current as { name?: string }).name ?? 'goal',
-        goalContributionId: contribution.id,
-        currency,
+        goalName: goal.name ?? 'goal',
+        goalContributionId: (contribution as { id: string }).id,
+        currency: base,
       });
     } catch (savingsError) {
       logger.error('GoalService', 'Savings expense logging failed (non-fatal):', savingsError);

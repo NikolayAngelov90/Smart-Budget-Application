@@ -121,7 +121,9 @@ describe('library English, through the real providers in Bulgarian', () => {
   });
 
   it('dialogs: the goal form and the account deletion', async () => {
-    const goal = render(tree('bg', <GoalForm isOpen onClose={() => {}} onSuccess={() => {}} />));
+    const goal = render(
+      tree('bg', <GoalForm currency="EUR" isOpen onClose={() => {}} onSuccess={() => {}} />)
+    );
     expect(await screen.findByRole('button', { name: bg.common.close })).toBeInTheDocument();
     expect(latinWords(document.body)).toEqual([]);
     goal.unmount();

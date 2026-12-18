@@ -1,5 +1,18 @@
-/** Latin words that are Latin in Bulgarian too (glossary rule 9, brands). */
-const ALLOWED = new Set(['Smart', 'Budget', 'Google', 'GitHub', 'AI']);
+import { getEnabledCurrencies } from '@/lib/config/currencies';
+
+/**
+ * Latin words that are Latin in Bulgarian too: brands (glossary rule 9), and the
+ * ISO codes of the currencies the app offers (glossary section 4, 2026-12-17),
+ * read from the ONE currency list rather than a second one here.
+ */
+const ALLOWED = new Set([
+  'Smart',
+  'Budget',
+  'Google',
+  'GitHub',
+  'AI',
+  ...getEnabledCurrencies().map((c) => c.code),
+]);
 const READABLE_ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
 
 /**

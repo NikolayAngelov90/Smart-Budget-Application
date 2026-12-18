@@ -12,6 +12,14 @@
  */
 
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
+import { fetchEcbRates } from '@/lib/services/ecbRates';
+import { ContributionRateUnavailableError } from '@/lib/services/contributionRate';
+
+jest.mock('@/lib/services/ecbRates', () => ({ fetchEcbRates: jest.fn() }));
+const mockAdmin = jest.fn();
+jest.mock('@/lib/supabase/server', () => ({ createServiceRoleClient: () => mockAdmin() }));
+
+/* eslint-disable import/first */
 import {
   getGoals,
   getGoal,
@@ -21,6 +29,7 @@ import {
   addContribution,
   markMilestoneCelebrated,
 } from '../goalService';
+/* eslint-enable import/first */
 
 // ============================================================================
 // MOCK HELPERS
@@ -246,7 +255,7 @@ describe('addContribution', () => {
   function buildAddContribMock(
     insertResult: { error: Error | null },
     fetchResult: {
-      data: { current_amount: number } | null;
+      data: { current_amount: number; currency?: string } | null;
       error: Error | { code: string } | null;
     },
     updateResult: { data: typeof sampleGoal | null; error: Error | null }
@@ -265,7 +274,7 @@ describe('addContribution', () => {
     return createSupabaseMock({
       tables: {
         goal_contributions: {
-          data: insertResult.error ? null : { id: 'contrib-1' },
+          data: insertResult.error ? null : { id: 'contrib-1', goal_amount: 100 },
           error: insertResult.error,
         },
         goals: [fetchResult as never, updateResult as never],
@@ -282,7 +291,7 @@ describe('addContribution', () => {
     const updatedGoal = { ...sampleGoal, current_amount: 350 };
     const supabase = buildAddContribMock(
       { error: null },
-      { data: { current_amount: 250 }, error: null },
+      { data: { current_amount: 250, currency: 'EUR' }, error: null },
       { data: updatedGoal, error: null }
     );
 
@@ -292,9 +301,10 @@ describe('addContribution', () => {
 
   it('throws when insert contribution fails', async () => {
     const dbError = new Error('Insert failed');
+    // The goal is read FIRST now (its owner and currency), then the insert fails.
     const supabase = buildAddContribMock(
       { error: dbError },
-      { data: null, error: null },
+      { data: { current_amount: 250, currency: 'EUR' }, error: null },
       { data: null, error: null }
     );
 
@@ -303,7 +313,7 @@ describe('addContribution', () => {
     );
   });
 
-  it('throws "Goal not found" when fetch after insert returns PGRST116', async () => {
+  it('throws "Goal not found" when the goal read returns PGRST116, before inserting anything', async () => {
     const notFoundError = { code: 'PGRST116', message: 'Row not found' };
     const supabase = buildAddContribMock(
       { error: null },
@@ -320,7 +330,7 @@ describe('addContribution', () => {
     const updateError = new Error('Update failed');
     const supabase = buildAddContribMock(
       { error: null },
-      { data: { current_amount: 250 }, error: null },
+      { data: { current_amount: 250, currency: 'EUR' }, error: null },
       { data: null, error: updateError }
     );
 
@@ -357,12 +367,9 @@ describe('addContribution — the savings-expense SEAM (Story 13.9)', () => {
    * throwing. The migration did not FIND the gap - the logged error did - but it
    * is what made the gap testable.
    *
-   * WHAT THESE DELIBERATELY DO NOT ASSERT: anything about `current_amount`.
-   * `goals.current_amount`, `goals.target_amount` and `goal_contributions.amount`
-   * are all unitless - there is no currency column on either table - so goal
-   * progress is raw addition over amounts that may be in different currencies.
-   * Pinning the ledger entry's currency while the accumulator is unitless would
-   * pin half of a broken pair. See the board item in deferred-work.md.
+   * The accumulator now has a unit (currencies, migration 20261217100000): a
+   * goal has one currency and the total adds goal_amount. That pairing is
+   * asserted in "addContribution in another currency" below.
    */
   const SAVINGS_CATEGORY = 'cat-savings';
 
@@ -370,9 +377,17 @@ describe('addContribution — the savings-expense SEAM (Story 13.9)', () => {
     const { currencyFormat, goalName = 'Holiday' } = opts;
     return createSupabaseMock({
       tables: {
-        goal_contributions: { data: { id: 'contrib-1' }, error: null },
+        goal_contributions: { data: { id: 'contrib-1', goal_amount: 50 }, error: null },
         goals: [
-          { data: { current_amount: 250, name: goalName }, error: null },
+          // The contributor's own goal is in their currency: no conversion here.
+          {
+            data: {
+              current_amount: 250,
+              name: goalName,
+              currency: typeof currencyFormat === 'string' ? currencyFormat : 'EUR',
+            },
+            error: null,
+          },
           { data: { ...sampleGoal, name: goalName, current_amount: 300 }, error: null },
         ],
         user_profiles: {
@@ -446,9 +461,9 @@ describe('addContribution — the savings-expense SEAM (Story 13.9)', () => {
     // branch, which then also finds nothing and throws.
     const db = createSupabaseMock({
       tables: {
-        goal_contributions: { data: { id: 'contrib-1' }, error: null },
+        goal_contributions: { data: { id: 'contrib-1', goal_amount: 50 }, error: null },
         goals: [
-          { data: { current_amount: 250, name: 'Holiday' }, error: null },
+          { data: { current_amount: 250, name: 'Holiday', currency: 'EUR' }, error: null },
           { data: sampleGoal, error: null },
         ],
         user_profiles: { data: {}, error: null },
@@ -568,6 +583,98 @@ describe('markMilestoneCelebrated', () => {
 
     await expect(markMilestoneCelebrated(supabase, 'user-1', 'goal-1', 50)).rejects.toMatchObject({
       message: 'Write failed',
+    });
+  });
+});
+
+// ============================================================================
+// addContribution in another currency (currencies step 3, Niki 2026-12-17)
+// ============================================================================
+
+describe('addContribution in another currency (currencies step 3)', () => {
+  const mockRates = fetchEcbRates as jest.Mock;
+  beforeEach(() => {
+    mockRates.mockReset();
+    mockAdmin.mockReset();
+  });
+
+  /** A USD contributor and a goal fixed in EUR. */
+  function foreign(goalAmount = 45) {
+    const user = createSupabaseMock({
+      tables: {
+        goals: [
+          { data: { current_amount: 250, name: 'Trip', currency: 'EUR' }, error: null },
+          { data: { ...sampleGoal, current_amount: 250 + goalAmount }, error: null },
+        ],
+        user_profiles: { data: { preferences: { currency_format: 'USD' } }, error: null },
+        categories: { data: [{ id: 'cat-savings', system_key: 'savings' }], error: null },
+        transactions: { data: null, error: null },
+      },
+    });
+    const admin = createSupabaseMock({
+      tables: { goal_contributions: { data: { id: 'c-1', goal_amount: goalAmount }, error: null } },
+    });
+    mockAdmin.mockReturnValue(admin.client);
+    return { user, admin };
+  }
+
+  it('is converted at today’s ECB rate, stored by the server, and the total adds goal_amount', async () => {
+    const { user, admin } = foreign(45);
+    mockRates.mockResolvedValue(new Map([['EUR', { rate: 0.9, rateDate: '2026-12-17' }]]));
+
+    await addContribution(user.client as never, 'user-1', 'goal-1', { amount: 50 } as never);
+
+    expect(mockRates).toHaveBeenCalledWith('USD', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), [
+      'EUR',
+    ]);
+    // Only the service role may store a rate; the signed-in client wrote none.
+    expect(admin.callsTo('goal_contributions', 'insert')[0]![0]).toMatchObject({
+      amount: 50,
+      currency: 'USD',
+      rate: 0.9,
+      rate_date: '2026-12-17',
+    });
+    expect(user.allCallsTo('goal_contributions', 'insert')).toEqual([]);
+    // 250 EUR + 45 EUR (50 USD at 0.9), never 250 + 50.
+    expect(user.callsTo('goals', 'update', 1)[0]![0]).toEqual({ current_amount: 295 });
+    // The expense is what left the person's budget: 50, in their currency.
+    expect(user.callsTo('transactions', 'insert')[0]![0]).toMatchObject({
+      amount: 50,
+      currency: 'USD',
+    });
+  });
+
+  it('must-find: no rate today -> refused, and nothing is written anywhere', async () => {
+    const { user, admin } = foreign();
+    mockRates.mockResolvedValue(null);
+
+    await expect(
+      addContribution(user.client as never, 'user-1', 'goal-1', { amount: 50 } as never)
+    ).rejects.toBeInstanceOf(ContributionRateUnavailableError);
+    expect(admin.allCallsTo('goal_contributions', 'insert')).toEqual([]);
+    expect(user.allCallsTo('goals', 'update')).toEqual([]);
+    expect(user.allCallsTo('transactions', 'insert')).toEqual([]);
+  });
+
+  it('in the goal’s own currency: no ECB call, written by the person’s own client', async () => {
+    const user = createSupabaseMock({
+      tables: {
+        goals: [
+          { data: { current_amount: 250, name: 'Trip', currency: 'EUR' }, error: null },
+          { data: { ...sampleGoal, current_amount: 350 }, error: null },
+        ],
+        user_profiles: { data: { preferences: { currency_format: 'EUR' } }, error: null },
+        goal_contributions: { data: { id: 'c-1', goal_amount: 100 }, error: null },
+        categories: { data: [{ id: 'cat-savings', system_key: 'savings' }], error: null },
+        transactions: { data: null, error: null },
+      },
+    });
+    await addContribution(user.client as never, 'user-1', 'goal-1', { amount: 100 } as never);
+    expect(mockRates).not.toHaveBeenCalled();
+    expect(mockAdmin).not.toHaveBeenCalled();
+    expect(user.callsTo('goal_contributions', 'insert')[0]![0]).toMatchObject({
+      currency: 'EUR',
+      rate: 1,
     });
   });
 });

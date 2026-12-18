@@ -31,7 +31,7 @@ import {
 import { useTranslations } from 'next-intl';
 import type { Goal } from '@/types/database.types';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
-import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { ApiError, apiErrorFrom } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
 
 // ============================================================================
@@ -56,6 +56,9 @@ interface ContributionModalProps {
   onClose: () => void;
   goalId: string;
   goalName: string;
+  /** The goal's currency (fixed at creation) and the one the person pays in. */
+  goalCurrency: string;
+  contributorCurrency: string;
   onSuccess: (updatedGoal: Goal) => void;
 }
 
@@ -64,6 +67,8 @@ export function ContributionModal({
   onClose,
   goalId,
   goalName,
+  goalCurrency,
+  contributorCurrency,
   onSuccess,
 }: ContributionModalProps) {
   const t = useTranslations('goals');
@@ -105,7 +110,14 @@ export function ContributionModal({
       onSuccess(updatedGoal);
     } catch (err) {
       toast({
-        title: errorText(err),
+        // No ECB rate today into the goal's currency: refused, nothing saved (T6).
+        title:
+          err instanceof ApiError && err.code === 'CONTRIBUTION_RATE_UNAVAILABLE'
+            ? t('contributionRateUnavailable', {
+                fromCurrency: contributorCurrency,
+                toCurrency: goalCurrency,
+              })
+            : errorText(err),
         status: 'error',
         duration: 5000,
         isClosable: true,

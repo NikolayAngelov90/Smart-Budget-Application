@@ -74,20 +74,34 @@ describe('GoalForm', () => {
   });
 
   it('renders "Create Goal" heading in create mode', () => {
-    renderWithChakra(<GoalForm isOpen={true} onClose={onClose} onSuccess={onSuccess} />);
+    renderWithChakra(
+      <GoalForm currency="EUR" isOpen={true} onClose={onClose} onSuccess={onSuccess} />
+    );
     expect(screen.getByText('Create Goal')).toBeInTheDocument();
   });
 
   it('renders "Edit Goal" heading in edit mode', () => {
     renderWithChakra(
-      <GoalForm isOpen={true} onClose={onClose} onSuccess={onSuccess} existingGoal={sampleGoal} />
+      <GoalForm
+        currency="EUR"
+        isOpen={true}
+        onClose={onClose}
+        onSuccess={onSuccess}
+        existingGoal={sampleGoal}
+      />
     );
     expect(screen.getByText('Edit Goal')).toBeInTheDocument();
   });
 
   it('pre-fills name and target amount in edit mode', async () => {
     renderWithChakra(
-      <GoalForm isOpen={true} onClose={onClose} onSuccess={onSuccess} existingGoal={sampleGoal} />
+      <GoalForm
+        currency="EUR"
+        isOpen={true}
+        onClose={onClose}
+        onSuccess={onSuccess}
+        existingGoal={sampleGoal}
+      />
     );
 
     await waitFor(() => {
@@ -97,7 +111,9 @@ describe('GoalForm', () => {
   });
 
   it('shows validation error for empty name on submit', async () => {
-    renderWithChakra(<GoalForm isOpen={true} onClose={onClose} onSuccess={onSuccess} />);
+    renderWithChakra(
+      <GoalForm currency="EUR" isOpen={true} onClose={onClose} onSuccess={onSuccess} />
+    );
 
     fireEvent.click(screen.getByText('Save'));
 
@@ -114,7 +130,9 @@ describe('GoalForm', () => {
       json: jest.fn().mockResolvedValue(createdGoal),
     });
 
-    renderWithChakra(<GoalForm isOpen={true} onClose={onClose} onSuccess={onSuccess} />);
+    renderWithChakra(
+      <GoalForm currency="EUR" isOpen={true} onClose={onClose} onSuccess={onSuccess} />
+    );
 
     fireEvent.change(screen.getByPlaceholderText('e.g. Emergency Fund'), {
       target: { value: 'New Goal' },
@@ -143,7 +161,13 @@ describe('GoalForm', () => {
     });
 
     renderWithChakra(
-      <GoalForm isOpen={true} onClose={onClose} onSuccess={onSuccess} existingGoal={sampleGoal} />
+      <GoalForm
+        currency="EUR"
+        isOpen={true}
+        onClose={onClose}
+        onSuccess={onSuccess}
+        existingGoal={sampleGoal}
+      />
     );
 
     fireEvent.click(screen.getByText('Save'));
@@ -165,7 +189,13 @@ describe('GoalForm', () => {
     });
 
     renderWithChakra(
-      <GoalForm isOpen={true} onClose={onClose} onSuccess={onSuccess} existingGoal={sampleGoal} />
+      <GoalForm
+        currency="EUR"
+        isOpen={true}
+        onClose={onClose}
+        onSuccess={onSuccess}
+        existingGoal={sampleGoal}
+      />
     );
 
     fireEvent.click(screen.getByText('Save'));
@@ -192,7 +222,9 @@ describe('GoalForm - names in any script', () => {
   });
 
   it('sends a Bulgarian name normalised', async () => {
-    renderWithChakra(<GoalForm isOpen={true} onClose={jest.fn()} onSuccess={jest.fn()} />);
+    renderWithChakra(
+      <GoalForm currency="EUR" isOpen={true} onClose={jest.fn()} onSuccess={jest.fn()} />
+    );
     fill('  Почивка   на  морето ');
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     const body = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body);
@@ -200,14 +232,18 @@ describe('GoalForm - names in any script', () => {
   });
 
   it('a name past 200 characters is refused with the GOAL limit, 200', async () => {
-    renderWithChakra(<GoalForm isOpen={true} onClose={jest.fn()} onSuccess={jest.fn()} />);
+    renderWithChakra(
+      <GoalForm currency="EUR" isOpen={true} onClose={jest.fn()} onSuccess={jest.fn()} />
+    );
     fill('ж'.repeat(201));
     expect(await screen.findByText('Use at most 200 characters.')).toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('refuses a zero-width space: the translated message, and nothing is sent', async () => {
-    renderWithChakra(<GoalForm isOpen={true} onClose={jest.fn()} onSuccess={jest.fn()} />);
+    renderWithChakra(
+      <GoalForm currency="EUR" isOpen={true} onClose={jest.fn()} onSuccess={jest.fn()} />
+    );
     fill('Почи\u200Bвка');
     expect(
       await screen.findByText('Use only letters, digits, spaces and these signs')

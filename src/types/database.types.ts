@@ -1880,6 +1880,11 @@ export interface Goal {
   milestones_celebrated: number[];
   /** Story 13.9: set => shared household goal (visible to members); null => personal. */
   household_id?: string | null;
+  /**
+   * Fixed at creation: the creator's base currency (migration 20261217100000).
+   * target_amount and current_amount are in it. Optional only for old mocks.
+   */
+  currency?: string;
   created_at: string;
   updated_at: string;
 }
