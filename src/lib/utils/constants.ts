@@ -48,10 +48,11 @@ export const DEFAULT_CATEGORIES = [
  * ISO 4217 currency codes supported by the application.
  * Used for validation in API routes and display in UI components.
  */
-export const SUPPORTED_CURRENCIES = ['EUR', 'USD', 'GBP'] as const;
-export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
+// The list of currencies lives in ONE place: src/lib/config/currencies.ts
+// (getEnabledCurrencies / isSelectableCurrency). A second list here drifted:
+// the allowance picker offered GBP, which no other picker did (2026-12-17).
 
 /**
  * Default currency used when no currency is specified
  */
-export const DEFAULT_CURRENCY: SupportedCurrency = 'EUR';
+export const DEFAULT_CURRENCY = 'EUR';

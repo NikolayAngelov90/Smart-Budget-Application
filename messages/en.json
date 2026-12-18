@@ -443,7 +443,8 @@
     "swipeDeleteAction": "Delete action",
     "swipeEditAction": "Edit action",
     "exchangeRateUnavailable": "Exchange rate unavailable",
-    "exchangeRateError": "Could not fetch exchange rate. You can still save the transaction."
+    "exchangeRateError": "Could not fetch exchange rate. You can still save the transaction.",
+    "savedPendingConversion": "Saved. Today's exchange rate for {currency} is not available yet, so this amount will be recalculated into {base} as soon as it is."
   },
   "categories": {
     "title": "Categories",

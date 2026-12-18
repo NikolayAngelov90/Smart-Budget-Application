@@ -66,11 +66,65 @@ export function getCurrencyConfig(code: string): CurrencyConfig | undefined {
 }
 
 /**
- * Get all enabled currencies
- * @returns Array of enabled CurrencyConfig objects
+ * The currencies the ECB publishes a reference rate for TODAY (Frankfurter,
+ * providers=ecb; snapshot 2026-12-17: every code whose end_date is current).
+ * Every stored conversion uses an ECB rate, so a currency the ECB does not
+ * publish could never be converted: the app must not offer it.
+ * src/lib/config/__tests__/currencies-ecb.test.ts checks this list against the
+ * real Frankfurter response and fails if a picker could offer anything outside it.
+ */
+export const ECB_REFERENCE_CURRENCIES: ReadonlySet<string> = new Set([
+  'AUD',
+  'BRL',
+  'CAD',
+  'CHF',
+  'CNY',
+  'CZK',
+  'DKK',
+  'EUR',
+  'GBP',
+  'HKD',
+  'HUF',
+  'IDR',
+  'ILS',
+  'INR',
+  'ISK',
+  'JPY',
+  'KRW',
+  'MXN',
+  'MYR',
+  'NOK',
+  'NZD',
+  'PHP',
+  'PLN',
+  'RON',
+  'SEK',
+  'SGD',
+  'THB',
+  'TRY',
+  'USD',
+  'ZAR',
+]);
+
+/** Selectable = enabled here AND published by the ECB. Pure, for the test. */
+export function selectableCurrencies(
+  currencies: readonly CurrencyConfig[],
+  ecb: ReadonlySet<string> = ECB_REFERENCE_CURRENCIES
+): CurrencyConfig[] {
+  return currencies.filter((c) => c.enabled && ecb.has(c.code));
+}
+
+/**
+ * The currencies a person may pick, everywhere: every currency picker and every
+ * server-side validation goes through this (or isSelectableCurrency).
  */
 export function getEnabledCurrencies(): CurrencyConfig[] {
-  return SUPPORTED_CURRENCIES.filter((c) => c.enabled);
+  return selectableCurrencies(SUPPORTED_CURRENCIES);
+}
+
+/** Whether `code` may be stored as a transaction's, an allowance's or a person's currency. */
+export function isSelectableCurrency(code: unknown): code is CurrencyConfig['code'] {
+  return typeof code === 'string' && getEnabledCurrencies().some((c) => c.code === code);
 }
 
 /**

@@ -36,6 +36,12 @@ jest.mock('@/lib/services/accountNoticeService', () => ({
   deliverAccountNoticePushes: jest.fn().mockResolvedValue(null),
 }));
 
+jest.mock('@/lib/services/transactionConversion', () => ({
+  convertPendingTransactions: jest
+    .fn()
+    .mockResolvedValue({ considered: 0, converted: 0, stillPending: 0 }),
+}));
+
 jest.mock('@/lib/utils/logger', () => ({
   logger: {
     debug: jest.fn(),
@@ -49,6 +55,7 @@ import { NextResponse } from 'next/server';
 import { createServiceRoleClient } from '@/lib/supabase/server';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import { deliverAccountNoticePushes } from '@/lib/services/accountNoticeService';
+import { convertPendingTransactions } from '@/lib/services/transactionConversion';
 import {
   detectSubscriptions,
   flagUnusedSubscriptions,
@@ -142,6 +149,42 @@ describe('GET /api/cron/subscription-detect', () => {
     expect(mockJsonResponse).toHaveBeenCalledWith(
       expect.objectContaining({ success: true, noticePushes: counts }),
       expect.objectContaining({ status: 200 })
+    );
+  });
+
+  it('sweeps transactions still waiting for an ECB rate, and reports it (currencies 10.1)', async () => {
+    const counts = { considered: 2, converted: 1, stillPending: 1 };
+    (convertPendingTransactions as jest.Mock).mockResolvedValueOnce(counts);
+    mockCreateServiceRoleClient.mockReturnValue(
+      usersDb([]) as unknown as ReturnType<typeof createServiceRoleClient>
+    );
+
+    await GET(createRequest(CRON_SECRET));
+
+    expect(convertPendingTransactions).toHaveBeenCalledWith(expect.anything(), { limit: 1000 });
+    expect(mockJsonResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ success: true, conversions: counts }),
+      expect.objectContaining({ status: 200 })
+    );
+  });
+
+  // detector: expected-swallow — the non-fatal contract IS the subject: the sweep is made to fail, the job must still succeed
+  it('a failing conversion sweep never fails this job', async () => {
+    (convertPendingTransactions as jest.Mock).mockRejectedValueOnce(new Error('regression'));
+    mockCreateServiceRoleClient.mockReturnValue(
+      usersDb([]) as unknown as ReturnType<typeof createServiceRoleClient>
+    );
+
+    await GET(createRequest(CRON_SECRET));
+
+    expect(mockJsonResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ success: true, conversions: null }),
+      expect.objectContaining({ status: 200 })
+    );
+    expect(logger.error).toHaveBeenCalledWith(
+      'SubscriptionCron',
+      expect.stringContaining('pending conversion failed (non-fatal)'),
+      expect.objectContaining({ message: 'regression' })
     );
   });
 

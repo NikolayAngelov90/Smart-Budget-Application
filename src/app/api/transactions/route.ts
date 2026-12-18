@@ -46,7 +46,9 @@ import { checkAndTriggerForTransactionCount } from '@/lib/services/insightServic
 import { evaluateNudge } from '@/lib/ai/nudgeEngine';
 import { dispatchCategorizedPush } from '@/lib/services/pushService';
 import { sanitizeSearchQuery } from '@/lib/utils/sanitize';
-import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } from '@/lib/utils/constants';
+import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
+import { isSelectableCurrency } from '@/lib/config/currencies';
+import { convertAfterWrite } from '@/lib/services/transactionConversion';
 import { categoryName, storedName } from '@/lib/categories/categoryName';
 import { localeFromCookieHeader } from '@/lib/auth/emailLocale';
 import { DEFAULT_LOCALE, ENGLISH_SERVER_COPY } from '@/i18n/config';
@@ -386,10 +388,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Story 10-6: Validate currency if provided
-    const currency =
-      body.currency && (SUPPORTED_CURRENCIES as readonly string[]).includes(body.currency)
-        ? body.currency
-        : DEFAULT_CURRENCY;
+    const currency = isSelectableCurrency(body.currency) ? body.currency : DEFAULT_CURRENCY;
 
     // Story 13.6: a transaction can be tagged to the caller's personal allowance (private).
     // Such a transaction must NOT be in a shared category, and is forced personal
@@ -440,7 +439,8 @@ export async function POST(request: NextRequest) {
         date: body.date,
         notes: body.notes || null,
         currency,
-        exchange_rate: body.exchange_rate ?? null,
+        // No rate from the browser, ever (Niki, 2026-12-17). The database fills
+        // the conversion columns; convertAfterWrite below asks the ECB.
         // Story 13.5: shared-category transactions inherit household_id (server-derived,
         // never from the client) so household members can see them; null for personal.
         // Story 13.6: allowance spending is always personal (household_id NULL) so it
@@ -631,9 +631,14 @@ export async function POST(request: NextRequest) {
     await featureActivityPromise;
     await nudgePushPromise;
 
+    // Convert this person's pending rows, this one included, at the entry day's
+    // ECB rate. If no rate is available the row stays pending and the screen
+    // says so (T5); it converts on the next write or the daily job.
+    const conversion = await convertAfterWrite(user.id, transaction.id);
+
     return NextResponse.json(
       {
-        data: transaction,
+        data: { ...transaction, conversion_status: conversion },
         nudge: nudgePayload,
         streak: streakResult?.state ?? null,
         achievements,

@@ -27,6 +27,7 @@ import {
   sendPushToUser,
   type PushRequest,
 } from '../pushService';
+import { logger } from '@/lib/utils/logger';
 
 const mockServiceClient = createServiceRoleClient as jest.MockedFunction<
   typeof createServiceRoleClient
@@ -444,10 +445,16 @@ describe('dispatchCategorizedPush', () => {
     expect(mockSendNotification).not.toHaveBeenCalled();
   });
 
+  // detector: expected-swallow — the best-effort contract IS the subject: an internal error is swallowed, logged and returned as 'failed'
   it("internal errors are swallowed and return 'failed' (best-effort by policy)", async () => {
     mockServiceClient.mockImplementation(() => {
       throw new Error('no client');
     });
     await expect(dispatchCategorizedPush('u-1', 'digest', payload)).resolves.toBe('failed');
+    expect(logger.warn).toHaveBeenCalledWith(
+      'PushService',
+      expect.stringContaining('(non-fatal)'),
+      expect.objectContaining({ message: 'no client' })
+    );
   });
 });
