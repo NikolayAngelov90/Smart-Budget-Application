@@ -113,7 +113,12 @@ export default function GoalsPage() {
       </Container>
 
       {/* Create goal modal */}
-      <GoalForm isOpen={isOpen} onClose={onClose} onSuccess={handleCreateSuccess} />
+      <GoalForm
+        isOpen={isOpen}
+        onClose={onClose}
+        onSuccess={handleCreateSuccess}
+        currency={currency || 'EUR'}
+      />
     </AppLayout>
   );
 }

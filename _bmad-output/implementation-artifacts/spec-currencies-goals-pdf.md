@@ -335,3 +335,18 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
   - The fix: compare the calls array itself.
   - The control fixture now clears its mocks, so the old counting fails the control (`CONTROL FAILED: stale, …`).
   - One swallow it had hidden (`pushService.test.ts`, "internal errors are swallowed…") is now marked and asserted.
+
+## 13. Step 3: goals
+
+- **A goal's currency is set by the database** (#168's trigger): the creator's base currency, fixed. The form shows it read-only (T8, T9): the person's base for a new goal, the goal's own when editing. **No picker.** The approved design was "fixed at creation, the creator's", so there is nothing to choose.
+- **Contributions** (`contributionRate.ts`):
+  - **Paid in the contributor's base currency**, and converted at today's ECB rate (the UTC day, as for transactions) into the goal's currency.
+  - **Stored with `currency`, `rate`, `rate_date` and `goal_amount`.** A contribution in another currency is written through the service role, because the database stores no rate from a signed-in user; the goal's ownership or membership is checked first.
+  - **With no rate it is refused before anything is written:** 503 `CONTRIBUTION_RATE_UNAVAILABLE`, shown as T6 with both currencies by the personal form and the shared-goals card. The database's own `CONTRIBUTION_RATE_REQUIRED`, which a race could reach, maps to the same answer.
+- **Totals in the goal's currency:**
+  - The personal total adds `goal_amount`.
+  - The shared total recomputes `SUM(goal_amount)`.
+  - The shared milestone push measures the crossing in `goal_amount` too, and a test separates it from the amount paid.
+  - The "Savings" expense is the amount paid, in the contributor's own currency.
+- **A pre-existing order problem fixed in passing:** the personal contribution used to insert **before** reading the goal. It now reads the goal (owner and currency) first.
+- **Not changed:** a PUT that changes only the currency is still rejected as "no field". The form always sends every field, so a person never meets it.

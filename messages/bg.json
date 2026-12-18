@@ -1250,7 +1250,10 @@
     "milestoneAmount": "Спестили сте {amount} за тази цел",
     "milestoneDismiss": "Продължавай!",
     "milestoneBadge": "Достигнато ниво {percentage}%",
-    "milestoneComplete": "Целта е изпълнена! 🏆"
+    "milestoneComplete": "Целта е изпълнена! 🏆",
+    "contributionRateUnavailable": "Днешният обменен курс от {fromCurrency} към {toCurrency} не е наличен, затова вноската не беше запазена. Опитайте отново по-късно.",
+    "currencyLabel": "Валута на целта",
+    "currencyHelp": "Задава се при създаването на целта и не се променя."
   },
   "digest": {
     "title": "Седмичен обзор",

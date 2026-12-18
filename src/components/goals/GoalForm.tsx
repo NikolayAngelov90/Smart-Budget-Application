@@ -27,6 +27,8 @@ import {
   ModalOverlay,
   useToast,
   VStack,
+  FormHelperText,
+  Text,
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { nameSchema } from '@/lib/validation/names';
@@ -73,9 +75,14 @@ interface GoalFormProps {
   onSuccess: (goal: Goal) => void;
   /** Undefined = create mode; defined = edit mode */
   existingGoal?: Goal;
+  /**
+   * The goal's currency, shown read-only (T8/T9): the person's base currency for
+   * a new goal (the database sets exactly that), the goal's own when editing.
+   */
+  currency: string;
 }
 
-export function GoalForm({ isOpen, onClose, onSuccess, existingGoal }: GoalFormProps) {
+export function GoalForm({ isOpen, onClose, onSuccess, existingGoal, currency }: GoalFormProps) {
   const t = useTranslations('goals');
   const tCommon = useTranslations('common');
   const tValidation = useTranslations('validation');
@@ -176,6 +183,15 @@ export function GoalForm({ isOpen, onClose, onSuccess, existingGoal }: GoalFormP
                   {...register('target_amount', { valueAsNumber: true })}
                 />
                 <FormErrorMessage>{errors.target_amount?.message}</FormErrorMessage>
+              </FormControl>
+
+              {/* A goal has one currency, fixed at creation (Niki, 2026-12-17). */}
+              <FormControl>
+                <FormLabel htmlFor="goal-currency">{t('currencyLabel')}</FormLabel>
+                <Text id="goal-currency" data-testid="goal-currency" fontWeight="medium">
+                  {existingGoal?.currency ?? currency}
+                </Text>
+                <FormHelperText>{t('currencyHelp')}</FormHelperText>
               </FormControl>
 
               <FormControl isInvalid={!!errors.deadline}>

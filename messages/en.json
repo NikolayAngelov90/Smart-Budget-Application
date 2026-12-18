@@ -1250,7 +1250,10 @@
     "milestoneAmount": "You've saved {amount} toward your goal",
     "milestoneDismiss": "Keep Going!",
     "milestoneBadge": "{percentage}% milestone reached",
-    "milestoneComplete": "Goal Complete! 🏆"
+    "milestoneComplete": "Goal Complete! 🏆",
+    "contributionRateUnavailable": "Today's exchange rate from {fromCurrency} to {toCurrency} is not available, so the contribution was not saved. Please try again later.",
+    "currencyLabel": "Goal currency",
+    "currencyHelp": "Set when the goal is created and does not change."
   },
   "digest": {
     "title": "Weekly Digest",

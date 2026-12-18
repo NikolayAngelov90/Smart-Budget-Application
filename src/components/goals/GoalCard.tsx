@@ -51,6 +51,9 @@ interface GoalCardProps {
 }
 
 export function GoalCard({ goal, currency, onMutate }: GoalCardProps) {
+  // A goal is shown in ITS currency, fixed at creation; `currency` (the person's
+  // base) is what they pay contributions in.
+  const goalCurrency = goal.currency ?? currency;
   const t = useTranslations('goals');
   const tCommon = useTranslations('common');
   const toast = useToast();
@@ -189,7 +192,7 @@ export function GoalCard({ goal, currency, onMutate }: GoalCardProps) {
           <GoalProgress
             currentAmount={Number(goal.current_amount)}
             targetAmount={Number(goal.target_amount)}
-            currency={currency}
+            currency={goalCurrency}
           />
 
           {highestMilestone !== null && (
@@ -213,6 +216,7 @@ export function GoalCard({ goal, currency, onMutate }: GoalCardProps) {
         isOpen={isEditOpen}
         onClose={onEditClose}
         existingGoal={goal}
+        currency={goalCurrency}
         onSuccess={() => {
           onEditClose();
           onMutate();
@@ -225,6 +229,8 @@ export function GoalCard({ goal, currency, onMutate }: GoalCardProps) {
         onClose={onContribClose}
         goalId={goal.id}
         goalName={goal.name}
+        goalCurrency={goalCurrency}
+        contributorCurrency={currency}
         onSuccess={() => {
           onContribClose();
           onMutate();
@@ -263,7 +269,7 @@ export function GoalCard({ goal, currency, onMutate }: GoalCardProps) {
         milestone={activeMilestone ?? 25}
         goalName={goal.name}
         currentAmount={Number(goal.current_amount)}
-        currency={currency}
+        currency={goalCurrency}
       />
     </>
   );

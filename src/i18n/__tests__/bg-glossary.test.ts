@@ -148,7 +148,7 @@ describe('names are in quotes', () => {
     'day days daysInMonth daysRemaining device email end level limit ' +
     'longest max maxMb minutes month months newOwner owner page ' +
     'pct percent percentage preset previous previousAmount progress savings score ' +
-    'seconds spent start target time total txWord typical weeks word ' +
+    'fromCurrency seconds spent start target time toCurrency total txWord typical weeks word ' +
     'year'
   ).split(' ');
   /** The name stands alone, or the value is not a name. */

@@ -115,6 +115,7 @@ Bulgarian reader sees in English is a bug.
 | Google's sign-in page, the browser's install prompt and its own form hints | Not ours: they follow the browser's or the phone's language |
 | Server messages, logs, and the English copies of old analysis texts in the database | Nobody reads them in the app: screens show codes and sentences from the message files |
 | „Smart Budget“, „AI“ | Fixed words, rule 9 |
+| ISO currency codes the app offers („EUR“, „USD“) | The currency's name everywhere money is shown and picked, the same in every language. Niki's approved T5–T7 put them into Bulgarian sentences (2026-12-17); the render checks allow exactly the codes `getEnabledCurrencies()` returns |
 
 ## 5. Adding a decision
 

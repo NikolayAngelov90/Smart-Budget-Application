@@ -36,12 +36,13 @@ import { checkName, type NameProblem } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
-import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { ApiError, apiErrorFrom } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function SharedGoalsCard() {
   const locale = useAppLocale();
   const t = useTranslations('householdGoals');
+  const tGoals = useTranslations('goals');
   const toast = useToast();
   const errorText = useErrorText();
   const { goals, isLoading, mutate } = useHouseholdGoals();
@@ -101,7 +102,7 @@ export function SharedGoalsCard() {
     }
   };
 
-  const handleContribute = async (goalId: string) => {
+  const handleContribute = async (goalId: string, goalCurrency: string) => {
     const amt = parseDecimalInput(amount);
     if (amt === null || amt <= 0) {
       toast({ title: t('invalidAmount'), status: 'error', duration: 3000, isClosable: true });
@@ -121,7 +122,14 @@ export function SharedGoalsCard() {
       toast({ title: t('contributed'), status: 'success', duration: 3000, isClosable: true });
     } catch (e) {
       toast({
-        title: errorText(e, t('contributeFailed')),
+        // No ECB rate today into the goal's currency: refused, nothing saved (T6).
+        title:
+          e instanceof ApiError && e.code === 'CONTRIBUTION_RATE_UNAVAILABLE'
+            ? tGoals('contributionRateUnavailable', {
+                fromCurrency: currency,
+                toCurrency: goalCurrency,
+              })
+            : errorText(e, t('contributeFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,
@@ -232,8 +240,8 @@ export function SharedGoalsCard() {
                       {goal.name}
                     </Text>
                     <Text fontSize="xs" color="fg.subtle">
-                      {formatAmount(goal.current_amount, currency, locale)} /{' '}
-                      {formatAmount(goal.target_amount, currency, locale)}
+                      {formatAmount(goal.current_amount, goal.currency ?? currency, locale)} /{' '}
+                      {formatAmount(goal.target_amount, goal.currency ?? currency, locale)}
                     </Text>
                   </HStack>
                   <Progress value={pct} size="sm" borderRadius="full" colorScheme="brand" mb={2} />
@@ -246,7 +254,7 @@ export function SharedGoalsCard() {
                             {b.email}
                           </Text>
                           <Text fontSize="xs" color="fg.subtle">
-                            {formatAmount(Number(b.contributed), currency, locale)}
+                            {formatAmount(Number(b.contributed), goal.currency ?? currency, locale)}
                           </Text>
                         </HStack>
                       ))}
@@ -270,7 +278,7 @@ export function SharedGoalsCard() {
                       <Button
                         size="sm"
                         colorScheme="brand"
-                        onClick={() => handleContribute(goal.id)}
+                        onClick={() => handleContribute(goal.id, goal.currency ?? currency)}
                         isLoading={busy}
                         spinner={<LocalizedSpinner />}
                         loadingText={t('save')}
