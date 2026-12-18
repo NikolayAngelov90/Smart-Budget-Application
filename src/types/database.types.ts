@@ -1881,10 +1881,11 @@ export interface Goal {
   /** Story 13.9: set => shared household goal (visible to members); null => personal. */
   household_id?: string | null;
   /**
-   * Fixed at creation: the creator's base currency (migration 20261217100000).
-   * target_amount and current_amount are in it. Optional only for old mocks.
+   * Fixed at creation: the creator's base currency. Never null: goals.currency
+   * is NOT NULL and a trigger sets it on every insert (migration 20261217100000),
+   * so no code needs a fallback. target_amount and current_amount are in it.
    */
-  currency?: string;
+  currency: string;
   created_at: string;
   updated_at: string;
 }

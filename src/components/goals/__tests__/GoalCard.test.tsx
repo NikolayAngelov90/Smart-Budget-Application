@@ -95,6 +95,7 @@ const renderWithChakra = (ui: React.ReactElement) => render(<ChakraProvider>{ui}
 const sampleGoal: Goal = {
   id: 'goal-1',
   user_id: 'user-1',
+  currency: 'EUR',
   name: 'Emergency Fund',
   target_amount: 1000,
   current_amount: 250,

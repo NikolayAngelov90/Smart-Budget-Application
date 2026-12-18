@@ -52,6 +52,10 @@ export async function GET(request: NextRequest) {
 
     // Fetch rates (with caching and rate limiting)
     const rateData = await getExchangeRates(baseCurrency);
+    // No ECB answer and no cache of one: no rates, rather than invented ones.
+    if (!rateData) {
+      return NextResponse.json({ error: 'Exchange rates are not available' }, { status: 503 });
+    }
 
     return NextResponse.json(rateData, { status: 200 });
   } catch (error) {

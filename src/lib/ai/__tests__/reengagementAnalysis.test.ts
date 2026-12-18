@@ -53,6 +53,7 @@ function goal(name: string, current: number, target: number): Goal {
   return {
     id: `g${seq}`,
     user_id: 'u1',
+    currency: 'EUR',
     name,
     target_amount: target,
     current_amount: current,
