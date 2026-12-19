@@ -1105,6 +1105,6 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
 ## ON THE BOARD: found in currencies step 4 (2026-12-19)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-currencies-goals-pdf.md` section 14
-  summary: `/api/dashboard/stats` reads a period's transactions in one request, and the database API returns at most 1000 rows without saying there are more. A period with over 1000 transactions would show totals that are too small, while the CSV and the PDF (which read every page) are right.
+  summary: `/api/dashboard/stats`, and `/api/dashboard/trends` with its window of up to 24 months, read a period's transactions in one request, and the database API returns at most 1000 rows without saying there are more. A period with over 1000 transactions would show totals that are too small, while the CSV and the PDF (which read every page) are right.
   evidence: The same cap was measured for the export in `transactions-all.rls.test.ts`. Not reachable today: production holds 395 transactions in all (read 2026-12-18).
   status: OPEN, low. Fix: read in pages as the export does, or sum in the database.

@@ -1,0 +1,168 @@
+/**
+ * Every area shows the SAME amounts, in the person's base currency, in a real browser:
+ *
+ *   npm run dev:local                                     (one terminal)
+ *   npm run look -- scripts/local-only/currency-look.mjs  (another; fails when one differs)
+ *
+ * WHY A BROWSER (2026-12-19). Changing the currency passed every test, and the first
+ * look at a person on USD showed a euro sign on almost every screen: two hooks kept one
+ * cache entry in two shapes, and no test had both. Everybody was on EUR, so nobody could
+ * have seen it. So every area that moves to stored amounts adds itself to AREAS below,
+ * and its PR runs this (spec-currencies-goals-pdf.md 15.1).
+ *
+ * It makes a person with euro AND dollar transactions, changes their base currency to USD
+ * through the settings screen, as a person would, and reads each area. The expected
+ * amounts are worked out here, from the ECB rate the database logged for the change.
+ * The app asks the real ECB source for it, so this needs the internet.
+ */
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createClient } from '@supabase/supabase-js';
+import { assertLocal } from './guard.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/** "2676,00 щ.д." -> { amount: 2676, sign: 'щ.д.' }: the number AND the sign are checked. */
+const money = (text) => {
+  const [, number, sign] = /(-?[\d\s\u00a0\u202f]+,\d{2})[\s\u00a0\u202f]*(\S+)/.exec(text) ?? [];
+  if (!number) return { amount: null, sign: text };
+  return { amount: Number(number.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')), sign };
+};
+
+/**
+ * Each area: the page it is on, and how to read this month's income and expenses there.
+ * ADD AN AREA HERE IN THE PR THAT MOVES IT to stored amounts.
+ */
+const AREAS = [
+  {
+    area: 'the main card',
+    page: '/dashboard',
+    read: async (page) => {
+      const label = await page
+        .getByRole('img', { name: /^Приходи .*, Разходи / })
+        .getAttribute('aria-label');
+      const [income, expenses] = label.split(', Разходи ');
+      return { income: money(income), expenses: money(expenses) };
+    },
+  },
+  {
+    area: 'trends',
+    page: '/dashboard',
+    read: async (page) => {
+      const cells = await page
+        .getByRole('table', { name: 'Тенденции в разходите във времето' })
+        .getByRole('row')
+        .last()
+        .getByRole('cell')
+        .allInnerTexts();
+      return { income: money(cells[1]), expenses: money(cells[2]) };
+    },
+  },
+];
+
+const must = ({ data, error }) => {
+  if (error) throw new Error(error.message);
+  return data;
+};
+const round = (amount) => Math.round(amount * 100) / 100;
+
+export default async function currencyLook({ page, context, base, signIn }) {
+  const status = execFileSync(
+    'npx',
+    ['--yes', 'supabase@2.105.0', 'status', '--workdir', ROOT, '-o', 'env'],
+    { cwd: tmpdir(), encoding: 'utf8', shell: process.platform === 'win32', stdio: 'pipe' }
+  );
+  const value = (name) => new RegExp(`^${name}="?([^"\\r\\n]*)`, 'm').exec(status)?.[1];
+  assertLocal(value('API_URL'), 'the local stack');
+  const admin = createClient(value('API_URL'), value('SERVICE_ROLE_KEY'), {
+    auth: { persistSession: false },
+  });
+
+  const email = `currency-look-${Date.now()}@example.test`;
+  const password = 'currency-look-1!';
+  const { user } = must(
+    await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { onboarding_completed: true },
+    })
+  );
+  try {
+    const categories = must(
+      await admin
+        .from('categories')
+        .insert(
+          ['income', 'expense'].map((type) => ({
+            user_id: user.id,
+            name: `look ${type}`,
+            color: '#38a169',
+            type,
+          }))
+        )
+        .select('id, type')
+    );
+    const date = new Date().toISOString().slice(0, 10);
+    const row = (type, amount, currency) => ({
+      user_id: user.id,
+      category_id: categories.find((c) => c.type === type).id,
+      type,
+      amount,
+      currency,
+      date,
+    });
+    must(
+      await admin
+        .from('transactions')
+        .insert([row('income', 2500, 'EUR'), row('expense', 100, 'EUR'), row('expense', 20, 'USD')])
+        .select('id')
+    );
+
+    await context.addCookies([{ name: 'NEXT_LOCALE', value: 'bg', url: base }]);
+    const crashes = [];
+    page.on('pageerror', (error) => crashes.push(error.message));
+    const open = async (where) => {
+      await page.goto(new URL(where, base).href);
+      await page.waitForLoadState('networkidle');
+    };
+    await signIn(email, password);
+
+    await open('/settings/preferences');
+    await page.getByLabel('Основна валута').first().selectOption('USD');
+    const answer = page.waitForResponse(
+      (r) => r.url().endsWith('/api/user/profile') && r.request().method() === 'PUT'
+    );
+    await page.getByRole('button', { name: 'Потвърди' }).click();
+    if (!(await answer).ok()) throw new Error(`the change was refused: ${(await answer).status()}`);
+
+    const [change] = must(
+      await admin.from('currency_changes').select('rates').eq('user_id', user.id)
+    );
+    const { rate, date: published } = change.rates.EUR;
+    const usd = (amount) => ({ amount, sign: 'щ.д.' });
+    // 20 USD was paid in dollars: exactly 20, not 20 converted to euro and back.
+    const expected = { income: usd(round(2500 * rate)), expenses: usd(round(100 * rate) + 20) };
+
+    const wrong = [];
+    for (const { area, page: where, read } of AREAS) {
+      await open(where);
+      // The figures come after their page: wait for this area to settle on an answer.
+      let shown;
+      for (let i = 0; i < 40; i++) {
+        shown = await read(page).catch((error) => ({ error: error.message.split('\n')[0] }));
+        if (JSON.stringify(shown) === JSON.stringify(expected)) break;
+        await page.waitForTimeout(250);
+      }
+      const ok = JSON.stringify(shown) === JSON.stringify(expected);
+      console.log(`${ok ? 'ok   ' : 'WRONG'} ${area}: ${JSON.stringify(shown)}`);
+      if (!ok) wrong.push(area);
+    }
+    console.log(`expected: ${JSON.stringify(expected)} (1 EUR = ${rate} USD, ECB ${published})`);
+    if (crashes.length) wrong.push(`page errors: ${crashes.join(' | ')}`);
+    if (wrong.length) throw new Error(`NOT THE SAME AMOUNTS: ${wrong.join(', ')}`);
+  } finally {
+    must(await admin.auth.admin.deleteUser(user.id));
+  }
+}

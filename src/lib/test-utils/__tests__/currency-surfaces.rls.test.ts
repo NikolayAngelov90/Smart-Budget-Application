@@ -6,6 +6,8 @@
  * store the amounts, and both API routes read them as the signed-in person.
  * (surfacesAgree.test.ts asserts the same on the drawn PDF, with fixed rows.)
  *
+ * Step 6 adds each area here as it moves to stored amounts: trends first.
+ *
  * Frankfurter is replaced by its REAL response (fixture, saved 2026-12-17):
  * 1 USD = 0.92421 EUR, published 2026-12-11.
  */
@@ -32,6 +34,7 @@ jest.mock('@/lib/supabase/server', () => ({
 
 /* eslint-disable import/first */
 import { GET as dashboardRoute } from '@/app/api/dashboard/stats/route';
+import { GET as trendsRoute } from '@/app/api/dashboard/trends/route';
 import { GET as transactionsRoute } from '@/app/api/transactions/route';
 import { convertPendingTransactions } from '@/lib/services/transactionConversion';
 import { buildTransactionsCsv, type TransactionWithCategory } from '@/lib/services/exportService';
@@ -45,12 +48,15 @@ const USD_EUR = readFileSync(
   'utf8'
 );
 const realFetch = global.fetch;
+// Trends have no month parameter: their window ends today.
+const TODAY = new Date().toISOString().slice(0, 10);
+const MONTH = TODAY.slice(0, 7);
 
 // By hand: income 2500 + 0.1 + 0.2; expenses 12.34 + 18.48 (20 x 0.92421 = 18.4842).
 // The 15 USD row has no rate yet: in no total, and counted.
 const EXPECTED = { income: 2500.3, expenses: 30.82, balance: 2469.48, pending: 1 };
 
-rlsDescribe('Currencies: the dashboard, the CSV and the PDF agree', () => {
+rlsDescribe('Currencies: every surface agrees', () => {
   let svc: SupabaseClient;
   let userId = '';
   let restoreEnv: () => void;
@@ -85,7 +91,7 @@ rlsDescribe('Currencies: the dashboard, the CSV and the PDF agree', () => {
         category_id: ids[type],
         amount,
         type,
-        date: '2026-12-12',
+        date: TODAY,
         currency,
       });
       if (error) throw new Error(error.message);
@@ -106,27 +112,30 @@ rlsDescribe('Currencies: the dashboard, the CSV and the PDF agree', () => {
     if (userId) await deleteTestUser(userId);
   });
 
-  it('one month, one set of totals, on all three', async () => {
+  it('one month, one set of totals, on every surface', async () => {
     const stats = await (
-      await dashboardRoute(
-        new NextRequest('http://localhost/api/dashboard/stats?month=2026-12&currency=EUR')
-      )
+      await dashboardRoute(new NextRequest(`http://localhost/api/dashboard/stats?month=${MONTH}`))
     ).json();
     // The request the settings screen makes for a month's report.
     const { data: rows } = (await (
       await transactionsRoute(
         new NextRequest(
-          'http://localhost/api/transactions?startDate=2026-12-01&endDate=2026-12-31&all=true'
+          `http://localhost/api/transactions?startDate=${MONTH}-01&endDate=${TODAY}&all=true`
         )
       )
     ).json()) as { data: TransactionWithCategory[] };
 
     const report = buildMonthlyReport({
-      month: '2026-12',
+      month: MONTH,
       baseCurrency: 'EUR',
       transactions: rows,
       nameOf: () => 'category',
     });
+
+    const trends = await (
+      await trendsRoute(new NextRequest('http://localhost/api/dashboard/trends?months=3'))
+    ).json();
+    const thisMonth = trends.months.at(-1);
 
     const csv = Papa.parse<Record<string, string>>(
       await buildTransactionsCsv(rows, undefined, 'EUR', 'en', (key) => key),
@@ -144,6 +153,12 @@ rlsDescribe('Currencies: the dashboard, the CSV and the PDF agree', () => {
         balance: stats.balance,
         pending: stats.pendingCount,
       },
+      trends: {
+        income: thisMonth.income,
+        expenses: thisMonth.expenses,
+        balance: thisMonth.net,
+        pending: trends.pendingCount,
+      },
       csv: {
         income: cents('income') / 100,
         expenses: cents('expense') / 100,
@@ -156,6 +171,6 @@ rlsDescribe('Currencies: the dashboard, the CSV and the PDF agree', () => {
         balance: report.summary.netBalance,
         pending: report.pendingCount,
       },
-    }).toEqual({ dashboard: EXPECTED, csv: EXPECTED, pdf: EXPECTED });
+    }).toEqual({ dashboard: EXPECTED, trends: EXPECTED, csv: EXPECTED, pdf: EXPECTED });
   });
 });

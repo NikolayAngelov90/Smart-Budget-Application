@@ -390,6 +390,30 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 - **Not covered:** household amounts of a member whose base differs from the owner's. If the owner changes currency and comes back, such a row returns at that day's rate, not its entry day's. No screen reads household amounts yet; the household step can recover the entry-day rate from the ECB's history.
 - **Follow-up, after this is deployed:** a database guard that refuses any other write to the currency setting. It restricts what the app may write, so by #116's rule it is app-first: a separate PR with only the migration.
 
+## 15.1 Step 6: the other areas, one PR each
+
+**Every area's PR includes a check in a real browser, as a person whose base currency is not EUR** (Niki, 2026-12-19). Tests alone are not enough, and this is the evidence:
+- Steps 4 and 5 passed 3966 unit tests, 233 database tests and 49 mutants. The first look in a browser, as a person on USD, showed **a euro sign on almost every screen**.
+- The cause was two hooks keeping one cache entry in two shapes. Each hook's own tests passed, and no test ran both.
+- Everyone in production is on EUR, so nobody could have noticed it.
+
+**The check is a script, not a habit:** `npm run dev:local`, then `npm run look -- scripts/local-only/currency-look.mjs`.
+- It makes a person with euro and dollar transactions, changes their currency to USD through the settings screen, and reads each area.
+- It compares the number and the sign with amounts worked out from the rate the database logged, and fails when an area differs.
+- Each area's PR adds its area to the script's list, and shows the script failing on the old code.
+
+| Area | State |
+|---|---|
+| Trends | Done. On the old code the script read "2500,00 / 120,00 щ.д." where the main card said "2676,00 / 127,04 щ.д.": 100 euro and 20 dollars had been added together. |
+| Month over month, spending by category | next: the same dashboard |
+| Forecast, budget score, nudge, allowance card | stored amounts since step 5; still to show T10 where missing and to join the script |
+| Seasonal, values, recovery plans | to do |
+| Insights, digest, heatmap, projections | to do |
+| Household totals | to do (option A, section 7.5) |
+| The guard at 0 | last: the lint rule and the SQL migration check (section 7.6) |
+
+**Trends:** stored amounts through `periodTotals`, month by month. The server names the currency in its answer, and the chart uses that, not the setting. T10 is shown under the lines, and in the empty state too. Each area also joins the one-assertion test on the real database (`currency-surfaces.rls.test.ts`).
+
 ## 16. The ECB path in production (2026-12-19)
 
 - **The displayed rates: CONFIRMED.** Settings showed "18.12.2026" on Saturday 2026-12-19.
