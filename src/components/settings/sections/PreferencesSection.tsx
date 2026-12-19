@@ -178,6 +178,7 @@ export function PreferencesSection() {
             <AlertDialogFooter gap={3}>
               <Button
                 ref={cancelRef}
+                variant="ghost"
                 onClick={() => setChosenCurrency(null)}
                 isDisabled={isChanging}
               >
