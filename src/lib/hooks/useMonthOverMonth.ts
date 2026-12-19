@@ -8,34 +8,12 @@
  */
 
 import useSWR from 'swr';
-import type { StoredCategoryName } from '@/lib/categories/categoryName';
-import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import type {
+  CategoryChangeData,
+  MonthOverMonthResponse,
+} from '@/app/api/dashboard/month-over-month/route';
 
-/**
- * Category change data point
- */
-export interface CategoryChangeData {
-  categoryId: string;
-  categoryName: StoredCategoryName;
-  categoryKey?: SystemCategoryKey | null;
-  /** False when another member shares it. */
-  isOwn?: boolean;
-  categoryColor: string;
-  currentAmount: number; // Spending this month
-  previousAmount: number; // Spending last month
-  percentChange: number; // ((current - previous) / previous) * 100
-  absoluteChange: number; // current - previous
-  direction: 'increase' | 'decrease'; // For rendering up/down arrows
-}
-
-/**
- * API response type for month-over-month comparison
- */
-export interface MonthOverMonthResponse {
-  changes: CategoryChangeData[]; // Filtered to significant changes (>20%)
-  currentMonth: string; // YYYY-MM
-  previousMonth: string; // YYYY-MM
-}
+export type { CategoryChangeData, MonthOverMonthResponse };
 
 /**
  * Fetcher function for SWR

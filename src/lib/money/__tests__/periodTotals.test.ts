@@ -1,7 +1,7 @@
 /**
  * Currencies step 4: the one computation behind every period total.
  */
-import { periodTotals, storedBaseAmount } from '@/lib/money/periodTotals';
+import { periodTotals, storedBaseAmount, storedTotalsBy } from '@/lib/money/periodTotals';
 
 const converted = (type: 'income' | 'expense', base_amount: number, currency = 'EUR') => ({
   type,
@@ -56,4 +56,17 @@ describe('periodTotals', () => {
       currencies: [],
     });
   });
+});
+
+test('storedTotalsBy: per key, in whole cents, what is waiting counted apart', () => {
+  const rows = [
+    { key: 'a', ...converted('expense', 0.1) },
+    { key: 'a', ...converted('expense', 0.2) },
+    { key: 'a', ...pending },
+    { key: 'b', ...pending },
+  ];
+  expect([...storedTotalsBy(rows, 'EUR', (row) => row.key)]).toEqual([
+    ['a', { amount: 0.3, count: 2, pending: 1 }],
+    ['b', { amount: 0, count: 0, pending: 1 }],
+  ]);
 });

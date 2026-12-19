@@ -28,7 +28,6 @@ import {
 import { MdTrendingUp, MdTrendingDown, MdShowChart } from 'react-icons/md';
 import { useMonthOverMonth, CategoryChangeData } from '@/lib/hooks/useMonthOverMonth';
 import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
@@ -53,7 +52,7 @@ function ChangeItem({
   change: CategoryChangeData;
   among: CategoryChangeData[];
   onClick: () => void;
-  currencyCode?: string;
+  currencyCode: string;
 }) {
   const locale = useAppLocale();
   const t = useTranslations('dashboard');
@@ -127,10 +126,9 @@ function ChangeItem({
  */
 export function MonthOverMonth({ month }: MonthOverMonthProps) {
   const t = useTranslations('dashboard');
+  const tCommon = useTranslations('common');
   const router = useRouter();
   const { data, error, isLoading, mutate } = useMonthOverMonth(month);
-  const { preferences } = useUserPreferences();
-  const currencyCode = preferences?.currency_format;
 
   // Subscribe to real-time transaction changes via centralized manager
   useRealtimeSubscription((event) => {
@@ -177,6 +175,14 @@ export function MonthOverMonth({ month }: MonthOverMonthProps) {
     );
   }
 
+  // T10: categories with an amount not converted yet are not compared, and this says
+  // how many amounts are waiting. With the empty state too, where it may be the reason.
+  const pendingNote = !!data?.pendingCount && (
+    <Text fontSize="xs" color="fg.muted" mt={2} data-testid="mom-pending-note">
+      {tCommon('notYetConverted', { count: data.pendingCount })}
+    </Text>
+  );
+
   // Empty state (no significant changes)
   if (!data || data.changes.length === 0) {
     return (
@@ -201,6 +207,7 @@ export function MonthOverMonth({ month }: MonthOverMonthProps) {
           <Text fontSize={{ base: '0.75rem', lg: '0.875rem' }} color="fg.subtle" mt={1}>
             {t('momEmptyHint')}
           </Text>
+          {pendingNote}
         </Flex>
       </Box>
     );
@@ -219,10 +226,12 @@ export function MonthOverMonth({ month }: MonthOverMonthProps) {
             change={change}
             among={data.changes}
             onClick={() => handleCategoryClick(change.categoryId, data.currentMonth)}
-            currencyCode={currencyCode}
+            // The currency the amounts ARE in, as the server says.
+            currencyCode={data.baseCurrency}
           />
         ))}
       </List>
+      {pendingNote}
     </Box>
   );
 }
