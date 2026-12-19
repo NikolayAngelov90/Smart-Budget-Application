@@ -115,10 +115,11 @@ describe('preference writes are atomic', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     mockCreateClient.mockResolvedValue(client as any);
 
-    await updateUserProfile(USER, { preferences: { currency_format: 'GBP' } });
+    await updateUserProfile(USER, { preferences: { date_format: 'YYYY-MM-DD' } });
 
     expect(state.preferences).toEqual({
-      currency_format: 'GBP',
+      currency_format: 'EUR',
+      date_format: 'YYYY-MM-DD',
       some_future_preference: 'keep me',
     });
   });
@@ -149,6 +150,16 @@ describe('preference writes are atomic', () => {
     expect(state.preferences).toEqual({ currency_format: 'EUR' });
   });
 
+  it('MUST-FIND: the base currency is refused here: only changeBaseCurrency may move it', async () => {
+    const { client, state } = makeDb({ currency_format: 'EUR' });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    mockCreateClient.mockResolvedValue(client as any);
+    await expect(
+      updateUserProfile(USER, { preferences: { currency_format: 'USD' } })
+    ).rejects.toBeInstanceOf(UnknownPreferenceKeyError);
+    expect(state.preferences).toEqual({ currency_format: 'EUR' });
+  });
+
   it('falls back loudly when migration 041 has not been applied', async () => {
     const { client } = makeDb({ currency_format: 'EUR' });
     client.rpc = jest.fn().mockResolvedValue({
@@ -160,7 +171,7 @@ describe('preference writes are atomic', () => {
 
     // A broken Settings page would be worse than a restored race, so this
     // degrades — but it must say so.
-    await updateUserProfile(USER, { preferences: { currency_format: 'GBP' } });
+    await updateUserProfile(USER, { preferences: { date_format: 'YYYY-MM-DD' } });
 
     expect(logger.warn).toHaveBeenCalledWith(
       'SettingsService',
@@ -178,7 +189,7 @@ describe('preference writes are atomic', () => {
     mockCreateClient.mockResolvedValue(client as any);
 
     await expect(
-      updateUserProfile(USER, { preferences: { currency_format: 'GBP' } })
+      updateUserProfile(USER, { preferences: { date_format: 'YYYY-MM-DD' } })
     ).rejects.toThrow(/preferences/i);
   });
 });

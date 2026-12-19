@@ -25,6 +25,7 @@ import {
   type StoredCategoryName,
 } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import { storedBaseAmount } from '@/lib/money/periodTotals';
 
 const CSV_UTF8_BOM = '\uFEFF';
 const PDF_FONT_FAMILY = 'NotoSans';
@@ -109,14 +110,17 @@ async function registerPdfUnicodeFont(doc: jsPDF): Promise<string> {
  * Transaction type with category information
  * Matches the structure returned by GET /api/transactions
  */
-interface TransactionWithCategory {
+export interface TransactionWithCategory {
   id: string;
   amount: number;
   type: 'income' | 'expense';
   date: string;
   notes: string | null;
-  currency?: string; // Story 10-6
-  exchange_rate?: number | null; // Story 10-6
+  currency: string; // Story 10-6
+  /** Currencies step 4: what the database stored in the base currency (null: pending). */
+  base_amount: number | null;
+  base_currency: string | null;
+  base_rate: number | null;
   created_at: string;
   category: {
     id: string;
@@ -132,7 +136,7 @@ interface TransactionWithCategory {
  * The texts of both files come from the `exports` messages, in the app's language
  * (Phase B, PR 6): useTranslations('exports'). What people typed stays as it is.
  */
-export type ExportTranslator = (key: string, values?: Record<string, string>) => string;
+export type ExportTranslator = (key: string, values?: Record<string, string | number>) => string;
 
 /** A transaction's calendar day. Never `new Date('2025-01-15')`: that is UTC midnight. */
 function localDay(isoDate: string): Date {
@@ -156,7 +160,7 @@ function localDay(isoDate: string): Date {
  *
  * @param transactions - Array of transactions with category information
  * @param onProgress - Optional callback for progress updates (0-100)
- * @param currencyCode - Optional currency code (defaults to user's preference or EUR)
+ * @param baseCurrency - The person's base currency: the stored amounts are in it
  * @param locale - The app's language
  * @param t - useTranslations('exports')
  * @returns Promise that resolves when download is triggered
@@ -164,85 +168,12 @@ function localDay(isoDate: string): Date {
 export async function exportTransactionsToCSV(
   transactions: TransactionWithCategory[],
   onProgress: ((progress: number) => void) | undefined,
-  currencyCode: string | undefined,
+  baseCurrency: string,
   locale: SupportedLocale,
   t: ExportTranslator
 ): Promise<void> {
   try {
-    // AC-8.1.9: For large datasets, process in chunks to avoid freezing
-    const CHUNK_SIZE = 1000;
-    const totalTransactions = transactions.length;
-    const among = uniqueCategories(transactions);
-    const csvData: Record<string, string>[] = [];
-    const rate = new Intl.NumberFormat(intlLocale(locale), {
-      minimumFractionDigits: 4,
-      maximumFractionDigits: 4,
-    });
-
-    // Report initial progress
-    onProgress?.(0);
-
-    // Process transactions in chunks
-    for (let i = 0; i < totalTransactions; i += CHUNK_SIZE) {
-      const chunk = transactions.slice(i, i + CHUNK_SIZE);
-
-      // AC-8.1.4, 8.1.7, 8.1.8: Map chunk to CSV structure
-      // AC-10.6.9: Include Currency, Exchange Rate, Converted Amount columns
-      const chunkData = chunk.map((tx) => {
-        // eslint-disable-next-line no-restricted-syntax
-        const txCurrency = tx.currency || currencyCode || 'EUR';
-        // eslint-disable-next-line no-restricted-syntax
-        const hasConversion = tx.exchange_rate && txCurrency !== (currencyCode || 'EUR');
-        const convertedAmount = hasConversion ? tx.amount * (tx.exchange_rate ?? 1) : tx.amount;
-
-        return {
-          // AC-8.1.8: Date in YYYY-MM-DD format (ISO 8601)
-          [t('date')]: tx.date.slice(0, 10),
-
-          // Type: income or expense
-          [t('type')]: t(tx.type),
-
-          // The category can be one the person no longer sees
-          [t('category')]: tx.category
-            ? categoryName(tx.category, locale, among)
-            : t('unknownCategory'),
-
-          // AC-8.1.7: Amount formatted with transaction's currency
-          [t('amount')]: formatCurrency(tx.amount, locale, txCurrency),
-
-          // Story 10-6: Currency code
-          [t('currency')]: txCurrency,
-
-          // Story 10-6: Exchange rate (empty if same currency)
-          [t('exchangeRate')]: hasConversion ? rate.format(tx.exchange_rate ?? 0) : '',
-
-          // Story 10-6: Converted amount in preferred currency
-          [t('convertedAmount')]: hasConversion
-            ? formatCurrency(convertedAmount, locale, currencyCode)
-            : '',
-
-          // Notes: empty string if null (not "null")
-          [t('notes')]: tx.notes || '',
-
-          // Created At: Full timestamp
-          [t('createdAt')]: format(new Date(tx.created_at), 'yyyy-MM-dd HH:mm:ss'),
-        };
-      });
-
-      csvData.push(...chunkData);
-
-      // Report progress after each chunk
-      const progress = Math.floor(((i + chunk.length) / totalTransactions) * 90); // Reserve 10% for CSV generation
-      onProgress?.(progress);
-
-      // Yield to browser to prevent freezing
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-
-    // AC-8.1.10: Use papaparse for CSV generation
-    // AC-8.1.6: papaparse automatically handles special character escaping
-    onProgress?.(95);
-    const csv = Papa.unparse(csvData);
+    const csv = await buildTransactionsCsv(transactions, onProgress, baseCurrency, locale, t);
 
     // Create blob for download
     const blob = new Blob([CSV_UTF8_BOM + csv], { type: 'text/csv;charset=utf-8;' });
@@ -264,7 +195,7 @@ export async function exportTransactionsToCSV(
     onProgress?.(100);
 
     // AC-9.5.1, AC-9.5.5: Track CSV export (fire-and-forget, don't break export)
-    trackCSVExported(totalTransactions).catch(() => {
+    trackCSVExported(transactions.length).catch(() => {
       // swallow-ok: the export already finished (file saved above); trackEvent logs
       // its own failures in analyticsService, and analytics must not fail an export.
     });
@@ -272,6 +203,91 @@ export async function exportTransactionsToCSV(
     logger.error('ExportService', 'Error exporting transactions to CSV:', error);
     throw new Error('Failed to export transactions. Please try again.');
   }
+}
+
+/**
+ * The CSV text, without the download. Currencies step 4: the "Converted Amount"
+ * column is the amount the database STORED in the base currency, for every row
+ * that has one (a row entered in the base currency too), and empty for a row not
+ * converted yet. Summing that column for a month gives the dashboard's figures.
+ */
+export async function buildTransactionsCsv(
+  transactions: TransactionWithCategory[],
+  onProgress: ((progress: number) => void) | undefined,
+  baseCurrency: string,
+  locale: SupportedLocale,
+  t: ExportTranslator
+): Promise<string> {
+  // AC-8.1.9: For large datasets, process in chunks to avoid freezing
+  const CHUNK_SIZE = 1000;
+  const totalTransactions = transactions.length;
+  const among = uniqueCategories(transactions);
+  const csvData: Record<string, string>[] = [];
+  const rate = new Intl.NumberFormat(intlLocale(locale), {
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 4,
+  });
+
+  // Report initial progress
+  onProgress?.(0);
+
+  // Process transactions in chunks
+  for (let i = 0; i < totalTransactions; i += CHUNK_SIZE) {
+    const chunk = transactions.slice(i, i + CHUNK_SIZE);
+
+    // AC-8.1.4, 8.1.7, 8.1.8: Map chunk to CSV structure
+    // AC-10.6.9: Include Currency, Exchange Rate, Converted Amount columns
+    const chunkData = chunk.map((tx) => {
+      const stored = storedBaseAmount(tx, baseCurrency);
+      // The rate the database used, shown only where one was needed.
+      const storedRate = stored !== null && tx.currency !== baseCurrency ? tx.base_rate : null;
+
+      return {
+        // AC-8.1.8: Date in YYYY-MM-DD format (ISO 8601)
+        [t('date')]: tx.date.slice(0, 10),
+
+        // Type: income or expense
+        [t('type')]: t(tx.type),
+
+        // The category can be one the person no longer sees
+        [t('category')]: tx.category
+          ? categoryName(tx.category, locale, among)
+          : t('unknownCategory'),
+
+        // AC-8.1.7: Amount formatted with transaction's currency
+        [t('amount')]: formatCurrency(tx.amount, locale, tx.currency),
+
+        // Story 10-6: Currency code
+        [t('currency')]: tx.currency,
+
+        // Story 10-6: Exchange rate (empty if same currency)
+        [t('exchangeRate')]: storedRate !== null ? rate.format(storedRate) : '',
+
+        // The stored amount in the base currency; empty while not converted
+        [t('convertedAmount')]: stored !== null ? formatCurrency(stored, locale, baseCurrency) : '',
+
+        // Notes: empty string if null (not "null")
+        [t('notes')]: tx.notes || '',
+
+        // Created At: Full timestamp
+        [t('createdAt')]: format(new Date(tx.created_at), 'yyyy-MM-dd HH:mm:ss'),
+      };
+    });
+
+    csvData.push(...chunkData);
+
+    // Report progress after each chunk
+    const progress = Math.floor(((i + chunk.length) / totalTransactions) * 90); // Reserve 10% for CSV generation
+    onProgress?.(progress);
+
+    // Yield to browser to prevent freezing
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  // AC-8.1.10: Use papaparse for CSV generation
+  // AC-8.1.6: papaparse automatically handles special character escaping
+  onProgress?.(95);
+  return Papa.unparse(csvData);
 }
 
 /**
@@ -291,19 +307,21 @@ export async function exportTransactionsToCSV(
  * AC-8.2.11: A4 paper size, readable on all devices
  * AC-8.2.12: Success toast displays "PDF report downloaded!"
  *
- * @param reportData - Monthly report data with summary, categories, and transactions
- * @param currencyCode - Optional currency code (defaults to user's preference or EUR)
+ * @param reportData - Built by buildMonthlyReport: every amount is in reportData.baseCurrency
  * @param locale - The app's language
  * @param t - useTranslations('exports')
+ * @param tCommon - useTranslations('common'), for the not-yet-converted note (T10)
  * @returns Promise that resolves when PDF download is triggered
  */
 export async function exportMonthlyReportToPDF(
   reportData: PDFReportData,
-  currencyCode: string | undefined,
   locale: SupportedLocale,
-  t: ExportTranslator
+  t: ExportTranslator,
+  tCommon: ExportTranslator
 ): Promise<void> {
   try {
+    // Currencies step 4: one currency for the whole report, the one its amounts are in.
+    const currencyCode = reportData.baseCurrency;
     // AC-8.2.11: Create PDF with A4 format (210x297mm)
     const doc = new jsPDF({
       orientation: 'portrait',
@@ -386,7 +404,19 @@ export async function exportMonthlyReportToPDF(
     });
 
     // @ts-expect-error - autoTable modifies doc but TypeScript doesn't know
-    yPosition = doc.lastAutoTable.finalY + 15;
+    yPosition = doc.lastAutoTable.finalY + 8;
+
+    // Currencies step 4: which currencies the month holds and what the amounts are
+    // in (T7), and how many are not in the figures yet (T10).
+    doc.setFontSize(9);
+    doc.setFont(pdfFontFamily, 'normal');
+    doc.setTextColor(...textColor);
+    for (const line of reportNotes(reportData, t, tCommon)) {
+      const wrapped: string[] = doc.splitTextToSize(line, 170);
+      doc.text(wrapped, 20, yPosition);
+      yPosition += wrapped.length * 4.5;
+    }
+    yPosition += 8;
 
     // AC-8.2.6: Category breakdown with amounts and percentages
     if (reportData.categories.length > 0) {
@@ -501,4 +531,22 @@ export async function exportMonthlyReportToPDF(
     logger.error('ExportService', 'Error generating PDF report:', error);
     throw new Error('Failed to generate PDF report. Please try again.');
   }
+}
+
+/** The report's notes under the summary: T7 always, T10 when a row is not converted. */
+export function reportNotes(
+  reportData: Pick<PDFReportData, 'baseCurrency' | 'currencies' | 'pendingCount'>,
+  t: ExportTranslator,
+  tCommon: ExportTranslator
+): string[] {
+  const currencies = reportData.currencies.length
+    ? reportData.currencies
+    : [reportData.baseCurrency];
+  const notes = [
+    t('currenciesLine', { currencies: currencies.join(', '), base: reportData.baseCurrency }),
+  ];
+  if (reportData.pendingCount > 0) {
+    notes.push(tCommon('notYetConverted', { count: reportData.pendingCount }));
+  }
+  return notes;
 }

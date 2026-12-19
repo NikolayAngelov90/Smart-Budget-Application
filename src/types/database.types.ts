@@ -107,6 +107,21 @@ export interface Database {
           household_id: string | null; // Story 13.5 (shared-category transaction when set)
           allowance_id: string | null; // Story 13.6 (private allowance spending when set)
           goal_contribution_id: string | null; // Story 13.9 (Savings expense from a goal contribution)
+          // Currencies (migration 20261217100000). The DATABASE owns these: a trigger
+          // fills them on every write, and only the server's ECB conversion changes
+          // them. So they are in Row and deliberately NOT in Insert or Update.
+          conversion_status: 'converted' | 'pending';
+          entry_base_currency: string;
+          entry_rate: number | null;
+          entry_rate_date: string | null;
+          base_currency: string | null;
+          base_rate: number | null;
+          base_rate_date: string | null;
+          base_amount: number | null;
+          household_currency: string | null;
+          household_rate: number | null;
+          household_rate_date: string | null;
+          household_amount: number | null;
           created_at: string;
           updated_at: string;
         };
@@ -1115,6 +1130,8 @@ export interface AllowanceStatus {
   spent: number;
   /** monthly_amount - spent, or null when no allowance is configured. */
   remaining: number | null;
+  /** Allowance expenses with no stored amount in its currency yet, not in `spent` (T10). */
+  pendingCount: number;
 }
 
 // Story 13.7: Income-proportional contribution splits

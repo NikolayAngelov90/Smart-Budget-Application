@@ -46,6 +46,8 @@ export const ERROR_MESSAGE_KEYS = {
    * renders it itself (goals.contributionRateUnavailable); no generic text.
    */
   CONTRIBUTION_RATE_UNAVAILABLE: null,
+  /** No ECB rate today for something the change must convert (T4): nothing was changed. */
+  CURRENCY_RATES_UNAVAILABLE: 'settings.currencyChangeRefused',
   DEADLINE_NOT_FUTURE: 'validation.deadlineFuture',
   VALUE_NAME_TAKEN: 'values.duplicateName',
   // Invitations

@@ -9,11 +9,12 @@
 import Papa from 'papaparse';
 import { exportTransactionsToCSV } from '@/lib/services/exportService';
 import enMessages from '../../../../messages/en.json';
+import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 import { asStoredName } from '@/lib/categories/categoryName';
 
-const t = (key: string, values: Record<string, string> = {}) =>
+const t = (key: string, values: Record<string, string | number> = {}) =>
   Object.entries(values).reduce(
-    (text, [name, value]) => text.replace(`{${name}}`, value),
+    (text, [name, value]) => text.replace(`{${name}}`, String(value)),
     enMessages.exports[key as keyof typeof enMessages.exports]
   );
 
@@ -82,6 +83,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 50.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(50.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: null,
@@ -95,7 +98,7 @@ describe('exportTransactionsToCSV', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, undefined, 'en', t);
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
 
     // Verify Papa.unparse was called with correct data
     // Amount uses formatCurrency with EUR default
@@ -107,7 +110,7 @@ describe('exportTransactionsToCSV', () => {
         Amount: expect.stringContaining('50.00'),
         Currency: 'EUR',
         'Exchange Rate': '',
-        'Converted Amount': '',
+        'Converted Amount': '€50.00',
         Notes: '',
         'Created At': '2025-12-14 10:30:00',
       },
@@ -120,6 +123,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 25.5,
+        currency: 'EUR',
+        ...storedInOwnCurrency(25.5, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: 'Bought groceries, milk, and bread\n"Special quote"',
@@ -133,7 +138,7 @@ describe('exportTransactionsToCSV', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, undefined, 'en', t);
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     expect(csvData[0]!.Notes).toBe('Bought groceries, milk, and bread\n"Special quote"');
@@ -144,6 +149,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 25.5,
+        currency: 'EUR',
+        ...storedInOwnCurrency(25.5, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: 'Хранителен магазин',
@@ -157,7 +164,7 @@ describe('exportTransactionsToCSV', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, undefined, 'en', t);
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     expect(csvData[0]!.Category).toBe('Храна');
@@ -170,6 +177,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 100.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(100.0, 'EUR'),
         type: 'income' as const,
         date: '2025-12-14',
         notes: null,
@@ -183,7 +192,7 @@ describe('exportTransactionsToCSV', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, undefined, 'en', t);
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     expect(csvData[0]!.Notes).toBe('');
@@ -196,6 +205,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 123.456, // Should round to 2 decimals
+        currency: 'EUR',
+        ...storedInOwnCurrency(123.456, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: null,
@@ -209,7 +220,7 @@ describe('exportTransactionsToCSV', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, undefined, 'en', t);
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     // Uses formatCurrency with EUR default - amount should be rounded to 2 decimals
@@ -222,6 +233,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 50.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(50.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: 'Test transaction',
@@ -230,7 +243,7 @@ describe('exportTransactionsToCSV', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, undefined, 'en', t);
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     expect(csvData[0]!.Category).toBe('Unknown');
@@ -242,6 +255,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '3',
         amount: 30.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(30.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-15', // Newest
         notes: null,
@@ -256,6 +271,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '2',
         amount: 20.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(20.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: null,
@@ -270,6 +287,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 10.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(10.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-13', // Oldest
         notes: null,
@@ -283,7 +302,7 @@ describe('exportTransactionsToCSV', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, undefined, 'en', t);
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     expect(csvData).toHaveLength(3);
@@ -299,6 +318,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 50.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(50.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: null,
@@ -312,7 +333,7 @@ describe('exportTransactionsToCSV', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, undefined, 'en', t);
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
 
     // Verify Blob was created with correct content type
     expect(global.Blob).toHaveBeenCalledWith([expect.any(String)], {
@@ -343,6 +364,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 50.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(50.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: null,
@@ -356,7 +379,7 @@ describe('exportTransactionsToCSV', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, undefined, 'en', t);
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
 
     expect(mockLink.download).toMatch(/^transactions-\d{4}-\d{2}-\d{2}\.csv$/);
   });
@@ -371,6 +394,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 50.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(50.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: null,
@@ -384,16 +409,16 @@ describe('exportTransactionsToCSV', () => {
       },
     ];
 
-    await expect(
-      exportTransactionsToCSV(transactions, undefined, undefined, 'en', t)
-    ).rejects.toThrow('Failed to export transactions. Please try again.');
+    await expect(exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t)).rejects.toThrow(
+      'Failed to export transactions. Please try again.'
+    );
   });
 
   // Test empty transaction list
   test('handles empty transaction list', async () => {
     const transactions: never[] = [];
 
-    await exportTransactionsToCSV(transactions, undefined, undefined, 'en', t);
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     expect(csvData).toEqual([]);
@@ -405,6 +430,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 1000.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(1000.0, 'EUR'),
         type: 'income' as const,
         date: '2025-12-14',
         notes: 'Salary',
@@ -419,6 +446,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '2',
         amount: 50.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(50.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-13',
         notes: 'Lunch',
@@ -432,7 +461,7 @@ describe('exportTransactionsToCSV', () => {
       },
     ];
 
-    await exportTransactionsToCSV(transactions, undefined, undefined, 'en', t);
+    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
     expect(csvData[0]!.Type).toBe('income');

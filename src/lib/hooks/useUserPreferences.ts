@@ -7,6 +7,7 @@
  */
 
 import useSWR from 'swr';
+import { PROFILE_KEY } from '@/hooks/useUserProfile';
 import type { UserProfile, UserPreferences } from '@/types/user.types';
 
 interface UseUserPreferencesResult {
@@ -29,21 +30,24 @@ const DEFAULT_PREFERENCES: UserPreferences = {
 /**
  * Hook to fetch and access user preferences
  * Uses SWR for caching and automatic updates
+ *
+ * The cache entry is SHARED: useUserProfile (the header) and useSettingsProfile
+ * write the profile itself into it. So this stores the profile itself too. It used
+ * to store the whole `{ data: profile }` answer; whenever the header wrote last, no
+ * preferences were found here and everybody got the defaults: every amount of a
+ * person on USD was shown with a euro sign (found 2026-12-19, currencies step 5).
  */
 export function useUserPreferences(): UseUserPreferencesResult {
-  const { data, error, isLoading } = useSWR<{ data: UserProfile }>(
-    '/api/user/profile',
-    async (url: string) => {
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error('Failed to fetch profile');
-      }
-      return response.json();
+  const { data, error, isLoading } = useSWR<UserProfile>(PROFILE_KEY, async (url: string) => {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error('Failed to fetch profile');
     }
-  );
+    return (await response.json()).data;
+  });
 
   return {
-    preferences: data?.data?.preferences || DEFAULT_PREFERENCES,
+    preferences: data?.preferences || DEFAULT_PREFERENCES,
     isLoading,
     error,
   };

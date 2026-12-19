@@ -31,34 +31,15 @@ import { exportMonthlyReportToPDF, exportTransactionsToCSV } from '@/lib/service
 import { SyncStatusIndicator } from '@/components/shared/SyncStatusIndicator';
 import { useSettingsProfile } from '@/lib/hooks/useSettingsProfile';
 import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
-import type { PDFReportData } from '@/types/export.types';
+import { buildMonthlyReport } from '@/lib/services/monthlyReport';
+import type { TransactionWithCategory } from '@/lib/services/exportService';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
-import {
-  categoryName,
-  uniqueCategories,
-  type StoredCategoryName,
-} from '@/lib/categories/categoryName';
-import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import { categoryName, uniqueCategories } from '@/lib/categories/categoryName';
 
-/** Local shape used by the export handlers (the joined row, not the DB row). */
-interface Transaction {
-  id: string;
-  amount: number;
-  type: 'income' | 'expense';
-  date: string;
-  notes: string | null;
-  created_at: string;
-  category: {
-    id: string;
-    name: StoredCategoryName;
-    system_key?: SystemCategoryKey | null;
-    isOwn?: boolean;
-    color: string;
-    type: 'income' | 'expense';
-  } | null;
-}
+/** The joined row GET /api/transactions returns, stored base amounts included. */
+type Transaction = TransactionWithCategory;
 
 export function DataSection() {
   const locale = useAppLocale();
@@ -67,6 +48,9 @@ export function DataSection() {
   const { status, reload, currencyFormat } = useSettingsProfile();
 
   const tExports = useTranslations('exports');
+  const tCommon = useTranslations('common');
+  // The base currency: the stored amounts are in it (currencies step 4).
+  const baseCurrency = currencyFormat;
   const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
   const [isExportingPDF, setIsExportingPDF] = useState(false);
   const [isExportingCSV, setIsExportingCSV] = useState(false);
@@ -97,58 +81,16 @@ export function DataSection() {
       const data = await response.json();
       const transactions: Transaction[] = data.data;
 
-      const totalIncome = transactions
-        .filter((t) => t.type === 'income')
-        .reduce((sum, t) => sum + t.amount, 0);
-
-      const totalExpenses = transactions
-        .filter((t) => t.type === 'expense')
-        .reduce((sum, t) => sum + t.amount, 0);
-
-      // By category, not by name: two categories can have one name.
-      type ReportCategory = NonNullable<Transaction['category']>;
-      const categoryMap = new Map<
-        string | undefined,
-        { category: ReportCategory | null; amount: number }
-      >();
       const among = uniqueCategories(transactions);
-      const nameOf = (category: ReportCategory | null) =>
-        category ? categoryName(category, locale, among) : tExports('unknownCategory');
-      transactions
-        .filter((t) => t.type === 'expense')
-        .forEach((t) => {
-          const amount = (categoryMap.get(t.category?.id)?.amount ?? 0) + t.amount;
-          categoryMap.set(t.category?.id, { category: t.category, amount });
-        });
-
-      const categories = Array.from(categoryMap.values())
-        .map(({ category, amount }) => ({
-          name: nameOf(category),
-          amount,
-          percentage: totalExpenses > 0 ? (amount / totalExpenses) * 100 : 0,
-          color: category?.color || '#gray',
-        }))
-        .sort((a, b) => b.amount - a.amount);
-
-      const topTransactions = transactions
-        .filter((t) => t.type === 'expense')
-        .sort((a, b) => b.amount - a.amount)
-        .slice(0, 5)
-        .map((t) => ({
-          date: t.date,
-          category: nameOf(t.category),
-          amount: t.amount,
-          notes: t.notes || '',
-        }));
-
-      const reportData: PDFReportData = {
+      const reportData = buildMonthlyReport({
         month: selectedMonth,
-        summary: { totalIncome, totalExpenses, netBalance: totalIncome - totalExpenses },
-        categories,
-        topTransactions,
-      };
+        baseCurrency,
+        transactions,
+        nameOf: (category) =>
+          category ? categoryName(category, locale, among) : tExports('unknownCategory'),
+      });
 
-      await exportMonthlyReportToPDF(reportData, currencyFormat, locale, tExports);
+      await exportMonthlyReportToPDF(reportData, locale, tExports, tCommon);
 
       toast({
         title: t('pdfDownloaded'),
@@ -178,7 +120,7 @@ export function DataSection() {
       const data = await response.json();
       const transactions: Transaction[] = data.data;
 
-      await exportTransactionsToCSV(transactions, undefined, currencyFormat, locale, tExports);
+      await exportTransactionsToCSV(transactions, undefined, baseCurrency, locale, tExports);
 
       toast({
         title: t('csvDownloaded'),

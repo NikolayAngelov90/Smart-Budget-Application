@@ -19,6 +19,7 @@ import { NotHouseholdMemberError } from '@/lib/services/householdService';
 import { logger } from '@/lib/utils/logger';
 import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import { isSelectableCurrency } from '@/lib/config/currencies';
+import { periodTotals, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
 import type { PersonalAllowance, AllowanceStatus } from '@/types/database.types';
 
 export interface UpsertAllowanceInput {
@@ -114,13 +115,13 @@ export async function upsertAllowance(
 export async function getAllowanceStatus(userId: string): Promise<AllowanceStatus> {
   const allowance = await getAllowance(userId);
   if (!allowance) {
-    return { allowance: null, spent: 0, remaining: null };
+    return { allowance: null, spent: 0, remaining: null, pendingCount: 0 };
   }
 
   const supabase = await createClient();
   const { data: rows, error } = await supabase
     .from('transactions')
-    .select('amount')
+    .select(STORED_AMOUNT_COLUMNS)
     .eq('user_id', userId)
     .eq('allowance_id', allowance.id)
     .eq('type', 'expense')
@@ -134,8 +135,9 @@ export async function getAllowanceStatus(userId: string): Promise<AllowanceStatu
     throw new Error('Failed to load allowance spend');
   }
 
-  const spent = (rows ?? []).reduce((sum, r) => sum + Number(r.amount), 0);
-  return { allowance, spent, remaining: allowance.monthly_amount - spent };
+  // Stored amounts, in the allowance's currency: a currency change converts both.
+  const { expenses: spent, pendingCount } = periodTotals(rows ?? [], allowance.currency);
+  return { allowance, spent, remaining: allowance.monthly_amount - spent, pendingCount };
 }
 
 /** Deletes the caller's allowance (owner-only via RLS). Tagged transactions are kept. */

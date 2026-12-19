@@ -35,6 +35,7 @@
 import { flagUnusualExpense } from '@/lib/ai/insightRules';
 import type { InsightInsert, InsightMetadata, Transaction } from '@/types/database.types';
 import { asStoredName } from '@/lib/categories/categoryName';
+import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
 const USER = 'user-1';
 const CATEGORY = 'cat-shopping';
@@ -55,6 +56,7 @@ const txs = (amounts: number[]): Transaction[] =>
     household_id: null,
     allowance_id: null,
     goal_contribution_id: null,
+    ...storedInOwnCurrency(amount, 'EUR'),
     created_at: NOW.toISOString(),
     updated_at: NOW.toISOString(),
   }));

@@ -40,16 +40,22 @@ import { asStoredName } from '@/lib/categories/categoryName';
 
 const translator =
   (locale: SupportedLocale) =>
-  (key: string, values: Record<string, string> = {}) => {
+  (key: string, values: Record<string, string | number> = {}) => {
     const messages: Record<string, string> = { en, bg }[locale].exports;
     if (!(key in messages)) throw new Error(`no message: exports.${key}`);
-    return Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, v), messages[key]!);
+    return Object.entries(values).reduce(
+      (s, [k, v]) => s.split(`{${k}}`).join(String(v)),
+      messages[key]!
+    );
   };
 /** No-break spaces, between a number and its currency, read as spaces here. */
 const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, ' ');
 
 const REPORT = {
   month: '2026-12',
+  baseCurrency: 'EUR',
+  currencies: ['EUR', 'USD'],
+  pendingCount: 0,
   summary: { totalIncome: 2500, totalExpenses: 1300.4, netBalance: 1199.6 },
   categories: [
     { name: 'Храна', amount: 975.3, percentage: 75, color: '#f00' },
@@ -69,6 +75,9 @@ const TRANSACTIONS = [
     notes: 'Кафе, вода',
     currency: 'USD',
     exchange_rate: 0.9215,
+    base_currency: 'EUR',
+    base_rate: 0.9215,
+    base_amount: 11.52,
     created_at: '2026-12-01T10:30:00',
     category: { id: 'c', name: asStoredName('Храна'), color: '#f00', type: 'expense' as const },
   },
@@ -80,6 +89,9 @@ const TRANSACTIONS = [
     notes: null,
     currency: 'EUR',
     exchange_rate: null,
+    base_currency: 'EUR',
+    base_rate: 1,
+    base_amount: 2500,
     created_at: '2026-12-11T09:00:00',
     category: null, // a category the person no longer sees
   },
@@ -93,7 +105,7 @@ const serveFonts = (ok = true) => {
 };
 const pdf = async (locale: SupportedLocale) => {
   mockDrawn.length = 0;
-  await exportMonthlyReportToPDF(REPORT, 'EUR', locale, translator(locale));
+  await exportMonthlyReportToPDF(REPORT, locale, translator(locale), translator(locale));
   return mockDrawn.map(plain);
 };
 const csv = async (
@@ -131,6 +143,7 @@ test('PDF in Bulgarian: every word drawn', async () => {
     '1300,40 €',
     'Салдо',
     '1199,60 €',
+    'Валути: EUR, USD. Сумите в други валути са преизчислени в EUR по курса от деня, в който са въведени.',
     'Разходи по категории',
     'Категория',
     'Сума',
@@ -170,6 +183,7 @@ test('PDF in English: every word drawn', async () => {
     '€1,300.40',
     'Net Balance',
     '€1,199.60',
+    'Currencies: EUR, USD. Amounts in other currencies are converted to EUR at the rate of the day they were entered.',
     'Spending by Category',
     'Category',
     'Amount',
@@ -200,7 +214,7 @@ test('CSV in Bulgarian', async () => {
   expect(await csv('bg')).toEqual([
     'Дата,Тип,Категория,Сума,Валута,Обменен курс,Преизчислена сума,Бележки,Записана на',
     '2026-12-01,разход,Храна,"12,50 щ.д.",USD,"0,9215","11,52 €","Кафе, вода",2026-12-01 10:30:00',
-    '2026-12-11,приход,Неизвестна категория,"2500,00 €",EUR,,,,2026-12-11 09:00:00',
+    '2026-12-11,приход,Неизвестна категория,"2500,00 €",EUR,,"2500,00 €",,2026-12-11 09:00:00',
   ]);
 });
 
@@ -208,7 +222,7 @@ test('CSV in English', async () => {
   expect(await csv('en')).toEqual([
     'Date,Type,Category,Amount,Currency,Exchange Rate,Converted Amount,Notes,Created At',
     '2026-12-01,expense,Храна,$12.50,USD,0.9215,€11.52,"Кафе, вода",2026-12-01 10:30:00',
-    '2026-12-11,income,Unknown,"€2,500.00",EUR,,,,2026-12-11 09:00:00',
+    '2026-12-11,income,Unknown,"€2,500.00",EUR,,"€2,500.00",,2026-12-11 09:00:00',
   ]);
 });
 

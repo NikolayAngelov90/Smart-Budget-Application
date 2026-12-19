@@ -392,6 +392,7 @@ rlsDescribe('Names in any script (spec-cyrillic-names)', () => {
     // Each one, and why the check cannot refuse it (the migration's section 3):
     expect(writers.map((w) => w.fn)).toEqual([
       'private.move_member_shared_objects', // MAKES a name ("Name 2"): rtrim + NFC
+      'public.change_base_currency', // preferences and wishlist prices, not names
       'public.handle_new_user', // sign-up: id and preferences only
       'public.patch_user_preferences', // preferences, not names
       'public.prepare_account_deletion', // copies existing (clean) names

@@ -53,6 +53,7 @@ import { categoryName, storedName } from '@/lib/categories/categoryName';
 import { localeFromCookieHeader } from '@/lib/auth/emailLocale';
 import { DEFAULT_LOCALE, ENGLISH_SERVER_COPY } from '@/i18n/config';
 import type { Category } from '@/types/database.types';
+import { inBaseCurrency } from '@/lib/money/periodTotals';
 import { logger } from '@/lib/utils/logger';
 
 /** Rows per request when everything is read. At most the API's own limit (max_rows). */
@@ -131,6 +132,9 @@ export async function GET(request: NextRequest) {
         notes,
         currency,
         exchange_rate,
+        base_amount,
+        base_currency,
+        base_rate,
         allowance_id,
         created_at,
         updated_at,
@@ -773,7 +777,7 @@ async function evaluateNudgeForTransaction(
   const [currentResult, historicalResult, goalResult, budgetResult] = await Promise.all([
     supabase
       .from('transactions')
-      .select('amount')
+      .select('amount, base_amount')
       .eq('user_id', userId)
       .eq('category_id', categoryId)
       .eq('type', 'expense')
@@ -781,7 +785,7 @@ async function evaluateNudgeForTransaction(
 
     supabase
       .from('transactions')
-      .select('amount, date')
+      .select('amount, base_amount, date')
       .eq('user_id', userId)
       .eq('category_id', categoryId)
       .eq('type', 'expense')
@@ -810,11 +814,15 @@ async function evaluateNudgeForTransaction(
   if (currentResult.error || historicalResult.error) return null;
 
   // Current month total (the new transaction is already inserted)
-  const currentMonthTotal = (currentResult.data ?? []).reduce((sum, t) => sum + t.amount, 0);
+  // In the base currency, like the limit it is compared with.
+  const currentMonthTotal = inBaseCurrency(currentResult.data ?? []).reduce(
+    (sum, t) => sum + t.amount,
+    0
+  );
 
   // Historical avg: group by YYYY-MM, fixed window — see fixedWindowMonthlyAverage
   const monthMap = new Map<string, number>();
-  for (const tx of historicalResult.data ?? []) {
+  for (const tx of inBaseCurrency(historicalResult.data ?? [])) {
     const key = tx.date.substring(0, 7);
     monthMap.set(key, (monthMap.get(key) ?? 0) + tx.amount);
   }

@@ -63,7 +63,8 @@
     "toastRegionTopRight": "Notifications, top right",
     "toastRegionBottom": "Notifications, bottom",
     "toastRegionBottomLeft": "Notifications, bottom left",
-    "toastRegionBottomRight": "Notifications, bottom right"
+    "toastRegionBottomRight": "Notifications, bottom right",
+    "notYetConverted": "{count, plural, one {# amount not yet converted} other {# amounts not yet converted}}"
   },
   "household": {
     "heading": "Household",
@@ -693,7 +694,7 @@
     "pdfDownloaded": "PDF report downloaded!",
     "pdfFailed": "PDF export failed",
     "preferences": "Preferences",
-    "currencyFormat": "Currency Format",
+    "currencyFormat": "Base currency",
     "dateFormat": "Date Format",
     "language": "Language",
     "languageEnglish": "English",
@@ -732,7 +733,7 @@
     "passwordRequired": "Password is required",
     "deletingAccount": "Deleting account...",
     "confirmDeletion": "Confirm Deletion",
-    "currencyDescription": "Choose your preferred currency for all monetary displays",
+    "currencyDescription": "Every total is shown in this currency. Amounts in other currencies are converted at the rate of the day they were entered.",
     "ratesUpdatedAt": "Rates updated: {date}",
     "emailReadOnly": "Email cannot be changed (from auth provider)",
     "dataSyncDescription": "Your data automatically syncs across all your devices in real-time.",
@@ -760,7 +761,9 @@
     "aboutSummary": "Disclaimer and legal",
     "dateFormatUs": "MM/DD/YYYY (US)",
     "dateFormatEu": "DD/MM/YYYY (European)",
-    "dateFormatIso": "YYYY-MM-DD (ISO)"
+    "dateFormatIso": "YYYY-MM-DD (ISO)",
+    "currencyChangeConfirm": "Change your base currency to {currency}? Amounts you have already entered will be converted once, at today's rate. The original amounts are kept as you entered them, and goals keep their own currency.",
+    "currencyChangeRefused": "Today's exchange rates are not available, so your currency was not changed. Please try again later."
   },
   "onboarding": {
     "welcome": "Welcome to Smart Budget!",
@@ -914,7 +917,8 @@
     "netBalance": "Net Balance",
     "byCategory": "Spending by Category",
     "percentage": "Percentage",
-    "topExpenses": "Top 5 Expenses"
+    "topExpenses": "Top 5 Expenses",
+    "currenciesLine": "Currencies: {currencies}. Amounts in other currencies are converted to {base} at the rate of the day they were entered."
   },
   "subscriptions": {
     "title": "Subscription Graveyard",

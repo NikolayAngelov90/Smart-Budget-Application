@@ -13,7 +13,8 @@ import { format } from 'date-fns';
 import { createClient } from '@/lib/supabase/server';
 import { calculateTrend } from '@/lib/utils/currency';
 import { logger } from '@/lib/utils/logger';
-import { buildLiveRateMap, convertToPreferred } from '@/lib/services/currencyConversion';
+import { periodTotals, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { resolveClientToday } from '@/lib/utils/date';
 import {
   isDashboardPeriod,
@@ -43,18 +44,13 @@ export interface DashboardStatsResponse {
   /** Inclusive yyyy-MM-dd bounds of `current`, for display and debugging. */
   periodStart: string;
   periodEnd: string;
-}
-
-interface AggregateResult {
-  income: number;
-  expenses: number;
-}
-
-interface TransactionRow {
-  amount: number;
-  type: 'income' | 'expense';
-  currency?: string | null;
-  exchange_rate?: number | null;
+  /** Currencies step 4: the currency every figure above is in. */
+  baseCurrency: string;
+  /**
+   * Rows in the CURRENT window with no stored amount in `baseCurrency` yet. They
+   * are not in the figures above, and the screen says so (T10) when this is > 0.
+   */
+  pendingCount: number;
 }
 
 /**
@@ -82,8 +78,10 @@ export async function GET(request: NextRequest) {
     // Unknown values fall back to 'month' rather than 400ing: the period is a
     // display preference, and a stale bookmark should still render a dashboard.
     const period: DashboardPeriod = isDashboardPeriod(periodParam) ? periodParam : 'month';
-    // Preferred currency for cross-currency conversion (default EUR)
-    const preferredCurrency = (searchParams.get('currency') || 'EUR').toUpperCase();
+    // The base currency the amounts are stored in, from the profile and not from the
+    // request: the page asks before it knows the person's currency, and can be one
+    // change behind. `currency` in the URL only keeps the pages' cache keys apart.
+    const baseCurrency = await readBaseCurrency(supabase, user.id);
 
     // Calculate the date ranges.
     // transactions.date is a DATE column, so compare against plain YYYY-MM-DD strings —
@@ -108,7 +106,7 @@ export async function GET(request: NextRequest) {
     // Query current month aggregation
     const { data: currentData, error: currentError } = await supabase
       .from('transactions')
-      .select('amount, type, currency, exchange_rate')
+      .select(STORED_AMOUNT_COLUMNS)
       .eq('user_id', user.id)
       .gte('date', format(currentMonthStart, 'yyyy-MM-dd'))
       .lte('date', format(currentMonthEnd, 'yyyy-MM-dd'));
@@ -121,7 +119,7 @@ export async function GET(request: NextRequest) {
     // Query previous month aggregation
     const { data: previousData, error: previousError } = await supabase
       .from('transactions')
-      .select('amount, type, currency, exchange_rate')
+      .select(STORED_AMOUNT_COLUMNS)
       .eq('user_id', user.id)
       .gte('date', format(previousMonthStart, 'yyyy-MM-dd'))
       .lte('date', format(previousMonthEnd, 'yyyy-MM-dd'));
@@ -131,33 +129,18 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch previous month stats' }, { status: 500 });
     }
 
-    // DW-1: this route's conversion is now the SHARED implementation, used by
-    // budgets, wishlist and what-if too. Four copies is how those three drifted
-    // from this one and started reporting different totals for the same month.
-    const liveRateMap = await buildLiveRateMap(
-      [...(currentData || []), ...(previousData || [])],
-      preferredCurrency,
-      'Dashboard'
-    );
-
-    // Aggregate current month data (convert to preferred currency using stored or live exchange rates)
-    const currentAggregates = aggregateTransactions(
-      currentData || [],
-      preferredCurrency,
-      liveRateMap
-    );
-    const previousAggregates = aggregateTransactions(
-      previousData || [],
-      preferredCurrency,
-      liveRateMap
-    );
+    // Currencies step 4: the stored base amounts, summed by the one shared
+    // computation the CSV and the PDF use too. Nothing is converted here.
+    const currentAggregates = periodTotals(currentData || [], baseCurrency);
+    const previousAggregates = periodTotals(previousData || [], baseCurrency);
 
     // Calculate trends
     const incomeTrend = calculateTrend(currentAggregates.income, previousAggregates.income);
     const expensesTrend = calculateTrend(currentAggregates.expenses, previousAggregates.expenses);
 
     // Calculate balance (income - expenses)
-    const balance = currentAggregates.income - currentAggregates.expenses;
+    // In cents, like the totals: two-decimal floats subtracted can leave a 0.0000001.
+    const balance = Math.round((currentAggregates.income - currentAggregates.expenses) * 100) / 100;
 
     // Format response
     const response: DashboardStatsResponse = {
@@ -178,6 +161,8 @@ export async function GET(request: NextRequest) {
       period: monthParam ? 'month' : period,
       periodStart: format(currentMonthStart, 'yyyy-MM-dd'),
       periodEnd: format(currentMonthEnd, 'yyyy-MM-dd'),
+      baseCurrency,
+      pendingCount: currentAggregates.pendingCount,
     };
 
     return NextResponse.json(response);
@@ -185,30 +170,4 @@ export async function GET(request: NextRequest) {
     logger.error('Dashboard', 'Unexpected error in dashboard stats API:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
-
-/**
- * Aggregates transaction data by type, converting to preferred currency when needed.
- * Uses the stored exchange_rate (amount * rate = amount in preferred currency).
- * @param transactions - Array of transactions with amount, type, currency, exchange_rate
- * @param preferredCurrency - User's display currency code (e.g. 'EUR')
- * @returns Aggregated income and expenses in preferred currency
- */
-function aggregateTransactions(
-  transactions: TransactionRow[],
-  preferredCurrency: string,
-  liveRates: Record<string, number> = {}
-): AggregateResult {
-  return transactions.reduce(
-    (acc, transaction) => {
-      const amount = convertToPreferred(transaction, preferredCurrency, liveRates);
-      if (transaction.type === 'income') {
-        acc.income += amount;
-      } else if (transaction.type === 'expense') {
-        acc.expenses += amount;
-      }
-      return acc;
-    },
-    { income: 0, expenses: 0 }
-  );
 }

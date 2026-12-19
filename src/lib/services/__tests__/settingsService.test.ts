@@ -165,7 +165,6 @@ describe('settingsService', () => {
     const mockUpdates: UpdateUserProfilePayload = {
       display_name: 'Updated Name',
       preferences: {
-        currency_format: 'EUR',
         date_format: 'DD/MM/YYYY',
         onboarding_completed: true,
       },
@@ -205,7 +204,7 @@ describe('settingsService', () => {
       const result = await updateUserProfile(mockUserId, mockUpdates);
 
       expect(result.display_name).toBe('Updated Name');
-      expect(result.preferences.currency_format).toBe('EUR');
+      expect(result.preferences.date_format).toBe('DD/MM/YYYY');
       expect(db.from).toHaveBeenCalledWith('user_profiles');
     });
 
@@ -304,17 +303,17 @@ describe('settingsService', () => {
             ...mockExistingProfile,
             preferences: {
               ...mockExistingProfile.preferences,
-              currency_format: 'EUR',
+              date_format: 'DD/MM/YYYY',
             },
           },
           error: null,
         },
       ]);
 
-      const result = await updatePreferences(mockUserId, { currency_format: 'EUR' });
+      const result = await updatePreferences(mockUserId, { date_format: 'DD/MM/YYYY' });
 
-      expect(result.preferences.currency_format).toBe('EUR');
-      expect(result.preferences.date_format).toBe('MM/DD/YYYY'); // Preserved
+      expect(result.preferences.date_format).toBe('DD/MM/YYYY');
+      expect(result.preferences.currency_format).toBe('USD'); // Preserved
       expect(result.preferences.onboarding_completed).toBe(false); // Preserved
     });
 
@@ -337,7 +336,6 @@ describe('settingsService', () => {
       ]);
 
       const result = await updatePreferences(mockUserId, {
-        currency_format: 'GBP',
         date_format: 'DD/MM/YYYY',
         onboarding_completed: true,
       });

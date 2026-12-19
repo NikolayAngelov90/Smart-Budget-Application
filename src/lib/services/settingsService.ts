@@ -117,11 +117,13 @@ export async function getUserProfile(userId: string): Promise<UserProfile | null
 }
 
 /**
- * Every key `preferences` is allowed to hold. An unknown key would be merged
+ * Every key this may write into `preferences`. An unknown key would be merged
  * into the JSONB verbatim and then live there forever, invisible to the types.
+ *
+ * `currency_format` is NOT here: changing it means converting every stored amount,
+ * which only changeBaseCurrency does (src/lib/services/currencyChange.ts).
  */
 const KNOWN_PREFERENCE_KEYS = new Set<string>([
-  'currency_format',
   'date_format',
   'onboarding_completed',
   'language',
