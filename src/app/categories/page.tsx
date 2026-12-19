@@ -58,6 +58,7 @@ import { useHousehold } from '@/lib/hooks/useHousehold';
 import { useBudgets } from '@/lib/hooks/useBudgets';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency } from '@/lib/utils/currency';
+import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import { EmptyState } from '@/components/shared/EmptyState';
 import type { BudgetSummary } from '@/types/database.types';
 import type { Category } from '@/types/category.types';
@@ -90,6 +91,7 @@ export default function CategoriesPage() {
   const locale = useAppLocale();
   const shownName = useCategoryName();
   const tToast = useTranslations('toast');
+  const tCommon = useTranslations('common');
   const errorText = useErrorText();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const { isOpen: isDeleteOpen, onOpen: onDeleteOpen, onClose: onDeleteClose } = useDisclosure();
@@ -124,7 +126,6 @@ export default function CategoriesPage() {
   // ADR-025: personal monthly budgets per category (with current-month usage)
   const { data: budgetsData, mutate: mutateBudgets } = useBudgets();
   const { preferences } = useUserPreferences();
-  const currencyCode = preferences?.currency_format || 'EUR';
   const budgetByCategory = new Map<string, BudgetSummary>(
     (budgetsData?.budgets ?? []).map((b) => [b.category_id, b])
   );
@@ -136,6 +137,9 @@ export default function CategoriesPage() {
     `/api/dashboard/spending-by-category?${dated}`,
     fetcher
   );
+  // The currency the server's amounts are in; the setting until its answer is here.
+  const currencyCode: string =
+    spendingData?.baseCurrency ?? preferences?.currency_format ?? DEFAULT_CURRENCY;
   const spentByCategory = new Map<string, number>(
     (Array.isArray(spendingData?.categories)
       ? (spendingData.categories as Array<{ category_id: string; amount: number }>)
@@ -417,6 +421,12 @@ export default function CategoriesPage() {
               </TabPanel>
             </TabPanels>
           </Tabs>
+          {/* T10: the spent amounts on the cards leave these out */}
+          {!!spendingData?.pendingCount && (
+            <Text fontSize="xs" color="fg.muted" mt={3} data-testid="spent-pending-note">
+              {tCommon('notYetConverted', { count: spendingData.pendingCount })}
+            </Text>
+          )}
 
           {/* Category Modal */}
           <CategoryModal

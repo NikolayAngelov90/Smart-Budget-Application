@@ -26,7 +26,6 @@ import {
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { useSpendingByCategory } from '@/lib/hooks/useSpendingByCategory';
 import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { isDashboardPeriod, type DashboardPeriod } from '@/lib/utils/dashboardPeriod';
@@ -97,12 +96,13 @@ export function CategorySpendingChart({
 }: CategorySpendingChartProps) {
   const locale = useAppLocale();
   const t = useTranslations('dashboard');
+  const tCommon = useTranslations('common');
   const shownName = useCategoryName();
   const chart = useChartColors();
   const { data, error, isLoading, mutate } = useSpendingByCategory(month, period);
-  const { preferences } = useUserPreferences();
   const router = useRouter();
-  const currencyCode = preferences?.currency_format;
+  // The currency the amounts ARE in, as the server says.
+  const currencyCode = data?.baseCurrency;
 
   // Empty-state copy follows the window the SERVER aggregated, not the pending
   // selection: `keepPreviousData` keeps the outgoing figures on screen while the
@@ -163,6 +163,13 @@ export function CategorySpendingChart({
     );
   }
 
+  // T10, with the empty state too: "no expenses" alone would be wrong while some wait.
+  const pendingNote = !!data?.pendingCount && (
+    <Text fontSize="xs" color="fg.muted" data-testid="categories-pending-note">
+      {tCommon('notYetConverted', { count: data.pendingCount })}
+    </Text>
+  );
+
   // Empty state
   if (!data || data.categories.length === 0) {
     return (
@@ -187,6 +194,7 @@ export function CategorySpendingChart({
           <Text fontSize="sm" color="fg.subtle" textAlign="center">
             {t('noExpensesHint')}
           </Text>
+          {pendingNote}
         </VStack>
       </Box>
     );
@@ -252,6 +260,7 @@ export function CategorySpendingChart({
             amount: formatCurrency(data.total, locale, currencyCode),
           })}
         </Text>
+        {pendingNote}
 
         <ResponsiveContainer width="100%" height={height}>
           <PieChart>

@@ -17,15 +17,10 @@ import {
   resolvePeriodRanges,
   type DashboardPeriod,
 } from '@/lib/utils/dashboardPeriod';
-import {
-  buildLiveRateMap,
-  convertToPreferred,
-  type ConvertibleRow,
-} from '@/lib/services/currencyConversion';
-import { resolvePreferredCurrency } from '@/lib/services/preferredCurrency';
+import { periodTotals, storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
-import type { Category } from '@/types/database.types';
 
 // Force dynamic rendering and disable caching for real-time data
 export const dynamic = 'force-dynamic';
@@ -59,6 +54,10 @@ export interface SpendingByCategoryResponse {
     percentage: number; // 0-100
     transaction_count: number;
   }>;
+  /** Currencies step 6: the currency every amount above is in. */
+  baseCurrency: string;
+  /** Expenses of the window with no stored amount in it yet, in none of them (T10). */
+  pendingCount: number;
 }
 
 /**
@@ -115,21 +114,15 @@ export async function GET(request: NextRequest) {
       ? new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0, 23, 59, 59)
       : current.end;
 
-    // Query expense transactions with category information.
-    // D3: `currency` and `exchange_rate` are selected because this route summed
-    // raw `amount`, so a mixed-currency user's donut added 100 USD to 100 EUR
-    // and labelled the result with their preferred symbol. DW-1 fixed exactly
-    // this for /budgets, /wishlist and /what-if and skipped here; widening the
-    // window from a month to a year made a single foreign trip permanently
-    // visible in the total and in every percentage.
+    // Expenses with their category, and the amount the database stored in the person's
+    // base currency: the same amounts, and the same computation, as the main card.
+    const baseCurrency = await readBaseCurrency(supabase, user.id);
     const { data: transactions, error: transactionsError } = await supabase
       .from('transactions')
       .select(
         `
-        amount,
         category_id,
-        currency,
-        exchange_rate,
+        ${STORED_AMOUNT_COLUMNS},
         categories (
           id,
           name,
@@ -152,67 +145,31 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch spending data' }, { status: 500 });
     }
 
-    // Aggregate by category
-    const categoryMap = new Map<
-      string,
-      {
-        category_id: string;
-        category_name: StoredCategoryName;
-        category_key: SystemCategoryKey | null;
-        isOwn: boolean;
-        category_color: string;
-        amount: number;
-        transaction_count: number;
-      }
-    >();
+    // A category the person can no longer see has no slice
+    const rows = transactions.flatMap((row) =>
+      row.categories ? [{ ...row, category: row.categories }] : []
+    );
+    const { expenses: totalExpenses, pendingCount } = periodTotals(rows, baseCurrency);
+    const totals = storedTotalsBy(rows, baseCurrency, (row) => row.category_id);
+    const categoryOf = new Map(rows.map((row) => [row.category_id, row.category]));
 
-    let totalExpenses = 0;
-
-    // One lookup per currency, never per row. A missing rate is an ENRICHMENT
-    // failure: the helper warns and leaves that row unconverted rather than
-    // 500-ing the whole donut over one unavailable rate.
-    const rows = (transactions ?? []) as unknown as Array<
-      ConvertibleRow & {
-        category_id: string;
-        categories: Pick<Category, 'id' | 'name' | 'color' | 'system_key' | 'user_id'> | null;
-      }
-    >;
-    const preferredCurrency = await resolvePreferredCurrency(supabase, user.id);
-    const liveRates = await buildLiveRateMap(rows, preferredCurrency, 'SpendingByCategory');
-
-    for (const transaction of rows) {
-      const categoryId = transaction.category_id;
-      const category = transaction.categories;
-
-      if (!category) continue;
-
-      // Stored entry-time rate first, live rate as the fallback — the same
-      // conversion /budgets, /wishlist and /what-if already use.
-      const amount = convertToPreferred(transaction, preferredCurrency, liveRates);
-      totalExpenses += amount;
-
-      if (categoryMap.has(categoryId)) {
-        const existing = categoryMap.get(categoryId)!;
-        existing.amount += amount;
-        existing.transaction_count += 1;
-      } else {
-        categoryMap.set(categoryId, {
+    const categories = [...categoryOf].flatMap(([categoryId, category]) => {
+      const { amount, count } = totals.get(categoryId)!;
+      // Only amounts that are not converted yet: counted above, no slice of 0.
+      if (count === 0) return [];
+      return [
+        {
           category_id: categoryId,
           category_name: category.name,
           category_key: category.system_key,
           isOwn: category.user_id === user.id,
           category_color: category.color,
           amount,
-          transaction_count: 1,
-        });
-      }
-    }
-
-    // Convert to array and calculate percentages
-    const categories = Array.from(categoryMap.values()).map((cat) => ({
-      ...cat,
-      percentage: totalExpenses > 0 ? (cat.amount / totalExpenses) * 100 : 0,
-    }));
+          transaction_count: count,
+          percentage: totalExpenses > 0 ? (amount / totalExpenses) * 100 : 0,
+        },
+      ];
+    });
 
     // Sort by amount descending (highest spending first)
     categories.sort((a, b) => b.amount - a.amount);
@@ -225,6 +182,8 @@ export async function GET(request: NextRequest) {
       end: toLocalISODate(windowEnd),
       total: totalExpenses,
       categories,
+      baseCurrency,
+      pendingCount,
     };
 
     return NextResponse.json(response);

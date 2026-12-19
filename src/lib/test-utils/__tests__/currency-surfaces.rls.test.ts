@@ -33,6 +33,7 @@ jest.mock('@/lib/supabase/server', () => ({
 }));
 
 /* eslint-disable import/first */
+import { GET as spendingByCategoryRoute } from '@/app/api/dashboard/spending-by-category/route';
 import { GET as dashboardRoute } from '@/app/api/dashboard/stats/route';
 import { GET as monthOverMonthRoute } from '@/app/api/dashboard/month-over-month/route';
 import { GET as trendsRoute } from '@/app/api/dashboard/trends/route';
@@ -121,6 +122,23 @@ rlsDescribe('Currencies: every surface agrees', () => {
     global.fetch = realFetch;
     restoreEnv?.();
     if (userId) await deleteTestUser(userId);
+  });
+
+  it('spending by category agrees', async () => {
+    const { baseCurrency, total, pendingCount, categories } = await (
+      await spendingByCategoryRoute(
+        new NextRequest('http://localhost/api/dashboard/spending-by-category')
+      )
+    ).json();
+    expect({
+      baseCurrency,
+      expenses: [total, ...categories.map((c: { amount: number }) => c.amount)],
+      pending: pendingCount,
+    }).toEqual({
+      baseCurrency: 'EUR',
+      expenses: [EXPECTED.expenses, EXPECTED.expenses],
+      pending: EXPECTED.pending,
+    });
   });
 
   it('one month, one set of totals, on every surface', async () => {
