@@ -23,9 +23,6 @@ jest.mock('@/lib/hooks/useTrends', () => ({
 jest.mock('@/lib/hooks/useRealtimeSubscription', () => ({
   useRealtimeSubscription: jest.fn(),
 }));
-jest.mock('@/lib/hooks/useUserPreferences', () => ({
-  useUserPreferences: () => ({ preferences: { currency_format: 'EUR' } }),
-}));
 jest.mock('@/lib/hooks/useChartColors', () => ({
   useChartColors: () => ({
     accent: '#000',
@@ -59,7 +56,7 @@ const monthsOf = (n: number) =>
   }));
 
 const trends = (n: number) => ({
-  data: { months: monthsOf(n) },
+  data: { months: monthsOf(n), baseCurrency: 'EUR', pendingCount: 0 },
   error: undefined,
   isLoading: false,
   mutate: jest.fn(),
@@ -185,5 +182,32 @@ describe('states', () => {
     renderChart();
 
     expect(screen.getByText('trendsEmpty')).toBeInTheDocument();
+  });
+});
+
+describe('currencies step 6', () => {
+  it('shows the amounts in the currency the SERVER says they are in', () => {
+    mockUseTrends.mockReturnValue({
+      ...trends(1),
+      data: { months: monthsOf(1), baseCurrency: 'USD', pendingCount: 0 },
+    });
+    const { container } = renderChart();
+    expect(container.querySelector('tbody')!.textContent).toMatch(/1000,00\s*щ\.д\./);
+    expect(container.textContent).not.toContain('€');
+    expect(screen.queryByTestId('trends-pending-note')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['with lines drawn', monthsOf(2)],
+    ['with nothing else to show', monthsOf(2).map((m) => ({ ...m, income: 0, expenses: 0 }))],
+  ])('MUST-FIND: says how many amounts are not converted yet (T10), %s', (_name, months) => {
+    mockUseTrends.mockReturnValue({
+      ...trends(2),
+      data: { months, baseCurrency: 'EUR', pendingCount: 2 },
+    });
+    renderChart();
+    expect(screen.getByTestId('trends-pending-note')).toHaveTextContent(
+      'notYetConverted:{"count":2}'
+    );
   });
 });

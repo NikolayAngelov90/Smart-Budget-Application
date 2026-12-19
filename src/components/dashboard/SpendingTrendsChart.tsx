@@ -37,7 +37,6 @@ import {
 import { MdShowChart } from 'react-icons/md';
 import { useTrends, MonthlyTrendData } from '@/lib/hooks/useTrends';
 import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useChartColors } from '@/lib/hooks/useChartColors';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
@@ -68,6 +67,7 @@ interface LineChartDataPoint {
  */
 export function SpendingTrendsChart({ months = 6, height = 300 }: SpendingTrendsChartProps) {
   const t = useTranslations('dashboard');
+  const tCommon = useTranslations('common');
   const locale = useAppLocale();
   const dateLocale = getDateLocale(locale);
 
@@ -107,9 +107,10 @@ export function SpendingTrendsChart({ months = 6, height = 300 }: SpendingTrends
   const requestedMonths = breakpointPending ? null : isMobile ? 3 : months;
   const { data, error, isLoading: trendsLoading, mutate } = useTrends(requestedMonths);
   const isLoading = trendsLoading || breakpointPending;
-  const { preferences } = useUserPreferences();
   const router = useRouter();
-  const currencyCode = preferences?.currency_format;
+  // The currency the figures ARE in, as the server says. Nothing is formatted before
+  // there is data.
+  const currencyCode = data?.baseCurrency;
   // Mode-aware palette — recharts takes raw colour strings, so light-mode hex
   // would be unreadable on the dark canvas.
   const chart = useChartColors();
@@ -214,6 +215,14 @@ export function SpendingTrendsChart({ months = 6, height = 300 }: SpendingTrends
     }
   };
 
+  // T10: the lines leave out amounts not converted yet, and this says how many. With
+  // the empty states too: "no data" alone would be wrong while some are waiting.
+  const pendingNote = !!data?.pendingCount && (
+    <Text fontSize="xs" color="fg.muted" mt={2} data-testid="trends-pending-note">
+      {tCommon('notYetConverted', { count: data.pendingCount })}
+    </Text>
+  );
+
   // Empty state
   if (!isLoading && chartData.length === 0) {
     return (
@@ -260,6 +269,7 @@ export function SpendingTrendsChart({ months = 6, height = 300 }: SpendingTrends
         <Text fontSize="sm" color="fg.subtle" mt={1}>
           {t('trendsEmptyHint')}
         </Text>
+        {pendingNote}
       </Flex>
     );
   }
@@ -330,6 +340,7 @@ export function SpendingTrendsChart({ months = 6, height = 300 }: SpendingTrends
           />
         </LineChart>
       </ResponsiveContainer>
+      {pendingNote}
 
       {/* Accessible data table (visually hidden) */}
       <table

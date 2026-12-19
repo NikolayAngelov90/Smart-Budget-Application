@@ -11,6 +11,12 @@ import { createClient } from '@/lib/supabase/server';
 import { format } from 'date-fns';
 import { logger } from '@/lib/utils/logger';
 import { toLocalISODate } from '@/lib/utils/date';
+import {
+  periodTotals,
+  STORED_AMOUNT_COLUMNS,
+  type StoredAmountRow,
+} from '@/lib/money/periodTotals';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 
@@ -30,6 +36,10 @@ export interface SpendingTrendsResponse {
   months: MonthlyTrendData[]; // Last N months (default 6)
   startDate: string; // ISO date of first month
   endDate: string; // ISO date of last month
+  /** Currencies step 6: the currency every figure above is in. */
+  baseCurrency: string;
+  /** Rows in the window with no stored amount in it yet, in no figure above (T10). */
+  pendingCount: number;
 }
 
 /**
@@ -72,14 +82,13 @@ export async function GET(request: NextRequest) {
     startDate.setDate(1);
     startDate.setHours(0, 0, 0, 0);
 
-    // Fetch transactions for date range and aggregate in JS.
-    // Only 3 columns are selected, filtered by user + date range (max 24 months).
-    // For a Supabase RPC with DATE_TRUNC, a database function would be needed.
-    // Current approach is acceptable for per-user budget-app scale.
+    // The amounts the database stored in the person's base currency, summed by the
+    // one computation the main card, the CSV and the PDF use.
+    const baseCurrency = await readBaseCurrency(supabase, user.id);
 
     const { data: transactions, error: transactionsError } = await supabase
       .from('transactions')
-      .select('date, type, amount')
+      .select(`date, ${STORED_AMOUNT_COLUMNS}`)
       .eq('user_id', user.id)
       .gte('date', toLocalISODate(startDate))
       .lte('date', toLocalISODate(endDate))
@@ -90,43 +99,34 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch trends data' }, { status: 500 });
     }
 
-    // Aggregate by month (client-side aggregation)
-    const monthMap = new Map<string, { income: number; expenses: number }>();
-
-    // Initialize all months in range
+    // Every month of the window, also those with nothing in them
+    const monthMap = new Map<string, StoredAmountRow[]>();
     const currentMonth = new Date(startDate);
     while (currentMonth <= endDate) {
-      const monthKey = format(currentMonth, 'yyyy-MM');
-      monthMap.set(monthKey, { income: 0, expenses: 0 });
+      monthMap.set(format(currentMonth, 'yyyy-MM'), []);
       currentMonth.setMonth(currentMonth.getMonth() + 1);
     }
 
-    // Aggregate transactions into months
-    for (const transaction of transactions || []) {
-      const transactionDate = new Date(transaction.date);
-      const monthKey = format(transactionDate, 'yyyy-MM');
-
-      const monthData = monthMap.get(monthKey);
-      if (monthData) {
-        if (transaction.type === 'income') {
-          monthData.income += transaction.amount;
-        } else if (transaction.type === 'expense') {
-          monthData.expenses += transaction.amount;
-        }
-      }
+    // `date` is a yyyy-MM-dd calendar day: its month is its first seven characters,
+    // never `new Date(date)`, which is UTC midnight.
+    for (const transaction of transactions) {
+      monthMap.get(transaction.date.slice(0, 7))?.push(transaction);
     }
+    const { pendingCount } = periodTotals(transactions, baseCurrency);
 
     // Convert to array and format
     const months: MonthlyTrendData[] = Array.from(monthMap.entries())
-      .map(([monthKey, data]) => {
+      .map(([monthKey, rows]) => {
+        const { income, expenses } = periodTotals(rows, baseCurrency);
         const monthDate = new Date(`${monthKey}-01`);
         return {
           month: monthKey,
           // English, explicitly: SpendingTrendsChart re-localizes the month on the client (localMonthLabel).
           monthLabel: format(monthDate, 'MMM', { locale: getDateLocale(ENGLISH_SERVER_COPY) }),
-          income: data.income,
-          expenses: data.expenses,
-          net: data.income - data.expenses,
+          income,
+          expenses,
+          // In cents, like the totals.
+          net: Math.round((income - expenses) * 100) / 100,
         };
       })
       .sort((a, b) => a.month.localeCompare(b.month));
@@ -136,6 +136,8 @@ export async function GET(request: NextRequest) {
       months,
       startDate: startDate.toISOString(),
       endDate: endDate.toISOString(),
+      baseCurrency,
+      pendingCount,
     };
 
     return NextResponse.json(response);
