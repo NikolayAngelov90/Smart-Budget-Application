@@ -6,14 +6,14 @@
  */
 
 import useSWR, { type KeyedMutator } from 'swr';
-import type { ValuesSpendingView } from '@/types/database.types';
-
-interface ValuesSpendingResponse {
-  data: ValuesSpendingView;
-}
+import type { ValuesSpendingResponse, ValuesSpendingView } from '@/types/database.types';
 
 export interface UseValuesSpendingResult {
   view: ValuesSpendingView | undefined;
+  /** The currency the amounts are in ('' until there is an answer). */
+  baseCurrency: string;
+  /** Amounts that are not converted yet, in none of the figures (T10). */
+  pendingCount: number;
   isLoading: boolean;
   error: Error | undefined;
   mutate: KeyedMutator<ValuesSpendingResponse>;
@@ -33,6 +33,8 @@ export function useValuesSpending(): UseValuesSpendingResult {
 
   return {
     view: data?.data,
+    baseCurrency: data?.baseCurrency ?? '',
+    pendingCount: data?.pendingCount ?? 0,
     isLoading,
     error,
     mutate,

@@ -18,10 +18,6 @@ jest.mock('@/lib/hooks/useAnnualizedProjections', () => ({
   useAnnualizedProjections: jest.fn(),
 }));
 
-jest.mock('@/lib/hooks/useUserPreferences', () => ({
-  useUserPreferences: jest.fn(),
-}));
-
 // Story 15.7: disclosure gate — default unlocked (fail-open); overridden per-test
 jest.mock('@/lib/hooks/useFeatureDisclosure', () => ({
   useFeatureDisclosure: jest.fn(() => ({ isUnlocked: () => true })),
@@ -49,14 +45,12 @@ jest.mock('next-intl', () => ({
 }));
 
 import { useAnnualizedProjections } from '@/lib/hooks/useAnnualizedProjections';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { useFeatureDisclosure } from '@/lib/hooks/useFeatureDisclosure';
 import { asStoredName } from '@/lib/categories/categoryName';
 
 const mockUseAnnualizedProjections = useAnnualizedProjections as jest.MockedFunction<
   typeof useAnnualizedProjections
 >;
-const mockUseUserPreferences = useUserPreferences as jest.MockedFunction<typeof useUserPreferences>;
 const mockUseFeatureDisclosure = useFeatureDisclosure as jest.MockedFunction<
   typeof useFeatureDisclosure
 >;
@@ -73,6 +67,8 @@ function buildHookResult(overrides: Partial<ReturnType<typeof useAnnualizedProje
     projections: [],
     hasEnoughData: false,
     months_analyzed: 0,
+    baseCurrency: 'EUR',
+    pendingCount: 0,
     isLoading: false,
     error: undefined,
     mutate: jest.fn() as unknown as ReturnType<typeof useAnnualizedProjections>['mutate'],
@@ -104,15 +100,7 @@ const recurringProjection: CategoryProjection = {
 // ============================================================================
 
 describe('AnnualizedProjections', () => {
-  beforeEach(() => {
-    mockUseUserPreferences.mockReturnValue({
-      preferences: { currency_format: 'EUR' } as unknown as ReturnType<
-        typeof useUserPreferences
-      >['preferences'],
-      isLoading: false,
-      error: undefined,
-    });
-  });
+  beforeEach(() => {});
 
   it('returns null when hasEnoughData is false and not loading', () => {
     mockUseAnnualizedProjections.mockReturnValue(

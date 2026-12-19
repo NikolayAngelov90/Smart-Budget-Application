@@ -14,7 +14,7 @@
 import { Badge, Box, Flex, Heading, Skeleton, Text, VStack } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { useAnnualizedProjections } from '@/lib/hooks/useAnnualizedProjections';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { useFeatureDisclosure } from '@/lib/hooks/useFeatureDisclosure';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { CategoryProjection } from '@/types/database.types';
@@ -177,9 +177,8 @@ function TotalRow({ total, currency }: TotalRowProps) {
 
 export function AnnualizedProjections() {
   const t = useTranslations('projections');
-  const { projections, hasEnoughData, months_analyzed, isLoading } = useAnnualizedProjections();
-  const { preferences } = useUserPreferences();
-  const currency = preferences?.currency_format ?? '';
+  const { projections, hasEnoughData, months_analyzed, baseCurrency, pendingCount, isLoading } =
+    useAnnualizedProjections();
   const { isUnlocked } = useFeatureDisclosure();
 
   // Story 15.7: usage-threshold gate ON TOP of the data-gate (fail-open while
@@ -214,11 +213,12 @@ export function AnnualizedProjections() {
               key={p.category_id}
               projection={p}
               among={projections}
-              currency={currency}
+              currency={baseCurrency}
             />
           ))}
-          <TotalRow total={totalAnnual} currency={currency} />
+          <TotalRow total={totalAnnual} currency={baseCurrency} />
         </Box>
+        <NotYetConverted count={pendingCount} mt={0} />
       </VStack>
     </Box>
   );

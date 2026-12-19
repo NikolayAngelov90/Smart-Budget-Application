@@ -16,6 +16,7 @@ import {
   getAnnualizedProjections,
   hasEnoughDataForProjections,
 } from '@/lib/services/projectionsService';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { logger } from '@/lib/utils/logger';
 
 // Force dynamic rendering — projection data changes with new transactions
@@ -37,6 +38,7 @@ export async function GET() {
       return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
     }
 
+    const baseCurrency = await readBaseCurrency(supabase, user.id);
     const hasEnoughData = await hasEnoughDataForProjections(supabase, user.id);
 
     if (!hasEnoughData) {
@@ -44,10 +46,12 @@ export async function GET() {
         projections: [],
         hasEnoughData: false,
         months_analyzed: 0,
+        baseCurrency,
+        pendingCount: 0,
       });
     }
 
-    const result = await getAnnualizedProjections(supabase, user.id);
+    const result = await getAnnualizedProjections(supabase, user.id, baseCurrency);
 
     return NextResponse.json(result);
   } catch (error) {

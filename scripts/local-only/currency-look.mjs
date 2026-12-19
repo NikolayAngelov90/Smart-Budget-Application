@@ -26,9 +26,16 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 
 /** "2676,00 щ.д." -> { amount: 2676, sign: 'щ.д.' }: the number AND the sign are checked. */
 const money = (text) => {
-  const [, number, sign] = /(-?[\d\s\u00a0\u202f]+,\d{2})[\s\u00a0\u202f]*(\S+)/.exec(text) ?? [];
+  const [, number, sign] =
+    /(-?[\d\s\u00a0\u202f]+,\d{2})[\s\u00a0\u202f]*([^\s,]+)/.exec(text) ?? [];
   if (!number) return { amount: null, sign: text };
   return { amount: Number(number.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')), sign };
+};
+
+/** Opens the dashboard's "Покажи още" section, where the forecasts are. */
+const openAhead = async (page) => {
+  const more = page.getByRole('button', { name: 'Покажи още' });
+  if (await more.isVisible()) await more.click();
 };
 
 /**
@@ -36,6 +43,55 @@ const money = (text) => {
  * ADD AN AREA HERE IN THE PR THAT MOVES IT to stored amounts.
  */
 const AREAS = [
+  {
+    area: 'values',
+    page: '/dashboard',
+    read: async (page) => {
+      await openAhead(page);
+      const row = page.getByText('look value', { exact: true });
+      return { wholeExpenses: money(await row.locator('xpath=../../..').innerText()) };
+    },
+  },
+  {
+    area: 'heatmap',
+    page: '/dashboard',
+    // The one day of this month with spending: "19 декември: изхарчени 127,04 щ.д., ..."
+    read: async (page) => {
+      await openAhead(page);
+      const day = page.getByRole('gridcell', { name: /изхарчени/ });
+      return { expenses: money(await day.getAttribute('aria-label')) };
+    },
+  },
+  {
+    area: 'projections',
+    page: '/dashboard',
+    read: async (page) => {
+      await openAhead(page);
+      return {
+        monthly: money(
+          await page
+            .getByLabel(/^Средно\/месец: /)
+            .first()
+            .innerText()
+        ),
+      };
+    },
+  },
+  {
+    area: 'seasonal',
+    page: '/dashboard',
+    read: async (page) => {
+      await openAhead(page);
+      return {
+        monthly: money(
+          await page
+            .getByLabel(/ Прогноза: /)
+            .first()
+            .innerText()
+        ),
+      };
+    },
+  },
   {
     area: 'the main card',
     page: '/dashboard',
@@ -163,6 +219,50 @@ export default async function currencyLook({ page, context, base, signIn }) {
         .select('id')
     );
 
+    // What the forecasts need before they show anything: a year of history, 50 EUR a
+    // month in a category of its own, a values plan, and no waiting to unlock them.
+    const only = async (table, values) =>
+      must(
+        await admin
+          .from(table)
+          .insert({ user_id: user.id, ...values })
+          .select('id')
+      )[0].id;
+    const history = await only('categories', {
+      name: 'look history',
+      color: '#3182ce',
+      type: 'expense',
+    });
+    const now = new Date();
+    must(
+      await admin
+        .from('transactions')
+        .insert(
+          Array.from({ length: 12 }, (_, back) => ({
+            ...row('expense', 50, 'EUR'),
+            category_id: history,
+            date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back - 1, 10))
+              .toISOString()
+              .slice(0, 10),
+          }))
+        )
+        .select('id')
+    );
+    await only('value_categories', {
+      value_id: await only('user_values', { name: 'look value', priority: 0 }),
+      category_id: categories.find((c) => c.type === 'expense').id,
+    });
+    const { preferences } = must(
+      await admin.from('user_profiles').select('preferences').eq('id', user.id).single()
+    );
+    must(
+      await admin
+        .from('user_profiles')
+        .update({ preferences: { ...preferences, disclosure_show_all: true } })
+        .eq('id', user.id)
+        .select('id')
+    );
+
     await context.addCookies([{ name: 'NEXT_LOCALE', value: 'bg', url: base }]);
     const crashes = [];
     page.on('pageerror', (error) => crashes.push(error.message));
@@ -208,6 +308,8 @@ export default async function currencyLook({ page, context, base, signIn }) {
     };
 
     const wrong = [];
+    expected.monthly = usd(round(50 * rate));
+    expected.wholeExpenses = usd(Math.round(expected.expenses.amount)); // values are whole
     for (const { area, page: where, read } of AREAS) {
       await open(where);
       // The figures come after their page: wait for this area to settle on an answer.

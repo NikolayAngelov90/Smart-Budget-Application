@@ -27,6 +27,9 @@ jest.mock('@/lib/services/projectionsService', () => ({
   getAnnualizedProjections: jest.fn(),
 }));
 
+jest.mock('@/lib/services/preferredCurrency', () => ({
+  readBaseCurrency: async () => 'USD',
+}));
 jest.mock('@/lib/utils/logger', () => ({
   logger: {
     debug: jest.fn(),
@@ -132,17 +135,21 @@ describe('GET /api/dashboard/annualized-projections', () => {
       ],
       hasEnoughData: true,
       months_analyzed: 2,
+      baseCurrency: 'USD',
+      pendingCount: 3,
     };
     mockGetProjections.mockResolvedValue(projectionData);
 
     await GET();
 
-    expect(mockGetProjections).toHaveBeenCalledWith(expect.anything(), 'user-1');
+    expect(mockGetProjections).toHaveBeenCalledWith(expect.anything(), 'user-1', 'USD');
     expect(mockJsonResponse).toHaveBeenCalledWith(
       expect.objectContaining({
         projections: projectionData.projections,
         hasEnoughData: true,
         months_analyzed: 2,
+        baseCurrency: 'USD',
+        pendingCount: 3,
       })
     );
   });

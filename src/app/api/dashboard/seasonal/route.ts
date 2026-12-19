@@ -12,6 +12,8 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { analyzeSeasonalPatterns } from '@/lib/ai/seasonalAnalysis';
 import { toLocalISODate } from '@/lib/utils/date';
+import { inBaseCurrency } from '@/lib/money/periodTotals';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { logger } from '@/lib/utils/logger';
 import type { Transaction } from '@/types/database.types';
 
@@ -49,12 +51,16 @@ export async function GET() {
 
     if (error) throw error;
 
-    const result = analyzeSeasonalPatterns({
-      transactions: (data ?? []) as Transaction[],
-      today,
-    });
+    // In the base currency; what is not converted yet is counted, not analysed
+    const transactions: Transaction[] = inBaseCurrency(data);
+    const result = analyzeSeasonalPatterns({ transactions, today });
 
-    return NextResponse.json({ ...result, generated_at: today.toISOString() });
+    return NextResponse.json({
+      ...result,
+      generated_at: today.toISOString(),
+      baseCurrency: await readBaseCurrency(supabase, user.id),
+      pendingCount: data.length - transactions.length,
+    });
   } catch (error) {
     logger.error('SeasonalAPI', 'Error computing seasonal awareness:', error);
     return NextResponse.json(

@@ -101,26 +101,29 @@ describe('getAnnualizedProjections', () => {
   it('aggregates spending across multiple categories', async () => {
     const currentTxns = [
       {
-        amount: 50,
+        base_amount: 50,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2026-01-10',
         categories: { id: 'cat-1', name: 'Food', color: '#ff0000' },
       },
       {
-        amount: 30,
+        base_amount: 30,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2026-01-20',
         categories: { id: 'cat-1', name: 'Food', color: '#ff0000' },
       },
       {
-        amount: 100,
+        base_amount: 100,
+        base_currency: 'EUR',
         category_id: 'cat-2',
         date: '2026-01-15',
         categories: { id: 'cat-2', name: 'Transport', color: '#00ff00' },
       },
     ];
     const supabase = buildSupabaseMock(currentTxns, []);
-    const result = await getAnnualizedProjections(supabase, 'user-1');
+    const result = await getAnnualizedProjections(supabase, 'user-1', 'EUR');
 
     expect(result.hasEnoughData).toBe(true);
     expect(result.projections).toHaveLength(2);
@@ -138,20 +141,22 @@ describe('getAnnualizedProjections', () => {
     // Two distinct months of data
     const currentTxns = [
       {
-        amount: 120,
+        base_amount: 120,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2025-12-10',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
       },
       {
-        amount: 60,
+        base_amount: 60,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2026-01-15',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
       },
     ];
     const supabase = buildSupabaseMock(currentTxns, []);
-    const result = await getAnnualizedProjections(supabase, 'user-1');
+    const result = await getAnnualizedProjections(supabase, 'user-1', 'EUR');
 
     expect(result.months_analyzed).toBe(2);
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -165,26 +170,29 @@ describe('getAnnualizedProjections', () => {
     // 100 / 3 months = 33.333... → rounds to 33.33
     const currentTxns = [
       {
-        amount: 33,
+        base_amount: 33,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2025-11-01',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
       },
       {
-        amount: 33,
+        base_amount: 33,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2025-12-01',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
       },
       {
-        amount: 34,
+        base_amount: 34,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2026-01-01',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
       },
     ];
     const supabase = buildSupabaseMock(currentTxns, []);
-    const result = await getAnnualizedProjections(supabase, 'user-1');
+    const result = await getAnnualizedProjections(supabase, 'user-1', 'EUR');
 
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const food = result.projections[0]!;
@@ -195,14 +203,15 @@ describe('getAnnualizedProjections', () => {
   it("sets trend to 'new' when no prior period data for category", async () => {
     const currentTxns = [
       {
-        amount: 100,
+        base_amount: 100,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2026-01-10',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
       },
     ];
     const supabase = buildSupabaseMock(currentTxns, []);
-    const result = await getAnnualizedProjections(supabase, 'user-1');
+    const result = await getAnnualizedProjections(supabase, 'user-1', 'EUR');
 
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     expect(result.projections[0]!.trend).toBe('new');
@@ -213,7 +222,8 @@ describe('getAnnualizedProjections', () => {
   it("sets trend to 'up' when current monthly avg > prior by ≥5%", async () => {
     const currentTxns = [
       {
-        amount: 110,
+        base_amount: 110,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2026-01-10',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
@@ -221,14 +231,15 @@ describe('getAnnualizedProjections', () => {
     ];
     const prevTxns = [
       {
-        amount: 100,
+        base_amount: 100,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2025-10-10',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
       },
     ];
     const supabase = buildSupabaseMock(currentTxns, prevTxns);
-    const result = await getAnnualizedProjections(supabase, 'user-1');
+    const result = await getAnnualizedProjections(supabase, 'user-1', 'EUR');
 
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     expect(result.projections[0]!.trend).toBe('up');
@@ -239,7 +250,8 @@ describe('getAnnualizedProjections', () => {
   it("sets trend to 'down' when current monthly avg < prior by ≥5%", async () => {
     const currentTxns = [
       {
-        amount: 90,
+        base_amount: 90,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2026-01-10',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
@@ -247,14 +259,15 @@ describe('getAnnualizedProjections', () => {
     ];
     const prevTxns = [
       {
-        amount: 100,
+        base_amount: 100,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2025-10-10',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
       },
     ];
     const supabase = buildSupabaseMock(currentTxns, prevTxns);
-    const result = await getAnnualizedProjections(supabase, 'user-1');
+    const result = await getAnnualizedProjections(supabase, 'user-1', 'EUR');
 
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     expect(result.projections[0]!.trend).toBe('down');
@@ -265,7 +278,8 @@ describe('getAnnualizedProjections', () => {
   it("sets trend to 'stable' when change < 5%", async () => {
     const currentTxns = [
       {
-        amount: 102,
+        base_amount: 102,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2026-01-10',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
@@ -273,14 +287,15 @@ describe('getAnnualizedProjections', () => {
     ];
     const prevTxns = [
       {
-        amount: 100,
+        base_amount: 100,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2025-10-10',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
       },
     ];
     const supabase = buildSupabaseMock(currentTxns, prevTxns);
-    const result = await getAnnualizedProjections(supabase, 'user-1');
+    const result = await getAnnualizedProjections(supabase, 'user-1', 'EUR');
 
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     expect(result.projections[0]!.trend).toBe('stable');
@@ -289,20 +304,22 @@ describe('getAnnualizedProjections', () => {
   it('sets is_recurring false for all categories (detected_subscriptions has no category_id column)', async () => {
     const currentTxns = [
       {
-        amount: 15,
+        base_amount: 15,
+        base_currency: 'EUR',
         category_id: 'cat-streaming',
         date: '2026-01-01',
         categories: { id: 'cat-streaming', name: 'Streaming', color: '#blue' },
       },
       {
-        amount: 50,
+        base_amount: 50,
+        base_currency: 'EUR',
         category_id: 'cat-food',
         date: '2026-01-05',
         categories: { id: 'cat-food', name: 'Food', color: '#green' },
       },
     ];
     const supabase = buildSupabaseMock(currentTxns, []);
-    const result = await getAnnualizedProjections(supabase, 'user-1');
+    const result = await getAnnualizedProjections(supabase, 'user-1', 'EUR');
 
     const streaming = result.projections.find((p) => p.category_id === 'cat-streaming');
     const food = result.projections.find((p) => p.category_id === 'cat-food');
@@ -314,26 +331,29 @@ describe('getAnnualizedProjections', () => {
   it('sorts projections by annual_projection descending', async () => {
     const currentTxns = [
       {
-        amount: 10,
+        base_amount: 10,
+        base_currency: 'EUR',
         category_id: 'cat-small',
         date: '2026-01-01',
         categories: { id: 'cat-small', name: 'Small', color: '#aaa' },
       },
       {
-        amount: 500,
+        base_amount: 500,
+        base_currency: 'EUR',
         category_id: 'cat-big',
         date: '2026-01-02',
         categories: { id: 'cat-big', name: 'Big', color: '#bbb' },
       },
       {
-        amount: 100,
+        base_amount: 100,
+        base_currency: 'EUR',
         category_id: 'cat-mid',
         date: '2026-01-03',
         categories: { id: 'cat-mid', name: 'Mid', color: '#ccc' },
       },
     ];
     const supabase = buildSupabaseMock(currentTxns, []);
-    const result = await getAnnualizedProjections(supabase, 'user-1');
+    const result = await getAnnualizedProjections(supabase, 'user-1', 'EUR');
 
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     expect(result.projections[0]!.category_id).toBe('cat-big');
@@ -351,7 +371,9 @@ describe('getAnnualizedProjections', () => {
       tables: { transactions: { data: null, error: dbError } },
     }).client as Parameters<typeof getAnnualizedProjections>[0];
 
-    await expect(getAnnualizedProjections(supabase, 'user-1')).rejects.toThrow('Query failed');
+    await expect(getAnnualizedProjections(supabase, 'user-1', 'EUR')).rejects.toThrow(
+      'Query failed'
+    );
   });
 
   it('throws on DB error for prev period query', async () => {
@@ -365,34 +387,73 @@ describe('getAnnualizedProjections', () => {
       },
     }).client as Parameters<typeof getAnnualizedProjections>[0];
 
-    await expect(getAnnualizedProjections(supabase, 'user-1')).rejects.toThrow('Prev query failed');
+    await expect(getAnnualizedProjections(supabase, 'user-1', 'EUR')).rejects.toThrow(
+      'Prev query failed'
+    );
   });
 
   it('returns hasEnoughData true with correct months_analyzed', async () => {
     const currentTxns = [
       {
-        amount: 50,
+        base_amount: 50,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2025-12-05',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
       },
       {
-        amount: 60,
+        base_amount: 60,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2026-01-10',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
       },
       {
-        amount: 70,
+        base_amount: 70,
+        base_currency: 'EUR',
         category_id: 'cat-1',
         date: '2026-02-15',
         categories: { id: 'cat-1', name: 'Food', color: '#ff' },
       },
     ];
     const supabase = buildSupabaseMock(currentTxns, []);
-    const result = await getAnnualizedProjections(supabase, 'user-1');
+    const result = await getAnnualizedProjections(supabase, 'user-1', 'EUR');
 
     expect(result.hasEnoughData).toBe(true);
     expect(result.months_analyzed).toBe(3);
+  });
+
+  it('MUST-FIND: what is not converted yet is counted, and its month not divided by', async () => {
+    const food = { id: 'c', name: 'Food', color: '#f00' };
+    const row = { category_id: 'c', categories: food, base_currency: 'EUR' };
+    const waiting = { ...row, base_amount: null, base_currency: null };
+    const supabase = buildSupabaseMock(
+      [
+        { ...row, date: '2026-01-10', base_amount: 100 },
+        { ...waiting, date: '2026-02-10' },
+      ],
+      [{ ...waiting, date: '2025-12-10' }]
+    );
+    const result = await getAnnualizedProjections(supabase, 'user-1', 'EUR');
+    expect(result).toMatchObject({ months_analyzed: 1, baseCurrency: 'EUR', pendingCount: 2 });
+    expect(result.projections).toMatchObject([
+      { monthly_avg: 100, annual_projection: 1200, transaction_count: 1, trend: 'new' },
+    ]);
+  });
+
+  it('a category the person can no longer see has no projection', async () => {
+    const supabase = buildSupabaseMock(
+      [
+        {
+          category_id: 'gone',
+          categories: null,
+          date: '2026-01-10',
+          base_amount: 1,
+          base_currency: 'EUR',
+        },
+      ],
+      []
+    );
+    expect((await getAnnualizedProjections(supabase, 'user-1', 'EUR')).projections).toEqual([]);
   });
 });

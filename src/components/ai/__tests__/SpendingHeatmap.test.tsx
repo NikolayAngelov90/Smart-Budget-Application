@@ -49,11 +49,6 @@ jest.mock('@/lib/hooks/useSpendingHeatmap', () => ({
   useSpendingHeatmap: jest.fn(),
 }));
 
-// Mock useUserPreferences hook
-jest.mock('@/lib/hooks/useUserPreferences', () => ({
-  useUserPreferences: jest.fn(),
-}));
-
 // Story 15.7: disclosure gate — default unlocked (fail-open) so existing
 // data-gate tests are unaffected; overridden per-test for the locked case
 jest.mock('@/lib/hooks/useFeatureDisclosure', () => ({
@@ -62,11 +57,9 @@ jest.mock('@/lib/hooks/useFeatureDisclosure', () => ({
 }));
 
 import { useSpendingHeatmap } from '@/lib/hooks/useSpendingHeatmap';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { useFeatureDisclosure } from '@/lib/hooks/useFeatureDisclosure';
 
 const mockUseSpendingHeatmap = useSpendingHeatmap as jest.MockedFunction<typeof useSpendingHeatmap>;
-const mockUseUserPreferences = useUserPreferences as jest.MockedFunction<typeof useUserPreferences>;
 const mockUseFeatureDisclosure = useFeatureDisclosure as jest.MockedFunction<
   typeof useFeatureDisclosure
 >;
@@ -81,16 +74,12 @@ function setupDefaultMocks(overrides: Partial<ReturnType<typeof useSpendingHeatm
     year: now.getFullYear(),
     month: now.getMonth() + 1,
     hasEnoughData: true,
+    baseCurrency: 'EUR',
+    pendingCount: 0,
     isLoading: false,
     error: undefined,
     mutate: jest.fn(),
     ...overrides,
-  });
-
-  mockUseUserPreferences.mockReturnValue({
-    preferences: { currency_format: 'EUR' } as ReturnType<typeof useUserPreferences>['preferences'],
-    isLoading: false,
-    error: undefined,
   });
 }
 
@@ -115,14 +104,11 @@ describe('SpendingHeatmap', () => {
         year: 2026,
         month: 3,
         hasEnoughData: false,
+        baseCurrency: 'EUR',
+        pendingCount: 0,
         isLoading: false,
         error: undefined,
         mutate: jest.fn(),
-      });
-      mockUseUserPreferences.mockReturnValue({
-        preferences: null,
-        isLoading: false,
-        error: undefined,
       });
 
       renderWithChakra(<SpendingHeatmap />);
@@ -148,14 +134,11 @@ describe('SpendingHeatmap', () => {
         year: 2026,
         month: 3,
         hasEnoughData: false,
+        baseCurrency: 'EUR',
+        pendingCount: 0,
         isLoading: true,
         error: undefined,
         mutate: jest.fn(),
-      });
-      mockUseUserPreferences.mockReturnValue({
-        preferences: null,
-        isLoading: false,
-        error: undefined,
       });
 
       renderWithChakra(<SpendingHeatmap />);
