@@ -26,7 +26,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 
 /** "2676,00 щ.д." -> { amount: 2676, sign: 'щ.д.' }: the number AND the sign are checked. */
 const money = (text) => {
-  const [, number, sign] = /(-?[\d\s\u00a0\u202f]+,\d{2})[\s\u00a0\u202f]*([^\s,]+)/.exec(text) ?? [];
+  const [, number, sign] =
+    /(-?[\d\s\u00a0\u202f]+,\d{2})[\s\u00a0\u202f]*([^\s,]+)/.exec(text) ?? [];
   if (!number) return { amount: null, sign: text };
   return { amount: Number(number.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')), sign };
 };
