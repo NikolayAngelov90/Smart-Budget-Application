@@ -32,7 +32,7 @@ const money = (text) => {
 };
 
 /**
- * Each area: the page it is on, and how to read this month's income and expenses there.
+ * Each area: the page it is on, and how to read there whichever of `expected` it shows.
  * ADD AN AREA HERE IN THE PR THAT MOVES IT to stored amounts.
  */
 const AREAS = [
@@ -58,6 +58,21 @@ const AREAS = [
         .getByRole('cell')
         .allInnerTexts();
       return { income: money(cells[1]), expenses: money(cells[2]) };
+    },
+  },
+  {
+    area: 'month over month',
+    page: '/dashboard',
+    // "127,04 щ.д. срещу 53,52 щ.д.": this month against the last one.
+    read: async (page) => {
+      const [current, previous] = (
+        await page
+          .getByRole('listitem')
+          .filter({ hasText: 'look expense' })
+          .getByText(/ срещу /)
+          .innerText()
+      ).split(' срещу ');
+      return { expenses: money(current), previousExpenses: money(previous) };
     },
   },
 ];
@@ -105,18 +120,25 @@ export default async function currencyLook({ page, context, base, signIn }) {
         .select('id, type')
     );
     const date = new Date().toISOString().slice(0, 10);
-    const row = (type, amount, currency) => ({
+    const lastMonth = new Date();
+    lastMonth.setUTCDate(0); // the last day of the month before
+    const row = (type, amount, currency, day = date) => ({
       user_id: user.id,
       category_id: categories.find((c) => c.type === type).id,
       type,
       amount,
       currency,
-      date,
+      date: day,
     });
     must(
       await admin
         .from('transactions')
-        .insert([row('income', 2500, 'EUR'), row('expense', 100, 'EUR'), row('expense', 20, 'USD')])
+        .insert([
+          row('income', 2500, 'EUR'),
+          row('expense', 100, 'EUR'),
+          row('expense', 20, 'USD'),
+          row('expense', 50, 'EUR', lastMonth.toISOString().slice(0, 10)),
+        ])
         .select('id')
     );
 
@@ -143,19 +165,28 @@ export default async function currencyLook({ page, context, base, signIn }) {
     const { rate, date: published } = change.rates.EUR;
     const usd = (amount) => ({ amount, sign: 'щ.д.' });
     // 20 USD was paid in dollars: exactly 20, not 20 converted to euro and back.
-    const expected = { income: usd(round(2500 * rate)), expenses: usd(round(100 * rate) + 20) };
+    const expected = {
+      income: usd(round(2500 * rate)),
+      expenses: usd(round(100 * rate) + 20),
+      previousExpenses: usd(round(50 * rate)),
+    };
 
     const wrong = [];
     for (const { area, page: where, read } of AREAS) {
       await open(where);
       // The figures come after their page: wait for this area to settle on an answer.
       let shown;
+      const matches = () =>
+        Object.keys(shown).length > 0 &&
+        Object.entries(shown).every(
+          ([what, value]) => JSON.stringify(value) === JSON.stringify(expected[what])
+        );
       for (let i = 0; i < 40; i++) {
         shown = await read(page).catch((error) => ({ error: error.message.split('\n')[0] }));
-        if (JSON.stringify(shown) === JSON.stringify(expected)) break;
+        if (matches()) break;
         await page.waitForTimeout(250);
       }
-      const ok = JSON.stringify(shown) === JSON.stringify(expected);
+      const ok = matches();
       console.log(`${ok ? 'ok   ' : 'WRONG'} ${area}: ${JSON.stringify(shown)}`);
       if (!ok) wrong.push(area);
     }

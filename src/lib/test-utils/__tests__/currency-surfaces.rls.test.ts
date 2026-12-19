@@ -34,6 +34,7 @@ jest.mock('@/lib/supabase/server', () => ({
 
 /* eslint-disable import/first */
 import { GET as dashboardRoute } from '@/app/api/dashboard/stats/route';
+import { GET as monthOverMonthRoute } from '@/app/api/dashboard/month-over-month/route';
 import { GET as trendsRoute } from '@/app/api/dashboard/trends/route';
 import { GET as transactionsRoute } from '@/app/api/transactions/route';
 import { convertPendingTransactions } from '@/lib/services/transactionConversion';
@@ -72,23 +73,33 @@ rlsDescribe('Currencies: every surface agrees', () => {
     svc = createServiceClient();
     userId = await createTestUser(email, PWD);
     caller = await signInAsTestUser(email, PWD);
-    const category = async (type: 'income' | 'expense') =>
+    const category = async (type: 'income' | 'expense', name: string = type) =>
       (
         await seedSingle<{ id: string }>(
           svc
             .from('categories')
-            .insert({ user_id: userId, name: `surfaces ${type}`, color: '#48bb78', type })
+            .insert({ user_id: userId, name: `surfaces ${name}`, color: '#48bb78', type })
             .select('id')
             .single(),
           'category'
         )
       ).id;
-    const ids = { income: await category('income'), expense: await category('expense') };
+    const ids = {
+      income: await category('income'),
+      expense: await category('expense'),
+      // Its own category: month over month compares none with an amount still waiting.
+      waiting: await category('expense', 'waiting'),
+    };
     // As the person, so the trigger treats them as the app's own writes.
-    const save = async (type: 'income' | 'expense', amount: number, currency: string) => {
+    const save = async (
+      type: 'income' | 'expense',
+      amount: number,
+      currency: string,
+      categoryId = ids[type]
+    ) => {
       const { error } = await caller.from('transactions').insert({
         user_id: userId,
-        category_id: ids[type],
+        category_id: categoryId,
         amount,
         type,
         date: TODAY,
@@ -103,7 +114,7 @@ rlsDescribe('Currencies: every surface agrees', () => {
     await save('expense', 20, 'USD');
     const { converted } = await convertPendingTransactions(svc, { userId });
     if (converted !== 1) throw new Error(`expected 1 converted row, got ${converted}`);
-    await save('expense', 15, 'USD'); // saved after the conversion: still pending
+    await save('expense', 15, 'USD', ids.waiting); // saved after the conversion: still pending
   });
 
   afterAll(async () => {
@@ -172,5 +183,20 @@ rlsDescribe('Currencies: every surface agrees', () => {
         pending: report.pendingCount,
       },
     }).toEqual({ dashboard: EXPECTED, trends: EXPECTED, csv: EXPECTED, pdf: EXPECTED });
+  });
+
+  it('month over month agrees, and compares no category that is still waiting', async () => {
+    const { baseCurrency, pendingCount, changes } = await (
+      await monthOverMonthRoute(new NextRequest('http://localhost/api/dashboard/month-over-month'))
+    ).json();
+    expect({
+      baseCurrency,
+      expenses: changes.map((c: { currentAmount: number }) => c.currentAmount),
+      pending: pendingCount,
+    }).toEqual({
+      baseCurrency: 'EUR',
+      expenses: [EXPECTED.expenses],
+      pending: EXPECTED.pending,
+    });
   });
 });

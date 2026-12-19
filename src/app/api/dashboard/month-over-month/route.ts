@@ -11,6 +11,8 @@ import { createClient } from '@/lib/supabase/server';
 import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { logger } from '@/lib/utils/logger';
 import { toLocalISODate } from '@/lib/utils/date';
+import { storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
@@ -36,6 +38,14 @@ export interface MonthOverMonthResponse {
   changes: CategoryChangeData[]; // Filtered to significant changes (>20%)
   currentMonth: string; // YYYY-MM
   previousMonth: string; // YYYY-MM
+  /** Currencies step 6: the currency every amount above is in. */
+  baseCurrency: string;
+  /**
+   * Expenses of the two months with no stored amount in it yet (T10). Their
+   * categories are not compared: a month that is only waiting would read as 0, and
+   * the other as a 100% change.
+   */
+  pendingCount: number;
 }
 
 /**
@@ -82,10 +92,12 @@ export async function GET(request: NextRequest) {
     const currentMonth = format(currentMonthDate, 'yyyy-MM');
     const previousMonth = format(previousMonthDate, 'yyyy-MM');
 
+    const baseCurrency = await readBaseCurrency(supabase, user.id);
+
     // Query current month transactions
     const { data: currentTransactions, error: currentError } = await supabase
       .from('transactions')
-      .select('category_id, amount')
+      .select(`category_id, ${STORED_AMOUNT_COLUMNS}`)
       .eq('user_id', user.id)
       .eq('type', 'expense')
       .gte('date', toLocalISODate(currentStart))
@@ -99,7 +111,7 @@ export async function GET(request: NextRequest) {
     // Query previous month transactions
     const { data: previousTransactions, error: previousError } = await supabase
       .from('transactions')
-      .select('category_id, amount')
+      .select(`category_id, ${STORED_AMOUNT_COLUMNS}`)
       .eq('user_id', user.id)
       .eq('type', 'expense')
       .gte('date', toLocalISODate(previousStart))
@@ -110,19 +122,15 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch previous month data' }, { status: 500 });
     }
 
-    // Aggregate by category (client-side)
-    const currentMap = new Map<string, number>();
-    const previousMap = new Map<string, number>();
-
-    for (const transaction of currentTransactions || []) {
-      const current = currentMap.get(transaction.category_id) || 0;
-      currentMap.set(transaction.category_id, current + transaction.amount);
-    }
-
-    for (const transaction of previousTransactions || []) {
-      const current = previousMap.get(transaction.category_id) || 0;
-      previousMap.set(transaction.category_id, current + transaction.amount);
-    }
+    // The stored base amounts per category, through the one shared computation
+    const byCategory = (rows: typeof currentTransactions) =>
+      storedTotalsBy(rows, baseCurrency, (row) => row.category_id);
+    const currentMap = byCategory(currentTransactions);
+    const previousMap = byCategory(previousTransactions);
+    const pendingCount = [...currentMap.values(), ...previousMap.values()].reduce(
+      (count, { pending }) => count + pending,
+      0
+    );
 
     // Get all unique category IDs
     const categoryIds = new Set([
@@ -145,26 +153,22 @@ export async function GET(request: NextRequest) {
     const changes: CategoryChangeData[] = [];
 
     for (const category of categories || []) {
-      const currentAmount = currentMap.get(category.id) || 0;
-      const previousAmount = previousMap.get(category.id) || 0;
+      const current = currentMap.get(category.id);
+      const previous = previousMap.get(category.id);
+      if (current?.pending || previous?.pending) continue; // counted, not compared
+      const currentAmount = current?.amount ?? 0;
+      const previousAmount = previous?.amount ?? 0;
 
-      // Skip if both months have zero spending
+      // Skip if both months have zero spending (an amount can be stored as 0.00)
       if (currentAmount === 0 && previousAmount === 0) {
         continue;
       }
 
-      // Calculate percent change
-      // Handle edge case: previous = 0, current > 0 (show as 100% increase)
-      let percentChange: number;
-      if (previousAmount === 0 && currentAmount > 0) {
-        percentChange = 100;
-      } else if (previousAmount === 0) {
-        continue; // Both are 0, already handled above
-      } else {
-        percentChange = ((currentAmount - previousAmount) / previousAmount) * 100;
-      }
+      // From nothing to something is shown as a 100% increase
+      const percentChange =
+        previousAmount === 0 ? 100 : ((currentAmount - previousAmount) / previousAmount) * 100;
 
-      const absoluteChange = currentAmount - previousAmount;
+      const absoluteChange = Math.round((currentAmount - previousAmount) * 100) / 100;
 
       // Filter to significant changes only (>20% absolute)
       if (Math.abs(percentChange) > 20) {
@@ -194,6 +198,8 @@ export async function GET(request: NextRequest) {
       changes: topChanges,
       currentMonth,
       previousMonth,
+      baseCurrency,
+      pendingCount,
     };
 
     return NextResponse.json(response);
