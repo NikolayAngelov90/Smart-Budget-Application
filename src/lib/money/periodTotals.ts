@@ -78,6 +78,34 @@ export function periodTotals(rows: readonly StoredAmountRow[], baseCurrency: str
   };
 }
 
+export interface StoredTotal {
+  amount: number;
+  /** Rows in `amount`. */
+  count: number;
+  /** Rows with no stored amount in `baseCurrency` yet, not in `amount`. */
+  pending: number;
+}
+
+/** The stored amounts added up per key (a category, a value), in whole cents. */
+export function storedTotalsBy<T extends Pick<StoredAmountRow, 'base_amount' | 'base_currency'>, K>(
+  rows: readonly T[],
+  baseCurrency: string,
+  keyOf: (row: T) => K
+): Map<K, StoredTotal> {
+  const totals = new Map<K, StoredTotal>();
+  for (const row of rows) {
+    const total = totals.get(keyOf(row)) ?? { amount: 0, count: 0, pending: 0 };
+    const amount = storedBaseAmount(row, baseCurrency);
+    if (amount === null) total.pending += 1;
+    else {
+      total.amount = (toCents(total.amount) + toCents(amount)) / 100;
+      total.count += 1;
+    }
+    totals.set(keyOf(row), total);
+  }
+  return totals;
+}
+
 /** Columns every caller of `periodTotals` must select. */
 export const STORED_AMOUNT_COLUMNS = 'type, currency, base_amount, base_currency';
 

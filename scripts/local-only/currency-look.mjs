@@ -48,6 +48,31 @@ const AREAS = [
     },
   },
   {
+    area: 'spending by category',
+    page: '/dashboard',
+    read: async (page) => ({
+      expenses: money(
+        await page
+          .getByRole('table', { name: 'Разпределение на разходите по категории' })
+          .getByRole('row')
+          .filter({ hasText: 'look expense' })
+          .getByRole('cell')
+          .nth(1)
+          .innerText()
+      ),
+    }),
+  },
+  {
+    area: 'the categories screen',
+    page: '/categories',
+    // The card's caption, "Похарчено този месец", has the amount beside it.
+    read: async (page) => ({
+      expenses: money(
+        await page.getByText('Похарчено този месец').first().locator('..').innerText()
+      ),
+    }),
+  },
+  {
     area: 'trends',
     page: '/dashboard',
     read: async (page) => {
@@ -150,12 +175,17 @@ export default async function currencyLook({ page, context, base, signIn }) {
       await open(where);
       // The figures come after their page: wait for this area to settle on an answer.
       let shown;
+      const matches = () =>
+        Object.keys(shown).length > 0 &&
+        Object.entries(shown).every(
+          ([what, value]) => JSON.stringify(value) === JSON.stringify(expected[what])
+        );
       for (let i = 0; i < 40; i++) {
         shown = await read(page).catch((error) => ({ error: error.message.split('\n')[0] }));
-        if (JSON.stringify(shown) === JSON.stringify(expected)) break;
+        if (matches()) break;
         await page.waitForTimeout(250);
       }
-      const ok = JSON.stringify(shown) === JSON.stringify(expected);
+      const ok = matches();
       console.log(`${ok ? 'ok   ' : 'WRONG'} ${area}: ${JSON.stringify(shown)}`);
       if (!ok) wrong.push(area);
     }

@@ -45,6 +45,10 @@ export interface SpendingByCategoryResponse {
     percentage: number; // 0-100
     transaction_count: number;
   }>;
+  /** The currency the amounts are in. Optional for the same reason as the bounds. */
+  baseCurrency?: string;
+  /** Expenses with no stored amount in it yet, in none of the figures (T10). */
+  pendingCount?: number;
 }
 
 /**

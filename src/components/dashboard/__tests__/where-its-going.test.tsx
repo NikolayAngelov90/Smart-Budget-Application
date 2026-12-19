@@ -31,9 +31,6 @@ jest.mock('@/lib/hooks/useSpendingByCategory', () => ({
 jest.mock('@/lib/hooks/useRealtimeSubscription', () => ({
   useRealtimeSubscription: jest.fn(),
 }));
-jest.mock('@/lib/hooks/useUserPreferences', () => ({
-  useUserPreferences: () => ({ preferences: { currency_format: 'EUR' } }),
-}));
 jest.mock('@/lib/hooks/useChartColors', () => ({
   useChartColors: () => ({ accent: '#000', tick: '#000', grid: '#000', axis: '#000' }),
 }));
@@ -250,5 +247,37 @@ describe('translation keys resolve in both locales', () => {
       expect(en).toHaveProperty(key);
       expect(bg).toHaveProperty(key);
     }
+  });
+});
+
+describe('currencies step 6', () => {
+  const food = {
+    category_id: 'c1',
+    category_name: 'Food',
+    category_color: '#0B5E4A',
+    amount: 127.04,
+    percentage: 100,
+    transaction_count: 2,
+  };
+
+  it('shows the amounts in the currency the SERVER says they are in', () => {
+    mockUseSpendingByCategory.mockReturnValue(
+      result({ total: 127.04, categories: [food], baseCurrency: 'USD', pendingCount: 0 })
+    );
+    const { container } = renderChart();
+    expect(screen.getByText('categoryChartTotal:{"amount":"$127.04"}')).toBeInTheDocument();
+    expect(container.querySelector('tbody')!.textContent).toContain('$127.04');
+    expect(screen.queryByTestId('categories-pending-note')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['over the slices', [food]],
+    ['where there is nothing else', []],
+  ])('MUST-FIND: says how many amounts are not converted yet (T10), %s', (_name, categories) => {
+    mockUseSpendingByCategory.mockReturnValue(result({ categories, pendingCount: 2 }));
+    renderChart();
+    expect(screen.getByTestId('categories-pending-note')).toHaveTextContent(
+      'notYetConverted:{"count":2}'
+    );
   });
 });

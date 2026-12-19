@@ -191,52 +191,63 @@ describe('window boundaries stay on the user calendar day', () => {
   });
 });
 
-describe('currency conversion (D3)', () => {
-  // This route summed raw `amount`, so a mixed-currency donut added 100 USD to
-  // 100 EUR and labelled the result with the user's preferred symbol. DW-1
-  // fixed exactly this for /budgets, /wishlist and /what-if and skipped here;
-  // widening the window to a year made one foreign trip permanently visible.
-  const cat = { id: 'c1', name: 'Groceries', color: '#0B5E4A' };
+describe('stored amounts (currencies step 6)', () => {
+  const cat = (id: string, user_id = USER) => ({ id, name: id, color: '#0B5E4A', user_id });
+  const row = (id: string, base_amount: number | null, extra = {}) => ({
+    category_id: id,
+    type: 'expense',
+    currency: 'EUR',
+    base_amount,
+    base_currency: base_amount === null ? null : 'EUR',
+    categories: cat(id),
+    ...extra,
+  });
+  const month = async (rows: unknown[]) =>
+    (await (makeDb(rows), call(`?period=month&today=${TODAY}`))).json();
 
-  it('applies the stored entry-time rate', async () => {
-    const db = makeDb([
-      { amount: 100, category_id: 'c1', currency: 'EUR', exchange_rate: null, categories: cat },
-      // 50 USD at a stored 0.9 -> 45 preferred.
-      { amount: 50, category_id: 'c1', currency: 'USD', exchange_rate: 0.9, categories: cat },
+  it('adds the STORED amounts, in cents, whatever was entered', async () => {
+    const body = await month([
+      row('food', 0.1),
+      // 50 USD, stored as 45 EUR; the old column says another rate and is not read.
+      row('travel', 45, { amount: 50, currency: 'USD', exchange_rate: 0.5 }),
+      row('food', 0.2),
     ]);
-    mockCreateClient.mockResolvedValue(db.client);
-
-    const body = await (await call(`?period=month&today=${TODAY}`)).json();
-
-    expect(body.total).toBeCloseTo(145, 5);
+    expect(body).toMatchObject({ baseCurrency: 'EUR', pendingCount: 0, total: 45.3 });
+    expect(body.categories).toMatchObject([
+      { category_id: 'travel', amount: 45, transaction_count: 1, isOwn: true },
+      { category_id: 'food', amount: 0.3, transaction_count: 2 },
+    ]);
+    expect(body.categories[0].percentage).toBeCloseTo((45 / 45.3) * 100, 10);
   });
 
-  it('does not convert rows already in the preferred currency', async () => {
-    // `currency = NULL` means "already preferred" — treating it as foreign
-    // would double-convert.
-    const db = makeDb([
-      { amount: 100, category_id: 'c1', currency: null, exchange_rate: null, categories: cat },
+  it('MUST-FIND: what is not converted yet is counted, with no slice of 0', async () => {
+    const body = await month([row('food', 10), row('food', null), row('travel', null)]);
+    expect(body).toMatchObject({ total: 10, pendingCount: 2 });
+    expect(body.categories).toMatchObject([
+      { category_id: 'food', amount: 10, transaction_count: 1, percentage: 100 },
     ]);
-    mockCreateClient.mockResolvedValue(db.client);
-
-    const body = await (await call(`?period=month&today=${TODAY}`)).json();
-
-    expect(body.total).toBe(100);
   });
 
-  it('leaves a row unconverted rather than failing the whole donut', async () => {
-    // Degradation policy: a missing rate is an ENRICHMENT failure — warn and
-    // carry the raw amount. A 500 here would blank the chart and poison the
-    // SWR localStorage cache.
-    const db = makeDb([
-      { amount: 100, category_id: 'c1', currency: 'XYZ', exchange_rate: null, categories: cat },
-    ]);
+  it('a total stored as 0.00 gives a share of 0, not a division by 0', async () => {
+    expect((await month([row('food', 0)])).categories).toMatchObject([{ percentage: 0 }]);
+  });
+
+  it('a category the person can no longer see has no slice', async () => {
+    const body = await month([row('food', 10), row('gone', 5, { categories: null })]);
+    expect(body).toMatchObject({ total: 10, pendingCount: 0 });
+    expect(body.categories).toHaveLength(1);
+  });
+
+  it.each(['transactions', 'user_profiles'])('a failed read of %s is an error', async (table) => {
+    const db = createSupabaseMock({
+      tables: {
+        transactions: { data: [], error: null },
+        [table]: { data: null, error: { message: 'down' } },
+      },
+      user: { id: USER },
+    });
     mockCreateClient.mockResolvedValue(db.client);
-
-    const response = await call(`?period=month&today=${TODAY}`);
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({ total: 100 });
+    expect((await call('?period=month')).status).toBe(500);
   });
 });
 

@@ -404,6 +404,7 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 
 | Area | State |
 |---|---|
+| Spending by category, and the categories screen that reads the same answer | Done. Converted with the old per-row rate before, so a waiting amount was in the donut (at a live rate) and not in the main card. |
 | Trends | Done. On the old code the script read "2500,00 / 120,00 щ.д." where the main card said "2676,00 / 127,04 щ.д.": 100 euro and 20 dollars had been added together. |
 | Month over month, spending by category | next: the same dashboard |
 | Forecast, budget score, nudge, allowance card | stored amounts since step 5; still to show T10 where missing and to join the script |

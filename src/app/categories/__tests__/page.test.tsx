@@ -50,6 +50,8 @@ jest.mock('@/lib/hooks/useUserPreferences', () => ({
 
 let mockCategories: Category[];
 let mockSpendRows: Array<{ category_id: string; amount: number }>;
+/** What else the spending answer carries (currencies step 6). */
+let mockSpendExtra: { baseCurrency?: string; pendingCount?: number };
 
 const cat = (over: Partial<Category>): Category => ({
   id: 'c',
@@ -69,9 +71,10 @@ beforeEach(() => {
   mockBudgets = { data: { budgets: [] }, mutate: jest.fn() };
   mockCategories = [];
   mockSpendRows = [];
+  mockSpendExtra = {};
   global.fetch = jest.fn((url: string) => {
     const body = url.includes('/api/dashboard/spending-by-category')
-      ? { categories: mockSpendRows }
+      ? { categories: mockSpendRows, ...mockSpendExtra }
       : { data: mockCategories };
     return Promise.resolve({ ok: true, json: async () => body });
   }) as jest.Mock;
@@ -95,6 +98,23 @@ describe('Categories page — Story 16-3 spend caption', () => {
 
     expect((await screen.findAllByText('€42.50')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('spentThisMonth').length).toBeGreaterThan(0);
+  });
+
+  it('shows it in the currency the SERVER says it is in, not the setting', async () => {
+    mockCategories = [cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' })];
+    mockSpendRows = [{ category_id: 'c1', amount: 42.5 }];
+    mockSpendExtra = { baseCurrency: 'USD', pendingCount: 0 };
+    renderPage();
+    expect((await screen.findAllByText('$42.50')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('€42.50')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('spent-pending-note')).not.toBeInTheDocument();
+  });
+
+  it('MUST-FIND: says how many amounts are not converted yet (T10)', async () => {
+    mockCategories = [cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' })];
+    mockSpendExtra = { baseCurrency: 'EUR', pendingCount: 2 };
+    renderPage();
+    expect(await screen.findByTestId('spent-pending-note')).toBeInTheDocument();
   });
 
   it('does NOT zero-fill "€0.00" for an expense category absent from the spend data', async () => {
