@@ -1246,6 +1246,15 @@ export interface ValuesSpendingView {
   unassigned: { amount: number; percentage: number };
 }
 
+/** GET /api/values/spending: the view, and what its amounts are in. */
+export interface ValuesSpendingResponse {
+  data: ValuesSpendingView;
+  /** Currencies step 6: the currency every amount here is in. */
+  baseCurrency: string;
+  /** Expenses with no stored amount in it yet, in none of the amounts (T10). */
+  pendingCount: number;
+}
+
 // Story 13.10: Household-level AI insights
 /**
  * Per-category aggregate total for a date window, exactly as
@@ -1300,6 +1309,10 @@ export interface HeatmapResponse {
   month: number;
   /** True if user has 7+ distinct days with expense transactions */
   hasEnoughData: boolean;
+  /** Currencies step 6: the currency every amount here is in. */
+  baseCurrency: string;
+  /** Expenses with no stored amount in it yet, in none of the amounts (T10). */
+  pendingCount: number;
 }
 
 /** Heatmap color intensity level: 0 = no spending, 4 = highest spending */
@@ -1338,6 +1351,10 @@ export interface ProjectionsResponse {
   hasEnoughData: boolean;
   /** Number of complete months used (1-3) */
   months_analyzed: number;
+  /** Currencies step 6: the currency every amount here is in. */
+  baseCurrency: string;
+  /** Expenses with no stored amount in it yet, in none of the amounts (T10). */
+  pendingCount: number;
 }
 
 // ============================================================================
@@ -1763,6 +1780,10 @@ export interface SeasonalAwarenessResponse {
   months_analyzed: number;
   /** true when >= 6 distinct months of history */
   hasEnoughData: boolean;
+  /** Currencies step 6: the currency every amount here is in. */
+  baseCurrency: string;
+  /** Expenses with no stored amount in it yet, in none of the amounts (T10). */
+  pendingCount: number;
   /** ISO timestamp of when the analysis ran */
   generated_at: string;
 }

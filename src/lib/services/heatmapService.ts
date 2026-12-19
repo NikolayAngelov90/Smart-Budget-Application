@@ -6,6 +6,7 @@
  * All functions accept a Supabase client to enforce RLS (per code review M1 pattern from Story 11.2).
  */
 
+import { storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DailySpendingEntry, IntensityLevel } from '@/types/database.types';
 
@@ -16,14 +17,16 @@ import type { DailySpendingEntry, IntensityLevel } from '@/types/database.types'
  * @param userId - The user's ID
  * @param year - The year (e.g., 2026)
  * @param month - The month (1-12)
- * @returns Array of daily spending entries sorted by date ascending
+ * @param baseCurrency - The person's base currency
+ * @returns Daily spending sorted by date ascending, and how many amounts are waiting
  */
 export async function getDailySpending(
   supabase: SupabaseClient,
   userId: string,
   year: number,
-  month: number
-): Promise<DailySpendingEntry[]> {
+  month: number,
+  baseCurrency: string
+): Promise<{ data: DailySpendingEntry[]; pendingCount: number }> {
   const paddedMonth = String(month).padStart(2, '0');
   const daysInMonth = new Date(year, month, 0).getDate();
   const firstDay = `${year}-${paddedMonth}-01`;
@@ -31,7 +34,7 @@ export async function getDailySpending(
 
   const { data, error } = await supabase
     .from('transactions')
-    .select('date, amount')
+    .select(`date, ${STORED_AMOUNT_COLUMNS}`)
     .eq('user_id', userId)
     .eq('type', 'expense')
     .gte('date', firstDay)
@@ -39,30 +42,17 @@ export async function getDailySpending(
     .order('date', { ascending: true });
 
   if (error) throw error;
-  if (!data || data.length === 0) return [];
 
-  // Aggregate by date in JavaScript
-  const dayMap = new Map<string, { total: number; count: number }>();
-  for (const tx of data) {
-    const dateKey = tx.date as string;
-    const amount = Number(tx.amount);
-    const existing = dayMap.get(dateKey);
-    if (existing) {
-      existing.total += amount;
-      existing.count += 1;
-    } else {
-      dayMap.set(dateKey, { total: amount, count: 1 });
-    }
-  }
-
-  // Sort by date and round totals to avoid floating-point drift
-  return Array.from(dayMap.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, { total, count }]) => ({
-      date,
-      total: Math.round(total * 100) / 100,
-      count,
-    }));
+  // The stored base amounts per day. A day with only amounts that are not converted
+  // yet has no total to colour; they are counted instead (T10).
+  const perDay = storedTotalsBy(data, baseCurrency, (tx) => tx.date as string);
+  return {
+    pendingCount: [...perDay.values()].reduce((sum, { pending }) => sum + pending, 0),
+    data: [...perDay]
+      .filter(([, { count }]) => count > 0)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, { amount, count }]) => ({ date, total: amount, count })),
+  };
 }
 
 /**

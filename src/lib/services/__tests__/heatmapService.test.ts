@@ -88,22 +88,40 @@ describe('getDailySpending', () => {
     const db = createSupabaseMock({ tables: { transactions: { data: [], error: null } } });
     const mockSupabase = db.client;
 
-    const result = await getDailySpending(mockSupabase, 'user-1', 2026, 3);
+    const { data: result } = await getDailySpending(mockSupabase, 'user-1', 2026, 3, 'EUR');
     expect(result).toEqual([]);
   });
 
   it('aggregates multiple transactions on the same day', async () => {
     const transactions = [
-      { date: '2026-03-15', amount: 20.0 },
-      { date: '2026-03-15', amount: 30.0 },
-      { date: '2026-03-15', amount: 10.5 },
+      {
+        date: '2026-03-15',
+        type: 'expense',
+        currency: 'EUR',
+        base_amount: 20.0,
+        base_currency: 'EUR',
+      },
+      {
+        date: '2026-03-15',
+        type: 'expense',
+        currency: 'EUR',
+        base_amount: 30.0,
+        base_currency: 'EUR',
+      },
+      {
+        date: '2026-03-15',
+        type: 'expense',
+        currency: 'EUR',
+        base_amount: 10.5,
+        base_currency: 'EUR',
+      },
     ];
     const db = createSupabaseMock({
       tables: { transactions: { data: transactions, error: null } },
     });
     const mockSupabase = db.client;
 
-    const result = await getDailySpending(mockSupabase, 'user-1', 2026, 3);
+    const { data: result } = await getDailySpending(mockSupabase, 'user-1', 2026, 3, 'EUR');
 
     expect(result).toHaveLength(1);
     expect(result[0]).toEqual({ date: '2026-03-15', total: 60.5, count: 3 });
@@ -111,16 +129,34 @@ describe('getDailySpending', () => {
 
   it('returns entries for multiple days sorted by date ascending', async () => {
     const transactions = [
-      { date: '2026-03-20', amount: 50.0 },
-      { date: '2026-03-05', amount: 25.0 },
-      { date: '2026-03-10', amount: 15.0 },
+      {
+        date: '2026-03-20',
+        type: 'expense',
+        currency: 'EUR',
+        base_amount: 50.0,
+        base_currency: 'EUR',
+      },
+      {
+        date: '2026-03-05',
+        type: 'expense',
+        currency: 'EUR',
+        base_amount: 25.0,
+        base_currency: 'EUR',
+      },
+      {
+        date: '2026-03-10',
+        type: 'expense',
+        currency: 'EUR',
+        base_amount: 15.0,
+        base_currency: 'EUR',
+      },
     ];
     const db = createSupabaseMock({
       tables: { transactions: { data: transactions, error: null } },
     });
     const mockSupabase = db.client;
 
-    const result = await getDailySpending(mockSupabase, 'user-1', 2026, 3);
+    const { data: result } = await getDailySpending(mockSupabase, 'user-1', 2026, 3, 'EUR');
 
     expect(result).toHaveLength(3);
     expect(result[0]!.date).toBe('2026-03-05');
@@ -130,18 +166,50 @@ describe('getDailySpending', () => {
 
   it('rounds totals to 2 decimal places to avoid floating-point drift', async () => {
     const transactions = [
-      { date: '2026-03-01', amount: 0.1 },
-      { date: '2026-03-01', amount: 0.2 },
+      {
+        date: '2026-03-01',
+        type: 'expense',
+        currency: 'EUR',
+        base_amount: 0.1,
+        base_currency: 'EUR',
+      },
+      {
+        date: '2026-03-01',
+        type: 'expense',
+        currency: 'EUR',
+        base_amount: 0.2,
+        base_currency: 'EUR',
+      },
     ];
     const db = createSupabaseMock({
       tables: { transactions: { data: transactions, error: null } },
     });
     const mockSupabase = db.client;
 
-    const result = await getDailySpending(mockSupabase, 'user-1', 2026, 3);
+    const { data: result } = await getDailySpending(mockSupabase, 'user-1', 2026, 3, 'EUR');
 
     expect(result[0]!.total).toBe(0.3);
     expect(result[0]!.count).toBe(2);
+  });
+
+  it('MUST-FIND: what is not converted yet is counted; a day with nothing else is no day', async () => {
+    const row = { type: 'expense', currency: 'USD', base_amount: null, base_currency: null };
+    const db = createSupabaseMock({
+      tables: {
+        transactions: {
+          data: [
+            { ...row, date: '2026-03-01' },
+            { ...row, date: '2026-03-02' },
+            { ...row, date: '2026-03-02', base_amount: 5, base_currency: 'EUR' },
+          ],
+          error: null,
+        },
+      },
+    });
+    expect(await getDailySpending(db.client, 'user-1', 2026, 3, 'EUR')).toEqual({
+      pendingCount: 2,
+      data: [{ date: '2026-03-02', total: 5, count: 1 }],
+    });
   });
 
   it('throws error when supabase query fails', async () => {
@@ -150,7 +218,7 @@ describe('getDailySpending', () => {
     });
     const mockSupabase = db.client;
 
-    await expect(getDailySpending(mockSupabase, 'user-1', 2026, 3)).rejects.toEqual(
+    await expect(getDailySpending(mockSupabase, 'user-1', 2026, 3, 'EUR')).rejects.toEqual(
       expect.objectContaining({ message: 'DB error' })
     );
   });
@@ -159,7 +227,7 @@ describe('getDailySpending', () => {
     const db = createSupabaseMock({ tables: { transactions: { data: [], error: null } } });
     const mockSupabase = db.client;
 
-    await getDailySpending(mockSupabase, 'user-1', 2026, 3);
+    await getDailySpending(mockSupabase, 'user-1', 2026, 3, 'EUR');
 
     expect(db.chainFor('transactions').gte).toHaveBeenCalledWith('date', '2026-03-01');
     expect(db.chainFor('transactions').lte).toHaveBeenCalledWith('date', '2026-03-31');
@@ -169,7 +237,7 @@ describe('getDailySpending', () => {
     const db = createSupabaseMock({ tables: { transactions: { data: [], error: null } } });
     const mockSupabase = db.client;
 
-    await getDailySpending(mockSupabase, 'user-1', 2025, 2);
+    await getDailySpending(mockSupabase, 'user-1', 2025, 2, 'EUR');
 
     expect(db.chainFor('transactions').gte).toHaveBeenCalledWith('date', '2025-02-01');
     expect(db.chainFor('transactions').lte).toHaveBeenCalledWith('date', '2025-02-28');
@@ -179,7 +247,7 @@ describe('getDailySpending', () => {
     const db = createSupabaseMock({ tables: { transactions: { data: [], error: null } } });
     const mockSupabase = db.client;
 
-    await getDailySpending(mockSupabase, 'user-1', 2024, 2);
+    await getDailySpending(mockSupabase, 'user-1', 2024, 2, 'EUR');
 
     expect(db.chainFor('transactions').gte).toHaveBeenCalledWith('date', '2024-02-01');
     expect(db.chainFor('transactions').lte).toHaveBeenCalledWith('date', '2024-02-29');
@@ -189,7 +257,7 @@ describe('getDailySpending', () => {
     const db = createSupabaseMock({ tables: { transactions: { data: [], error: null } } });
     const mockSupabase = db.client;
 
-    await getDailySpending(mockSupabase, 'user-abc', 2026, 3);
+    await getDailySpending(mockSupabase, 'user-abc', 2026, 3, 'EUR');
 
     expect(db.chainFor('transactions').eq).toHaveBeenCalledWith('user_id', 'user-abc');
     expect(db.chainFor('transactions').eq).toHaveBeenCalledWith('type', 'expense');

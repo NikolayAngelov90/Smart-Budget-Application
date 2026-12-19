@@ -8,12 +8,13 @@
  * Architecture compliance:
  * - All functions accept supabase client as parameter (NEVER create their own) — M1 from 11.2
  * - DB errors throw (never silently return empty) — M4 from 11.2
- * - No hardcoded currency — amounts are raw numbers, formatting is UI concern
+ * - Amounts are the stored base amounts; the answer names their currency
  * - No ! non-null assertions — optional chaining used throughout
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CategoryProjection, ProjectionsResponse } from '@/types/database.types';
+import { storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
 import { toLocalISODate } from '@/lib/utils/date';
 import type { Category } from '@/types/database.types';
 
@@ -60,7 +61,8 @@ export async function hasEnoughDataForProjections(
  */
 export async function getAnnualizedProjections(
   supabase: SupabaseClient,
-  userId: string
+  userId: string,
+  baseCurrency: string
 ): Promise<ProjectionsResponse> {
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -78,7 +80,9 @@ export async function getAnnualizedProjections(
   const [currentResult, prevResult] = await Promise.all([
     supabase
       .from('transactions')
-      .select('amount, category_id, date, categories(id, name, color, system_key, user_id)')
+      .select(
+        `category_id, date, ${STORED_AMOUNT_COLUMNS}, categories(id, name, color, system_key, user_id)`
+      )
       .eq('user_id', userId)
       .eq('type', 'expense')
       .gte('date', toLocalISODate(currentPeriodStart))
@@ -87,7 +91,9 @@ export async function getAnnualizedProjections(
 
     supabase
       .from('transactions')
-      .select('amount, category_id, date, categories(id, name, color, system_key, user_id)')
+      .select(
+        `category_id, date, ${STORED_AMOUNT_COLUMNS}, categories(id, name, color, system_key, user_id)`
+      )
       .eq('user_id', userId)
       .eq('type', 'expense')
       .gte('date', toLocalISODate(prevPeriodStart))
@@ -98,38 +104,24 @@ export async function getAnnualizedProjections(
   if (currentResult.error) throw currentResult.error;
   if (prevResult.error) throw prevResult.error;
 
-  const currentTxns = currentResult.data ?? [];
-  const prevTxns = prevResult.data ?? [];
+  // Only what is converted: a month that is only waiting must not be divided by.
+  const converted = <T extends { base_currency: string | null }>(rows: T[]) =>
+    rows.filter((tx) => tx.base_currency === baseCurrency);
+  const currentTxns = converted(currentResult.data);
+  const prevTxns = converted(prevResult.data);
+  const pendingCount =
+    currentResult.data.length + prevResult.data.length - currentTxns.length - prevTxns.length;
 
   // Count distinct calendar months in current period data
   const distinctMonths = new Set(currentTxns.map((tx) => tx.date.substring(0, 7)));
   const months_analyzed = Math.max(1, distinctMonths.size);
 
-  // Aggregate current period by category
-  type CatAgg = { total: number; count: number; category: ProjectedCategory };
-  const currMap = new Map<string, CatAgg>();
-  for (const tx of currentTxns) {
-    const cat = tx.categories as unknown as ProjectedCategory | null;
-    if (!cat || !tx.category_id) continue;
-    const entry = currMap.get(tx.category_id) ?? {
-      total: 0,
-      count: 0,
-      category: cat,
-    };
-    entry.total += Number(tx.amount);
-    entry.count += 1;
-    currMap.set(tx.category_id, entry);
-  }
-
-  // Aggregate previous period by category (for trend)
-  const prevMap = new Map<string, { total: number; count: number }>();
-  for (const tx of prevTxns) {
-    if (!tx.category_id) continue;
-    const entry = prevMap.get(tx.category_id) ?? { total: 0, count: 0 };
-    entry.total += Number(tx.amount);
-    entry.count += 1;
-    prevMap.set(tx.category_id, entry);
-  }
+  // The stored base amounts per category, in both periods
+  const currTotals = storedTotalsBy(currentTxns, baseCurrency, (tx) => tx.category_id);
+  const prevTotals = storedTotalsBy(prevTxns, baseCurrency, (tx) => tx.category_id);
+  const categoryOf = new Map(
+    currentTxns.map((tx) => [tx.category_id, tx.categories as unknown as ProjectedCategory | null])
+  );
 
   // Count distinct months in previous period for its monthly avg
   const prevDistinctMonths = new Set(prevTxns.map((tx) => tx.date.substring(0, 7)));
@@ -137,16 +129,18 @@ export async function getAnnualizedProjections(
 
   // Build projections array
   const projections: CategoryProjection[] = [];
-  for (const [catId, { total, count, category }] of currMap) {
+  for (const [catId, { amount: total, count }] of currTotals) {
+    const category = categoryOf.get(catId);
+    if (!category) continue; // one the person can no longer see
     const monthly_avg = Math.round((total / months_analyzed) * 100) / 100;
     const annual_projection = Math.round(monthly_avg * 12 * 100) / 100;
 
     // Compute trend
     let trend: CategoryProjection['trend'] = 'new';
     let trend_percentage: number | null = null;
-    const prevEntry = prevMap.get(catId);
-    if (prevEntry && prevEntry.total > 0) {
-      const prevMonthlyAvg = prevEntry.total / prevMonthsAnalyzed;
+    const prevEntry = prevTotals.get(catId);
+    if (prevEntry && prevEntry.amount > 0) {
+      const prevMonthlyAvg = prevEntry.amount / prevMonthsAnalyzed;
       const pct = Math.round(((monthly_avg - prevMonthlyAvg) / prevMonthlyAvg) * 100);
       trend_percentage = pct;
       if (Math.abs(pct) < 5) {
@@ -176,5 +170,5 @@ export async function getAnnualizedProjections(
   // Sort by annual_projection descending
   projections.sort((a, b) => b.annual_projection - a.annual_projection);
 
-  return { projections, hasEnoughData: true, months_analyzed };
+  return { projections, hasEnoughData: true, months_analyzed, baseCurrency, pendingCount };
 }

@@ -31,11 +31,66 @@ const money = (text) => {
   return { amount: Number(number.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')), sign };
 };
 
+/** Opens the dashboard's "Покажи още" section, where the forecasts are. */
+const openAhead = async (page) => {
+  const more = page.getByRole('button', { name: 'Покажи още' });
+  if (await more.isVisible()) await more.click();
+};
+
 /**
  * Each area: the page it is on, and how to read this month's income and expenses there.
  * ADD AN AREA HERE IN THE PR THAT MOVES IT to stored amounts.
  */
 const AREAS = [
+  {
+    area: 'values',
+    page: '/dashboard',
+    read: async (page) => {
+      await openAhead(page);
+      const row = page.getByText('look value', { exact: true });
+      return { wholeExpenses: money(await row.locator('xpath=../../..').innerText()) };
+    },
+  },
+  {
+    area: 'heatmap',
+    page: '/dashboard',
+    // The one day of this month with spending: "19 декември: изхарчени 127,04 щ.д., ..."
+    read: async (page) => {
+      await openAhead(page);
+      const day = page.getByRole('gridcell', { name: /изхарчени/ });
+      return { expenses: money(await day.getAttribute('aria-label')) };
+    },
+  },
+  {
+    area: 'projections',
+    page: '/dashboard',
+    read: async (page) => {
+      await openAhead(page);
+      return {
+        monthly: money(
+          await page
+            .getByLabel(/^Средно\/месец: /)
+            .first()
+            .innerText()
+        ),
+      };
+    },
+  },
+  {
+    area: 'seasonal',
+    page: '/dashboard',
+    read: async (page) => {
+      await openAhead(page);
+      return {
+        monthly: money(
+          await page
+            .getByLabel(/ Прогноза: /)
+            .first()
+            .innerText()
+        ),
+      };
+    },
+  },
   {
     area: 'the main card',
     page: '/dashboard',
@@ -120,6 +175,50 @@ export default async function currencyLook({ page, context, base, signIn }) {
         .select('id')
     );
 
+    // What the forecasts need before they show anything: a year of history, 50 EUR a
+    // month in a category of its own, a values plan, and no waiting to unlock them.
+    const only = async (table, values) =>
+      must(
+        await admin
+          .from(table)
+          .insert({ user_id: user.id, ...values })
+          .select('id')
+      )[0].id;
+    const history = await only('categories', {
+      name: 'look history',
+      color: '#3182ce',
+      type: 'expense',
+    });
+    const now = new Date();
+    must(
+      await admin
+        .from('transactions')
+        .insert(
+          Array.from({ length: 12 }, (_, back) => ({
+            ...row('expense', 50, 'EUR'),
+            category_id: history,
+            date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back - 1, 10))
+              .toISOString()
+              .slice(0, 10),
+          }))
+        )
+        .select('id')
+    );
+    await only('value_categories', {
+      value_id: await only('user_values', { name: 'look value', priority: 0 }),
+      category_id: categories.find((c) => c.type === 'expense').id,
+    });
+    const { preferences } = must(
+      await admin.from('user_profiles').select('preferences').eq('id', user.id).single()
+    );
+    must(
+      await admin
+        .from('user_profiles')
+        .update({ preferences: { ...preferences, disclosure_show_all: true } })
+        .eq('id', user.id)
+        .select('id')
+    );
+
     await context.addCookies([{ name: 'NEXT_LOCALE', value: 'bg', url: base }]);
     const crashes = [];
     page.on('pageerror', (error) => crashes.push(error.message));
@@ -146,16 +245,23 @@ export default async function currencyLook({ page, context, base, signIn }) {
     const expected = { income: usd(round(2500 * rate)), expenses: usd(round(100 * rate) + 20) };
 
     const wrong = [];
+    expected.monthly = usd(round(50 * rate));
+    expected.wholeExpenses = usd(Math.round(expected.expenses.amount)); // values are whole
     for (const { area, page: where, read } of AREAS) {
       await open(where);
       // The figures come after their page: wait for this area to settle on an answer.
       let shown;
+      const matches = () =>
+        Object.keys(shown).length > 0 &&
+        Object.entries(shown).every(
+          ([what, value]) => JSON.stringify(value) === JSON.stringify(expected[what])
+        );
       for (let i = 0; i < 40; i++) {
         shown = await read(page).catch((error) => ({ error: error.message.split('\n')[0] }));
-        if (JSON.stringify(shown) === JSON.stringify(expected)) break;
+        if (matches()) break;
         await page.waitForTimeout(250);
       }
-      const ok = JSON.stringify(shown) === JSON.stringify(expected);
+      const ok = matches();
       console.log(`${ok ? 'ok   ' : 'WRONG'} ${area}: ${JSON.stringify(shown)}`);
       if (!ok) wrong.push(area);
     }

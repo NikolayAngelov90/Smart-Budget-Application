@@ -13,6 +13,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getDailySpending, hasEnoughDataForHeatmap } from '@/lib/services/heatmapService';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { logger } from '@/lib/utils/logger';
 
 // Force dynamic rendering — heatmap data changes with new transactions
@@ -49,12 +50,13 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const [data, hasEnoughData] = await Promise.all([
-      getDailySpending(supabase, user.id, year, month),
+    const baseCurrency = await readBaseCurrency(supabase, user.id);
+    const [{ data, pendingCount }, hasEnoughData] = await Promise.all([
+      getDailySpending(supabase, user.id, year, month, baseCurrency),
       hasEnoughDataForHeatmap(supabase, user.id),
     ]);
 
-    return NextResponse.json({ data, year, month, hasEnoughData });
+    return NextResponse.json({ data, year, month, hasEnoughData, baseCurrency, pendingCount });
   } catch (error) {
     logger.error('HeatmapAPI', 'Error fetching heatmap data:', error);
     return NextResponse.json(

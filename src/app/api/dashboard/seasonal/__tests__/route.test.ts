@@ -22,6 +22,9 @@ jest.mock('@/lib/utils/date', () => ({
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
 }));
 
+jest.mock('@/lib/services/preferredCurrency', () => ({
+  readBaseCurrency: async () => 'USD',
+}));
 jest.mock('@/lib/utils/logger', () => ({ logger: { info: jest.fn(), error: jest.fn() } }));
 
 import { createClient } from '@/lib/supabase/server';
@@ -82,6 +85,21 @@ describe('GET /api/dashboard/seasonal', () => {
     expect(body.months_analyzed).toBe(12);
     expect(body.timeline).toHaveLength(1);
     expect(typeof body.generated_at).toBe('string');
+  });
+
+  it('MUST-FIND: analyses the STORED amounts, and counts what is not converted yet', async () => {
+    const entered = { date: '2026-01-05', type: 'expense', amount: 100 };
+    mockCreateClient.mockResolvedValue(
+      makeClient({ id: 'u1' }, [
+        { ...entered, base_amount: 107.04 },
+        { ...entered, base_amount: null },
+      ]) as never
+    );
+    const body = await (await GET()).json();
+    expect(mockAnalyze.mock.calls[0]![0].transactions).toEqual([
+      { ...entered, amount: 107.04, base_amount: 107.04 },
+    ]);
+    expect(body).toMatchObject({ baseCurrency: 'USD', pendingCount: 1 });
   });
 
   it('returns 500 on database error', async () => {

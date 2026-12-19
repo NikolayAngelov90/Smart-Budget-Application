@@ -13,7 +13,7 @@ import { Badge, Box, Flex, Heading, HStack, Skeleton, Text, VStack } from '@chak
 import { format, parseISO } from 'date-fns';
 import { useTranslations } from 'next-intl';
 import { useSeasonalAwareness } from '@/lib/hooks/useSeasonalAwareness';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
 import type { SeasonalMonth } from '@/types/database.types';
@@ -74,9 +74,8 @@ function MonthRow({ month, currency }: { month: SeasonalMonth; currency: string 
 
 export function SeasonalAwareness() {
   const t = useTranslations('seasonal');
-  const { timeline, monthsAnalyzed, hasEnoughData, isLoading } = useSeasonalAwareness();
-  const { preferences } = useUserPreferences();
-  const currency = preferences?.currency_format ?? '';
+  const { timeline, monthsAnalyzed, hasEnoughData, baseCurrency, pendingCount, isLoading } =
+    useSeasonalAwareness();
 
   // Progressive disclosure: need >= 6 months of history
   if (!hasEnoughData && !isLoading) return null;
@@ -99,9 +98,10 @@ export function SeasonalAwareness() {
 
         <Box borderRadius="md" border="1px solid" borderColor="border" overflow="hidden">
           {timeline.map((m) => (
-            <MonthRow key={m.month} month={m} currency={currency} />
+            <MonthRow key={m.month} month={m} currency={baseCurrency} />
           ))}
         </Box>
+        <NotYetConverted count={pendingCount} mt={0} />
 
         <FinancialDisclaimer />
       </VStack>

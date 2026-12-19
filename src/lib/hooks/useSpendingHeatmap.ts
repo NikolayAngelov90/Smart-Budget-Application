@@ -15,6 +15,10 @@ interface UseSpendingHeatmapResult {
   year: number;
   month: number;
   hasEnoughData: boolean;
+  /** The currency the amounts are in ('' until there is an answer). */
+  baseCurrency: string;
+  /** Amounts that are not converted yet, in none of the figures (T10). */
+  pendingCount: number;
   isLoading: boolean;
   error: Error | undefined;
   mutate: KeyedMutator<HeatmapResponse>;
@@ -44,6 +48,8 @@ export function useSpendingHeatmap(year: number, month: number): UseSpendingHeat
     year: data?.year ?? year,
     month: data?.month ?? month,
     hasEnoughData: data?.hasEnoughData ?? false,
+    baseCurrency: data?.baseCurrency ?? '',
+    pendingCount: data?.pendingCount ?? 0,
     isLoading,
     error,
     mutate,

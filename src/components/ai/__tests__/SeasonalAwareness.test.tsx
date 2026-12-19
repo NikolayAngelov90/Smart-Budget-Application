@@ -11,10 +11,6 @@ jest.mock('@/lib/hooks/useSeasonalAwareness', () => ({
   useSeasonalAwareness: jest.fn(),
 }));
 
-jest.mock('@/lib/hooks/useUserPreferences', () => ({
-  useUserPreferences: jest.fn(),
-}));
-
 jest.mock('next-intl', () => ({
   // The app language, as the formatters require it (Phase B).
   useLocale: () => 'en',
@@ -32,13 +28,10 @@ jest.mock('next-intl', () => ({
 }));
 
 import { useSeasonalAwareness } from '@/lib/hooks/useSeasonalAwareness';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 
 const mockUseSeasonal = useSeasonalAwareness as jest.MockedFunction<typeof useSeasonalAwareness>;
-const mockUsePrefs = useUserPreferences as jest.MockedFunction<typeof useUserPreferences>;
 
 const renderWithChakra = (ui: React.ReactElement) => render(<ChakraProvider>{ui}</ChakraProvider>);
-const PREFS = { preferences: { currency_format: 'USD' } } as ReturnType<typeof useUserPreferences>;
 
 function hookResult(overrides: Partial<ReturnType<typeof useSeasonalAwareness>>) {
   return {
@@ -46,6 +39,8 @@ function hookResult(overrides: Partial<ReturnType<typeof useSeasonalAwareness>>)
     baselineMonthly: 0,
     monthsAnalyzed: 0,
     hasEnoughData: false,
+    baseCurrency: 'USD',
+    pendingCount: 0,
     isLoading: false,
     error: undefined,
     mutate: jest.fn() as unknown as ReturnType<typeof useSeasonalAwareness>['mutate'],
@@ -75,7 +70,6 @@ const TIMELINE: SeasonalMonth[] = [
 describe('SeasonalAwareness', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUsePrefs.mockReturnValue(PREFS);
   });
 
   it('renders nothing when not enough data', () => {

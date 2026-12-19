@@ -13,6 +13,10 @@ export interface UseSeasonalAwarenessResult {
   baselineMonthly: number;
   monthsAnalyzed: number;
   hasEnoughData: boolean;
+  /** The currency the amounts are in ('' until there is an answer). */
+  baseCurrency: string;
+  /** Amounts that are not converted yet, in none of the figures (T10). */
+  pendingCount: number;
   isLoading: boolean;
   error: Error | undefined;
   mutate: KeyedMutator<SeasonalAwarenessResponse>;
@@ -35,6 +39,8 @@ export function useSeasonalAwareness(): UseSeasonalAwarenessResult {
     baselineMonthly: data?.baseline_monthly ?? 0,
     monthsAnalyzed: data?.months_analyzed ?? 0,
     hasEnoughData: data?.hasEnoughData ?? false,
+    baseCurrency: data?.baseCurrency ?? '',
+    pendingCount: data?.pendingCount ?? 0,
     isLoading,
     error,
     mutate,

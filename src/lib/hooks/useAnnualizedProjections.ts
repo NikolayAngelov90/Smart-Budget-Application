@@ -13,6 +13,10 @@ interface UseAnnualizedProjectionsResult {
   projections: CategoryProjection[];
   hasEnoughData: boolean;
   months_analyzed: number;
+  /** The currency the amounts are in ('' until there is an answer). */
+  baseCurrency: string;
+  /** Amounts that are not converted yet, in none of the figures (T10). */
+  pendingCount: number;
   isLoading: boolean;
   error: Error | undefined;
   mutate: KeyedMutator<ProjectionsResponse>;
@@ -37,6 +41,8 @@ export function useAnnualizedProjections(): UseAnnualizedProjectionsResult {
   return {
     projections: data?.projections ?? [],
     hasEnoughData: data?.hasEnoughData ?? false,
+    baseCurrency: data?.baseCurrency ?? '',
+    pendingCount: data?.pendingCount ?? 0,
     months_analyzed: data?.months_analyzed ?? 0,
     isLoading,
     error,

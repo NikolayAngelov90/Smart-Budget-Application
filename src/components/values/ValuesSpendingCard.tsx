@@ -23,7 +23,7 @@ import {
 import { TriangleUpIcon, TriangleDownIcon, MinusIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import { useValuesSpending } from '@/lib/hooks/useValuesSpending';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { ValueSpendRow } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
@@ -57,9 +57,7 @@ function TrendIndicator({ row }: { row: ValueSpendRow }) {
 export function ValuesSpendingCard() {
   const locale = useAppLocale();
   const t = useTranslations('values');
-  const { view, isLoading, error } = useValuesSpending();
-  const { preferences } = useUserPreferences();
-  const currency = preferences?.currency_format || 'EUR';
+  const { view, baseCurrency: currency, pendingCount, isLoading, error } = useValuesSpending();
 
   // Progressive disclosure: nothing to show until the user has a values plan.
   if (isLoading || error || !view || !view.hasPlan) return null;
@@ -142,6 +140,7 @@ export function ValuesSpendingCard() {
               </Text>
             </VStack>
           )}
+          <NotYetConverted count={pendingCount} mt={0} />
         </VStack>
       </CardBody>
     </Card>

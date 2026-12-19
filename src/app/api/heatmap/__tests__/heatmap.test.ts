@@ -27,6 +27,9 @@ jest.mock('@/lib/services/heatmapService', () => ({
   hasEnoughDataForHeatmap: jest.fn(),
 }));
 
+jest.mock('@/lib/services/preferredCurrency', () => ({
+  readBaseCurrency: async () => 'USD',
+}));
 jest.mock('@/lib/utils/logger', () => ({
   logger: {
     debug: jest.fn(),
@@ -98,18 +101,20 @@ describe('GET /api/heatmap', () => {
       { date: '2026-03-05', total: 25.0, count: 2 },
       { date: '2026-03-10', total: 100.0, count: 3 },
     ];
-    mockGetDailySpending.mockResolvedValue(entries);
+    mockGetDailySpending.mockResolvedValue({ data: entries, pendingCount: 3 });
     mockHasEnoughData.mockResolvedValue(true);
 
     await GET(buildRequest(2026, 3));
 
-    expect(mockGetDailySpending).toHaveBeenCalledWith(expect.anything(), 'user-1', 2026, 3);
+    expect(mockGetDailySpending).toHaveBeenCalledWith(expect.anything(), 'user-1', 2026, 3, 'USD');
     expect(mockJsonResponse).toHaveBeenCalledWith(
       expect.objectContaining({
         data: entries,
         year: 2026,
         month: 3,
         hasEnoughData: true,
+        baseCurrency: 'USD',
+        pendingCount: 3,
       })
     );
   });
@@ -122,7 +127,7 @@ describe('GET /api/heatmap', () => {
       },
     } as unknown as Awaited<ReturnType<typeof createClient>>);
 
-    mockGetDailySpending.mockResolvedValue([]);
+    mockGetDailySpending.mockResolvedValue({ data: [], pendingCount: 0 });
     mockHasEnoughData.mockResolvedValue(false);
 
     await GET(buildRequest(2026, 3));
@@ -177,7 +182,7 @@ describe('GET /api/heatmap', () => {
       },
     } as unknown as Awaited<ReturnType<typeof createClient>>);
 
-    mockGetDailySpending.mockResolvedValue([]);
+    mockGetDailySpending.mockResolvedValue({ data: [], pendingCount: 0 });
     mockHasEnoughData.mockResolvedValue(false);
 
     const now = new Date();
@@ -187,7 +192,8 @@ describe('GET /api/heatmap', () => {
       expect.anything(),
       'user-1',
       now.getFullYear(),
-      now.getMonth() + 1
+      now.getMonth() + 1,
+      'USD'
     );
   });
 

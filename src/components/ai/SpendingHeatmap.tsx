@@ -20,7 +20,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { HeatmapGrid } from './HeatmapGrid';
 import { useSpendingHeatmap } from '@/lib/hooks/useSpendingHeatmap';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { useFeatureDisclosure } from '@/lib/hooks/useFeatureDisclosure';
 import { intlLocale } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
@@ -34,11 +34,12 @@ export function SpendingHeatmap() {
 
   const t = useTranslations('heatmap');
   const router = useRouter();
-  const { preferences } = useUserPreferences();
-  const currency = preferences?.currency_format ?? '';
   const { isUnlocked } = useFeatureDisclosure();
 
-  const { data, hasEnoughData, isLoading } = useSpendingHeatmap(selectedYear, selectedMonth);
+  const { data, hasEnoughData, baseCurrency, pendingCount, isLoading } = useSpendingHeatmap(
+    selectedYear,
+    selectedMonth
+  );
 
   // Story 15.7: usage-threshold gate ON TOP of the data-gate — composes as
   // hasData && (thresholdMet || showAll). isUnlocked fails open while loading,
@@ -125,11 +126,12 @@ export function SpendingHeatmap() {
             entries={data}
             year={selectedYear}
             month={selectedMonth}
-            currency={currency}
+            currency={baseCurrency}
             showTable={showTable}
             onDayClick={handleDayClick}
           />
         )}
+        <NotYetConverted count={pendingCount} mt={0} />
       </VStack>
     </Box>
   );

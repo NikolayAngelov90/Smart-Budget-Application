@@ -12,7 +12,9 @@ import { createClient } from '@/lib/supabase/server';
 import { getValuesPlan } from '@/lib/services/valuesService';
 import { computeValuesSpending } from '@/lib/ai/valuesSpendingEngine';
 import { logger } from '@/lib/utils/logger';
-import type { ValuesSpendingView } from '@/types/database.types';
+import { periodTotals, storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
+import type { ValuesSpendingResponse, ValuesSpendingView } from '@/types/database.types';
 import { toLocalISODate } from '@/lib/utils/date';
 
 export const dynamic = 'force-dynamic';
@@ -36,9 +38,13 @@ export async function GET() {
       return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
     }
 
+    const baseCurrency = await readBaseCurrency(supabase, user.id);
+    const answer = (data: ValuesSpendingView, pendingCount: number) =>
+      NextResponse.json({ data, baseCurrency, pendingCount } satisfies ValuesSpendingResponse);
+
     const values = await getValuesPlan(user.id);
     if (values.length === 0) {
-      return NextResponse.json({ data: EMPTY_VIEW });
+      return answer(EMPTY_VIEW, 0);
     }
 
     // Current + previous month windows. `transactions.date` is a DATE column ('YYYY-MM-DD'),
@@ -54,7 +60,7 @@ export async function GET() {
 
     const { data: transactions, error: txError } = await supabase
       .from('transactions')
-      .select('amount, category_id, date')
+      .select(`category_id, date, ${STORED_AMOUNT_COLUMNS}`)
       .eq('user_id', user.id)
       .eq('type', 'expense')
       .gte('date', toLocalISODate(prevMonthStart))
@@ -65,20 +71,17 @@ export async function GET() {
       return NextResponse.json({ error: { message: 'Failed to load spending' } }, { status: 500 });
     }
 
-    const currentByCategory: Record<string, number> = {};
-    const previousByCategory: Record<string, number> = {};
-
-    for (const tx of transactions ?? []) {
-      if (!tx.category_id) continue;
-      const key = String(tx.date).slice(0, 7);
-      const bucket =
-        key === currentKey ? currentByCategory : key === prevKey ? previousByCategory : null;
-      if (!bucket) continue;
-      bucket[tx.category_id] = (bucket[tx.category_id] ?? 0) + Number(tx.amount);
-    }
+    // The stored base amounts of one month, per category
+    const byCategory = (month: string): Record<string, number> => {
+      const rows = transactions.filter((tx) => tx.date.slice(0, 7) === month);
+      const totals = storedTotalsBy(rows, baseCurrency, (tx) => tx.category_id);
+      return Object.fromEntries([...totals].map(([id, { amount }]) => [id, amount]));
+    };
+    const currentByCategory = byCategory(currentKey);
+    const previousByCategory = byCategory(prevKey);
 
     const view = computeValuesSpending({ values, currentByCategory, previousByCategory });
-    return NextResponse.json({ data: view });
+    return answer(view, periodTotals(transactions, baseCurrency).pendingCount);
   } catch (error) {
     logger.error('ValuesSpending', 'Unexpected error in GET /api/values/spending:', error);
     return NextResponse.json({ error: { message: 'Internal server error' } }, { status: 500 });
