@@ -637,7 +637,8 @@ function TransactionsContent() {
       await exportTransactionsToCSV(
         data.data,
         isLargeDataset ? (progress) => setExportProgress(progress) : undefined,
-        currencyCode,
+        // The currency the rows are stored in; the setting only when none is converted.
+        data.data.find((row) => row.base_currency)?.base_currency ?? currencyCode,
         locale,
         tExports
       );

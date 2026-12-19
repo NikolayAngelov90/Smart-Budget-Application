@@ -64,10 +64,15 @@ describe('GET', () => {
 
   it('returns the allowance status', async () => {
     mockCreateClient.mockResolvedValue(authClient({ id: 'u' }) as never);
-    mockStatus.mockResolvedValue({ allowance: null, spent: 0, remaining: null });
+    mockStatus.mockResolvedValue({ allowance: null, spent: 0, remaining: null, pendingCount: 0 });
     const res = await GET();
     expect(res.status).toBe(200);
-    expect((await res.json()).data).toEqual({ allowance: null, spent: 0, remaining: null });
+    expect((await res.json()).data).toEqual({
+      allowance: null,
+      spent: 0,
+      remaining: null,
+      pendingCount: 0,
+    });
   });
 });
 

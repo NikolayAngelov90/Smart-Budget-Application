@@ -14,6 +14,7 @@ import { createClient } from '@/lib/supabase/server';
 import { calculateTrend } from '@/lib/utils/currency';
 import { logger } from '@/lib/utils/logger';
 import { periodTotals, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { resolveClientToday } from '@/lib/utils/date';
 import {
   isDashboardPeriod,
@@ -77,8 +78,10 @@ export async function GET(request: NextRequest) {
     // Unknown values fall back to 'month' rather than 400ing: the period is a
     // display preference, and a stale bookmark should still render a dashboard.
     const period: DashboardPeriod = isDashboardPeriod(periodParam) ? periodParam : 'month';
-    // The base currency the figures are shown in (default EUR)
-    const baseCurrency = (searchParams.get('currency') || 'EUR').toUpperCase();
+    // The base currency the amounts are stored in, from the profile and not from the
+    // request: the page asks before it knows the person's currency, and can be one
+    // change behind. `currency` in the URL only keeps the pages' cache keys apart.
+    const baseCurrency = await readBaseCurrency(supabase, user.id);
 
     // Calculate the date ranges.
     // transactions.date is a DATE column, so compare against plain YYYY-MM-DD strings —

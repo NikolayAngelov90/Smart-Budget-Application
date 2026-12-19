@@ -8,11 +8,20 @@ import { GET, PUT } from '@/app/api/user/profile/route';
 import { createClient } from '@/lib/supabase/server';
 import * as settingsService from '@/lib/services/settingsService';
 import type { UserProfile } from '@/types/user.types';
+import { CurrencyChangeRefusedError } from '@/lib/services/currencyChange';
 
 // Mock Supabase client
 jest.mock('@/lib/supabase/server');
 // Mock settings service
 jest.mock('@/lib/services/settingsService');
+const mockChangeCurrency = jest.fn();
+jest.mock('@/lib/services/currencyChange', () => {
+  class CurrencyChangeRefusedError extends Error {}
+  return {
+    CurrencyChangeRefusedError,
+    changeBaseCurrency: (...args: unknown[]) => mockChangeCurrency(...args),
+  };
+});
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>;
 const mockGetUserProfile = settingsService.getUserProfile as jest.MockedFunction<
@@ -171,10 +180,58 @@ describe('/api/user/profile', () => {
       expect(mockUpdateUserProfile).toHaveBeenCalledWith(mockUser.id, {
         display_name: 'Updated Name',
         preferences: {
-          currency_format: 'EUR',
           date_format: 'DD/MM/YYYY',
           onboarding_completed: true,
         },
+      });
+      // The base currency is a conversion, not a preference write.
+      expect(mockChangeCurrency).toHaveBeenCalledWith(mockUser.id, 'EUR');
+    });
+
+    describe('the base currency', () => {
+      const put = (body: unknown) =>
+        PUT(
+          new NextRequest('http://localhost:3000/api/user/profile', {
+            method: 'PUT',
+            body: JSON.stringify(body),
+          })
+        );
+      beforeEach(() => {
+        mockSupabase.auth.getUser.mockResolvedValue({ data: { user: mockUser }, error: null });
+        mockChangeCurrency.mockReset().mockResolvedValue(undefined);
+        mockGetUserProfile.mockResolvedValue(mockUpdatedProfile);
+      });
+
+      test('alone: converted, and the fresh profile is the answer', async () => {
+        const res = await put({ preferences: { currency_format: 'USD' } });
+        expect(res.status).toBe(200);
+        expect((await res.json()).data).toEqual(mockUpdatedProfile);
+        expect(mockChangeCurrency).toHaveBeenCalledWith(mockUser.id, 'USD');
+        expect(mockUpdateUserProfile).not.toHaveBeenCalled();
+      });
+
+      test('MUST-FIND: refused (no rate) -> 503 with its code, and NOTHING else is saved', async () => {
+        mockChangeCurrency.mockRejectedValue(new CurrencyChangeRefusedError('no ECB rate'));
+        const res = await put({
+          display_name: 'New Name',
+          preferences: { currency_format: 'USD', date_format: 'DD/MM/YYYY' },
+        });
+        expect(res.status).toBe(503);
+        expect((await res.json()).error.code).toBe('CURRENCY_RATES_UNAVAILABLE');
+        expect(mockUpdateUserProfile).not.toHaveBeenCalled();
+      });
+
+      test('a failure that is not a refusal is a 500, never "no rates"', async () => {
+        mockChangeCurrency.mockRejectedValue(new Error('database down'));
+        const res = await put({ preferences: { currency_format: 'USD' } });
+        expect(res.status).toBe(500);
+        expect((await res.json()).error.code).toBeUndefined();
+      });
+
+      test.each(['GBP', 'usd', 1, null])('%p is not a currency we offer: 400', async (value) => {
+        const res = await put({ preferences: { currency_format: value } });
+        expect(res.status).toBe(400);
+        expect(mockChangeCurrency).not.toHaveBeenCalled();
       });
     });
 
@@ -231,7 +288,6 @@ describe('/api/user/profile', () => {
       expect(response.status).toBe(200);
       expect(mockUpdateUserProfile).toHaveBeenCalledWith(mockUser.id, {
         preferences: {
-          currency_format: 'EUR',
           date_format: 'DD/MM/YYYY',
         },
       });

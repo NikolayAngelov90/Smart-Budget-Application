@@ -15,6 +15,9 @@ import { createClient } from '@/lib/supabase/server';
 import { getUserProfile, updateUserProfile } from '@/lib/services/settingsService';
 import type { UpdateUserProfilePayload } from '@/types/user.types';
 import { logger } from '@/lib/utils/logger';
+import { errorBody } from '@/lib/errors/errorCodes';
+import { isSelectableCurrency } from '@/lib/config/currencies';
+import { changeBaseCurrency, CurrencyChangeRefusedError } from '@/lib/services/currencyChange';
 import { checkName, nameApiMessage, normalizeName } from '@/lib/validation/names';
 import { emailLocaleData, isSupportedLocale, storedEmailLocale } from '@/lib/auth/emailLocale';
 
@@ -139,8 +142,36 @@ export async function PUT(request: NextRequest) {
       }
     }
 
-    // Update profile
-    const updatedProfile = await updateUserProfile(user.id, updates);
+    // The base currency is not a plain preference: changing it converts everything
+    // stored in it, in one database transaction. It goes first, so a refusal (T4)
+    // leaves the whole request unsaved.
+    const { currency_format: newCurrency, ...otherPreferences } = updates.preferences ?? {};
+    if (newCurrency !== undefined) {
+      if (!isSelectableCurrency(newCurrency)) {
+        return NextResponse.json(errorBody('INVALID_INPUT', 'Unsupported currency'), {
+          status: 400,
+        });
+      }
+      try {
+        await changeBaseCurrency(user.id, newCurrency);
+      } catch (error) {
+        if (!(error instanceof CurrencyChangeRefusedError)) throw error;
+        logger.warn('Profile', '[CURRENCY_CHANGE_REFUSED]', error.message);
+        return NextResponse.json(errorBody('CURRENCY_RATES_UNAVAILABLE', error.message), {
+          status: 503,
+        });
+      }
+      updates.preferences = Object.keys(otherPreferences).length > 0 ? otherPreferences : undefined;
+    }
+
+    // Update profile. With only the currency in the request, it is already saved.
+    const onlyCurrency =
+      updates.display_name === undefined &&
+      updates.profile_picture_url === undefined &&
+      updates.preferences === undefined;
+    const updatedProfile = onlyCurrency
+      ? await getUserProfile(user.id)
+      : await updateUserProfile(user.id, updates);
 
     // A language change also changes the language of Supabase's emails
     // (src/lib/auth/emailLocale.ts). Best-effort: the preference is already saved.

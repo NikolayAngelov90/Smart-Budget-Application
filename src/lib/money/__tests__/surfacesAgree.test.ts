@@ -125,6 +125,7 @@ async function dashboard() {
         { data: MONTH, error: null },
         { data: [], error: null },
       ],
+      user_profiles: { data: { preferences: { currency_format: 'EUR' } }, error: null },
     },
   });
   (createClient as jest.Mock).mockResolvedValue(db.client);

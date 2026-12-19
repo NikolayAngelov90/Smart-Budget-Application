@@ -117,7 +117,15 @@ describe('GET /api/gamification/score', () => {
     const supabase = makeSupabase({
       transactions: [
         {
-          data: [{ category_id: 'c1', amount: 100, date: '2026-07-10', type: 'expense' }],
+          data: [
+            {
+              category_id: 'c1',
+              amount: 100,
+              base_amount: 100,
+              date: '2026-07-10',
+              type: 'expense',
+            },
+          ],
           error: null,
         },
         { data: [], error: null },
@@ -175,7 +183,15 @@ describe('GET /api/gamification/score', () => {
     const supabase = makeSupabase({
       transactions: [
         {
-          data: [{ category_id: 'c1', amount: 100, date: '2026-07-10', type: 'expense' }],
+          data: [
+            {
+              category_id: 'c1',
+              amount: 100,
+              base_amount: 100,
+              date: '2026-07-10',
+              type: 'expense',
+            },
+          ],
           error: null,
         },
         { data: [], error: null },
@@ -225,7 +241,15 @@ describe('GET /api/gamification/score', () => {
     const supabase = makeSupabase({
       transactions: [
         {
-          data: [{ category_id: 'c1', amount: 100, date: '2026-07-10', type: 'expense' }],
+          data: [
+            {
+              category_id: 'c1',
+              amount: 100,
+              base_amount: 100,
+              date: '2026-07-10',
+              type: 'expense',
+            },
+          ],
           error: null,
         },
         { data: [], error: null },
@@ -262,7 +286,15 @@ describe('GET /api/gamification/score', () => {
     const supabase = makeSupabase({
       transactions: [
         {
-          data: [{ category_id: 'c1', amount: 100, date: '2026-07-10', type: 'expense' }],
+          data: [
+            {
+              category_id: 'c1',
+              amount: 100,
+              base_amount: 100,
+              date: '2026-07-10',
+              type: 'expense',
+            },
+          ],
           error: null,
         },
         { data: [], error: null },
@@ -312,11 +344,27 @@ describe('GET /api/gamification/score', () => {
     const supabase = makeSupabase({
       transactions: [
         {
-          data: [{ category_id: 'c1', amount: 100, date: '2026-07-10', type: 'expense' }],
+          data: [
+            {
+              category_id: 'c1',
+              amount: 100,
+              base_amount: 100,
+              date: '2026-07-10',
+              type: 'expense',
+            },
+          ],
           error: null,
         },
         {
-          data: [{ category_id: 'c1', amount: 300, date: '2026-06-10', type: 'expense' }],
+          data: [
+            {
+              category_id: 'c1',
+              amount: 300,
+              base_amount: 300,
+              date: '2026-06-10',
+              type: 'expense',
+            },
+          ],
           error: null,
         },
       ],
@@ -336,7 +384,15 @@ describe('GET /api/gamification/score', () => {
     const supabase = makeSupabase({
       transactions: [
         {
-          data: [{ category_id: 'c1', amount: 100, date: '2026-07-10', type: 'expense' }],
+          data: [
+            {
+              category_id: 'c1',
+              amount: 100,
+              base_amount: 100,
+              date: '2026-07-10',
+              type: 'expense',
+            },
+          ],
           error: null,
         },
         { data: [], error: null },
@@ -365,7 +421,15 @@ describe('GET /api/gamification/score', () => {
     const supabase = makeSupabase({
       transactions: [
         {
-          data: [{ category_id: 'c1', amount: 100, date: '2026-07-10', type: 'expense' }],
+          data: [
+            {
+              category_id: 'c1',
+              amount: 100,
+              base_amount: 100,
+              date: '2026-07-10',
+              type: 'expense',
+            },
+          ],
           error: null,
         },
         { data: [], error: null },

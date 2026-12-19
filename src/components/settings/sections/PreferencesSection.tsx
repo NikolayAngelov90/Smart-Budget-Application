@@ -7,7 +7,23 @@
  * Notifications group so it sits with the push controls.
  */
 
-import { Card, CardBody, FormControl, FormLabel, Select, Text, VStack } from '@chakra-ui/react';
+import { useRef, useState } from 'react';
+import {
+  AlertDialog,
+  AlertDialogBody,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogOverlay,
+  Button,
+  Card,
+  CardBody,
+  FormControl,
+  FormLabel,
+  Select,
+  Text,
+  VStack,
+} from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import useSWR from 'swr';
 import {
@@ -19,6 +35,7 @@ import { formatExchangeRate } from '@/lib/utils/currency';
 import { LanguageSwitcher } from '@/components/settings/LanguageSwitcher';
 import { useSettingsProfile } from '@/lib/hooks/useSettingsProfile';
 import type { ExchangeRateResponse } from '@/types/exchangeRate.types';
+import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
 import { intlLocale } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
@@ -33,8 +50,29 @@ export function PreferencesSection() {
   const locale = useAppLocale();
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
-  const { status, reload, currencyFormat, dateFormat, language, updatePreference, updateLanguage } =
-    useSettingsProfile();
+  const {
+    status,
+    reload,
+    currencyFormat,
+    dateFormat,
+    language,
+    updatePreference,
+    changeCurrency,
+    updateLanguage,
+  } = useSettingsProfile();
+
+  // A currency waits here for the person's yes (T3). The control keeps showing the
+  // stored one until the change has really happened.
+  const [chosenCurrency, setChosenCurrency] = useState<string | null>(null);
+  const [isChanging, setIsChanging] = useState(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmCurrency = async () => {
+    if (!chosenCurrency) return;
+    setIsChanging(true);
+    await changeCurrency(chosenCurrency);
+    setIsChanging(false);
+    setChosenCurrency(null);
+  };
 
   // Story 10-5 (AC-10.5.7): exchange rates shown under the currency selector.
   const { data: exchangeRates } = useSWR<ExchangeRateResponse | null>(
@@ -50,13 +88,7 @@ export function PreferencesSection() {
           <VStack spacing={6} align="stretch">
             <FormControl>
               <FormLabel>{t('currencyFormat')}</FormLabel>
-              <Select
-                value={currencyFormat}
-                onChange={(e) => {
-                  const newValue = e.target.value as 'USD' | 'EUR' | 'GBP';
-                  updatePreference('currency_format', newValue);
-                }}
-              >
+              <Select value={currencyFormat} onChange={(e) => setChosenCurrency(e.target.value)}>
                 {SUPPORTED_CURRENCIES.map((currency) => (
                   <option
                     key={currency.code}
@@ -125,6 +157,44 @@ export function PreferencesSection() {
           </VStack>
         </CardBody>
       </Card>
+
+      <AlertDialog
+        isOpen={chosenCurrency !== null}
+        leastDestructiveRef={cancelRef}
+        onClose={() => setChosenCurrency(null)}
+        // While it runs there is nothing to cancel: the server finishes it or refuses.
+        closeOnEsc={!isChanging}
+        closeOnOverlayClick={!isChanging}
+        isCentered
+      >
+        <AlertDialogOverlay>
+          <AlertDialogContent>
+            <AlertDialogHeader fontSize="lg" fontWeight="bold">
+              {t('currencyFormat')}
+            </AlertDialogHeader>
+            <AlertDialogBody>
+              {t('currencyChangeConfirm', { currency: chosenCurrency ?? '' })}
+            </AlertDialogBody>
+            <AlertDialogFooter gap={3}>
+              <Button
+                ref={cancelRef}
+                onClick={() => setChosenCurrency(null)}
+                isDisabled={isChanging}
+              >
+                {tCommon('cancel')}
+              </Button>
+              <Button
+                colorScheme="brand"
+                onClick={confirmCurrency}
+                isLoading={isChanging}
+                spinner={<LocalizedSpinner />}
+              >
+                {tCommon('confirm')}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialogOverlay>
+      </AlertDialog>
     </SettingsSectionGate>
   );
 }

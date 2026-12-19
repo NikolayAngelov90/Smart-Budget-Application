@@ -176,9 +176,14 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
   const dateLocale = getDateLocale(locale);
   const reduce = useReducedMotion();
   const { preferences } = useUserPreferences();
-  const currencyCode = preferences?.currency_format;
   const { data: profile } = useUserProfile(true);
-  const { data, error, isLoading, mutate } = useDashboardStats(undefined, currencyCode, period);
+  const { data, error, isLoading, mutate } = useDashboardStats(
+    undefined,
+    preferences?.currency_format,
+    period
+  );
+  // The currency the figures ARE in, as the server says, not the one just chosen.
+  const currencyCode = data?.baseCurrency ?? preferences?.currency_format;
 
   // Label from the DATA's period, not the selection. `keepPreviousData` holds
   // the outgoing period's figures on screen while the new ones load, and

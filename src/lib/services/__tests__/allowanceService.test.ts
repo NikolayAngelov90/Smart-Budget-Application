@@ -115,6 +115,7 @@ describe('getAllowanceStatus', () => {
       allowance: null,
       spent: 0,
       remaining: null,
+      pendingCount: 0,
     });
   });
 
@@ -126,12 +127,39 @@ describe('getAllowanceStatus', () => {
       )
       .mockResolvedValueOnce(
         clientWith({
-          transactions: { data: [{ amount: 30 }, { amount: 20.5 }], error: null },
+          transactions: {
+            data: [
+              // Stored amounts, not the entered ones (30 USD is 27.5 EUR here).
+              {
+                type: 'expense',
+                currency: 'USD',
+                amount: 30,
+                base_amount: 27.5,
+                base_currency: 'EUR',
+              },
+              {
+                type: 'expense',
+                currency: 'EUR',
+                amount: 20.5,
+                base_amount: 20.5,
+                base_currency: 'EUR',
+              },
+              {
+                type: 'expense',
+                currency: 'USD',
+                amount: 9,
+                base_amount: null,
+                base_currency: null,
+              },
+            ],
+            error: null,
+          },
         }).client as never
       );
     const status = await getAllowanceStatus('user-1');
     expect(status.allowance).toEqual(ALLOWANCE);
-    expect(status.spent).toBe(50.5);
-    expect(status.remaining).toBe(149.5);
+    expect(status.spent).toBe(48);
+    expect(status.remaining).toBe(152);
+    expect(status.pendingCount).toBe(1);
   });
 });

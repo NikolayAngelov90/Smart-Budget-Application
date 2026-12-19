@@ -68,8 +68,14 @@ describe('Dashboard Stats Integration Tests (AC-10.9.4)', () => {
    * transactions QUEUE set per test by `txReturn`.
    */
   let db: SupabaseMock;
-  function txReturn(results: QueryResult | QueryResult[]) {
-    db = createSupabaseMock({ user: { id: userId }, tables: { transactions: results } });
+  function txReturn(
+    results: QueryResult | QueryResult[],
+    profile: QueryResult = { data: { preferences: { currency_format: 'EUR' } }, error: null }
+  ) {
+    db = createSupabaseMock({
+      user: { id: userId },
+      tables: { transactions: results, user_profiles: profile },
+    });
     mockCreateClient.mockResolvedValue(db.client);
   }
 
@@ -226,21 +232,30 @@ describe('Dashboard Stats Integration Tests (AC-10.9.4)', () => {
   });
 
   test('a row stored in an earlier base currency is not an amount in this one', async () => {
-    // Stored in EUR; the figures are asked for in USD (a currency change before
-    // its re-conversion). Counting 100 EUR as 100 USD would be a wrong total.
-    txReturn([
-      { data: [eur(100, 'expense')], error: null },
-      { data: [], error: null },
-    ]);
+    // Stored in EUR while the person's base is USD. Counting 100 EUR as 100 USD
+    // would be a wrong total. The page still asks in EUR: the profile decides.
+    txReturn(
+      [
+        { data: [eur(100, 'expense')], error: null },
+        { data: [], error: null },
+      ],
+      { data: { preferences: { currency_format: 'USD' } }, error: null }
+    );
 
     const response = await GET(
-      createMockRequest('http://localhost:3000/api/dashboard/stats?currency=USD')
+      createMockRequest('http://localhost:3000/api/dashboard/stats?currency=EUR')
     );
     const data = await response.json();
 
     expect(data.expenses.current).toBe(0);
     expect(data.pendingCount).toBe(1);
     expect(data.baseCurrency).toBe('USD');
+  });
+
+  test('a base currency that cannot be read is an error, never a guess of EUR', async () => {
+    txReturn({ data: [], error: null }, { data: null, error: { message: 'down' } });
+    const response = await GET(createMockRequest('http://localhost:3000/api/dashboard/stats'));
+    expect(response.status).toBe(500);
   });
 
   test('does not fetch live rates when all transactions match preferred currency', async () => {

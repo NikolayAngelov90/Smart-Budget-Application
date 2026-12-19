@@ -24,6 +24,7 @@ import { AVERAGE_WINDOW_MONTHS } from '@/lib/ai/spendingAnalysis';
 import { localDayKey } from '@/lib/ai/streakEngine';
 import { getStreak } from '@/lib/services/streakService';
 import { toLocalISODate, resolveClientToday } from '@/lib/utils/date';
+import { inBaseCurrency } from '@/lib/money/periodTotals';
 import { logger } from '@/lib/utils/logger';
 import type { BudgetScoreResponse, Goal } from '@/types/database.types';
 
@@ -177,8 +178,9 @@ export async function GET(request: NextRequest) {
       logger.warn('BudgetScoreAPI', 'goals unavailable, factor unscored:', goalsResult.error);
     }
 
-    const currentMonthTransactions = currentResult.data ?? [];
-    const historicalTransactions = historicalResult.data ?? [];
+    // Limits are in the base currency, so the spending compared with them is too.
+    const currentMonthTransactions = inBaseCurrency(currentResult.data ?? []);
+    const historicalTransactions = inBaseCurrency(historicalResult.data ?? []);
     const categories = categoriesResult.data ?? [];
     const explicitBudgets = new Map<string, number>(
       (budgetsResult.error ? [] : (budgetsResult.data ?? [])).map((b) => [

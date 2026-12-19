@@ -133,6 +133,7 @@ describe('GET /api/dashboard/budget-forecast', () => {
       notes: null,
       currency: 'USD',
       exchange_rate: null,
+      base_amount: 93,
       created_at: '2026-06-05T00:00:00Z',
       updated_at: '2026-06-05T00:00:00Z',
     };
@@ -160,7 +161,8 @@ describe('GET /api/dashboard/budget-forecast', () => {
     expect(body.forecasts).toHaveLength(1);
     expect(body.forecasts[0].category_id).toBe('cat-1');
     expect(mockComputeForecasts).toHaveBeenCalledWith(
-      expect.objectContaining({ currentMonthTransactions: [fakeTx] })
+      // The stored base amount: the limits it is compared with are in that currency.
+      expect.objectContaining({ currentMonthTransactions: [{ ...fakeTx, amount: 93 }] })
     );
   });
 

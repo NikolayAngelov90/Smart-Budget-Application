@@ -42,6 +42,7 @@ import { useErrorText } from '@/lib/errors/useErrorText';
 export function AllowanceCard() {
   const locale = useAppLocale();
   const t = useTranslations('allowance');
+  const tCommon = useTranslations('common');
   const toast = useToast();
   const errorText = useErrorText();
   const { status, isLoading, mutate } = useAllowance();
@@ -192,6 +193,11 @@ export function AllowanceCard() {
               {t('remainingLabel')}: {formatAmount(remaining, displayCurrency, locale)}
             </Text>
           </HStack>
+          {!!status?.pendingCount && (
+            <Text fontSize="xs" color="fg.muted" data-testid="allowance-pending-note">
+              {tCommon('notYetConverted', { count: status.pendingCount })}
+            </Text>
+          )}
         </VStack>
       ) : (
         <Text fontSize="sm" color="fg.muted">

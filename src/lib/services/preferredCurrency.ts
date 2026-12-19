@@ -42,3 +42,22 @@ export async function resolvePreferredCurrency(
     return DEFAULT_CURRENCY;
   }
 }
+
+/**
+ * The base currency, where a wrong answer would be a wrong total: a failed read
+ * THROWS instead of answering EUR. No profile, or none chosen, is the default, as
+ * in the database's own private.user_base_currency().
+ */
+export async function readBaseCurrency(
+  supabase: Pick<SupabaseClient, 'from'>,
+  userId: string
+): Promise<string> {
+  const { data, error } = await supabase
+    .from('user_profiles')
+    .select('preferences')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to read the base currency: ${error.message}`);
+  const preferences = data?.preferences as { currency_format?: string } | null | undefined;
+  return preferences?.currency_format ?? DEFAULT_CURRENCY;
+}

@@ -362,7 +362,29 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
   - `currency-surfaces.rls.test.ts`: the same totals from the real database, with its trigger, the ECB conversion and both API routes.
 - **The database-owned columns are typed in `Row` only**, not in `Insert`/`Update`: the app reads them and never writes them as a signed-in user.
 - **Known limits:**
-  - **Until step 5, changing the base currency empties these totals.** The stored amounts stay in the old currency, so the dashboard shows 0 and "N amounts not yet converted". Before this step it converted them at a live rate. Step 5 must convert them as part of the change.
-  - **Step 5 also has to handle the first load:** the dashboard asks for EUR until the person's preferences arrive, so someone on another base currency would see that note for a moment.
+  - ~~Changing the base currency empties these totals until step 5~~, and ~~the first load asks in EUR~~: both closed by section 15, which ships in the same PR.
   - **The spending-by-category chart still uses the old conversion** (step 6), so in a month with foreign amounts it can differ from the main card: by rounding, and by a whole amount while that amount is not converted yet (the chart still converts it at a live rate).
   - **More than 1000 transactions in one period:** the exports read every page, the dashboard reads only the first 1000 (on the board).
+
+## 15. Step 5: changing the base currency
+
+**Niki, 2026-12-19:** #172 waits for step 5, so that nobody can change their currency in between and see a dashboard of 0.
+
+- **One PR for steps 4 and 5** (#172), not two merged back to back: one merge and one deploy leave no moment with step 4 live and step 5 missing. Two merges would have left step 4 alone in production for as long as the second deploy takes.
+- **The migration is `apply-first`** (20261219150000): a new table, new functions, and a trigger that stores the same values as before for everything the deployed app writes. The unchanged suites of steps 1 to 3 pass on it.
+- **`change_base_currency()`**, one function and one transaction, callable by the server only:
+  - Transactions are computed from the original amount. A row entered while the new currency was the base gets its entry rate back.
+  - Household amounts in the households the person owns, other members' rows included.
+  - Budget limits, wishlist prices and the allowance. **These overwrite the number the person typed, so the log keeps it** ("entered"). The next change converts from it, and coming back restores it exactly. A number typed after the change counts as the new original.
+  - A price that would round to 0.00 becomes 0.01, because the tables refuse 0.
+  - Goals don't convert.
+  - The log, `currency_changes`, holds who, when, from, to, the rates with the ECB's dates, and each setting before and after.
+- **Refused (T4) when any needed rate is missing:** by the app, and by the database itself. Nothing is written. Someone with nothing to convert needs no rate, so onboarding never depends on the ECB.
+- **A save during a change:** the trigger reads the currency setting with a lock, so a save either finishes first and is converted, or waits and is stored in the new currency. An edit and a change take their locks in the same order, so neither is a deadlock victim.
+- **`updateUserProfile` refuses `currency_format`:** the change is the only way the app moves the setting.
+- **The base currency comes from the profile on the server** for the dashboard, and from the rows for the CSV, so a page that doesn't know the currency yet can't ask for the wrong one.
+- **Also moved to stored amounts, because they compare with a converted number:** the spending nudge, the budget forecast, the budget score and the allowance card (with T10). Otherwise a limit in dollars would have been compared with spending in euros.
+- **The required test** runs through the real route on the real database, with different rates on the two days that aren't each other's inverse: after EUR → USD → EUR every stored value equals what it was.
+- **Known limits, until step 6 moves these screens:** trends, month over month, heatmap, projections, seasonal, values, recovery plans, insights and the household totals still add the entered amounts. After a change they show the old numbers with the new currency's sign, as they did before this story.
+- **Not covered:** household amounts of a member whose base differs from the owner's. If the owner changes currency and comes back, such a row returns at that day's rate, not its entry day's. No screen reads household amounts yet; the household step can recover the entry-day rate from the ECB's history.
+- **Follow-up, after this is deployed:** a database guard that refuses any other write to the currency setting. It restricts what the app may write, so by #116's rule it is app-first: a separate PR with only the migration.

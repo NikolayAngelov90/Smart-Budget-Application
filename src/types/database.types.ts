@@ -1130,6 +1130,8 @@ export interface AllowanceStatus {
   spent: number;
   /** monthly_amount - spent, or null when no allowance is configured. */
   remaining: number | null;
+  /** Allowance expenses with no stored amount in its currency yet, not in `spent` (T10). */
+  pendingCount: number;
 }
 
 // Story 13.7: Income-proportional contribution splits

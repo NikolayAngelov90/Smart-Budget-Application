@@ -18,13 +18,13 @@ import { PROFILE_KEY, refreshProfile } from '@/hooks/useUserProfile';
 import { DISCLOSURE_KEY } from '@/lib/hooks/useFeatureDisclosure';
 import type { UserProfile } from '@/types/user.types';
 import type { SupportedLocale } from '@/i18n/routing';
-import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { ApiError, apiErrorFrom } from '@/lib/errors/clientErrors';
 import { checkName, normalizeName, type NameProblem } from '@/lib/validation/names';
 
 export type SettingsProfileStatus = 'loading' | 'failed' | 'ready';
 
+/** Every plain preference. The base currency is not one: see changeCurrency. */
 export type PreferenceField =
-  | 'currency_format'
   | 'date_format'
   | 'weekly_digest_enabled'
   | 'gamification_enabled'
@@ -254,6 +254,46 @@ export function useSettingsProfile() {
     [profile, mutate, toast, t]
   );
 
+  /**
+   * Changes the base currency: the server converts everything stored in it, or
+   * refuses and changes nothing (T4). So nothing is shown as changed until it is,
+   * and afterwards every cached answer is dropped: any of them may hold amounts in
+   * the old currency.
+   */
+  const changeCurrency = useCallback(
+    async (currency: string): Promise<void> => {
+      try {
+        const response = await fetch('/api/user/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preferences: { currency_format: currency } }),
+        });
+        if (!response.ok) throw await apiErrorFrom(response);
+        const result = await response.json();
+        setProfile(result.data);
+        await mutate(() => true, undefined, { revalidate: true });
+        mutate(PROFILE_KEY, result.data, false);
+        refreshProfile();
+        toast({
+          title: t('preferencesUpdated'),
+          status: 'success',
+          duration: 3000,
+          isClosable: true,
+        });
+      } catch (err) {
+        console.error('Error changing the base currency:', err);
+        const refused = err instanceof ApiError && err.code === 'CURRENCY_RATES_UNAVAILABLE';
+        toast({
+          title: refused ? t('currencyChangeRefused') : t('preferencesUpdateFailed'),
+          status: 'error',
+          duration: refused ? 9000 : 5000,
+          isClosable: true,
+        });
+      }
+    },
+    [mutate, toast, t]
+  );
+
   // AC-10.1.4, AC-10.1.5: Update language preference and persist. A refusal or a
   // network failure THROWS: LanguageSwitcher must not reload into a language that
   // was never stored (push and notice texts follow the stored one).
@@ -297,6 +337,7 @@ export function useSettingsProfile() {
     // actions
     updateProfile,
     updatePreference,
+    changeCurrency,
     updateLanguage,
   };
 }

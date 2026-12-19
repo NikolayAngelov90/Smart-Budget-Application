@@ -80,3 +80,16 @@ export function periodTotals(rows: readonly StoredAmountRow[], baseCurrency: str
 
 /** Columns every caller of `periodTotals` must select. */
 export const STORED_AMOUNT_COLUMNS = 'type, currency, base_amount, base_currency';
+
+/**
+ * The rows with `amount` in the base currency, for the calculations that add or
+ * compare `amount` themselves (a budget limit is in the base currency, so what it
+ * is compared with must be too). A row not converted yet is left out.
+ */
+export function inBaseCurrency<T extends { amount: number; base_amount: number | null }>(
+  rows: readonly T[]
+): T[] {
+  return rows.flatMap((row) =>
+    row.base_amount === null ? [] : [{ ...row, amount: row.base_amount }]
+  );
+}
