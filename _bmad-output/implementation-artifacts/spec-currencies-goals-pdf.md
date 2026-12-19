@@ -398,3 +398,13 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
   - **The control the first check lacked:** a request time would have read 19.12. Yesterday's cached answer would have read 17.12 on the new page, its ECB date.
   - Not known: whether that request asked the ECB or used the server's cache of at most one hour. The cache only ever holds ECB answers.
 - **A stored conversion: NOT confirmed yet.** It uses a different call, for the entry day. The newest stored foreign rate in production is from 2026-08-27, before this code. Missing: one transaction saved in USD, then its `entry_rate_date`.
+
+## 17. The guard: only the change function may change the currency setting (2026-12-19)
+
+- **Migration 20261219170000, `app-first`**, after #172 was merged and deployed. #172 applied as ledger 59; the five functions in production are identical to the repo, drift 0, the 397 transactions unchanged, 3 people on EUR.
+- **A trigger on `user_profiles` refuses any change of the currency setting** that `change_base_currency()` did not make: from a signed-in session, from the preferences function, with the server's key, and from a direct connection. The function marks its own one statement, for that person's row only.
+- **Three ways in, not one:**
+  - Writing the setting.
+  - Removing it. No setting means EUR, so for someone on USD that is a change.
+  - Deleting the profile row, which a signed-in person could do. No profile also means EUR. The app never does it, so the right is taken away; deleting the account still removes the profile.
+- **The stored ECB conversion in production is still not confirmed.** No USD transaction has been saved, so there is nothing to confirm from.
