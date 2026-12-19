@@ -98,6 +98,7 @@ function buildRequest(body: unknown) {
 const sampleGoal = {
   id: 'goal-1',
   user_id: 'user-1',
+  currency: 'EUR',
   name: 'Emergency Fund',
   target_amount: 1000,
   current_amount: 250,

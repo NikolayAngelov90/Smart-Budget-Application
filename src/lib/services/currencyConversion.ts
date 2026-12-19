@@ -66,7 +66,7 @@ export async function buildLiveRateMap(
   for (const from of needed) {
     try {
       const data = await getExchangeRates(from);
-      const rate = data.rates[preferredCurrency];
+      const rate = data?.rates[preferredCurrency];
       if (rate != null) rates[from] = rate;
     } catch (e) {
       logger.warn(logScope, `Could not fetch live rate for ${from}->${preferredCurrency}:`, e);

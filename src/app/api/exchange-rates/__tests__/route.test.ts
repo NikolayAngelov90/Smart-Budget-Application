@@ -105,6 +105,19 @@ describe('GET /api/exchange-rates', () => {
     expect(mockGetExchangeRates).toHaveBeenCalledWith('USD');
   });
 
+  it('must-find: no ECB answer and no cache -> 503, never invented rates', async () => {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: 'user-123' } },
+      error: null,
+    });
+    mockGetExchangeRates.mockResolvedValueOnce(null);
+
+    const response = await GET(new NextRequest('http://localhost/api/exchange-rates?base=EUR'));
+
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toBe('Exchange rates are not available');
+  });
+
   it('returns 500 when service throws', async () => {
     mockGetUser.mockResolvedValueOnce({
       data: { user: { id: 'user-123' } },

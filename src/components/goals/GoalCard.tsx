@@ -53,7 +53,7 @@ interface GoalCardProps {
 export function GoalCard({ goal, currency, onMutate }: GoalCardProps) {
   // A goal is shown in ITS currency, fixed at creation; `currency` (the person's
   // base) is what they pay contributions in.
-  const goalCurrency = goal.currency ?? currency;
+  const goalCurrency = goal.currency;
   const t = useTranslations('goals');
   const tCommon = useTranslations('common');
   const toast = useToast();

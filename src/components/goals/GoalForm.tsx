@@ -189,7 +189,7 @@ export function GoalForm({ isOpen, onClose, onSuccess, existingGoal, currency }:
               <FormControl>
                 <FormLabel htmlFor="goal-currency">{t('currencyLabel')}</FormLabel>
                 <Text id="goal-currency" data-testid="goal-currency" fontWeight="medium">
-                  {existingGoal?.currency ?? currency}
+                  {existingGoal ? existingGoal.currency : currency}
                 </Text>
                 <FormHelperText>{t('currencyHelp')}</FormHelperText>
               </FormControl>

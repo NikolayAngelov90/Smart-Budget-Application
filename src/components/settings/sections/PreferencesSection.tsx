@@ -93,8 +93,11 @@ export function PreferencesSection() {
                       </Text>
                     ))}
                   <Text fontSize="xs" color="fg.subtle">
+                    {/* The day the ECB published these rates, not the day we fetched
+                        them: a fetch is not news, and the date is the proof of the
+                        source (2026-12-18). */}
                     {t('ratesUpdatedAt', {
-                      date: new Date(exchangeRates.lastFetched).toLocaleDateString(
+                      date: new Date(`${exchangeRates.date}T12:00:00`).toLocaleDateString(
                         intlLocale(locale)
                       ),
                     })}

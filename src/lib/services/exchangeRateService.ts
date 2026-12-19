@@ -168,12 +168,13 @@ async function setCachedRates(baseCurrency: string, data: ExchangeRateData): Pro
  * AC-10.5.9: Rate limiting
  *
  * @param baseCurrency - Base currency code (default: 'EUR')
- * @returns Exchange rate response
+ * @returns Exchange rate response, or null when neither the ECB nor a cache of
+ *          an earlier ECB answer has rates: never invented ones (Niki, 2026-12-18).
  */
 export async function getExchangeRates(
   // eslint-disable-next-line no-restricted-syntax
   baseCurrency = 'EUR'
-): Promise<ExchangeRateResponse> {
+): Promise<ExchangeRateResponse | null> {
   // 1. Check cache first
   const cached = await getCachedRates(baseCurrency);
 
@@ -220,42 +221,11 @@ export async function getExchangeRates(
     };
   }
 
-  // 5. No cache available - return hardcoded fallback rates
-  logger.warn('ExchangeRate', 'No cache available, using hardcoded fallback rates');
-  return {
-    base: baseCurrency,
-    rates: getHardcodedFallbackRates(baseCurrency),
-    date: toLocalISODate(new Date()),
-    cached: true,
-    lastFetched: new Date().toISOString(),
-  };
-}
-
-/**
- * Hardcoded fallback rates when both API and cache are unavailable
- * These are approximate rates as of early 2025
- */
-function getHardcodedFallbackRates(baseCurrency: string): Record<string, number> {
-  const eurRates: Record<string, number> = {
-    EUR: 1,
-    USD: 1.08,
-    GBP: 0.86,
-  };
-
-  // eslint-disable-next-line no-restricted-syntax
-  if (baseCurrency === 'EUR') {
-    return eurRates;
-  }
-
-  // Convert from EUR-based rates to the requested base
-  const baseInEur = eurRates[baseCurrency];
-  if (!baseInEur) return eurRates;
-
-  const converted: Record<string, number> = {};
-  for (const [code, rate] of Object.entries(eurRates)) {
-    converted[code] = rate / baseInEur;
-  }
-  return converted;
+  // 5. Nothing to show. The hard-coded "approximate rates as of early 2025" that
+  // stood here were shown with TODAY's date as if current; no rate is ever
+  // invented (Niki, 2026-12-18). The caller shows no rates instead.
+  logger.warn('ExchangeRate', `[ECB_RATE_UNAVAILABLE] ${baseCurrency}: no ECB answer and no cache`);
+  return null;
 }
 
 /**
@@ -272,7 +242,7 @@ export async function getExchangeRate(
   if (fromCurrency === toCurrency) return 1;
 
   const rateData = await getExchangeRates(fromCurrency);
-  const rate = rateData.rates[toCurrency];
+  const rate = rateData?.rates[toCurrency];
 
   if (rate === undefined) {
     logger.error('ExchangeRate', `No rate found for ${fromCurrency} -> ${toCurrency}`);
@@ -308,9 +278,9 @@ export async function convertCurrency(
   }
 
   const rateData = await getExchangeRates(fromCurrency);
-  const rate = rateData.rates[toCurrency];
+  const rate = rateData?.rates[toCurrency];
 
-  if (rate === undefined) {
+  if (!rateData || rate === undefined) {
     return null;
   }
 
