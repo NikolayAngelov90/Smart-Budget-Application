@@ -71,7 +71,9 @@ const row = (
   type: 'income' | 'expense',
   amount: number,
   currency: string,
-  stored: Partial<TransactionWithCategory>
+  stored: Pick<TransactionWithCategory, 'base_amount' | 'base_currency' | 'base_rate'> & {
+    exchange_rate?: number; // the old column: still on the row, and read by none of the three
+  }
 ): TransactionWithCategory => ({
   id: `t${++seq}`,
   amount,
@@ -84,7 +86,6 @@ const row = (
   ...stored,
 });
 const inEur = (amount: number) => ({
-  conversion_status: 'converted',
   base_currency: 'EUR',
   base_rate: 1,
   base_amount: amount,
@@ -98,7 +99,6 @@ const MONTH: TransactionWithCategory[] = [
   // 20 USD stored as 18.48 EUR; the browser's old rate would have said 10.
   row('expense', 20, 'USD', {
     exchange_rate: 0.5,
-    conversion_status: 'converted',
     base_currency: 'EUR',
     base_rate: 0.924,
     base_amount: 18.48,
@@ -106,7 +106,6 @@ const MONTH: TransactionWithCategory[] = [
   // No rate yet: in no total, and counted.
   row('expense', 15, 'USD', {
     exchange_rate: 0.93,
-    conversion_status: 'pending',
     base_currency: null,
     base_rate: null,
     base_amount: null,

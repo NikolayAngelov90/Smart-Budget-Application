@@ -116,13 +116,11 @@ export interface TransactionWithCategory {
   type: 'income' | 'expense';
   date: string;
   notes: string | null;
-  currency?: string; // Story 10-6
-  exchange_rate?: number | null; // Story 10-6
-  /** Currencies step 4: what the database stored in the base currency. */
-  conversion_status?: string | null;
-  base_amount?: number | string | null;
-  base_currency?: string | null;
-  base_rate?: number | string | null;
+  currency: string; // Story 10-6
+  /** Currencies step 4: what the database stored in the base currency (null: pending). */
+  base_amount: number | null;
+  base_currency: string | null;
+  base_rate: number | null;
   created_at: string;
   category: {
     id: string;
@@ -240,14 +238,9 @@ export async function buildTransactionsCsv(
     // AC-8.1.4, 8.1.7, 8.1.8: Map chunk to CSV structure
     // AC-10.6.9: Include Currency, Exchange Rate, Converted Amount columns
     const chunkData = chunk.map((tx) => {
-      // eslint-disable-next-line no-restricted-syntax
-      const txCurrency = tx.currency || baseCurrency;
       const stored = storedBaseAmount(tx, baseCurrency);
       // The rate the database used, shown only where one was needed.
-      const storedRate =
-        stored !== null && txCurrency !== baseCurrency && tx.base_rate != null
-          ? Number(tx.base_rate)
-          : null;
+      const storedRate = stored !== null && tx.currency !== baseCurrency ? tx.base_rate : null;
 
       return {
         // AC-8.1.8: Date in YYYY-MM-DD format (ISO 8601)
@@ -262,10 +255,10 @@ export async function buildTransactionsCsv(
           : t('unknownCategory'),
 
         // AC-8.1.7: Amount formatted with transaction's currency
-        [t('amount')]: formatCurrency(tx.amount, locale, txCurrency),
+        [t('amount')]: formatCurrency(tx.amount, locale, tx.currency),
 
         // Story 10-6: Currency code
-        [t('currency')]: txCurrency,
+        [t('currency')]: tx.currency,
 
         // Story 10-6: Exchange rate (empty if same currency)
         [t('exchangeRate')]: storedRate !== null ? rate.format(storedRate) : '',

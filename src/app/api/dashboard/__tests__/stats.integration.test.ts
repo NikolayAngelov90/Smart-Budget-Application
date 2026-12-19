@@ -79,7 +79,6 @@ describe('Dashboard Stats Integration Tests (AC-10.9.4)', () => {
   const eur = (amount: number, type: 'income' | 'expense') => ({
     type,
     currency: 'EUR',
-    conversion_status: 'converted',
     base_currency: 'EUR',
     base_amount: amount,
   });
@@ -173,7 +172,6 @@ describe('Dashboard Stats Integration Tests (AC-10.9.4)', () => {
             type: 'expense',
             currency: 'USD',
             exchange_rate: 0.5,
-            conversion_status: 'converted',
             base_currency: 'EUR',
             base_amount: 93,
           },
@@ -195,8 +193,8 @@ describe('Dashboard Stats Integration Tests (AC-10.9.4)', () => {
     expect(mockGetExchangeRates).not.toHaveBeenCalled(); // nothing is converted here
     // Both reads select the stored columns.
     expect(db.allCallsTo('transactions', 'select').map((args) => args[0])).toEqual([
-      'type, currency, base_amount, base_currency, conversion_status',
-      'type, currency, base_amount, base_currency, conversion_status',
+      'type, currency, base_amount, base_currency',
+      'type, currency, base_amount, base_currency',
     ]);
   });
 
@@ -209,7 +207,6 @@ describe('Dashboard Stats Integration Tests (AC-10.9.4)', () => {
             type: 'expense',
             currency: 'USD',
             exchange_rate: 0.93, // a browser rate is not a stored amount
-            conversion_status: 'pending',
             base_currency: null,
             base_amount: null,
           },

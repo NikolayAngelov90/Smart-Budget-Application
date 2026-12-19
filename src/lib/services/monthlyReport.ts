@@ -17,7 +17,6 @@ export interface ReportCategory {
 }
 
 export interface ReportTransaction<C extends ReportCategory> extends StoredAmountRow {
-  type: 'income' | 'expense';
   date: string;
   notes: string | null;
   category: C | null;
@@ -61,7 +60,7 @@ export function buildMonthlyReport<C extends ReportCategory>({
       name: nameOf(category),
       amount: total / 100,
       percentage: totals.expenses > 0 ? (total / 100 / totals.expenses) * 100 : 0,
-      color: category?.color || '#gray',
+      color: category?.color ?? '#gray',
     }))
     .sort((a, b) => b.amount - a.amount);
 

@@ -10,6 +10,7 @@
 import Papa from 'papaparse';
 import { exportTransactionsToCSV } from '@/lib/services/exportService';
 import enMessages from '../../../../messages/en.json';
+import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 import { asStoredName } from '@/lib/categories/categoryName';
 
 const t = (key: string, values: Record<string, string | number> = {}) =>
@@ -83,7 +84,6 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         notes: null,
         currency: 'USD',
         exchange_rate: 0.93,
-        conversion_status: 'converted',
         base_currency: 'EUR',
         base_rate: 0.93,
         base_amount: 46.5,
@@ -115,7 +115,6 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         currency: 'USD',
         // The browser's old rate, NOT what the file shows: the stored one is.
         exchange_rate: 0.5,
-        conversion_status: 'converted',
         base_currency: 'EUR',
         base_rate: 0.9259,
         base_amount: 92.59,
@@ -146,7 +145,6 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         notes: null,
         currency: 'USD',
         exchange_rate: 0.5, // the browser's; the stored amount below is what counts
-        conversion_status: 'converted',
         base_currency: 'EUR',
         base_rate: 0.93,
         base_amount: 93,
@@ -177,7 +175,6 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         date: '2025-12-14',
         notes: null,
         currency: 'EUR',
-        conversion_status: 'converted',
         base_currency: 'EUR',
         base_rate: 1,
         base_amount: 50,
@@ -208,7 +205,6 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         notes: null,
         currency: 'USD',
         exchange_rate: 0.93, // a browser rate is NOT a stored amount
-        conversion_status: 'pending',
         base_currency: null,
         base_rate: null,
         base_amount: null,
@@ -224,33 +220,6 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
     expect(csvData[0]!['Converted Amount']).toBe('');
   });
 
-  // Default currency when no currency field is set
-  test('defaults currency to preferred currency when not specified', async () => {
-    const transactions = [
-      {
-        id: '1',
-        amount: 50.0,
-        type: 'expense' as const,
-        date: '2025-12-14',
-        notes: null,
-        created_at: '2025-12-14T10:30:00Z',
-        category: {
-          id: 'cat-1',
-          name: asStoredName('Groceries'),
-          color: '#FF0000',
-          type: 'expense' as const,
-        },
-      },
-    ];
-
-    await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
-
-    const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
-    expect(csvData[0]!.Currency).toBe('EUR');
-    expect(csvData[0]!['Exchange Rate']).toBe('');
-    expect(csvData[0]!['Converted Amount']).toBe('');
-  });
-
   // Mixed currencies in export
   test('handles mixed currency transactions in export', async () => {
     const transactions = [
@@ -261,6 +230,7 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         date: '2025-12-14',
         notes: null,
         currency: 'EUR',
+        ...storedInOwnCurrency(100, 'EUR'),
         created_at: '2025-12-14T10:30:00Z',
         category: {
           id: 'cat-1',
@@ -277,7 +247,6 @@ describe('Multi-Currency CSV Export (Story 10-6)', () => {
         notes: null,
         currency: 'USD',
         exchange_rate: 0.93,
-        conversion_status: 'converted',
         base_currency: 'EUR',
         base_rate: 0.93,
         base_amount: 46.5,

@@ -353,7 +353,7 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 
 ## 14. Step 4: the PDF, with the dashboard and the CSV
 
-- **One computation** (`src/lib/money/periodTotals.ts`): sums the stored `base_amount` in whole cents. A row counts only when it is converted AND stored in the base currency asked for; every other row is left out and counted.
+- **One computation** (`src/lib/money/periodTotals.ts`): sums the stored `base_amount` in whole cents. A row counts only when its `base_currency` is the one asked for; every other row is left out and counted. Nothing else is checked: the database's CHECK allows only "pending, every base column null" or "converted, none null".
 - **The dashboard** (`/api/dashboard/stats`) uses it and converts nothing any more. It returns `baseCurrency` and `pendingCount`, and the main card shows T10 when the count is above 0.
 - **The CSV:** "Exchange Rate" and "Converted Amount" are the stored rate and amount. **Converted Amount is now filled for rows in the base currency too**, so that column adds up to the dashboard's figures. It is empty for a row not converted yet.
 - **The PDF** (`monthlyReport.ts`, taken out of the settings screen): totals, categories and the top 5 use stored amounts. T7 is always printed, T10 when a row is not converted yet.

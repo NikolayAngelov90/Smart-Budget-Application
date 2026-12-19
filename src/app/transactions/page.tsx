@@ -103,7 +103,11 @@ interface Transaction {
   category_id: string;
   date: string;
   notes: string | null;
-  currency?: string; // Story 10-6
+  currency: string; // Story 10-6
+  /** Stored by the database in the base currency (null: not converted yet). */
+  base_amount: number | null;
+  base_currency: string | null;
+  base_rate: number | null;
   exchange_rate?: number | null; // Story 10-6
   created_at: string;
   category: Category;

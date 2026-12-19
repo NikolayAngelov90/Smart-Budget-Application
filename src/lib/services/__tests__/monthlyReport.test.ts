@@ -5,7 +5,7 @@
 import { buildMonthlyReport } from '@/lib/services/monthlyReport';
 
 const food = { id: 'food', color: '#f00', label: 'Food' };
-const travel = { id: 'travel', color: '', label: 'Travel' };
+const travel = { id: 'travel', color: '#00f', label: 'Travel' };
 type Cat = typeof food;
 let seq = 0;
 const expense = (category: Cat | null, base_amount: number | null, currency = 'EUR') => ({
@@ -16,7 +16,6 @@ const expense = (category: Cat | null, base_amount: number | null, currency = 'E
   // The entered amount: what a raw sum would (wrongly) add for a pending row.
   amount: base_amount ?? 15,
   currency,
-  conversion_status: base_amount === null ? 'pending' : 'converted',
   base_currency: base_amount === null ? null : 'EUR',
   base_amount,
 });
@@ -41,7 +40,7 @@ test('categories and the top 5 from stored amounts; a pending row is in neither'
   ]);
   expect(data.categories).toEqual([
     { name: 'Food', amount: 37.3, percentage: (37.3 / 56.78) * 100, color: '#f00' },
-    { name: 'Travel', amount: 18.48, percentage: (18.48 / 56.78) * 100, color: '#gray' },
+    { name: 'Travel', amount: 18.48, percentage: (18.48 / 56.78) * 100, color: '#00f' },
     { name: 'Unknown', amount: 1, percentage: (1 / 56.78) * 100, color: '#gray' },
   ]);
   expect(data.topTransactions.map((tx) => [tx.category, tx.amount])).toEqual([

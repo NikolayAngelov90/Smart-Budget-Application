@@ -131,7 +131,6 @@ export async function GET(request: NextRequest) {
         notes,
         currency,
         exchange_rate,
-        conversion_status,
         base_amount,
         base_currency,
         base_rate,

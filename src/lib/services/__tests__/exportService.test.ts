@@ -9,6 +9,7 @@
 import Papa from 'papaparse';
 import { exportTransactionsToCSV } from '@/lib/services/exportService';
 import enMessages from '../../../../messages/en.json';
+import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 import { asStoredName } from '@/lib/categories/categoryName';
 
 const t = (key: string, values: Record<string, string | number> = {}) =>
@@ -82,6 +83,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 50.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(50.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: null,
@@ -107,7 +110,7 @@ describe('exportTransactionsToCSV', () => {
         Amount: expect.stringContaining('50.00'),
         Currency: 'EUR',
         'Exchange Rate': '',
-        'Converted Amount': '',
+        'Converted Amount': '€50.00',
         Notes: '',
         'Created At': '2025-12-14 10:30:00',
       },
@@ -120,6 +123,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 25.5,
+        currency: 'EUR',
+        ...storedInOwnCurrency(25.5, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: 'Bought groceries, milk, and bread\n"Special quote"',
@@ -144,6 +149,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 25.5,
+        currency: 'EUR',
+        ...storedInOwnCurrency(25.5, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: 'Хранителен магазин',
@@ -170,6 +177,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 100.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(100.0, 'EUR'),
         type: 'income' as const,
         date: '2025-12-14',
         notes: null,
@@ -196,6 +205,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 123.456, // Should round to 2 decimals
+        currency: 'EUR',
+        ...storedInOwnCurrency(123.456, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: null,
@@ -222,6 +233,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 50.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(50.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: 'Test transaction',
@@ -242,6 +255,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '3',
         amount: 30.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(30.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-15', // Newest
         notes: null,
@@ -256,6 +271,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '2',
         amount: 20.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(20.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: null,
@@ -270,6 +287,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 10.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(10.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-13', // Oldest
         notes: null,
@@ -299,6 +318,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 50.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(50.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: null,
@@ -343,6 +364,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 50.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(50.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: null,
@@ -371,6 +394,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 50.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(50.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-14',
         notes: null,
@@ -405,6 +430,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '1',
         amount: 1000.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(1000.0, 'EUR'),
         type: 'income' as const,
         date: '2025-12-14',
         notes: 'Salary',
@@ -419,6 +446,8 @@ describe('exportTransactionsToCSV', () => {
       {
         id: '2',
         amount: 50.0,
+        currency: 'EUR',
+        ...storedInOwnCurrency(50.0, 'EUR'),
         type: 'expense' as const,
         date: '2025-12-13',
         notes: 'Lunch',

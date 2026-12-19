@@ -20,13 +20,18 @@
  *   (0.1 + 0.2) would let the three surfaces disagree in the last digit.
  */
 
+/**
+ * What the database stores for a row. Its CHECK (transactions_base_amount_check)
+ * allows only two states: pending, where every base_* column is null, and converted,
+ * where none is. So `base_currency` alone says whether there is an amount, and in
+ * which currency; nothing else needs checking here.
+ */
 export interface StoredAmountRow {
-  type: 'income' | 'expense' | string;
+  type: 'income' | 'expense';
   /** The currency the amount was entered in. */
-  currency?: string | null;
-  base_amount?: number | string | null;
-  base_currency?: string | null;
-  conversion_status?: string | null;
+  currency: string;
+  base_amount: number | null;
+  base_currency: string | null;
 }
 
 export interface PeriodTotals {
@@ -39,13 +44,11 @@ export interface PeriodTotals {
 }
 
 /** The row's stored amount in `baseCurrency`, or null when it has none yet. */
-export function storedBaseAmount(row: StoredAmountRow, baseCurrency: string): number | null {
-  if (row.conversion_status !== 'converted') return null;
-  if (row.base_currency !== baseCurrency) return null;
-  if (row.base_amount === null || row.base_amount === undefined) return null;
-  // PostgREST returns numeric as a JSON number; a string is still parsed exactly.
-  const amount = Number(row.base_amount);
-  return Number.isFinite(amount) ? amount : null;
+export function storedBaseAmount(
+  row: Pick<StoredAmountRow, 'base_amount' | 'base_currency'>,
+  baseCurrency: string
+): number | null {
+  return row.base_currency === baseCurrency ? row.base_amount : null;
 }
 
 const toCents = (amount: number) => Math.round(amount * 100);
@@ -57,14 +60,14 @@ export function periodTotals(rows: readonly StoredAmountRow[], baseCurrency: str
   const currencies = new Set<string>();
 
   for (const row of rows) {
-    if (row.currency) currencies.add(row.currency);
+    currencies.add(row.currency);
     const amount = storedBaseAmount(row, baseCurrency);
     if (amount === null) {
       pendingCount += 1;
       continue;
     }
     if (row.type === 'income') incomeCents += toCents(amount);
-    else if (row.type === 'expense') expenseCents += toCents(amount);
+    else expenseCents += toCents(amount);
   }
 
   return {
@@ -76,5 +79,4 @@ export function periodTotals(rows: readonly StoredAmountRow[], baseCurrency: str
 }
 
 /** Columns every caller of `periodTotals` must select. */
-export const STORED_AMOUNT_COLUMNS =
-  'type, currency, base_amount, base_currency, conversion_status';
+export const STORED_AMOUNT_COLUMNS = 'type, currency, base_amount, base_currency';

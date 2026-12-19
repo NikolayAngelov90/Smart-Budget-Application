@@ -186,14 +186,12 @@ describe('GET /api/dashboard/stats — period', () => {
         {
           type: 'income',
           currency: 'EUR',
-          conversion_status: 'converted',
           base_currency: 'EUR',
           base_amount: 2000,
         },
         {
           type: 'expense',
           currency: 'EUR',
-          conversion_status: 'converted',
           base_currency: 'EUR',
           base_amount: 500,
         },
@@ -202,7 +200,6 @@ describe('GET /api/dashboard/stats — period', () => {
         {
           type: 'income',
           currency: 'EUR',
-          conversion_status: 'converted',
           base_currency: 'EUR',
           base_amount: 1000,
         },
