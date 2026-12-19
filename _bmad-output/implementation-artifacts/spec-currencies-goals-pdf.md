@@ -388,3 +388,12 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 - **Known limits, until step 6 moves these screens:** trends, month over month, heatmap, projections, seasonal, values, recovery plans, insights and the household totals still add the entered amounts. After a change they show the old numbers with the new currency's sign, as they did before this story.
 - **Not covered:** household amounts of a member whose base differs from the owner's. If the owner changes currency and comes back, such a row returns at that day's rate, not its entry day's. No screen reads household amounts yet; the household step can recover the entry-day rate from the ECB's history.
 - **Follow-up, after this is deployed:** a database guard that refuses any other write to the currency setting. It restricts what the app may write, so by #116's rule it is app-first: a separate PR with only the migration.
+
+## 16. The ECB path in production (2026-12-19)
+
+- **The displayed rates: CONFIRMED.** Settings showed "18.12.2026" on Saturday 2026-12-19.
+  - `GET /api/exchange-rates` ran at 14:12:31 UTC on `dpl_14MmzrHxStMTqGjc7R3sSYZWG9mz`, the deployment of 8caefb2 (#171), with no warning or error in the hour around it.
+  - Since #171 the line shows the date inside the ECB's answer, and the built-in rates no longer exist. The source itself published 2026-12-18 as its latest date, checked the same day.
+  - **The control the first check lacked:** a request time would have read 19.12. Yesterday's cached answer would have read 17.12 on the new page, its ECB date.
+  - Not known: whether that request asked the ECB or used the server's cache of at most one hour. The cache only ever holds ECB answers.
+- **A stored conversion: NOT confirmed yet.** It uses a different call, for the entry day. The newest stored foreign rate in production is from 2026-08-27, before this code. Missing: one transaction saved in USD, then its `entry_rate_date`.
