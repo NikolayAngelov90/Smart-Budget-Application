@@ -240,8 +240,8 @@ export function SharedGoalsCard() {
                       {goal.name}
                     </Text>
                     <Text fontSize="xs" color="fg.subtle">
-                      {formatAmount(goal.current_amount, goal.currency ?? currency, locale)} /{' '}
-                      {formatAmount(goal.target_amount, goal.currency ?? currency, locale)}
+                      {formatAmount(goal.current_amount, goal.currency, locale)} /{' '}
+                      {formatAmount(goal.target_amount, goal.currency, locale)}
                     </Text>
                   </HStack>
                   <Progress value={pct} size="sm" borderRadius="full" colorScheme="brand" mb={2} />
@@ -254,7 +254,7 @@ export function SharedGoalsCard() {
                             {b.email}
                           </Text>
                           <Text fontSize="xs" color="fg.subtle">
-                            {formatAmount(Number(b.contributed), goal.currency ?? currency, locale)}
+                            {formatAmount(Number(b.contributed), goal.currency, locale)}
                           </Text>
                         </HStack>
                       ))}
@@ -278,7 +278,7 @@ export function SharedGoalsCard() {
                       <Button
                         size="sm"
                         colorScheme="brand"
-                        onClick={() => handleContribute(goal.id, goal.currency ?? currency)}
+                        onClick={() => handleContribute(goal.id, goal.currency)}
                         isLoading={busy}
                         spinner={<LocalizedSpinner />}
                         loadingText={t('save')}

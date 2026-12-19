@@ -146,7 +146,7 @@ describe('exchangeRateService', () => {
         json: async () => ecb('EUR', '2025-01-15', { USD: 1.08, GBP: 0.86 }),
       });
 
-      const result = await getExchangeRates('EUR');
+      const result = (await getExchangeRates('EUR'))!; // the mocked ECB answers
 
       expect(result.base).toBe('EUR');
       expect(result.rates.USD).toBe(1.08);
@@ -163,23 +163,19 @@ describe('exchangeRateService', () => {
       await getExchangeRates('EUR');
 
       // Second call - should use cache (no Redis, so uses in-memory)
-      const result = await getExchangeRates('EUR');
+      const result = (await getExchangeRates('EUR'))!; // the mocked ECB answers
 
       // fetch called only once (first call); second call uses memory cache
       expect(mockFetch).toHaveBeenCalledTimes(1);
       expect(result.rates.USD).toBe(1.08);
     });
 
-    test('falls back to hardcoded rates when API and cache are unavailable', async () => {
+    test('must-find: with no ECB answer and no cache there are NO rates, never invented ones', async () => {
+      // There used to be hard-coded "approximate rates as of early 2025" here,
+      // shown with today's date as if current (removed 2026-12-18).
       mockFetch.mockRejectedValueOnce(new Error('Network error'));
 
-      const result = await getExchangeRates('EUR');
-
-      expect(result.base).toBe('EUR');
-      expect(result.cached).toBe(true);
-      // Hardcoded fallback rates
-      expect(result.rates.USD).toBe(1.08);
-      expect(result.rates.GBP).toBe(0.86);
+      await expect(getExchangeRates('EUR')).resolves.toBeNull();
     });
 
     test('uses in-memory cache when API fails after successful fetch', async () => {
@@ -195,7 +191,7 @@ describe('exchangeRateService', () => {
       mockFetch.mockRejectedValueOnce(new Error('API down'));
 
       // Second call should use cached data
-      const result = await getExchangeRates('EUR');
+      const result = (await getExchangeRates('EUR'))!; // the mocked ECB answers
       expect(result.rates.USD).toBe(1.1);
       expect(result.cached).toBe(true);
     });
@@ -206,7 +202,7 @@ describe('exchangeRateService', () => {
         json: async () => ecb('EUR', '2025-01-15', { USD: 1.08 }),
       });
 
-      const result = await getExchangeRates();
+      const result = (await getExchangeRates())!; // the mocked ECB answers
       expect(result.base).toBe('EUR');
     });
   });
@@ -233,7 +229,7 @@ describe('exchangeRateService', () => {
 
     test('must-find: a Redis outage does not lift the hourly limit on the rates API', async () => {
       await getExchangeRates('EUR');
-      const second = await getExchangeRates('EUR');
+      const second = (await getExchangeRates('EUR'))!; // the mocked ECB answers
 
       // The in-memory marker (written on every fetch) still limits: one API call.
       expect(mockFetch).toHaveBeenCalledTimes(1);
