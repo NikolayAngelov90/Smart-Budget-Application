@@ -10,6 +10,7 @@ import { ChakraProvider } from '@chakra-ui/react';
 import SettingsPage from '@/app/(dashboard)/settings/data/page';
 import NotificationsPage from '@/app/(dashboard)/settings/notifications/page';
 import PersonalizationPage from '@/app/(dashboard)/settings/personalization/page';
+import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 import * as exportService from '@/lib/services/exportService';
 import type { UserProfile } from '@/types/user.types';
 
@@ -373,6 +374,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
       {
         id: '1',
         amount: 1000.0,
+        currency: 'USD',
+        ...storedInOwnCurrency(1000.0, 'USD'),
         type: 'income',
         date: '2025-01-15',
         notes: 'Salary',
@@ -382,6 +385,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
       {
         id: '2',
         amount: 300.0,
+        currency: 'USD',
+        ...storedInOwnCurrency(300.0, 'USD'),
         type: 'expense',
         date: '2025-01-10',
         notes: 'Groceries',
@@ -391,6 +396,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
       {
         id: '3',
         amount: 200.0,
+        currency: 'USD',
+        ...storedInOwnCurrency(200.0, 'USD'),
         type: 'expense',
         date: '2025-01-12',
         notes: 'Gas',
@@ -438,6 +445,7 @@ describe('Settings Page - PDF Export Integration Tests', () => {
     await waitFor(() => {
       expect(mockExportMonthlyReportToPDF).toHaveBeenCalledWith(
         expect.objectContaining({
+          baseCurrency: 'USD', // the profile's currency, not the hook's EUR default
           summary: expect.objectContaining({
             totalIncome: 1000.0,
             totalExpenses: 500.0,
@@ -461,13 +469,13 @@ describe('Settings Page - PDF Export Integration Tests', () => {
             }),
           ]),
         }),
-        'USD', // the profile's currency, not the hook's EUR default
         'en', // the app language (Phase B): amounts and dates in the export follow it
+        expect.any(Function),
         expect.any(Function)
       );
     });
     // The report's own texts, not the settings page's.
-    expect(mockExportMonthlyReportToPDF.mock.calls[0]![3]('byCategory')).toBe(
+    expect(mockExportMonthlyReportToPDF.mock.calls[0]![2]('byCategory')).toBe(
       'Spending by Category'
     );
 
@@ -581,6 +589,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
       {
         id: '1',
         amount: 100.0,
+        currency: 'USD',
+        ...storedInOwnCurrency(100.0, 'USD'),
         type: 'expense',
         date: '2025-01-10',
         notes: 'Test',
@@ -653,6 +663,7 @@ describe('Settings Page - PDF Export Integration Tests', () => {
     await waitFor(() => {
       expect(mockExportMonthlyReportToPDF).toHaveBeenCalledWith(
         expect.objectContaining({
+          baseCurrency: 'USD', // the profile's currency, not the hook's EUR default
           summary: {
             totalIncome: 0,
             totalExpenses: 0,
@@ -661,8 +672,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
           categories: [],
           topTransactions: [],
         }),
-        'USD', // the profile's currency, not the hook's EUR default
         'en', // the app language (Phase B): amounts and dates in the export follow it
+        expect.any(Function),
         expect.any(Function)
       );
     });
@@ -684,6 +695,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
       {
         id: '1',
         amount: 600.0,
+        currency: 'USD',
+        ...storedInOwnCurrency(600.0, 'USD'),
         type: 'expense',
         date: '2025-01-10',
         notes: 'Groceries',
@@ -693,6 +706,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
       {
         id: '2',
         amount: 300.0,
+        currency: 'USD',
+        ...storedInOwnCurrency(300.0, 'USD'),
         type: 'expense',
         date: '2025-01-11',
         notes: 'Gas',
@@ -702,6 +717,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
       {
         id: '3',
         amount: 100.0,
+        currency: 'USD',
+        ...storedInOwnCurrency(100.0, 'USD'),
         type: 'expense',
         date: '2025-01-12',
         notes: 'Movies',
@@ -736,6 +753,7 @@ describe('Settings Page - PDF Export Integration Tests', () => {
     await waitFor(() => {
       expect(mockExportMonthlyReportToPDF).toHaveBeenCalledWith(
         expect.objectContaining({
+          baseCurrency: 'USD', // the profile's currency, not the hook's EUR default
           categories: expect.arrayContaining([
             expect.objectContaining({
               name: 'Food',
@@ -754,8 +772,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
             }),
           ]),
         }),
-        'USD', // the profile's currency, not the hook's EUR default
         'en', // the app language (Phase B): amounts and dates in the export follow it
+        expect.any(Function),
         expect.any(Function)
       );
     });
@@ -767,6 +785,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
       {
         id: '1',
         amount: 100.0,
+        currency: 'USD',
+        ...storedInOwnCurrency(100.0, 'USD'),
         type: 'expense',
         date: '2025-01-01',
         notes: 'Small',
@@ -776,6 +796,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
       {
         id: '2',
         amount: 500.0,
+        currency: 'USD',
+        ...storedInOwnCurrency(500.0, 'USD'),
         type: 'expense',
         date: '2025-01-02',
         notes: 'Large',
@@ -785,6 +807,8 @@ describe('Settings Page - PDF Export Integration Tests', () => {
       {
         id: '3',
         amount: 300.0,
+        currency: 'USD',
+        ...storedInOwnCurrency(300.0, 'USD'),
         type: 'expense',
         date: '2025-01-03',
         notes: 'Medium',
@@ -818,14 +842,15 @@ describe('Settings Page - PDF Export Integration Tests', () => {
     await waitFor(() => {
       expect(mockExportMonthlyReportToPDF).toHaveBeenCalledWith(
         expect.objectContaining({
+          baseCurrency: 'USD', // the profile's currency, not the hook's EUR default
           topTransactions: [
             expect.objectContaining({ amount: 500.0, notes: 'Large' }),
             expect.objectContaining({ amount: 300.0, notes: 'Medium' }),
             expect.objectContaining({ amount: 100.0, notes: 'Small' }),
           ],
         }),
-        'USD', // the profile's currency, not the hook's EUR default
         'en', // the app language (Phase B): amounts and dates in the export follow it
+        expect.any(Function),
         expect.any(Function)
       );
     });

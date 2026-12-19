@@ -364,5 +364,5 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 - **Known limits:**
   - **Until step 5, changing the base currency empties these totals.** The stored amounts stay in the old currency, so the dashboard shows 0 and "N amounts not yet converted". Before this step it converted them at a live rate. Step 5 must convert them as part of the change.
   - **Step 5 also has to handle the first load:** the dashboard asks for EUR until the person's preferences arrive, so someone on another base currency would see that note for a moment.
-  - **The spending-by-category chart still uses the old conversion** (step 6), so it can differ from the main card by cents when a month holds foreign amounts.
+  - **The spending-by-category chart still uses the old conversion** (step 6), so in a month with foreign amounts it can differ from the main card: by rounding, and by a whole amount while that amount is not converted yet (the chart still converts it at a live rate).
   - **More than 1000 transactions in one period:** the exports read every page, the dashboard reads only the first 1000 (on the board).
