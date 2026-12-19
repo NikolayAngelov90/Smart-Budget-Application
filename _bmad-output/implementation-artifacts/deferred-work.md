@@ -1101,3 +1101,10 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   summary: When a migration PR is merged seconds after another PR, the first merge's drift run goes red although nothing is wrong: it compares production, where the integration has already applied the migration, with a checkout from before it. The next run on main is green.
   evidence: Merged 08:33:05 (#130) and 08:33:21 (#131). The first run read production at 08:34:41 and failed on exactly #131's three objects; the runs of the two later merges passed.
   status: OPEN, low. Idea: before failing, check whether main has moved on since the checkout, and if so say "superseded" instead of "drift".
+
+## ON THE BOARD: found in currencies step 4 (2026-12-19)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-currencies-goals-pdf.md` section 14
+  summary: `/api/dashboard/stats` reads a period's transactions in one request, and the database API returns at most 1000 rows without saying there are more. A period with over 1000 transactions would show totals that are too small, while the CSV and the PDF (which read every page) are right.
+  evidence: The same cap was measured for the export in `transactions-all.rls.test.ts`. Not reachable today: production holds 395 transactions in all (read 2026-12-18).
+  status: OPEN, low. Fix: read in pages as the export does, or sum in the database.

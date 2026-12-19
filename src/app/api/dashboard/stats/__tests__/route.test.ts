@@ -183,10 +183,30 @@ describe('GET /api/dashboard/stats — period', () => {
   it('aggregates the selected window into balance/income/expenses', async () => {
     const { body } = await run('?period=week', [
       [
-        { amount: 2000, type: 'income' },
-        { amount: 500, type: 'expense' },
+        {
+          type: 'income',
+          currency: 'EUR',
+          conversion_status: 'converted',
+          base_currency: 'EUR',
+          base_amount: 2000,
+        },
+        {
+          type: 'expense',
+          currency: 'EUR',
+          conversion_status: 'converted',
+          base_currency: 'EUR',
+          base_amount: 500,
+        },
       ],
-      [{ amount: 1000, type: 'income' }],
+      [
+        {
+          type: 'income',
+          currency: 'EUR',
+          conversion_status: 'converted',
+          base_currency: 'EUR',
+          base_amount: 1000,
+        },
+      ],
     ]);
 
     expect(body.income.current).toBe(2000);

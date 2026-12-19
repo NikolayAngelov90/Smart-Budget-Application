@@ -10,6 +10,7 @@
 import { detectSpendingAnomalies, detectNewHighSpendCategories } from '../patternDetection';
 import type { Category, InsightMetadata, Transaction } from '@/types/database.types';
 import { asStoredName } from '@/lib/categories/categoryName';
+import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
 // ============================================================================
 // FIXTURES
@@ -48,6 +49,7 @@ function makeTx(id: string, categoryId: string, amount: number, date: string): T
     household_id: null,
     allowance_id: null,
     goal_contribution_id: null,
+    ...storedInOwnCurrency(amount, 'USD'),
   };
 }
 

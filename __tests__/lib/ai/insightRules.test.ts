@@ -12,6 +12,7 @@ import {
 } from '@/lib/ai/insightRules';
 import type { Transaction, InsightMetadata } from '@/types/database.types';
 import { asStoredName } from '@/lib/categories/categoryName';
+import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
 // Helper to create mock transactions
 function createMockTransaction(
@@ -33,6 +34,7 @@ function createMockTransaction(
     household_id: null,
     allowance_id: null,
     goal_contribution_id: null,
+    ...storedInOwnCurrency(amount, 'EUR'),
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };

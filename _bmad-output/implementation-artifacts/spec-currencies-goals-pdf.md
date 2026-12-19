@@ -350,3 +350,19 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
   - The "Savings" expense is the amount paid, in the contributor's own currency.
 - **A pre-existing order problem fixed in passing:** the personal contribution used to insert **before** reading the goal. It now reads the goal (owner and currency) first.
 - **Not changed:** a PUT that changes only the currency is still rejected as "no field". The form always sends every field, so a person never meets it.
+
+## 14. Step 4: the PDF, with the dashboard and the CSV
+
+- **One computation** (`src/lib/money/periodTotals.ts`): sums the stored `base_amount` in whole cents. A row counts only when it is converted AND stored in the base currency asked for; every other row is left out and counted.
+- **The dashboard** (`/api/dashboard/stats`) uses it and converts nothing any more. It returns `baseCurrency` and `pendingCount`, and the main card shows T10 when the count is above 0.
+- **The CSV:** "Exchange Rate" and "Converted Amount" are the stored rate and amount. **Converted Amount is now filled for rows in the base currency too**, so that column adds up to the dashboard's figures. It is empty for a row not converted yet.
+- **The PDF** (`monthlyReport.ts`, taken out of the settings screen): totals, categories and the top 5 use stored amounts. T7 is always printed, T10 when a row is not converted yet.
+- **One assertion across the three, twice:**
+  - `surfacesAgree.test.ts`: the dashboard route, the CSV's text and the words the real jsPDF draws.
+  - `currency-surfaces.rls.test.ts`: the same totals from the real database, with its trigger, the ECB conversion and both API routes.
+- **The database-owned columns are typed in `Row` only**, not in `Insert`/`Update`: the app reads them and never writes them as a signed-in user.
+- **Known limits:**
+  - **Until step 5, changing the base currency empties these totals.** The stored amounts stay in the old currency, so the dashboard shows 0 and "N amounts not yet converted". Before this step it converted them at a live rate. Step 5 must convert them as part of the change.
+  - **Step 5 also has to handle the first load:** the dashboard asks for EUR until the person's preferences arrive, so someone on another base currency would see that note for a moment.
+  - **The spending-by-category chart still uses the old conversion** (step 6), so it can differ from the main card by cents when a month holds foreign amounts.
+  - **More than 1000 transactions in one period:** the exports read every page, the dashboard reads only the first 1000 (on the board).

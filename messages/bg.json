@@ -63,7 +63,8 @@
     "toastRegionTopRight": "Известия, горе вдясно",
     "toastRegionBottom": "Известия, долу",
     "toastRegionBottomLeft": "Известия, долу вляво",
-    "toastRegionBottomRight": "Известия, долу вдясно"
+    "toastRegionBottomRight": "Известия, долу вдясно",
+    "notYetConverted": "{count, plural, one {# сума все още не е преизчислена} other {# суми все още не са преизчислени}}"
   },
   "household": {
     "heading": "Домакинство",
@@ -914,7 +915,8 @@
     "netBalance": "Салдо",
     "byCategory": "Разходи по категории",
     "percentage": "Дял",
-    "topExpenses": "5-те най-големи разхода"
+    "topExpenses": "5-те най-големи разхода",
+    "currenciesLine": "Валути: {currencies}. Сумите в други валути са преизчислени в {base} по курса от деня, в който са въведени."
   },
   "subscriptions": {
     "title": "Гробище на абонаменти",

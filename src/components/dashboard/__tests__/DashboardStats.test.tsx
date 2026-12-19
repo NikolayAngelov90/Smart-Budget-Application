@@ -56,6 +56,8 @@ const statsData = {
   period: 'month' as const,
   periodStart: '2026-07-01',
   periodEnd: '2026-07-31',
+  baseCurrency: 'EUR',
+  pendingCount: 0,
 };
 
 describe('DashboardStats', () => {
@@ -117,6 +119,8 @@ describe('DashboardStats', () => {
         period: 'month' as const,
         periodStart: '2026-07-01',
         periodEnd: '2026-07-31',
+        baseCurrency: 'EUR',
+        pendingCount: 0,
       },
       error: undefined,
       isLoading: false,

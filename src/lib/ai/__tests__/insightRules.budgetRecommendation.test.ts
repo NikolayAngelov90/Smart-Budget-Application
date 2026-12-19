@@ -33,6 +33,7 @@ import {
 } from '../spendingAnalysis';
 import type { InsightInsert, InsightMetadata, Transaction } from '@/types/database.types';
 import { asStoredName } from '@/lib/categories/categoryName';
+import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
 /** `metadata` is typed as `Json` on the row, so narrow it once here. */
 const metaOf = (insight: InsightInsert | null): InsightMetadata =>
@@ -70,6 +71,7 @@ function transactionsFor(spend: number[]): Transaction[] {
         household_id: null,
         allowance_id: null,
         goal_contribution_id: null,
+        ...storedInOwnCurrency(per, 'EUR'),
         created_at: NOW.toISOString(),
         updated_at: NOW.toISOString(),
       });

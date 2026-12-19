@@ -63,7 +63,8 @@
     "toastRegionTopRight": "Notifications, top right",
     "toastRegionBottom": "Notifications, bottom",
     "toastRegionBottomLeft": "Notifications, bottom left",
-    "toastRegionBottomRight": "Notifications, bottom right"
+    "toastRegionBottomRight": "Notifications, bottom right",
+    "notYetConverted": "{count, plural, one {# amount not yet converted} other {# amounts not yet converted}}"
   },
   "household": {
     "heading": "Household",
@@ -914,7 +915,8 @@
     "netBalance": "Net Balance",
     "byCategory": "Spending by Category",
     "percentage": "Percentage",
-    "topExpenses": "Top 5 Expenses"
+    "topExpenses": "Top 5 Expenses",
+    "currenciesLine": "Currencies: {currencies}. Amounts in other currencies are converted to {base} at the rate of the day they were entered."
   },
   "subscriptions": {
     "title": "Subscription Graveyard",

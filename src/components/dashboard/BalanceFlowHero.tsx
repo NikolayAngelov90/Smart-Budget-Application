@@ -168,6 +168,7 @@ export type BalanceFlowHeroProps =
 
 export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceFlowHeroProps = {}) {
   const t = useTranslations('dashboard');
+  const tCommon = useTranslations('common');
   const [internalPeriod, setInternalPeriod] = useState<DashboardPeriod>('month');
   const period = periodProp ?? internalPeriod;
   const setPeriod = onPeriodChange ?? setInternalPeriod;
@@ -463,6 +464,14 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
                   : t(copy.overspent, {
                       amount: formatCurrency(Math.abs(remaining), locale, currencyCode),
                     })}
+            </Text>
+          )}
+
+          {/* Currencies step 4 (T10): the figures above leave out amounts with no
+              stored value in the base currency yet, and say how many. */}
+          {!isLoading && !!data?.pendingCount && (
+            <Text fontSize="xs" color="fg.muted" mt={2} data-testid="pending-conversion-note">
+              {tCommon('notYetConverted', { count: data.pendingCount })}
             </Text>
           )}
         </Box>

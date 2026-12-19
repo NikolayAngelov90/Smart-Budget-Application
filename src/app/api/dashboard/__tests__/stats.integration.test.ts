@@ -6,8 +6,8 @@
  * - Correct income/expense aggregation and balance calculation
  * - Month parameter changes date range
  * - Trend calculation (current vs previous month)
- * - Multi-currency conversion with stored exchange_rate
- * - Multi-currency conversion using live rate when exchange_rate is null
+ * - Currencies step 4: the STORED base amount is summed, nothing is converted here;
+ *   a pending row (or one stored in an earlier base currency) is left out and counted
  */
 
 /**
@@ -75,18 +75,20 @@ describe('Dashboard Stats Integration Tests (AC-10.9.4)', () => {
 
   const userId = 'user-123';
 
-  // Current month: January 2026 income/expense data (all EUR, no conversion needed)
-  const currentMonthTransactions = [
-    { amount: 3000, type: 'income', currency: 'EUR', exchange_rate: null },
-    { amount: 1200, type: 'expense', currency: 'EUR', exchange_rate: null },
-    { amount: 500, type: 'expense', currency: 'EUR', exchange_rate: null },
-  ];
+  /** A row as the database stores it in EUR: converted at exactly 1. */
+  const eur = (amount: number, type: 'income' | 'expense') => ({
+    type,
+    currency: 'EUR',
+    conversion_status: 'converted',
+    base_currency: 'EUR',
+    base_amount: amount,
+  });
+
+  // Current month: January 2026 income/expense data (all EUR)
+  const currentMonthTransactions = [eur(3000, 'income'), eur(1200, 'expense'), eur(500, 'expense')];
 
   // Previous month: December 2025
-  const previousMonthTransactions = [
-    { amount: 2800, type: 'income', currency: 'EUR', exchange_rate: null },
-    { amount: 1100, type: 'expense', currency: 'EUR', exchange_rate: null },
-  ];
+  const previousMonthTransactions = [eur(2800, 'income'), eur(1100, 'expense')];
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -162,50 +164,90 @@ describe('Dashboard Stats Integration Tests (AC-10.9.4)', () => {
     expect(response.status).toBe(401);
   });
 
-  test('applies stored exchange_rate when currency differs from preferred', async () => {
-    // USD transaction with stored exchange_rate of 0.93 (USD→EUR)
-    const usdTransactions = [
-      { amount: 100, type: 'expense', currency: 'USD', exchange_rate: 0.93 },
-    ];
-
+  test('sums the STORED base amount, not amount x a rate', async () => {
+    // 100 USD; the browser's old exchange_rate says 0.5, the database stored 93 EUR.
     txReturn([
-      { data: usdTransactions, error: null },
+      {
+        data: [
+          {
+            type: 'expense',
+            currency: 'USD',
+            exchange_rate: 0.5,
+            conversion_status: 'converted',
+            base_currency: 'EUR',
+            base_amount: 93,
+          },
+        ],
+        error: null,
+      },
       { data: [], error: null },
     ]);
 
-    const request = createMockRequest('http://localhost:3000/api/dashboard/stats?currency=EUR');
-    const response = await GET(request);
+    const response = await GET(
+      createMockRequest('http://localhost:3000/api/dashboard/stats?currency=EUR')
+    );
     const data = await response.json();
 
     expect(response.status).toBe(200);
-    // 100 USD * 0.93 = 93 EUR (stored rate used)
-    expect(data.expenses.current).toBeCloseTo(93, 1);
-    // Live rate NOT called because exchange_rate was stored
-    expect(mockGetExchangeRates).not.toHaveBeenCalled();
+    expect(data.expenses.current).toBe(93);
+    expect(data.baseCurrency).toBe('EUR');
+    expect(data.pendingCount).toBe(0);
+    expect(mockGetExchangeRates).not.toHaveBeenCalled(); // nothing is converted here
+    // Both reads select the stored columns.
+    expect(db.allCallsTo('transactions', 'select').map((args) => args[0])).toEqual([
+      'type, currency, base_amount, base_currency, conversion_status',
+      'type, currency, base_amount, base_currency, conversion_status',
+    ]);
   });
 
-  test('fetches live rate when exchange_rate is null and currency differs', async () => {
-    // EUR transaction with no stored exchange_rate — needs live USD conversion
-    const eurWithoutRate = [{ amount: 100, type: 'expense', currency: 'EUR', exchange_rate: null }];
-
+  test('MUST-FIND: a pending row is left out of the figures and counted', async () => {
     txReturn([
-      { data: eurWithoutRate, error: null },
+      {
+        data: [
+          eur(10, 'expense'),
+          {
+            type: 'expense',
+            currency: 'USD',
+            exchange_rate: 0.93, // a browser rate is not a stored amount
+            conversion_status: 'pending',
+            base_currency: null,
+            base_amount: null,
+          },
+        ],
+        error: null,
+      },
       { data: [], error: null },
     ]);
 
-    // USD is preferred currency, EUR transactions have no stored rate
-    const request = createMockRequest('http://localhost:3000/api/dashboard/stats?currency=USD');
-    const response = await GET(request);
+    const response = await GET(
+      createMockRequest('http://localhost:3000/api/dashboard/stats?currency=EUR')
+    );
     const data = await response.json();
 
-    expect(response.status).toBe(200);
-    // Live rate: 1 EUR = 1.08 USD → 100 EUR * 1.08 = 108 USD
-    expect(data.expenses.current).toBeCloseTo(108, 1);
-    expect(mockGetExchangeRates).toHaveBeenCalledWith('EUR');
+    expect(data.expenses.current).toBe(10);
+    expect(data.pendingCount).toBe(1);
+  });
+
+  test('a row stored in an earlier base currency is not an amount in this one', async () => {
+    // Stored in EUR; the figures are asked for in USD (a currency change before
+    // its re-conversion). Counting 100 EUR as 100 USD would be a wrong total.
+    txReturn([
+      { data: [eur(100, 'expense')], error: null },
+      { data: [], error: null },
+    ]);
+
+    const response = await GET(
+      createMockRequest('http://localhost:3000/api/dashboard/stats?currency=USD')
+    );
+    const data = await response.json();
+
+    expect(data.expenses.current).toBe(0);
+    expect(data.pendingCount).toBe(1);
+    expect(data.baseCurrency).toBe('USD');
   });
 
   test('does not fetch live rates when all transactions match preferred currency', async () => {
-    // EUR transactions with preferred currency EUR — no conversion needed
+    // EUR transactions with base currency EUR
     const request = createMockRequest('http://localhost:3000/api/dashboard/stats?currency=EUR');
     await GET(request);
 

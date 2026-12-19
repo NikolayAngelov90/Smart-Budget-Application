@@ -13,6 +13,15 @@ export interface PDFReportData {
   /** Month in YYYY-MM format */
   month: string;
 
+  /** Currencies step 4: the currency every amount below is in. */
+  baseCurrency: string;
+
+  /** The entry currencies of the month's transactions, sorted (the T7 line). */
+  currencies: string[];
+
+  /** The month's transactions with no stored amount in `baseCurrency` yet (T10). */
+  pendingCount: number;
+
   /** Financial summary for the month */
   summary: {
     totalIncome: number;

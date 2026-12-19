@@ -8,9 +8,9 @@ import type { PDFReportData } from '@/types/export.types';
 import jsPDF from 'jspdf';
 import enMessages from '../../../../messages/en.json';
 
-const t = (key: string, values: Record<string, string> = {}) =>
+const t = (key: string, values: Record<string, string | number> = {}) =>
   Object.entries(values).reduce(
-    (text, [name, value]) => text.replace(`{${name}}`, value),
+    (text, [name, value]) => text.replace(`{${name}}`, String(value)),
     enMessages.exports[key as keyof typeof enMessages.exports]
   );
 
@@ -32,6 +32,7 @@ jest.mock('jspdf', () => {
     setTextColor: mockSetTextColor,
     setFont: mockSetFont,
     text: mockText,
+    splitTextToSize: (text: string) => [text],
     addPage: mockAddPage,
     save: mockSave,
     getNumberOfPages: mockGetNumberOfPages,
@@ -80,6 +81,9 @@ describe('exportMonthlyReportToPDF', () => {
 
   const createSampleReportData = (): PDFReportData => ({
     month: '2025-01',
+    baseCurrency: 'EUR',
+    currencies: ['EUR'],
+    pendingCount: 0,
     summary: {
       totalIncome: 5000.0,
       totalExpenses: 3000.0,
@@ -103,7 +107,7 @@ describe('exportMonthlyReportToPDF', () => {
   test('creates PDF with A4 format and portrait orientation', async () => {
     const reportData = createSampleReportData();
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     expect(jsPDF).toHaveBeenCalledWith({
       orientation: 'portrait',
@@ -116,7 +120,7 @@ describe('exportMonthlyReportToPDF', () => {
   test('generates filename in format budget-report-YYYY-MM.pdf', async () => {
     const reportData = createSampleReportData();
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     expect(mockSave).toHaveBeenCalledWith('budget-report-2025-01.pdf');
   });
@@ -125,7 +129,7 @@ describe('exportMonthlyReportToPDF', () => {
   test('adds header with app title and month/year', async () => {
     const reportData = createSampleReportData();
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     expect(mockText).toHaveBeenCalledWith(
       'Smart Budget',
@@ -146,7 +150,7 @@ describe('exportMonthlyReportToPDF', () => {
   test('includes summary section with income, expenses, and net balance', async () => {
     const reportData = createSampleReportData();
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     expect(mockAutoTable).toHaveBeenCalledWith(
       expect.anything(),
@@ -165,7 +169,7 @@ describe('exportMonthlyReportToPDF', () => {
   test('includes category breakdown table with amounts and percentages', async () => {
     const reportData = createSampleReportData();
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     expect(mockAutoTable).toHaveBeenCalledWith(
       expect.anything(),
@@ -184,7 +188,7 @@ describe('exportMonthlyReportToPDF', () => {
   test('includes top 5 highest expense transactions', async () => {
     const reportData = createSampleReportData();
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     expect(mockAutoTable).toHaveBeenCalledWith(
       expect.anything(),
@@ -202,7 +206,7 @@ describe('exportMonthlyReportToPDF', () => {
   test('applies professional styling with colors and fonts', async () => {
     const reportData = createSampleReportData();
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     // Verify font configuration
     expect(mockAddFileToVFS).toHaveBeenCalledWith('NotoSans-Regular.ttf', expect.any(String));
@@ -235,6 +239,9 @@ describe('exportMonthlyReportToPDF', () => {
   test('uses Unicode font for Bulgarian category and transaction notes', async () => {
     const reportData: PDFReportData = {
       month: '2025-01',
+      baseCurrency: 'EUR',
+      currencies: ['EUR'],
+      pendingCount: 0,
       summary: { totalIncome: 0.0, totalExpenses: 50.0, netBalance: -50.0 },
       categories: [{ name: 'Храна', amount: 50.0, percentage: 100.0, color: '#FF0000' }],
       topTransactions: [
@@ -242,7 +249,7 @@ describe('exportMonthlyReportToPDF', () => {
       ],
     };
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     expect(mockAutoTable).toHaveBeenCalledWith(
       expect.anything(),
@@ -267,7 +274,7 @@ describe('exportMonthlyReportToPDF', () => {
   test('processes PDF generation client-side and triggers download', async () => {
     const reportData = createSampleReportData();
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     expect(mockSave).toHaveBeenCalledTimes(1);
     expect(mockSave).toHaveBeenCalledWith(expect.stringContaining('.pdf'));
@@ -277,12 +284,15 @@ describe('exportMonthlyReportToPDF', () => {
   test('handles empty categories array gracefully', async () => {
     const reportData: PDFReportData = {
       month: '2025-01',
+      baseCurrency: 'EUR',
+      currencies: ['EUR'],
+      pendingCount: 0,
       summary: { totalIncome: 1000.0, totalExpenses: 0.0, netBalance: 1000.0 },
       categories: [],
       topTransactions: [],
     };
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     // Should still generate PDF without category section
     expect(mockSave).toHaveBeenCalledWith('budget-report-2025-01.pdf');
@@ -292,12 +302,15 @@ describe('exportMonthlyReportToPDF', () => {
   test('handles empty top transactions array', async () => {
     const reportData: PDFReportData = {
       month: '2025-01',
+      baseCurrency: 'EUR',
+      currencies: ['EUR'],
+      pendingCount: 0,
       summary: { totalIncome: 0.0, totalExpenses: 0.0, netBalance: 0.0 },
       categories: [],
       topTransactions: [],
     };
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     // Should still generate PDF with zero values
     expect(mockAutoTable).toHaveBeenCalledWith(
@@ -316,12 +329,15 @@ describe('exportMonthlyReportToPDF', () => {
   test('handles transactions with empty notes', async () => {
     const reportData: PDFReportData = {
       month: '2025-01',
+      baseCurrency: 'EUR',
+      currencies: ['EUR'],
+      pendingCount: 0,
       summary: { totalIncome: 100.0, totalExpenses: 50.0, netBalance: 50.0 },
       categories: [{ name: 'Food', amount: 50.0, percentage: 100.0, color: '#FF0000' }],
       topTransactions: [{ date: '2025-01-15', category: 'Food', amount: 50.0, notes: '' }],
     };
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     // Should display '-' for empty notes
     expect(mockAutoTable).toHaveBeenCalledWith(
@@ -342,7 +358,7 @@ describe('exportMonthlyReportToPDF', () => {
 
     const reportData = createSampleReportData();
 
-    await expect(exportMonthlyReportToPDF(reportData, undefined, 'en', t)).rejects.toThrow(
+    await expect(exportMonthlyReportToPDF(reportData, 'en', t, t)).rejects.toThrow(
       'Failed to generate PDF report'
     );
   });
@@ -352,7 +368,7 @@ describe('exportMonthlyReportToPDF', () => {
     const startTime = Date.now();
     const reportData = createSampleReportData();
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     const endTime = Date.now();
     const duration = endTime - startTime;
@@ -365,12 +381,15 @@ describe('exportMonthlyReportToPDF', () => {
   test('correctly formats monetary amounts with 2 decimal places', async () => {
     const reportData: PDFReportData = {
       month: '2025-01',
+      baseCurrency: 'EUR',
+      currencies: ['EUR'],
+      pendingCount: 0,
       summary: { totalIncome: 1234.567, totalExpenses: 987.654, netBalance: 246.913 },
       categories: [{ name: 'Food', amount: 123.456, percentage: 50.5, color: '#FF0000' }],
       topTransactions: [{ date: '2025-01-15', category: 'Food', amount: 67.89, notes: 'Test' }],
     };
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     // Check summary formatting (formatCurrency uses Intl.NumberFormat with thousands separators)
     expect(mockAutoTable).toHaveBeenCalledWith(
@@ -407,6 +426,9 @@ describe('exportMonthlyReportToPDF', () => {
   test('formats percentages with 1 decimal place', async () => {
     const reportData: PDFReportData = {
       month: '2025-01',
+      baseCurrency: 'EUR',
+      currencies: ['EUR'],
+      pendingCount: 0,
       summary: { totalIncome: 1000.0, totalExpenses: 300.0, netBalance: 700.0 },
       categories: [
         { name: 'Food', amount: 100.0, percentage: 33.333, color: '#FF0000' },
@@ -415,7 +437,7 @@ describe('exportMonthlyReportToPDF', () => {
       topTransactions: [],
     };
 
-    await exportMonthlyReportToPDF(reportData, undefined, 'en', t);
+    await exportMonthlyReportToPDF(reportData, 'en', t, t);
 
     expect(mockAutoTable).toHaveBeenCalledWith(
       expect.anything(),

@@ -10,6 +10,7 @@
 import { computeEndOfMonthForecasts } from '../forecastEngine';
 import type { Category, Transaction } from '@/types/database.types';
 import { asStoredName } from '@/lib/categories/categoryName';
+import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
 // ============================================================================
 // FIXTURES
@@ -52,6 +53,7 @@ function makeTx(
     household_id: null,
     allowance_id: null,
     goal_contribution_id: null,
+    ...storedInOwnCurrency(amount, 'USD'),
     created_at: `${date}T00:00:00Z`,
     updated_at: `${date}T00:00:00Z`,
   };

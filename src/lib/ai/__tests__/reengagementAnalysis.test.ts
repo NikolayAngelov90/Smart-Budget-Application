@@ -5,6 +5,7 @@
 
 import { buildReengagementSummary } from '../reengagementAnalysis';
 import type { DetectedSubscription, Goal, Transaction } from '@/types/database.types';
+import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
 const TODAY = new Date('2026-06-15T12:00:00');
 
@@ -24,6 +25,7 @@ function tx(amount: number, date: string, type: 'expense' | 'income' = 'expense'
     household_id: null,
     allowance_id: null,
     goal_contribution_id: null,
+    ...storedInOwnCurrency(amount, 'USD'),
     created_at: `${date}T00:00:00Z`,
     updated_at: `${date}T00:00:00Z`,
   };
