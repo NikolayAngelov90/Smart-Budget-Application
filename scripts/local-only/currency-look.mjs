@@ -50,27 +50,23 @@ const AREAS = [
   {
     area: 'spending by category',
     page: '/dashboard',
+    // "Общо: 127,04 щ.д.", the donut's total. The waiting amount is what it used to add.
     read: async (page) => ({
-      expenses: money(
-        await page
-          .getByRole('table', { name: 'Разпределение на разходите по категории' })
-          .getByRole('row')
-          .filter({ hasText: 'look expense' })
-          .getByRole('cell')
-          .nth(1)
-          .innerText()
-      ),
+      expenses: money(await page.getByText(/^Общо: /).innerText()),
     }),
   },
   {
     area: 'the categories screen',
     page: '/categories',
-    // The card's caption, "Похарчено този месец", has the amount beside it.
-    read: async (page) => ({
-      expenses: money(
-        await page.getByText('Похарчено този месец').first().locator('..').innerText()
-      ),
-    }),
+    // One card has a caption, "Похарчено този месец", with the amount beside it. The
+    // category that only holds the waiting amount must have none.
+    read: async (page) => {
+      const captions = page.getByText('Похарчено този месец');
+      await captions.first().waitFor({ timeout: 1000 });
+      const shown = await captions.filter({ visible: true }).count();
+      if (shown !== 1) return { expenses: money(`${shown} categories with an amount`) };
+      return { expenses: money(await captions.first().locator('..').innerText()) };
+    },
   },
   {
     area: 'trends',
@@ -161,6 +157,21 @@ export default async function currencyLook({ page, context, base, signIn }) {
     );
     await page.getByRole('button', { name: 'Потвърди' }).click();
     if (!(await answer).ok()) throw new Error(`the change was refused: ${(await answer).status()}`);
+
+    // An amount entered after the change, whose rate is not here yet: it converts at the
+    // person's next save, not before. It is in NO figure below (T10 says it is waiting).
+    const [waiting] = must(
+      await admin
+        .from('categories')
+        .insert({ user_id: user.id, name: 'look waiting', color: '#3182ce', type: 'expense' })
+        .select('id')
+    );
+    must(
+      await admin
+        .from('transactions')
+        .insert({ ...row('expense', 30, 'EUR'), category_id: waiting.id })
+        .select('id')
+    );
 
     const [change] = must(
       await admin.from('currency_changes').select('rates').eq('user_id', user.id)
