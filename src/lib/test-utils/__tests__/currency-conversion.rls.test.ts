@@ -58,15 +58,12 @@ rlsDescribe('Currency conversion columns (database-owned)', () => {
     eurId = await createTestUser(eurEmail, PWD);
     usdId = await createTestUser(usdEmail, PWD);
     // The USD person's base currency is USD; the EUR person keeps the default.
-    const { data: prof } = await svc
-      .from('user_profiles')
-      .select('preferences')
-      .eq('id', usdId)
-      .single();
-    await svc
-      .from('user_profiles')
-      .update({ preferences: { ...(prof?.preferences ?? {}), currency_format: 'USD' } })
-      .eq('id', usdId);
+    const { error } = await svc.rpc('change_base_currency', {
+      p_user: usdId,
+      p_to: 'USD',
+      p_rates: {},
+    });
+    if (error) throw new Error(error.message);
 
     const { data: h } = await svc
       .from('households')

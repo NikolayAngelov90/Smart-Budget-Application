@@ -64,15 +64,16 @@ rlsDescribe('Currencies: goals in their own currency', () => {
   let restoreEnv: () => void;
 
   const setCurrency = async (userId: string, cur: string) => {
-    const { data } = await svc
-      .from('user_profiles')
-      .select('preferences')
-      .eq('id', userId)
-      .single();
-    await svc
-      .from('user_profiles')
-      .update({ preferences: { ...(data?.preferences ?? {}), currency_format: cur } })
-      .eq('id', userId);
+    // The only way to change it; the rates only matter if there is something stored.
+    const { error } = await svc.rpc('change_base_currency', {
+      p_user: userId,
+      p_to: cur,
+      p_rates: {
+        EUR: { rate: 1.08201, date: '2026-12-11' },
+        USD: { rate: 0.92421, date: '2026-12-11' },
+      },
+    });
+    if (error) throw new Error(error.message);
   };
   const contributions = async (goalId: string) =>
     (
