@@ -411,9 +411,11 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 | Heatmap, projections, seasonal, values | Done, in one PR: they read the same rows the same way. A month that only holds waiting amounts is not divided by in the projections. |
 | Recovery plans | to do. **Their target amounts are STORED in the base currency of the day they were made**, so a currency change leaves them behind. Adding up the spending is not enough. |
 | Insights, digest, the welcome-back summary, subscriptions | to do. Insights and subscriptions also hold stored amounts. |
-| Budgets, wishlist, what-if | Done, and `currencyConversion.ts` with its live rates is gone: nothing converts while reading any more. **The wishlist and what-if only use a savings goal in the base currency:** a goal keeps its own, and a price in dollars can't be set against a target in euro. Without one there is no goal line. |
+| Budgets, wishlist, what-if | to do: they still convert per row with the old rate (`currencyConversion.ts`), like spending by category did. When they move, that file goes. |
 | Household totals | to do (option A, section 7.5) |
 | The guard at 0 | last: the lint rule and the SQL migration check (section 7.6) |
+
+**Budgets, wishlist and what-if are done too** (2026-12-20; their row in the table follows with the next area). `currencyConversion.ts` and its live rates are gone: nothing converts while reading any more. The wishlist and what-if only use a savings goal in the base currency. A goal keeps its own, and a price in dollars can't be set against a target in euro; without such a goal there is no goal line.
 
 **Trends:** stored amounts through `periodTotals`, month by month. The server names the currency in its answer, and the chart uses that, not the setting. T10 is shown under the lines, and in the empty state too. Each area also joins the one-assertion test on the real database (`currency-surfaces.rls.test.ts`).
 
