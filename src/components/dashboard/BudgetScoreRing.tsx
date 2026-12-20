@@ -33,6 +33,7 @@ import {
 } from '@chakra-ui/react';
 import { keyframes } from '@emotion/react';
 import { useTranslations } from 'next-intl';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { useBudgetScore } from '@/lib/hooks/useBudgetScore';
 import { useAchievementToast } from '@/lib/hooks/useAchievementToast';
 import { useGamification } from '@/lib/hooks/useGamification';
@@ -222,6 +223,9 @@ export function BudgetScoreRing() {
                     <Text fontSize="xs" color="fg.subtle" mt={1}>
                       {t(`hint.${factor.key}`)}
                     </Text>
+                  )}
+                  {factor.key === 'adherence' && (
+                    <NotYetConverted count={data.pendingCount ?? 0} mt={1} />
                   )}
                 </Box>
               ))}

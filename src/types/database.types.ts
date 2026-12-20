@@ -1398,6 +1398,10 @@ export interface ForecastResponse {
   forecasts: CategoryForecast[];
   /** false when user has no current-month expense transactions */
   hasCurrentMonthData: boolean;
+  /** The currency of every amount here. */
+  baseCurrency: string;
+  /** Amounts not converted yet that the figures miss (T10). */
+  pendingCount: number;
   /** ISO date string of when the forecast was computed */
   generated_at: string;
 }
@@ -1580,6 +1584,8 @@ export interface BudgetScore {
 export interface BudgetScoreResponse {
   hasData: boolean;
   budgetScore: BudgetScore | null;
+  /** Amounts not converted yet that the budget factor misses (T10). */
+  pendingCount: number;
   /** Story 15.3: achievement keys newly unlocked by this evaluation (enrichment) */
   newlyUnlocked?: AchievementKey[];
 }
@@ -1913,6 +1919,8 @@ export interface NudgePayload {
   affectedGoalName: string | null;
   /** The currency the amounts are shown in. */
   currency: string;
+  /** This month's amounts in the category not converted yet, not in the total (T10). */
+  pendingCount: number;
 }
 
 export interface PushSubscriptionRecord {

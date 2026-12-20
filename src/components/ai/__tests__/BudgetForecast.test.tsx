@@ -19,10 +19,6 @@ jest.mock('@/lib/hooks/useBudgetForecast', () => ({
   useBudgetForecast: jest.fn(),
 }));
 
-jest.mock('@/lib/hooks/useUserPreferences', () => ({
-  useUserPreferences: jest.fn(),
-}));
-
 jest.mock('next-intl', () => ({
   // The app language, as the formatters require it (Phase B).
   useLocale: () => 'en',
@@ -42,21 +38,15 @@ jest.mock('next-intl', () => ({
 }));
 
 import { useBudgetForecast } from '@/lib/hooks/useBudgetForecast';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { asStoredName } from '@/lib/categories/categoryName';
 
 const mockUseBudgetForecast = useBudgetForecast as jest.MockedFunction<typeof useBudgetForecast>;
-const mockUseUserPreferences = useUserPreferences as jest.MockedFunction<typeof useUserPreferences>;
 
 // ============================================================================
 // HELPERS
 // ============================================================================
 
 const renderWithChakra = (ui: React.ReactElement) => render(<ChakraProvider>{ui}</ChakraProvider>);
-
-const PREFS_MOCK = { preferences: { currency_format: 'USD' } } as ReturnType<
-  typeof useUserPreferences
->;
 
 function makeForecast(overrides: Partial<CategoryForecast> = {}): CategoryForecast {
   return {
@@ -79,6 +69,8 @@ function hookResult(overrides: Partial<ReturnType<typeof useBudgetForecast>>) {
   return {
     forecasts: [],
     hasCurrentMonthData: false,
+    baseCurrency: 'CHF',
+    pendingCount: 0,
     generated_at: null,
     isLoading: false,
     error: undefined,
@@ -94,7 +86,6 @@ function hookResult(overrides: Partial<ReturnType<typeof useBudgetForecast>>) {
 describe('BudgetForecast', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseUserPreferences.mockReturnValue(PREFS_MOCK);
   });
 
   describe('progressive disclosure (AC #4)', () => {
@@ -181,6 +172,17 @@ describe('BudgetForecast', () => {
       renderWithChakra(<BudgetForecast />);
       expect(screen.queryByText('At risk')).not.toBeInTheDocument();
       expect(screen.queryByText('On track')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('stored amounts', () => {
+    it.each([0, 2])('in the currency the server names; %i waiting (T10)', (pendingCount) => {
+      mockUseBudgetForecast.mockReturnValue(
+        hookResult({ hasCurrentMonthData: true, forecasts: [makeForecast()], pendingCount })
+      );
+      renderWithChakra(<BudgetForecast />);
+      expect(screen.getByText(/^CHF.100\.00$/)).toBeInTheDocument();
+      expect(screen.queryAllByTestId('not-yet-converted')).toHaveLength(pendingCount ? 1 : 0);
     });
   });
 

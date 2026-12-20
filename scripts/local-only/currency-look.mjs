@@ -32,6 +32,12 @@ const money = (text) => {
   return { amount: Number(number.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')), sign };
 };
 
+/** T10 inside a card: how many amounts its figures miss. */
+const waitingNote = async (card) => {
+  const note = card.getByTestId('not-yet-converted');
+  return (await note.count()) ? note.innerText() : 'no note';
+};
+
 /** Opens the dashboard's "Покажи още" section, where the forecasts are. */
 const openAhead = async (page) => {
   const more = page.getByRole('button', { name: 'Покажи още' });
@@ -145,6 +151,30 @@ const AREAS = [
             .innerText()
         ),
       };
+    },
+  },
+  {
+    area: 'the forecast',
+    page: '/dashboard',
+    read: async (page) => {
+      await openAhead(page);
+      const card = page.getByRole('region', { name: 'Прогноза за края на месеца' });
+      const row = card.getByText('look expense', { exact: true }).locator('xpath=../..');
+      const spent = row.getByText('Изразходвано', { exact: true }).locator('..');
+      return { expenses: money(await spent.innerText()), waiting: await waitingNote(card) };
+    },
+  },
+  {
+    area: 'the budget score',
+    page: '/dashboard',
+    // The note is inside the breakdown, which the ring opens.
+    read: async (page) => {
+      const breakdown = page.getByRole('dialog');
+      if (!(await breakdown.isVisible())) {
+        await page.getByRole('button', { name: /^Бюджетен резултат: / }).click();
+        await breakdown.getByText('Какво формира резултата ви').waitFor();
+      }
+      return { waiting: await waitingNote(breakdown) };
     },
   },
   {
@@ -475,6 +505,8 @@ export default async function currencyLook({ page, context, base, signIn }) {
     expected.wholeExpenses = usd(Math.round(expected.expenses.amount)); // values are whole
     // The last 6 months and this one: 50 EUR in each of the 6, 50 more last month.
     expected.typical = usd(round((7 * round(50 * rate) + expected.expenses.amount) / 7));
+    // This month's two: in 'look waiting' and in 'look history'.
+    expected.waiting = '2 суми все още не са преизчислени';
     expected.subscriptions = usd(round(round(10 * rate) + 7));
     for (const { area, page: where, read, before } of AREAS) {
       await before?.(admin, user.id);

@@ -325,7 +325,7 @@ describe('GET /api/gamification/score', () => {
     const res = await GET(getRequest());
     const body = await res.json();
     expect(res.status).toBe(200);
-    expect(body).toEqual({ hasData: false, budgetScore: null, newlyUnlocked: [] });
+    expect(body).toEqual({ hasData: false, pendingCount: 0, budgetScore: null, newlyUnlocked: [] });
   });
 
   it('500s when a CORE input fails (transactions) — never fabricate a score', async () => {

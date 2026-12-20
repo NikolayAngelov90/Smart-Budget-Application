@@ -36,11 +36,12 @@ export function nudgeText(
     spent: formatAmount(nudge.currentMonthTotal, nudge.currency, locale),
     baseline: formatAmount(nudge.historicalAvg, nudge.currency, locale),
   };
-  const body = t(BODIES[nudge.severity][nudge.budgetSource], values);
+  const sentences = [t(BODIES[nudge.severity][nudge.budgetSource], values)];
+  // T10: the total misses these, and a push has no screen around it to say so.
+  if (nudge.pendingCount > 0) sentences.push(t('notYetConverted', { count: nudge.pendingCount }));
+  if (nudge.affectedGoalName) sentences.push(t('goalHint', { goal: nudge.affectedGoalName }));
   return {
     title: t(TITLES[nudge.severity][nudge.budgetSource], values),
-    body: nudge.affectedGoalName
-      ? `${body} ${t('goalHint', { goal: nudge.affectedGoalName })}`
-      : body,
+    body: sentences.join(' '),
   };
 }

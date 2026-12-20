@@ -47,6 +47,7 @@ const nudge = (extra: Partial<NudgePayload>): PushMessage => ({
     budgetSource: 'explicit',
     affectedGoalName: null,
     currency: 'EUR',
+    pendingCount: 0,
     ...extra,
   },
 });
@@ -108,6 +109,22 @@ test('a default category has the name the recipient sees in the app', () => {
     'Използвали сте 85% от месечния си бюджет за „Храна“ (212,50 € от 250,00 €).',
   ]);
   expect(render('en')[name]![0]).toBe('Dining spending at 85%');
+});
+
+test('a nudge says which amounts its total misses, before the goal (T10)', () => {
+  const name = 'with amounts waiting';
+  const missing = (pendingCount: number) => {
+    PUSHES[name] = nudge({ ...over, pendingCount, affectedGoalName: 'Море' });
+    try {
+      return [render('bg')[name]![1], render('en')[name]![1]];
+    } finally {
+      delete PUSHES[name];
+    }
+  };
+  const [one, oneEn] = missing(1);
+  expect(one).toContain('250,00 €. 1 сума все още не е преизчислена. Ако следите');
+  expect(oneEn).toContain('€250.00. 1 amount not yet converted. Keeping an eye');
+  expect(missing(3)[0]).toContain('3 суми все още не са преизчислени.');
 });
 
 test('English', () => {

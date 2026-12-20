@@ -12,6 +12,7 @@ const BASE = {
   categoryName: asStoredName('Dining'),
   affectedGoalName: null,
   currency: 'USD',
+  pendingCount: 0,
 };
 
 describe('evaluateNudge', () => {
@@ -83,6 +84,7 @@ describe('evaluateNudge', () => {
         budgetSource: 'historical_average',
         affectedGoalName: null,
         currency: 'USD',
+        pendingCount: 0,
       });
       // Text is written by nudgeText, in the reader's language.
       expect(result).not.toHaveProperty('title');

@@ -121,3 +121,35 @@ export function inBaseCurrency<T extends { amount: number; base_amount: number |
     row.base_amount === null ? [] : [{ ...row, amount: row.base_amount }]
   );
 }
+
+type CategoryRow = { category_id: string; amount: number; base_amount: number | null };
+
+/**
+ * The rows "what you usually spend" may be worked out from, in the base currency:
+ * without any category that has an amount still waiting. With a month only half
+ * counted its usual spending would come out too low, and "over your usual" would be a
+ * claim nobody checked. Such a category has no baseline until its amounts convert.
+ */
+export function knownHistory<T extends CategoryRow>(rows: readonly T[]): T[] {
+  const unknown = new Set(rows.filter((r) => r.base_amount === null).map((r) => r.category_id));
+  return inBaseCurrency(rows).filter((r) => !unknown.has(r.category_id));
+}
+
+/**
+ * T10 where this month is compared with a budget or with the usual spending: the
+ * amounts missing from the figures. All that wait this month, and, for a category with
+ * spending and no budget of its own, those its usual spending waits for.
+ */
+export function waitingInComparison(
+  currentMonth: readonly CategoryRow[],
+  history: readonly CategoryRow[],
+  budgets: { has(categoryId: string): boolean }
+): number {
+  const spentIn = new Set(inBaseCurrency(currentMonth).map((r) => r.category_id));
+  const waits = (r: CategoryRow) => r.base_amount === null;
+  return (
+    currentMonth.filter(waits).length +
+    history.filter((r) => waits(r) && spentIn.has(r.category_id) && !budgets.has(r.category_id))
+      .length
+  );
+}

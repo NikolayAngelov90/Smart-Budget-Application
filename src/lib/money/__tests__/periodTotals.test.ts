@@ -1,7 +1,13 @@
 /**
  * Currencies step 4: the one computation behind every period total.
  */
-import { periodTotals, storedBaseAmount, storedTotalsBy } from '@/lib/money/periodTotals';
+import {
+  knownHistory,
+  periodTotals,
+  storedBaseAmount,
+  storedTotalsBy,
+  waitingInComparison,
+} from '@/lib/money/periodTotals';
 
 const converted = (type: 'income' | 'expense', base_amount: number, currency = 'EUR') => ({
   type,
@@ -69,4 +75,25 @@ test('storedTotalsBy: per key, in whole cents, what is waiting counted apart', (
     ['a', { amount: 0.3, count: 2, pending: 1 }],
     ['b', { amount: 0, count: 0, pending: 1 }],
   ]);
+});
+
+describe('this month against the usual spending', () => {
+  const row = (category_id: string, base_amount: number | null) => ({
+    category_id,
+    amount: 999,
+    base_amount,
+  });
+  const history = [row('known', 10), row('half', 10), row('half', null), row('idle', null)];
+
+  test('knownHistory: a category with one amount waiting has no history yet', () => {
+    expect(knownHistory(history)).toEqual([{ ...row('known', 10), amount: 10 }]);
+  });
+
+  test('waitingInComparison: this month, and the history a shown category is compared with', () => {
+    const month = [row('known', 5), row('half', 5), row('new', null)];
+    // 'new' waits this month; 'half' waits in its history; 'idle' is shown nowhere.
+    expect(waitingInComparison(month, history, new Set())).toBe(2);
+    // With a budget of its own, 'half' is not compared with its history.
+    expect(waitingInComparison(month, history, new Set(['half']))).toBe(1);
+  });
 });

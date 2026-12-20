@@ -36,6 +36,8 @@ export interface NudgeEngineInput {
   affectedGoalName: string | null;
   /** ISO 4217 currency code from the user's preferences (the amounts are formatted in it). */
   currency: string;
+  /** This month's amounts in the category that are not in the total yet (T10). */
+  pendingCount: number;
 }
 
 /**
@@ -54,6 +56,7 @@ export function evaluateNudge(input: NudgeEngineInput): NudgePayload | null {
     budgetSource = 'historical_average',
     affectedGoalName,
     currency,
+    pendingCount,
   } = input;
 
   // No baseline = no nudge (avoid false positives for new categories)
@@ -76,5 +79,6 @@ export function evaluateNudge(input: NudgeEngineInput): NudgePayload | null {
     budgetSource,
     affectedGoalName,
     currency,
+    pendingCount,
   };
 }
