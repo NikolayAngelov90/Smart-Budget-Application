@@ -462,4 +462,5 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 - **Only an active plan.** One that ended is history, and no screen shows its targets.
 - **The plan's list of targets is logged whole**, so every amount and their order come back as they were.
 - **A plan alone is something to convert**, so it needs a rate, and without one the change is refused (T4).
+- **A plan says which categories it leaves out (Niki, 2026-12-20).** A category with an amount waiting in its last three months gets no target, and a plan that hid that would claim more than it knows. So the plan shows "N categories left out until their amounts are converted" (T11), and keeps that word: it remembers them (migration 20261220180000), and once their amounts are converted, each gets the target it would have had when the plan was made, if it was over its usual spending. That write only happens over the plan that was read, so a currency change in between is never overwritten.
 - **The recovery-plan area comes after this.** Until then, the plan's targets are converted and the spending next to them still adds entered amounts.

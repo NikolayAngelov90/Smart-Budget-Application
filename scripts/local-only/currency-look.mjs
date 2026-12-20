@@ -148,11 +148,15 @@ const AREAS = [
     // made in euro before the change.
     read: async (page) => {
       await openAhead(page);
-      const row = page
-        .getByRole('region', { name: '30-дневен план за възстановяване' })
-        .getByText(/ \/ /);
+      const plan = page.getByRole('region', { name: '30-дневен план за възстановяване' });
+      const row = plan.getByText(/ \/ /);
+      const note = plan.getByTestId('plan-left-out');
       const [spent, target] = (await row.innerText()).split(' / ');
-      return { expenses: money(spent), previousExpenses: money(target) };
+      return {
+        expenses: money(spent),
+        previousExpenses: money(target),
+        leftOut: (await note.count()) ? await note.innerText() : 'no note',
+      };
     },
   },
   {
@@ -541,6 +545,15 @@ export default async function currencyLook({ page, context, base, signIn }) {
         ])
         .select('id')
     );
+    // The plan left 'look waiting' out: last month is not known there. It stays out for as
+    // long as that amount waits.
+    must(
+      await admin
+        .from('recovery_plans')
+        .update({ left_out_category_ids: [waiting.id] })
+        .eq('user_id', user.id)
+        .select('id')
+    );
     // From here on only reads: one that is not there yet is tried again, not waited for.
     page.setDefaultNavigationTimeout(120_000);
     page.setDefaultTimeout(1_000);
@@ -558,6 +571,7 @@ export default async function currencyLook({ page, context, base, signIn }) {
       household: inOwnersCurrency,
     };
 
+    expected.leftOut = '1 категория остава извън плана, докато сумите в нея не бъдат преизчислени';
     expected.limit = usd(round(500 * rate));
     expected.waitingSpent = usd(0);
     expected.balanceAfter = usd(
