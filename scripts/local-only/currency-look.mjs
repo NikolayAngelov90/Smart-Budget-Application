@@ -44,6 +44,52 @@ const openAhead = async (page) => {
  */
 const AREAS = [
   {
+    area: 'budgets',
+    page: '/dashboard',
+    // Two limits: one typed in euro before the change, one on the category that only
+    // holds the waiting amount, which nothing has been spent from yet.
+    read: async (page) => {
+      const card = page.getByRole('region', { name: 'Състояние на бюджета' });
+      const of = async (name) =>
+        (
+          await card
+            .getByText(name, { exact: true })
+            .locator('xpath=../..')
+            .getByText(/ от /)
+            .innerText()
+        ).split(' от ');
+      const [spent, limit] = await of('look expense');
+      const [waitingSpent] = await of('look waiting');
+      return { expenses: money(spent), limit: money(limit), waitingSpent: money(waitingSpent) };
+    },
+  },
+  {
+    area: 'the wishlist',
+    page: '/goals',
+    read: async (page) => ({
+      balanceAfter: money(
+        (await page.getByText(/^Салдо за месеца след покупката: /).innerText()).split(': ')[1]
+      ),
+    }),
+  },
+  {
+    area: 'what-if',
+    page: '/goals',
+    read: async (page) => {
+      const simulator = page.getByRole('region', { name: 'Симулатор „Какво ако“' });
+      await simulator.getByText(/^~/).first().waitFor({ timeout: 1000 });
+      if (await simulator.getByText('look waiting', { exact: true }).count()) {
+        return { monthly: money('a category that is only waiting') };
+      }
+      const average = await simulator
+        .getByText('look history', { exact: true })
+        .locator('xpath=../..')
+        .getByText(/^~/)
+        .innerText();
+      return { monthly: money(average.split('/мес')[0]) };
+    },
+  },
+  {
     area: 'values',
     page: '/dashboard',
     read: async (page) => {
@@ -263,6 +309,11 @@ export default async function currencyLook({ page, context, base, signIn }) {
         .select('id')
     );
 
+    // A limit and a price typed in euro: the change converts them too.
+    const expenseCategory = categories.find((c) => c.type === 'expense').id;
+    await only('category_budgets', { category_id: expenseCategory, limit_amount: 500 });
+    await only('wishlist_items', { name: 'look bike', price: 100 });
+
     await context.addCookies([{ name: 'NEXT_LOCALE', value: 'bg', url: base }]);
     const crashes = [];
     page.on('pageerror', (error) => crashes.push(error.message));
@@ -295,6 +346,21 @@ export default async function currencyLook({ page, context, base, signIn }) {
         .select('id')
     );
 
+    // The same last month, for the areas that only read the past; and a limit on it.
+    must(
+      await admin
+        .from('transactions')
+        .insert({
+          ...row('expense', 30, 'EUR'),
+          category_id: waiting.id,
+          date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 10))
+            .toISOString()
+            .slice(0, 10),
+        })
+        .select('id')
+    );
+    await only('category_budgets', { category_id: waiting.id, limit_amount: 100 });
+
     const [change] = must(
       await admin.from('currency_changes').select('rates').eq('user_id', user.id)
     );
@@ -306,6 +372,12 @@ export default async function currencyLook({ page, context, base, signIn }) {
       expenses: usd(round(100 * rate) + 20),
       previousExpenses: usd(round(50 * rate)),
     };
+
+    expected.limit = usd(round(500 * rate));
+    expected.waitingSpent = usd(0);
+    expected.balanceAfter = usd(
+      round(expected.income.amount - expected.expenses.amount - round(100 * rate))
+    );
 
     const wrong = [];
     expected.monthly = usd(round(50 * rate));

@@ -93,6 +93,17 @@ function makeSupabase(plan: Plan = {}, user: object | null = { id: 'user-1' }) {
 const makeRequest = (body: unknown) => ({ json: async () => body }) as unknown as NextRequest;
 const paramsFor = (id: string) => ({ params: Promise.resolve({ id }) });
 
+/** A row as the database stores it: the entered amount (1) is never what is added. */
+const stored = (type: 'income' | 'expense', base_amount: number | null) => ({
+  category_id: 'cat-1',
+  type,
+  currency: 'USD',
+  amount: 1,
+  exchange_rate: 5,
+  base_amount,
+  base_currency: base_amount === null ? null : 'EUR',
+});
+
 const VALID_UUID = '9f8b6a4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
 
 const ITEM = {
@@ -135,7 +146,7 @@ describe('GET /api/wishlist', () => {
     const body = await res.json();
     expect(res.status).toBe(200);
     expect(body.items).toEqual([]);
-    expect(supabase.from).not.toHaveBeenCalled();
+    expect(supabase.from).not.toHaveBeenCalledWith('transactions');
   });
 
   it('enriches items with month balance, budget, goal delay and value alignment', async () => {
@@ -144,14 +155,11 @@ describe('GET /api/wishlist', () => {
         transactions: [
           // month totals query
           {
-            data: [
-              { amount: 2000, type: 'income', exchange_rate: null },
-              { amount: 1500, type: 'expense', exchange_rate: null },
-            ],
+            data: [stored('income', 2000), stored('expense', 1500)],
             error: null,
           },
           // per-category spend query (cat-1 has a budget)
-          { data: [{ category_id: 'cat-1', amount: 120, exchange_rate: null }], error: null },
+          { data: [stored('expense', 120)], error: null },
         ],
         category_budgets: { data: [{ category_id: 'cat-1', limit_amount: 300 }], error: null },
         goals: { data: [FUTURE_GOAL], error: null },
@@ -185,7 +193,7 @@ describe('GET /api/wishlist', () => {
     mockCreateClient.mockResolvedValue(
       makeSupabase({
         transactions: {
-          data: [{ amount: 500, type: 'income', exchange_rate: null }],
+          data: [stored('income', 500)],
           error: null,
         },
         // migration 033/032 not applied scenario
@@ -227,7 +235,7 @@ describe('GET /api/wishlist', () => {
     mockCreateClient.mockResolvedValue(
       makeSupabase({
         transactions: [
-          { data: [{ amount: 2000, type: 'income', exchange_rate: null }], error: null },
+          { data: [stored('income', 2000)], error: null },
           { data: null, error: { message: 'boom' } }, // per-category spend query
         ],
         category_budgets: { data: [{ category_id: 'cat-1', limit_amount: 300 }], error: null },
@@ -248,7 +256,7 @@ describe('GET /api/wishlist', () => {
     mockCreateClient.mockResolvedValue(
       makeSupabase({
         transactions: {
-          data: [{ amount: 2000, type: 'income', exchange_rate: null }],
+          data: [stored('income', 2000)],
           error: null,
         },
         category_budgets: { data: [{ category_id: 'cat-1', limit_amount: 300 }], error: null },
@@ -266,22 +274,38 @@ describe('GET /api/wishlist', () => {
     expect(impact.goal_delay).toBeNull();
   });
 
-  it('converts foreign-currency month totals via the stored rate', async () => {
+  it('MUST-FIND: what is not converted yet is in no total, and counted', async () => {
     mockCreateClient.mockResolvedValue(
       makeSupabase({
-        transactions: {
-          data: [{ amount: 100, type: 'income', currency: 'USD', exchange_rate: 2 }],
-          error: null,
-        },
+        transactions: { data: [stored('income', 200), stored('expense', null)], error: null },
         categories: { data: [], error: null },
         goals: { data: [], error: null },
       }) as never
     );
     mockListWishlist.mockResolvedValue([{ ...ITEM, category_id: null }]);
 
-    const res = await GET(getRequest());
-    const body = await res.json();
+    const body = await (await GET(getRequest())).json();
+    expect(body).toMatchObject({ baseCurrency: 'EUR', pendingCount: 1 });
     expect(body.items[0].impact.month_balance_after).toBe(100); // 200 - 0 - 100
+  });
+
+  it('MUST-FIND: a price is only set against a goal in the same currency', async () => {
+    const db = createSupabaseMock({
+      user: { id: 'user-1' },
+      tables: { user_profiles: { data: { preferences: { currency_format: 'USD' } }, error: null } },
+    });
+    mockCreateClient.mockResolvedValue(db.client as never);
+    mockListWishlist.mockResolvedValue([ITEM]);
+    await GET(getRequest());
+    expect(db.allCallsTo('goals', 'eq')).toContainEqual(['currency', 'USD']);
+  });
+
+  it('a base currency that cannot be read is an error, never a guess of EUR', async () => {
+    mockCreateClient.mockResolvedValue(
+      makeSupabase({ user_profiles: { data: null, error: { message: 'down' } } }) as never
+    );
+    mockListWishlist.mockResolvedValue([ITEM]);
+    expect((await GET(getRequest())).status).toBe(500);
   });
 });
 

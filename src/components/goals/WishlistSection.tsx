@@ -36,9 +36,13 @@ import { checkName } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
 import { useWishlist } from '@/lib/hooks/useWishlist';
 import { logger } from '@/lib/utils/logger';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { WishlistItem } from './WishlistItem';
-import type { WishlistItemWithImpact, WishlistStatus } from '@/types/database.types';
+import type {
+  WishlistItemWithImpact,
+  WishlistResponse,
+  WishlistStatus,
+} from '@/types/database.types';
 import { parseDecimalInput } from '@/lib/utils/parseDecimalInput';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { apiErrorFrom } from '@/lib/errors/clientErrors';
@@ -70,8 +74,6 @@ export function WishlistSection() {
   const toast = useToast();
   const errorText = useErrorText();
   const { data, error, isLoading, mutate } = useWishlist();
-  const { preferences } = useUserPreferences();
-  const currencyCode = preferences?.currency_format || 'EUR';
 
   // `error` matters here: without it a failed fetch renders a picker holding
   // nothing but the "No category" placeholder, which reads as "you have no
@@ -190,13 +192,13 @@ export function WishlistSection() {
   };
 
   const handleStatusChange = async (item: WishlistItemWithImpact, status: WishlistStatus) => {
-    if (updatingIds.has(item.id)) return;
+    if (!data || updatingIds.has(item.id)) return;
     setUpdatingIds((prev) => new Set(prev).add(item.id));
 
-    const flipStatus = (current: typeof data) =>
-      current
-        ? { items: current.items.map((i) => (i.id === item.id ? { ...i, status } : i)) }
-        : { items: [] };
+    const flipStatus = (current: WishlistResponse = data): WishlistResponse => ({
+      ...current,
+      items: current.items.map((i) => (i.id === item.id ? { ...i, status } : i)),
+    });
 
     try {
       // Optimistic: flip the status in the cache immediately, roll back on error,
@@ -345,14 +347,15 @@ export function WishlistSection() {
         </Card>
       )}
 
-      {activeItems.length > 0 && (
+      {data && activeItems.length > 0 && (
         <Card>
           <CardBody p={0}>
             {activeItems.map((item) => (
               <WishlistItem
                 key={item.id}
                 item={item}
-                currencyCode={currencyCode}
+                // The currency the amounts ARE in, as the server says.
+                currencyCode={data.baseCurrency}
                 isUpdating={updatingIds.has(item.id)}
                 onStatusChange={handleStatusChange}
               />
@@ -361,14 +364,14 @@ export function WishlistSection() {
         </Card>
       )}
 
-      {showHistory && historyItems.length > 0 && (
+      {data && showHistory && historyItems.length > 0 && (
         <Card mt={4}>
           <CardBody p={0}>
             {historyItems.map((item) => (
               <WishlistItem
                 key={item.id}
                 item={item}
-                currencyCode={currencyCode}
+                currencyCode={data.baseCurrency}
                 isUpdating={updatingIds.has(item.id)}
                 onStatusChange={handleStatusChange}
               />
@@ -376,6 +379,8 @@ export function WishlistSection() {
           </CardBody>
         </Card>
       )}
+
+      {data && <NotYetConverted count={data.pendingCount} />}
     </Box>
   );
 }

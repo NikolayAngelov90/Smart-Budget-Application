@@ -62,12 +62,24 @@ function makeSupabase(plan: Plan = {}, user: object | null = { id: 'user-1' }) {
   return Object.assign(db.client, { chains: db.chains });
 }
 
+/** An expense as the database stores it: the entered amount (1) is never what is added. */
+const stored = (category_id: string, base_amount: number | null, date: string) => ({
+  category_id,
+  type: 'expense',
+  currency: 'USD',
+  amount: 1,
+  exchange_rate: 5,
+  base_amount,
+  base_currency: base_amount === null ? null : 'EUR',
+  date,
+});
+
 // Use month keys relative to "prior 3 months" — any past YYYY-MM works because
 // averages bucket by the month-key string of whatever rows are returned.
 const HISTORY = [
-  { category_id: 'cat-1', amount: 300, exchange_rate: null, date: '2026-05-10' },
-  { category_id: 'cat-1', amount: 500, exchange_rate: null, date: '2026-06-15' },
-  { category_id: 'cat-2', amount: 90, exchange_rate: null, date: '2026-06-20' },
+  stored('cat-1', 300, '2026-05-10'),
+  stored('cat-1', 500, '2026-06-15'),
+  stored('cat-2', 90, '2026-06-20'),
 ];
 
 const CATEGORIES = [
@@ -133,7 +145,13 @@ describe('GET /api/what-if', () => {
         categories: { data: CATEGORIES, error: null },
         detected_subscriptions: {
           data: [
-            { id: 's-1', merchant_pattern: 'Netflix', estimated_amount: 15, frequency: 'monthly' },
+            {
+              id: 's-1',
+              merchant_pattern: 'Netflix',
+              estimated_amount: 15,
+              currency: 'EUR',
+              frequency: 'monthly',
+            },
           ],
           error: null,
         },
@@ -148,28 +166,41 @@ describe('GET /api/what-if', () => {
     expect(body.subscriptions).toHaveLength(1);
   });
 
-  it('converts foreign-currency history via the stored rate', async () => {
-    mockCreateClient.mockResolvedValue(
-      makeSupabase({
-        transactions: {
+  it('MUST-FIND: stored amounts only; subscriptions at the stored rate; the rest counted', async () => {
+    const sub = { merchant_pattern: 'x', frequency: 'monthly' };
+    const db = createSupabaseMock({
+      user: { id: 'user-1' },
+      tables: {
+        transactions: [
+          {
+            data: [
+              stored('cat-1', 200, '2026-06-01'),
+              stored('cat-1', null, '2026-05-01'), // waiting: no month of 0 either
+            ],
+            error: null,
+          },
+          { data: { base_rate: 0.92421 }, error: null }, // USD -> EUR
+          { data: null, error: null }, // GBP: none
+        ],
+        categories: { data: [CATEGORIES[0]], error: null },
+        detected_subscriptions: {
           data: [
-            {
-              category_id: 'cat-1',
-              amount: 100,
-              currency: 'USD',
-              exchange_rate: 2,
-              date: '2026-06-01',
-            },
+            { ...sub, id: 'usd', estimated_amount: 10, currency: 'USD' },
+            { ...sub, id: 'gbp', estimated_amount: 10, currency: 'GBP' },
           ],
           error: null,
         },
-        categories: { data: [CATEGORIES[0]], error: null },
-      }) as never
-    );
+        user_profiles: { data: { preferences: { currency_format: 'EUR' } }, error: null },
+      },
+    });
+    mockCreateClient.mockResolvedValue(db.client as never);
 
-    const res = await GET(getRequest());
-    const body = await res.json();
-    expect(body.categories[0].avg_monthly).toBe(66.67); // (100 × rate 2) / 3
+    const body = await (await GET(getRequest())).json();
+    expect(body).toMatchObject({ baseCurrency: 'EUR', pendingCount: 2 });
+    expect(body.categories[0].avg_monthly).toBe(66.67); // 200 / 3
+    expect(body.subscriptions).toEqual([{ id: 'usd', name: 'x', monthly_amount: 9.24 }]);
+    // Savings only count towards a goal in the same currency.
+    expect(db.allCallsTo('goals', 'eq')).toContainEqual(['currency', 'EUR']);
   });
 
   it.each([
@@ -183,7 +214,15 @@ describe('GET /api/what-if', () => {
         transactions: { data: HISTORY, error: null },
         categories: { data: CATEGORIES, error: null },
         detected_subscriptions: {
-          data: [{ id: 's-1', merchant_pattern: 'Netflix', estimated_amount: amount, frequency }],
+          data: [
+            {
+              id: 's-1',
+              merchant_pattern: 'Netflix',
+              estimated_amount: amount,
+              currency: 'EUR',
+              frequency,
+            },
+          ],
           error: null,
         },
       }) as never

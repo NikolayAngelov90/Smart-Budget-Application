@@ -18,8 +18,8 @@ import { budgetStatusFor } from '@/lib/ai/budgetResolver';
 import { toLocalISODate, resolveClientToday } from '@/lib/utils/date';
 import { logger } from '@/lib/utils/logger';
 import type { BudgetsResponse, BudgetSummary } from '@/types/database.types';
-import { buildLiveRateMap, convertToPreferred } from '@/lib/services/currencyConversion';
-import { resolvePreferredCurrency } from '@/lib/services/preferredCurrency';
+import { periodTotals, storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { errorBody } from '@/lib/errors/errorCodes';
 import { invalidJsonResponse, readJsonBody } from '@/lib/http/readJsonBody';
 
@@ -65,8 +65,10 @@ export async function GET(request: NextRequest) {
     );
     const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
 
+    const baseCurrency = await readBaseCurrency(supabase, user.id);
+
     if (budgets.length === 0) {
-      const empty: BudgetsResponse = { budgets: [], month };
+      const empty: BudgetsResponse = { budgets: [], month, baseCurrency, pendingCount: 0 };
       return NextResponse.json(empty);
     }
 
@@ -79,9 +81,7 @@ export async function GET(request: NextRequest) {
       supabase.from('categories').select('id, name, color, system_key').in('id', categoryIds),
       supabase
         .from('transactions')
-        // `currency` is required to tell a foreign row from a domestic one —
-        // without it a NULL rate is indistinguishable from 'already preferred'.
-        .select('category_id, amount, currency, exchange_rate')
+        .select(`category_id, ${STORED_AMOUNT_COLUMNS}`)
         .eq('user_id', user.id)
         .eq('type', 'expense')
         .gte('date', monthStart)
@@ -93,25 +93,15 @@ export async function GET(request: NextRequest) {
     if (spendResult.error) throw spendResult.error;
 
     const categoryMap = new Map((categoriesResult.data ?? []).map((c) => [c.id, c]));
-    // DW-1: stored entry-time rate first, live rate as the fallback — the same
-    // conversion the dashboard uses. Previously a foreign row with no stored
-    // rate was summed RAW, so this page and the dashboard reported different
-    // totals for the same month while both labelled them with the same symbol.
-    const preferredCurrency = await resolvePreferredCurrency(supabase, user.id);
-    const spendRows = spendResult.data ?? [];
-    const liveRates = await buildLiveRateMap(spendRows, preferredCurrency, 'Budgets');
-
-    const spendMap = new Map<string, number>();
-    for (const tx of spendRows) {
-      const amount = convertToPreferred(tx, preferredCurrency, liveRates);
-      spendMap.set(tx.category_id, (spendMap.get(tx.category_id) ?? 0) + amount);
-    }
+    // The stored base amounts: a limit is in the base currency, so is what it is
+    // compared with.
+    const spend = storedTotalsBy(spendResult.data, baseCurrency, (tx) => tx.category_id);
 
     const summaries: BudgetSummary[] = budgets
       .filter((b) => categoryMap.has(b.category_id))
       .map((b) => {
         const category = categoryMap.get(b.category_id)!;
-        const spent = Math.round((spendMap.get(b.category_id) ?? 0) * 100) / 100;
+        const spent = spend.get(b.category_id)?.amount ?? 0;
         const remaining = Math.round((b.limit_amount - spent) * 100) / 100;
         // Floor (not round) so the displayed percent never claims a threshold
         // that budgetStatusFor hasn't crossed (79.95 must not read as 80%).
@@ -141,7 +131,12 @@ export async function GET(request: NextRequest) {
         return b.pct_used - a.pct_used;
       });
 
-    const response: BudgetsResponse = { budgets: summaries, month };
+    const response: BudgetsResponse = {
+      budgets: summaries,
+      month,
+      baseCurrency,
+      pendingCount: periodTotals(spendResult.data, baseCurrency).pendingCount,
+    };
     return NextResponse.json(response);
   } catch (error) {
     logger.error('Budgets', 'GET failed:', error);

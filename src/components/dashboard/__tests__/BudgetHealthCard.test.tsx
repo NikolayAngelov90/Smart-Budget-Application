@@ -17,12 +17,6 @@ jest.mock('@/lib/hooks/useBudgets', () => ({
   BUDGETS_KEY: '/api/budgets',
 }));
 
-jest.mock('@/lib/hooks/useUserPreferences', () => ({
-  useUserPreferences: () => ({
-    preferences: { currency_format: 'EUR', date_format: 'MM/DD/YYYY' },
-  }),
-}));
-
 jest.mock('next-intl', () => ({
   // The app language, as the formatters require it (Phase B).
   useLocale: () => 'en',
@@ -84,7 +78,9 @@ describe('BudgetHealthCard', () => {
   });
 
   it('renders nothing when the user has no budgets (progressive disclosure)', () => {
-    mockUseBudgets.mockReturnValue(hookResult({ data: { budgets: [], month: '2026-07' } }));
+    mockUseBudgets.mockReturnValue(
+      hookResult({ data: { budgets: [], month: '2026-07', baseCurrency: 'EUR', pendingCount: 0 } })
+    );
     renderWithChakra(<BudgetHealthCard />);
     expect(screen.queryByText('Budget Health')).not.toBeInTheDocument();
   });
@@ -104,7 +100,7 @@ describe('BudgetHealthCard', () => {
   it('keeps showing stale data through a transient error (keepPreviousData)', () => {
     mockUseBudgets.mockReturnValue(
       hookResult({
-        data: { budgets: [makeBudget()], month: '2026-07' },
+        data: { budgets: [makeBudget()], month: '2026-07', baseCurrency: 'EUR', pendingCount: 0 },
         error: new Error('transient 500'),
       })
     );
@@ -115,7 +111,9 @@ describe('BudgetHealthCard', () => {
 
   it('renders budget rows with progress and remaining amount', () => {
     mockUseBudgets.mockReturnValue(
-      hookResult({ data: { budgets: [makeBudget()], month: '2026-07' } })
+      hookResult({
+        data: { budgets: [makeBudget()], month: '2026-07', baseCurrency: 'EUR', pendingCount: 0 },
+      })
     );
     renderWithChakra(<BudgetHealthCard />);
 
@@ -140,6 +138,8 @@ describe('BudgetHealthCard', () => {
             }),
           ],
           month: '2026-07',
+          baseCurrency: 'EUR',
+          pendingCount: 0,
         },
       })
     );
@@ -151,11 +151,25 @@ describe('BudgetHealthCard', () => {
 
   it('links to the categories page for budget management', () => {
     mockUseBudgets.mockReturnValue(
-      hookResult({ data: { budgets: [makeBudget()], month: '2026-07' } })
+      hookResult({
+        data: { budgets: [makeBudget()], month: '2026-07', baseCurrency: 'EUR', pendingCount: 0 },
+      })
     );
     renderWithChakra(<BudgetHealthCard />);
 
     const link = screen.getByRole('link', { name: 'Manage budgets' });
     expect(link).toHaveAttribute('href', '/categories');
+  });
+
+  it('MUST-FIND: the currency the server named, and how many amounts are waiting (T10)', () => {
+    mockUseBudgets.mockReturnValue(
+      hookResult({
+        data: { budgets: [makeBudget()], month: '2026-07', baseCurrency: 'USD', pendingCount: 2 },
+      })
+    );
+    const { container } = renderWithChakra(<BudgetHealthCard />);
+    expect(container.textContent).toContain('$');
+    expect(container.textContent).not.toContain('€');
+    expect(screen.getByTestId('not-yet-converted')).toBeInTheDocument();
   });
 });

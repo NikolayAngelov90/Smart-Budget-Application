@@ -106,6 +106,17 @@ const BUDGET_ROW = {
   updated_at: '2026-07-01T00:00:00Z',
 };
 
+/** An expense as the database stores it: the entered amount (1) is never what is added. */
+const stored = (category_id: string, base_amount: number | null) => ({
+  category_id,
+  type: 'expense',
+  currency: 'USD',
+  amount: 1,
+  exchange_rate: 5,
+  base_amount,
+  base_currency: base_amount === null ? null : 'EUR',
+});
+
 const VALID_UUID = '9f8b6a4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
 
 beforeEach(() => jest.clearAllMocks());
@@ -127,17 +138,15 @@ describe('GET /api/budgets', () => {
     expect(res.status).toBe(200);
     expect(body.budgets).toEqual([]);
     expect(body.month).toMatch(/^\d{4}-\d{2}$/);
-    expect(supabase.from).not.toHaveBeenCalled();
+    expect(body).toMatchObject({ baseCurrency: 'EUR', pendingCount: 0 });
+    expect(supabase.from).not.toHaveBeenCalledWith('transactions');
   });
 
   it('computes spent, remaining, pct_used and status per budget', async () => {
     mockCreateClient.mockResolvedValue(
       makeSupabase({
         categories: [{ id: 'cat-1', name: 'Dining', color: '#aaa' }],
-        transactions: [
-          { category_id: 'cat-1', amount: 150 },
-          { category_id: 'cat-1', amount: 90 },
-        ],
+        transactions: [stored('cat-1', 150), stored('cat-1', 90)],
       }) as never
     );
     mockListBudgets.mockResolvedValue([BUDGET_ROW]);
@@ -157,21 +166,18 @@ describe('GET /api/budgets', () => {
     });
   });
 
-  it('converts foreign-currency spend via the stored entry-time rate', async () => {
+  it('MUST-FIND: adds the STORED amounts, in cents, and counts what has none yet', async () => {
     mockCreateClient.mockResolvedValue(
       makeSupabase({
         categories: [{ id: 'cat-1', name: 'Dining', color: '#aaa' }],
-        transactions: [
-          { category_id: 'cat-1', amount: 100, currency: 'USD', exchange_rate: 2 }, // foreign → 200
-          { category_id: 'cat-1', amount: 50, currency: 'EUR', exchange_rate: null }, // preferred currency
-        ],
+        transactions: [stored('cat-1', 0.1), stored('cat-1', 0.2), stored('cat-1', null)],
       }) as never
     );
     mockListBudgets.mockResolvedValue([BUDGET_ROW]);
 
-    const res = await GET(getRequest());
-    const body = await res.json();
-    expect(body.budgets[0].spent).toBe(250);
+    const body = await (await GET(getRequest())).json();
+    expect(body).toMatchObject({ baseCurrency: 'EUR', pendingCount: 1 });
+    expect(body.budgets[0]).toMatchObject({ spent: 0.3, remaining: 299.7 });
   });
 
   it('sorts over-budget categories first', async () => {
@@ -182,8 +188,8 @@ describe('GET /api/budgets', () => {
           { id: 'cat-2', name: 'Transport', color: '#bbb' },
         ],
         transactions: [
-          { category_id: 'cat-1', amount: 10 }, // 3% of 300 → ok
-          { category_id: 'cat-2', amount: 120 }, // 120% of 100 → over
+          stored('cat-1', 10), // 3% of 300 → ok
+          stored('cat-2', 120), // 120% of 100 → over
         ],
       }) as never
     );

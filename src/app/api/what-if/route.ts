@@ -22,8 +22,9 @@ import { fixedWindowMonthlyAverage, AVERAGE_WINDOW_MONTHS } from '@/lib/ai/spend
 import { toLocalISODate, resolveClientToday } from '@/lib/utils/date';
 import { logger } from '@/lib/utils/logger';
 import type { WhatIfContextResponse, WhatIfSubscription } from '@/types/database.types';
-import { buildLiveRateMap, convertToPreferred } from '@/lib/services/currencyConversion';
-import { resolvePreferredCurrency } from '@/lib/services/preferredCurrency';
+import { periodTotals, storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
+import { newestStoredRates, subscriptionsInBase } from '@/lib/money/storedRates';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,6 +74,8 @@ export async function GET(request: NextRequest) {
       new Date(today.getFullYear(), today.getMonth() - AVERAGE_WINDOW_MONTHS, 1)
     );
 
+    const baseCurrency = await readBaseCurrency(supabase, user.id);
+
     // goals are not in the typed Database schema (goalService pattern)
     const genericClient = supabase as unknown as SupabaseClient;
 
@@ -80,7 +83,7 @@ export async function GET(request: NextRequest) {
       // Prior 3 calendar months of expenses (excludes the partial current month)
       supabase
         .from('transactions')
-        .select('category_id, amount, currency, exchange_rate, date')
+        .select(`category_id, date, ${STORED_AMOUNT_COLUMNS}`)
         .eq('user_id', user.id)
         .eq('type', 'expense')
         .gte('date', threeMonthsAgo)
@@ -94,7 +97,7 @@ export async function GET(request: NextRequest) {
         .eq('type', 'expense'),
       supabase
         .from('detected_subscriptions')
-        .select('id, merchant_pattern, estimated_amount, frequency')
+        .select('id, merchant_pattern, estimated_amount, currency, frequency')
         .eq('user_id', user.id)
         .eq('status', 'active'),
       // 14-3 reviewed shape: future deadlines only, unmet pick client-side
@@ -102,6 +105,8 @@ export async function GET(request: NextRequest) {
         .from('goals')
         .select('name, target_amount, current_amount, deadline')
         .eq('user_id', user.id)
+        // A goal keeps its own currency; savings only count towards one in the same.
+        .eq('currency', baseCurrency)
         .not('deadline', 'is', null)
         .gt('deadline', todayKey)
         .order('deadline', { ascending: true })
@@ -116,30 +121,22 @@ export async function GET(request: NextRequest) {
     if (historyResult.error) throw historyResult.error;
     if (categoriesResult.error) throw categoriesResult.error;
 
-    // Per-category average: bucket by category × YYYY-MM month key (timezone-safe
-    // string slice), fixed window — see fixedWindowMonthlyAverage. Same divisor
-    // semantics as the nudge helper / forecastEngine. Currency conversion now
-    // matches the dashboard exactly (DW-1) - stored rate, then live fallback.
-    // DW-1: stored entry-time rate first, live rate as the fallback, matching
-    // the dashboard. A foreign row with no stored rate used to be summed raw.
-    const preferredCurrency = await resolvePreferredCurrency(supabase, user.id);
-    const historyRows = historyResult.data ?? [];
-    const liveRates = await buildLiveRateMap(historyRows, preferredCurrency, 'WhatIf');
-
-    const monthMaps = new Map<string, Map<string, number>>();
-    for (const tx of historyRows) {
-      if (!tx.category_id) continue;
-      const monthKey = String(tx.date).slice(0, 7);
-      const amount = convertToPreferred(tx, preferredCurrency, liveRates);
-      if (!monthMaps.has(tx.category_id)) monthMaps.set(tx.category_id, new Map());
-      const byMonth = monthMaps.get(tx.category_id)!;
-      byMonth.set(monthKey, (byMonth.get(monthKey) ?? 0) + amount);
-    }
+    // Per-category average: the stored base amounts by category × YYYY-MM month key
+    // (timezone-safe string slice), fixed window — see fixedWindowMonthlyAverage.
+    const history = historyResult.data;
+    const perMonth = storedTotalsBy(
+      history,
+      baseCurrency,
+      (tx) => `${tx.category_id} ${tx.date.slice(0, 7)}`
+    );
+    const monthlyTotals = (categoryId: string) =>
+      [...perMonth]
+        .filter(([key, { count }]) => count > 0 && key.startsWith(`${categoryId} `))
+        .map(([, { amount }]) => amount);
 
     const categories = (categoriesResult.data ?? [])
       .map((c) => {
-        const monthlyTotals = Array.from(monthMaps.get(c.id)?.values() ?? []);
-        const avg = Math.round(fixedWindowMonthlyAverage(monthlyTotals) * 100) / 100;
+        const avg = Math.round(fixedWindowMonthlyAverage(monthlyTotals(c.id)) * 100) / 100;
         return {
           category_id: c.id,
           name: c.name,
@@ -153,14 +150,26 @@ export async function GET(request: NextRequest) {
       .sort((a, b) => b.avg_monthly - a.avg_monthly);
 
     let subscriptions: WhatIfSubscription[] = [];
-    if (subscriptionsResult.error) {
-      logger.warn('WhatIf', 'subscriptions unavailable:', subscriptionsResult.error);
-    } else {
-      subscriptions = (subscriptionsResult.data ?? []).map((s) => ({
+    let { pendingCount } = periodTotals(history, baseCurrency);
+    try {
+      if (subscriptionsResult.error) throw subscriptionsResult.error;
+      // Each is charged in its own currency; the simulator adds them up in one.
+      const charged = subscriptionsResult.data;
+      const rates = await newestStoredRates(
+        supabase,
+        user.id,
+        baseCurrency,
+        charged.map((s) => s.currency)
+      );
+      const inBase = subscriptionsInBase(charged, rates);
+      pendingCount += inBase.pendingCount;
+      subscriptions = inBase.converted.map((s) => ({
         id: s.id,
         name: s.merchant_pattern,
         monthly_amount: toMonthlyAmount(s.estimated_amount, s.frequency),
       }));
+    } catch (error) {
+      logger.warn('WhatIf', 'subscriptions unavailable:', error);
     }
 
     let goal: WhatIfContextResponse['goal'] = null;
@@ -187,6 +196,8 @@ export async function GET(request: NextRequest) {
       categories,
       subscriptions,
       goal,
+      baseCurrency,
+      pendingCount,
     };
     return NextResponse.json(response);
   } catch (error) {

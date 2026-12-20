@@ -1433,6 +1433,10 @@ export interface BudgetSummary {
 export interface BudgetsResponse {
   budgets: BudgetSummary[];
   month: string; // YYYY-MM
+  /** Currencies step 6: the currency every amount here is in. */
+  baseCurrency: string;
+  /** Amounts with no stored value in it yet, in none of the figures (T10). */
+  pendingCount: number;
 }
 
 // ============================================================================
@@ -1496,6 +1500,10 @@ export interface WishlistItemWithImpact extends WishlistItem {
 /** API response shape from GET /api/wishlist */
 export interface WishlistResponse {
   items: WishlistItemWithImpact[];
+  /** Currencies step 6: the currency every amount here is in. */
+  baseCurrency: string;
+  /** Amounts with no stored value in it yet, in none of the figures (T10). */
+  pendingCount: number;
 }
 
 // ============================================================================
@@ -1667,13 +1675,17 @@ export interface WhatIfContextResponse {
   hasData: boolean;
   categories: WhatIfCategory[];
   subscriptions: WhatIfSubscription[];
-  /** Nearest unmet future-deadline goal, or null */
+  /** Nearest unmet future-deadline goal in the base currency, or null */
   goal: {
     name: string;
     target_amount: number;
     current_amount: number;
     deadline: string; // YYYY-MM-DD
   } | null;
+  /** Currencies step 6: the currency every amount here is in. */
+  baseCurrency: string;
+  /** Amounts with no stored value in it yet, in none of the figures (T10). */
+  pendingCount: number;
 }
 
 /** Result of a what-if projection (whatIfEngine) — exploratory only, never persisted */
