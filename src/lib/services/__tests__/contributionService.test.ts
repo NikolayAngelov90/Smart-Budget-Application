@@ -79,18 +79,37 @@ describe('getContributionSummary', () => {
 
   it('returns empty summary when the caller has no household', async () => {
     mockCreateClient.mockResolvedValue(membershipClient(null) as never);
-    expect(await getContributionSummary('u')).toEqual({ total: 0, splits: [] });
+    expect(await getContributionSummary('u')).toEqual({
+      total: 0,
+      splits: [],
+      baseCurrency: '',
+      pendingCount: 0,
+    });
   });
 
   it('computes normalized fair shares + progress', async () => {
     mockCreateClient.mockResolvedValue(
       summaryClient([
-        { user_id: 'user-1', email: 'a@x.test', contribution_percentage: 60, contributed: 100 },
-        { user_id: 'user-2', email: 'b@x.test', contribution_percentage: 40, contributed: 50 },
+        {
+          user_id: 'user-1',
+          email: 'a@x.test',
+          contribution_percentage: 60,
+          contributed: 100,
+          currency: 'CHF',
+          pending_count: 2,
+        },
+        {
+          user_id: 'user-2',
+          email: 'b@x.test',
+          contribution_percentage: 40,
+          contributed: 50,
+          currency: 'CHF',
+          pending_count: 1,
+        },
       ]) as never
     );
     const summary = await getContributionSummary('user-1');
-    expect(summary.total).toBe(150);
+    expect(summary).toMatchObject({ total: 150, baseCurrency: 'CHF', pendingCount: 3 });
     const a = summary.splits.find((s) => s.user_id === 'user-1')!;
     const b = summary.splits.find((s) => s.user_id === 'user-2')!;
     expect(a.fairShare).toBeCloseTo(90); // 60/100 * 150

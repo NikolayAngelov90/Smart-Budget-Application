@@ -11,15 +11,11 @@ import { Card, CardBody, VStack, Box, Heading, Text } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { useHouseholdInsights } from '@/lib/hooks/useHouseholdInsights';
 import { useAppLocale } from '@/i18n/useAppLocale';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
-import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import { householdInsightText } from '@/lib/utils/householdInsightText';
 
 export function HouseholdInsightsCard() {
   const t = useTranslations('householdInsights');
   const locale = useAppLocale();
-  const { preferences } = useUserPreferences();
-  const currency = preferences?.currency_format || DEFAULT_CURRENCY;
   const { insights, isLoading } = useHouseholdInsights();
 
   return (
@@ -36,7 +32,13 @@ export function HouseholdInsightsCard() {
             </Text>
           ) : (
             insights.map((insight, i) => {
-              const text = householdInsightText(insight, t, currency, locale, insights);
+              const text = householdInsightText(
+                insight,
+                t,
+                insight.metadata.currency ?? '',
+                locale,
+                insights
+              );
               return (
                 <Box
                   key={`${insight.type}-${insight.metadata.category_id ?? i}`}

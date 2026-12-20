@@ -6,6 +6,11 @@
  * as soon as a real rate exists, at the rate of its ENTRY DAY, storing the date
  * the ECB actually published (a Saturday entry gets Friday's rate, labelled so).
  *
+ * The HOUSEHOLD amount waits on its own too. It is in the household owner's currency, so a
+ * row can be in its person's base currency from the start and still need a rate for the
+ * household; and when ownership moves to somebody on another currency, the household
+ * amounts wait again. Such a row gets only its household rate: its base amount is final.
+ *
  * Called by EXISTING triggers only, never a new cron (Vercel Hobby):
  *   1. the person's next transaction write (POST/PUT /api/transactions), for
  *      their own rows, which includes the row just saved;
@@ -14,7 +19,7 @@
  * It writes through the service role: the database trusts no other writer with
  * a rate (migration 20261217100000), and its trigger computes base_amount and
  * household_amount from the rates given here. It never throws and never stores
- * a fallback: a row whose rate cannot be had simply stays pending.
+ * a fallback: a row whose rate cannot be had simply stays as it is.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fetchEcbRates } from '@/lib/services/ecbRates';
@@ -34,6 +39,7 @@ interface PendingRow {
   entry_base_currency: string;
   household_id: string | null;
   created_at: string;
+  conversion_status: 'pending' | 'converted';
 }
 
 const DEFAULT_LIMIT = 500;
@@ -51,8 +57,10 @@ export async function convertPendingTransactions(
 
   let query = admin
     .from('transactions')
-    .select('id, user_id, currency, entry_base_currency, household_id, created_at')
-    .eq('conversion_status', 'pending')
+    .select(
+      'id, user_id, currency, entry_base_currency, household_id, created_at, conversion_status'
+    )
+    .or('conversion_status.eq.pending,and(household_id.not.is.null,household_amount.is.null)')
     .order('created_at', { ascending: true })
     .limit(scope.limit ?? DEFAULT_LIMIT);
   if (scope.userId) query = query.eq('user_id', scope.userId);
@@ -106,6 +114,12 @@ export async function convertPendingTransactions(
   // One request per currency and entry day, for every target that day needs.
   const groups = new Map<string, PendingRow[]>();
   for (const row of rows) {
+    // Only the household amount is missing, and the household's currency is not known:
+    // its read failed. The next run tries again.
+    if (row.conversion_status === 'converted' && !householdCurrency(row)) {
+      result.stillPending++;
+      continue;
+    }
     const key = `${row.currency}|${row.created_at.slice(0, 10)}`;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
@@ -114,8 +128,10 @@ export async function convertPendingTransactions(
     const [currency, entryDay] = key.split('|') as [string, string];
     const quotes = new Set<string>();
     for (const row of group) {
-      quotes.add(row.entry_base_currency);
-      quotes.add(currentBase(row.user_id));
+      if (row.conversion_status === 'pending') {
+        quotes.add(row.entry_base_currency);
+        quotes.add(currentBase(row.user_id));
+      }
       const hc = householdCurrency(row);
       if (hc) quotes.add(hc);
     }
@@ -126,32 +142,44 @@ export async function convertPendingTransactions(
     }
 
     for (const row of group) {
-      const entry = rates.get(row.entry_base_currency)!;
-      const target = currentBase(row.user_id);
-      const toBase = rates.get(target)!;
       const hc = householdCurrency(row);
       const toHousehold = hc ? rates.get(hc)! : null;
-      const { error: updateError } = await admin
-        .from('transactions')
-        .update({
-          entry_rate: entry.rate,
-          entry_rate_date: entry.rateDate,
-          base_currency: target,
-          base_rate: toBase.rate,
-          base_rate_date: toBase.rateDate,
-          // The old column, still read by the screens that have not moved to
-          // base_amount yet; it now holds the server's rate, never the browser's.
-          exchange_rate: toBase.rate,
-          ...(toHousehold && hc
-            ? {
-                household_currency: hc,
-                household_rate: toHousehold.rate,
-                household_rate_date: toHousehold.rateDate,
-              }
-            : {}),
-        })
-        .eq('id', row.id)
-        .eq('conversion_status', 'pending');
+      const household =
+        toHousehold && hc
+          ? {
+              household_currency: hc,
+              household_rate: toHousehold.rate,
+              household_rate_date: toHousehold.rateDate,
+            }
+          : {};
+      let write;
+      if (row.conversion_status === 'pending') {
+        const entry = rates.get(row.entry_base_currency)!;
+        const target = currentBase(row.user_id);
+        const toBase = rates.get(target)!;
+        write = admin
+          .from('transactions')
+          .update({
+            entry_rate: entry.rate,
+            entry_rate_date: entry.rateDate,
+            base_currency: target,
+            base_rate: toBase.rate,
+            base_rate_date: toBase.rateDate,
+            // The old column, still read by the screens that have not moved to
+            // base_amount yet; it now holds the server's rate, never the browser's.
+            exchange_rate: toBase.rate,
+            ...household,
+          })
+          .eq('id', row.id)
+          .eq('conversion_status', 'pending');
+      } else {
+        write = admin
+          .from('transactions')
+          .update(household)
+          .eq('id', row.id)
+          .is('household_amount', null);
+      }
+      const { error: updateError } = await write;
       if (updateError) {
         logger.warn(
           'TransactionConversion',

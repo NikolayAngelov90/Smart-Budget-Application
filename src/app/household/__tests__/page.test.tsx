@@ -106,14 +106,20 @@ it('renders the three sections with combined spending + category_only tag for a 
         category_name: asStoredName('Groceries'),
         visibility_level: 'shared',
         total: 100,
+        currency: 'CHF',
+        pending_count: 2,
       },
       {
         category_id: 'c2',
         category_name: asStoredName('Hidden'),
         visibility_level: 'category_only',
         total: 50,
+        currency: 'CHF',
+        pending_count: 0,
       },
     ],
+    baseCurrency: 'CHF',
+    pendingCount: 2,
     isLoading: false,
     error: undefined,
     mutate: jest.fn(),
@@ -121,6 +127,8 @@ it('renders the three sections with combined spending + category_only tag for a 
   mockContrib.mockReturnValue({
     summary: {
       total: 150,
+      baseCurrency: 'CHF',
+      pendingCount: 1,
       splits: [
         {
           user_id: 'u1',
@@ -144,6 +152,10 @@ it('renders the three sections with combined spending + category_only tag for a 
   expect(screen.getByText('Groceries')).toBeInTheDocument();
   expect(screen.getByText('Hidden')).toBeInTheDocument();
   expect(screen.getByText('total only')).toBeInTheDocument();
+  // In the household's currency, which the server names. The reader's own is EUR.
+  expect(screen.getByText(/^CHF.100\.00$/)).toBeInTheDocument();
+  // T10: two amounts are in none of the totals.
+  expect(screen.getByTestId('not-yet-converted')).toHaveTextContent(/^2 /);
 
   // The four groups are reachable from the index.
   expect(screen.getByRole('link', { name: /Members & invitations/i })).toHaveAttribute(
@@ -168,7 +180,14 @@ it('does NOT render the shared-goals card itself — it lives at /household/goal
   // Rendering the card here as well put "Shared goals" on the page twice, once
   // as a card and once as a row linking to a duplicate of it.
   asMember();
-  mockTotals.mockReturnValue({ totals: [], isLoading: false, error: undefined, mutate: jest.fn() });
+  mockTotals.mockReturnValue({
+    totals: [],
+    baseCurrency: '',
+    pendingCount: 0,
+    isLoading: false,
+    error: undefined,
+    mutate: jest.fn(),
+  });
   mockContrib.mockReturnValue({
     summary: null,
     isLoading: false,
@@ -189,7 +208,14 @@ it('shows the no-household empty state and no dashboard cards', () => {
     error: undefined,
     mutate: jest.fn(),
   });
-  mockTotals.mockReturnValue({ totals: [], isLoading: false, error: undefined, mutate: jest.fn() });
+  mockTotals.mockReturnValue({
+    totals: [],
+    baseCurrency: '',
+    pendingCount: 0,
+    isLoading: false,
+    error: undefined,
+    mutate: jest.fn(),
+  });
   mockContrib.mockReturnValue({
     summary: null,
     isLoading: false,
@@ -220,7 +246,14 @@ it('shows a skeleton while membership loads — NOT the create form', () => {
     error: undefined,
     mutate: jest.fn(),
   });
-  mockTotals.mockReturnValue({ totals: [], isLoading: true, error: undefined, mutate: jest.fn() });
+  mockTotals.mockReturnValue({
+    totals: [],
+    baseCurrency: '',
+    pendingCount: 0,
+    isLoading: true,
+    error: undefined,
+    mutate: jest.fn(),
+  });
   mockContrib.mockReturnValue({
     summary: null,
     isLoading: true,

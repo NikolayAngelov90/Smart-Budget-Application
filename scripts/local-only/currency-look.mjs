@@ -104,6 +104,23 @@ const AREAS = [
     },
   },
   {
+    area: 'the household total',
+    page: '/household',
+    // In the household OWNER's currency, euro, not in this person's: "118,68 €".
+    read: async (page) => {
+      const name = page.getByText('look household food', { exact: true });
+      return { household: money(await name.locator('xpath=../..').innerText()) };
+    },
+  },
+  {
+    area: 'the household contributions',
+    page: '/household/money',
+    read: async (page) => {
+      const texts = await page.getByText(/^Внесено: /).allInnerTexts();
+      return { household: money(texts.sort().at(-1)) };
+    },
+  },
+  {
     area: 'projections',
     page: '/dashboard',
     read: async (page) => {
@@ -274,6 +291,7 @@ export default async function currencyLook({ page, context, base, signIn }) {
       user_metadata: { onboarding_completed: true },
     })
   );
+  const others = [];
   try {
     const categories = must(
       await admin
@@ -344,6 +362,51 @@ export default async function currencyLook({ page, context, base, signIn }) {
       value_id: await only('user_values', { name: 'look value', priority: 0 }),
       category_id: categories.find((c) => c.type === 'expense').id,
     });
+    // A household of somebody on euro, with this person as a member. The owner spent
+    // 100 EUR, and 20 USD that the server converted to 18,68 EUR: 118,68 € for everybody.
+    const inOwnersCurrency = { amount: 118.68, sign: '€' };
+    const owner = must(
+      await admin.auth.admin.createUser({ email: `owner-${email}`, password, email_confirm: true })
+    ).user;
+    others.push(owner.id);
+    const { id: household } = must(
+      await admin
+        .from('households')
+        .insert({ name: 'look household', created_by: owner.id })
+        .select('id')
+        .single()
+    );
+    must(
+      await admin
+        .from('household_members')
+        .insert([
+          { household_id: household, user_id: owner.id, role: 'admin' },
+          { household_id: household, user_id: user.id, role: 'member' },
+        ])
+        .select('id')
+    );
+    const food = {
+      ...row('expense', 100, 'EUR'),
+      user_id: owner.id,
+      household_id: household,
+      category_id: must(
+        await admin
+          .from('categories')
+          .insert({
+            user_id: owner.id,
+            household_id: household,
+            name: 'look household food',
+            color: '#d69e2e',
+            type: 'expense',
+          })
+          .select('id')
+          .single()
+      ).id,
+    };
+    const inEuro = { base_currency: 'EUR', base_rate: 0.934, base_rate_date: date };
+    for (const spent of [food, { ...food, amount: 20, currency: 'USD', ...inEuro }]) {
+      must(await admin.from('transactions').insert(spent).select('id'));
+    }
     const { preferences } = must(
       await admin.from('user_profiles').select('preferences').eq('id', user.id).single()
     );
@@ -462,6 +525,7 @@ export default async function currencyLook({ page, context, base, signIn }) {
       income: usd(round(2500 * rate)),
       expenses: usd(round(100 * rate) + 20),
       previousExpenses: usd(round(50 * rate)),
+      household: inOwnersCurrency,
     };
 
     expected.limit = usd(round(500 * rate));
@@ -499,6 +563,6 @@ export default async function currencyLook({ page, context, base, signIn }) {
     if (crashes.length) wrong.push(`page errors: ${crashes.join(' | ')}`);
     if (wrong.length) throw new Error(`NOT THE SAME AMOUNTS: ${wrong.join(', ')}`);
   } finally {
-    must(await admin.auth.admin.deleteUser(user.id));
+    for (const id of [user.id, ...others]) must(await admin.auth.admin.deleteUser(id));
   }
 }

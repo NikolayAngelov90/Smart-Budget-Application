@@ -20,8 +20,8 @@ import {
   Badge,
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { useHouseholdCategoryTotals } from '@/lib/hooks/useHouseholdCategoryTotals';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
@@ -30,9 +30,7 @@ export function CombinedSpendingCard() {
   const locale = useAppLocale();
   const t = useTranslations('householdDashboard');
   const shownName = useCategoryName();
-  const { totals, isLoading } = useHouseholdCategoryTotals();
-  const { preferences } = useUserPreferences();
-  const currency = preferences?.currency_format || 'EUR';
+  const { totals, baseCurrency, pendingCount, isLoading } = useHouseholdCategoryTotals();
 
   const max = totals.reduce((m, c) => Math.max(m, Number(c.total)), 0);
 
@@ -68,7 +66,7 @@ export function CombinedSpendingCard() {
                     )}
                   </HStack>
                   <Text fontSize="sm" fontWeight="semibold" color="fg">
-                    {formatAmount(Number(c.total), currency, locale)}
+                    {formatAmount(Number(c.total), baseCurrency, locale)}
                   </Text>
                 </HStack>
                 <Progress
@@ -80,6 +78,7 @@ export function CombinedSpendingCard() {
               </VStack>
             ))
           )}
+          <NotYetConverted count={pendingCount} mt={0} />
         </VStack>
       </CardBody>
     </Card>

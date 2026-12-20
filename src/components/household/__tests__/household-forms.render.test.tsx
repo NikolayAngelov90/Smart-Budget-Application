@@ -102,6 +102,8 @@ beforeEach(() => {
           progress: 0.4,
         },
       ],
+      baseCurrency: 'CHF',
+      pendingCount: 3,
     },
     isLoading: false,
     error: undefined,
@@ -153,6 +155,14 @@ describe('AllowanceCard', () => {
 });
 
 describe('ContributionSplitCard', () => {
+  it('shows the amounts in the household’s currency, and what is missing from them', () => {
+    renderIt(<ContributionSplitCard />);
+    // The server names the currency: the reader's own may be another one.
+    expect(screen.getByText(/^fairShare: CHF.100\.00$/)).toBeInTheDocument();
+    expect(screen.getByText(/^contributed: CHF.40\.00 · 40%$/)).toBeInTheDocument();
+    expect(screen.getByTestId('not-yet-converted')).toBeInTheDocument();
+  });
+
   it('opens the percentage field, which carries its own label', () => {
     renderIt(<ContributionSplitCard />);
 

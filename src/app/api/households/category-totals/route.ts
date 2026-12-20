@@ -5,6 +5,9 @@
  * GET /api/households/category-totals - per-category shared spending for the caller's
  * household THIS MONTH (shared + category_only; private excluded), via the membership-gated
  * date-bounded RPC (sums only, never rows). The dashboard's Combined Spending card uses this.
+ *
+ * The totals are in the household OWNER's base currency, which the answer names: the
+ * caller's own may be another one, and they cannot read the owner's setting.
  */
 
 import { NextResponse } from 'next/server';
@@ -38,7 +41,7 @@ export async function GET() {
       .maybeSingle();
     const householdId = membership?.household_id ?? null;
     if (!householdId) {
-      return NextResponse.json({ data: [] });
+      return NextResponse.json({ data: [], baseCurrency: '', pendingCount: 0 });
     }
 
     // Current-month window [start, nextMonthStart). RPC is membership-gated by auth.uid().
@@ -65,6 +68,8 @@ export async function GET() {
         if (!category) return total;
         return { ...total, category_key: category.system_key, isOwn: category.user_id === user.id };
       }),
+      baseCurrency: totals[0]?.currency ?? '',
+      pendingCount: totals.reduce((count, total) => count + Number(total.pending_count), 0),
     });
   } catch (error) {
     logger.error('HouseholdCategoryTotals', 'GET failed:', error);

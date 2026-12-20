@@ -1,6 +1,6 @@
 /**
- * The sentences of the household insights, in the reader's language and currency. The
- * engine (householdInsightEngine.ts) gives the facts.
+ * The sentences of the household insights, in the reader's language. The engine
+ * (householdInsightEngine.ts) gives the facts, and the currency its amounts are in.
  *
  * The two months are compared over the SAME DAYS, and the text says so: "than last
  * month" alone would promise a whole month.

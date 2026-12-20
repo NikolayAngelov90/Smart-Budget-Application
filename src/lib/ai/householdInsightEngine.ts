@@ -45,7 +45,16 @@ function sum(totals: HouseholdPeriodTotal[]): number {
  * began earlier. Without that proof, nothing is claimed.
  */
 function comparableIds(earlier: HouseholdPeriodTotal[]): Set<string> {
-  return new Set(earlier.filter((e) => Number(e.total) > 0).map((e) => e.category_id));
+  // One still waiting for its rate proves it as well as a counted one.
+  const spentIn = (e: HouseholdPeriodTotal) => Number(e.total) > 0 || Number(e.pending_count) > 0;
+  return new Set(earlier.filter(spentIn).map((e) => e.category_id));
+}
+
+/** The categories where a month is not known yet: an amount in it waits for its rate. */
+function waitingIds({ current, previous }: HouseholdInsightInput): Set<string> {
+  return new Set(
+    [...current, ...previous].filter((t) => Number(t.pending_count) > 0).map((t) => t.category_id)
+  );
 }
 
 /**
@@ -56,9 +65,10 @@ export function detectHouseholdCategoryChanges(input: HouseholdInsightInput): Ho
   const { current, previous, earlier } = input;
   const prevById = new Map(previous.map((p) => [p.category_id, Number(p.total)]));
   const comparable = comparableIds(earlier);
+  const waiting = waitingIds(input);
 
   const changes = current
-    .filter((c) => comparable.has(c.category_id))
+    .filter((c) => comparable.has(c.category_id) && !waiting.has(c.category_id))
     .map((c) => {
       const cur = Number(c.total);
       const prev = prevById.get(c.category_id) ?? 0;
@@ -76,6 +86,7 @@ export function detectHouseholdCategoryChanges(input: HouseholdInsightInput): Ho
       category_name: category.category_name,
       current_amount: Math.round(cur),
       previous_amount: Math.round(prev),
+      currency: category.currency,
       percent_change: Math.round(pct),
     },
   }));
@@ -84,10 +95,11 @@ export function detectHouseholdCategoryChanges(input: HouseholdInsightInput): Ho
 /**
  * Overall household shared-spend change vs last month (single insight when meaningful).
  * It names the household's whole shared spending, so one category that cannot be
- * compared is enough to leave it out.
+ * compared, or one amount still waiting for its rate, is enough to leave it out.
  */
 export function detectHouseholdSpendChange(input: HouseholdInsightInput): HouseholdInsight[] {
   const { current, previous, earlier } = input;
+  if (waitingIds(input).size > 0) return [];
   const comparable = comparableIds(earlier);
   const spentIn = [...current, ...previous].filter((t) => Number(t.total) > 0);
   if (spentIn.some((t) => !comparable.has(t.category_id))) return [];
@@ -105,6 +117,7 @@ export function detectHouseholdSpendChange(input: HouseholdInsightInput): Househ
       metadata: {
         current_amount: Math.round(cur),
         previous_amount: Math.round(prev),
+        currency: current[0]?.currency,
         percent_change: Math.round(pct),
       },
     },
