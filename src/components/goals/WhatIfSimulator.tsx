@@ -36,7 +36,7 @@ import {
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { useWhatIf } from '@/lib/hooks/useWhatIf';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { computeWhatIfProjection } from '@/lib/ai/whatIfEngine';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
@@ -47,8 +47,8 @@ export function WhatIfSimulator() {
   const t = useTranslations('whatIf');
   const shownName = useCategoryName();
   const { data, error, isLoading } = useWhatIf();
-  const { preferences } = useUserPreferences();
-  const currencyCode = preferences?.currency_format || 'EUR';
+  // The currency the amounts ARE in, as the server says.
+  const currencyCode = data?.baseCurrency;
 
   // Exploratory local state only — never persisted (AC #5)
   const [reductions, setReductions] = useState<Record<string, number>>({});
@@ -285,6 +285,8 @@ export function WhatIfSimulator() {
           </CardBody>
         </Card>
       )}
+
+      {data && <NotYetConverted count={data.pendingCount} />}
     </Box>
   );
 }

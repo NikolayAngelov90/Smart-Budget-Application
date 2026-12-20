@@ -17,12 +17,6 @@ jest.mock('@/lib/hooks/useWhatIf', () => ({
   WHAT_IF_KEY: '/api/what-if',
 }));
 
-jest.mock('@/lib/hooks/useUserPreferences', () => ({
-  useUserPreferences: () => ({
-    preferences: { currency_format: 'EUR' },
-  }),
-}));
-
 jest.mock('next-intl', () => ({
   // The app language, as the formatters require it (Phase B).
   useLocale: () => 'en',
@@ -56,6 +50,8 @@ const renderWithChakra = (ui: React.ReactElement) => render(<ChakraProvider>{ui}
 
 const CONTEXT: WhatIfContextResponse = {
   hasData: true,
+  baseCurrency: 'EUR',
+  pendingCount: 0,
   categories: [
     { category_id: 'cat-1', name: asStoredName('Dining'), color: '#aaa', avg_monthly: 400 },
   ],
@@ -143,7 +139,16 @@ describe('WhatIfSimulator', () => {
 
   it('shows the empty state when there is no spending history', () => {
     mockUseWhatIf.mockReturnValue(
-      hookResult({ data: { hasData: false, categories: [], subscriptions: [], goal: null } })
+      hookResult({
+        data: {
+          baseCurrency: 'EUR',
+          pendingCount: 0,
+          hasData: false,
+          categories: [],
+          subscriptions: [],
+          goal: null,
+        },
+      })
     );
     renderWithChakra(<WhatIfSimulator />);
 
@@ -171,6 +176,8 @@ describe('WhatIfSimulator', () => {
       hookResult({
         data: {
           hasData: true,
+          baseCurrency: 'EUR',
+          pendingCount: 0,
           categories: [],
           subscriptions: [{ id: 's-1', name: 'Netflix', monthly_amount: 10 }],
           goal: null,
@@ -184,5 +191,15 @@ describe('WhatIfSimulator', () => {
 
     fireEvent.click(screen.getByRole('checkbox'));
     expect(screen.getByText('€10.00')).toBeInTheDocument();
+  });
+
+  it('MUST-FIND: the currency the server named, and how many amounts are waiting (T10)', () => {
+    mockUseWhatIf.mockReturnValue(
+      hookResult({ data: { ...CONTEXT, baseCurrency: 'USD', pendingCount: 2 } })
+    );
+    const { container } = renderWithChakra(<WhatIfSimulator />);
+    expect(container.textContent).toContain('$');
+    expect(container.textContent).not.toContain('€');
+    expect(screen.getByTestId('not-yet-converted')).toBeInTheDocument();
   });
 });

@@ -44,6 +44,47 @@ const openAhead = async (page) => {
  */
 const AREAS = [
   {
+    area: 'budgets',
+    page: '/dashboard',
+    // "0,00 щ.д. от 535,20 щ.д.": a limit typed in euro before the change, on the
+    // category whose only amount this month is waiting. Not on 'look expense': the
+    // categories screen shows no caption for a category with a budget.
+    read: async (page) => {
+      const text = await page
+        .getByRole('region', { name: 'Състояние на бюджета' })
+        .getByText(/ от /)
+        .innerText();
+      const [spent, limit] = text.split(' от ');
+      return { waitingSpent: money(spent), limit: money(limit) };
+    },
+  },
+  {
+    area: 'the wishlist',
+    page: '/goals',
+    read: async (page) => ({
+      balanceAfter: money(
+        (await page.getByText(/^Салдо за месеца след покупката: /).innerText()).split(': ')[1]
+      ),
+    }),
+  },
+  {
+    area: 'what-if',
+    page: '/goals',
+    read: async (page) => {
+      const simulator = page.getByRole('region', { name: 'Симулатор „Какво ако“' });
+      await simulator.getByText(/^~/).first().waitFor({ timeout: 1000 });
+      if (await simulator.getByText('look waiting', { exact: true }).count()) {
+        return { monthly: money('a category that is only waiting') };
+      }
+      const average = await simulator
+        .getByText('look history', { exact: true })
+        .locator('xpath=../..')
+        .getByText(/^~/)
+        .innerText();
+      return { monthly: money(average.split('/мес')[0]) };
+    },
+  },
+  {
     area: 'values',
     page: '/dashboard',
     read: async (page) => {
@@ -300,6 +341,10 @@ export default async function currencyLook({ page, context, base, signIn }) {
         .select('id')
     );
 
+    // A limit and a price typed in euro: the change converts them too.
+    await only('category_budgets', { category_id: history, limit_amount: 500 });
+    await only('wishlist_items', { name: 'look bike', price: 100 });
+
     await context.addCookies([{ name: 'NEXT_LOCALE', value: 'bg', url: base }]);
     const crashes = [];
     page.on('pageerror', (error) => crashes.push(error.message));
@@ -353,6 +398,28 @@ export default async function currencyLook({ page, context, base, signIn }) {
         .select('id')
     );
 
+    // Two more: last month, for the areas that only read the past, and in the category
+    // with a budget.
+    const waitingToo = row('expense', 30, 'EUR');
+    must(
+      await admin
+        .from('transactions')
+        .insert([
+          {
+            ...waitingToo,
+            category_id: waiting.id,
+            date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 10))
+              .toISOString()
+              .slice(0, 10),
+          },
+          { ...waitingToo, category_id: history },
+        ])
+        .select('id')
+    );
+    // From here on only reads: one that is not there yet is tried again, not waited for.
+    page.setDefaultNavigationTimeout(120_000);
+    page.setDefaultTimeout(1_000);
+
     const [change] = must(
       await admin.from('currency_changes').select('rates').eq('user_id', user.id)
     );
@@ -364,6 +431,12 @@ export default async function currencyLook({ page, context, base, signIn }) {
       expenses: usd(round(100 * rate) + 20),
       previousExpenses: usd(round(50 * rate)),
     };
+
+    expected.limit = usd(round(500 * rate));
+    expected.waitingSpent = usd(0);
+    expected.balanceAfter = usd(
+      round(expected.income.amount - expected.expenses.amount - round(100 * rate))
+    );
 
     const wrong = [];
     expected.monthly = usd(round(50 * rate));

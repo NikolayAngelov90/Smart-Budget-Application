@@ -33,8 +33,13 @@ import type {
   WishlistResponse,
   ValueWithCategories,
 } from '@/types/database.types';
-import { buildLiveRateMap, convertToPreferred } from '@/lib/services/currencyConversion';
-import { resolvePreferredCurrency } from '@/lib/services/preferredCurrency';
+import {
+  periodTotals,
+  storedTotalsBy,
+  STORED_AMOUNT_COLUMNS,
+  type StoredTotal,
+} from '@/lib/money/periodTotals';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { errorBody } from '@/lib/errors/errorCodes';
 import { invalidJsonResponse, readJsonBody } from '@/lib/http/readJsonBody';
 
@@ -74,8 +79,9 @@ export async function GET(request: NextRequest) {
     }
 
     const items = await listWishlist(user.id);
+    const baseCurrency = await readBaseCurrency(supabase, user.id);
     if (items.length === 0) {
-      const empty: WishlistResponse = { items: [] };
+      const empty: WishlistResponse = { items: [], baseCurrency, pendingCount: 0 };
       return NextResponse.json(empty);
     }
 
@@ -98,7 +104,7 @@ export async function GET(request: NextRequest) {
     const [txResult, budgetsResult, goalsResult, categoriesResult, plan] = await Promise.all([
       supabase
         .from('transactions')
-        .select('amount, type, currency, exchange_rate')
+        .select(STORED_AMOUNT_COLUMNS)
         .eq('user_id', user.id)
         .gte('date', monthStart)
         .lte('date', monthEnd),
@@ -115,6 +121,8 @@ export async function GET(request: NextRequest) {
         .from('goals')
         .select('name, target_amount, current_amount, deadline')
         .eq('user_id', user.id)
+        // A goal keeps its own currency; a price can only be set against one in the same.
+        .eq('currency', baseCurrency)
         .not('deadline', 'is', null)
         .gt('deadline', todayKey)
         .order('deadline', { ascending: true })
@@ -126,27 +134,17 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
-    // DW-1: stored entry-time rate first, live rate as the fallback, matching
-    // the dashboard. A foreign row with no stored rate used to be summed raw,
-    // so this screen and the dashboard disagreed about the same month.
-    const preferredCurrency = await resolvePreferredCurrency(supabase, user.id);
-
     // Month totals — on failure the balance becomes null downstream (an honest
     // "unknown" beats fabricating income 0 − expenses 0 − price = a red −price).
     const monthTotalsKnown = !txResult.error;
-    let monthIncome = 0;
-    let monthExpenses = 0;
     if (txResult.error) {
       logger.warn('Wishlist', 'month transactions unavailable:', txResult.error);
-    } else {
-      const monthRows = txResult.data ?? [];
-      const monthRates = await buildLiveRateMap(monthRows, preferredCurrency, 'Wishlist');
-      for (const tx of monthRows) {
-        const amount = convertToPreferred(tx, preferredCurrency, monthRates);
-        if (tx.type === 'income') monthIncome += amount;
-        else if (tx.type === 'expense') monthExpenses += amount;
-      }
     }
+    const {
+      income: monthIncome,
+      expenses: monthExpenses,
+      pendingCount,
+    } = periodTotals(txResult.error ? [] : txResult.data, baseCurrency);
 
     if (budgetsResult.error) {
       logger.warn('Wishlist', 'category_budgets unavailable:', budgetsResult.error);
@@ -178,7 +176,7 @@ export async function GET(request: NextRequest) {
     // Per-category current-month expense spend (for budget remaining). Queried
     // separately (the month-totals query doesn't carry category_id) and only for
     // linked categories that actually have a budget — usually zero or a few ids.
-    const spendByCategory = new Map<string, number>();
+    let spendByCategory = new Map<string, StoredTotal>();
     // On failure, suppress the budget line entirely — "spent: 0" would render a
     // confidently wrong "leaves your full budget" instead of no line.
     let spendKnown = true;
@@ -192,7 +190,7 @@ export async function GET(request: NextRequest) {
     if (budgetedLinkedCategoryIds.length > 0) {
       const { data: spendRows, error: spendError } = await supabase
         .from('transactions')
-        .select('category_id, amount, currency, exchange_rate')
+        .select(`category_id, ${STORED_AMOUNT_COLUMNS}`)
         .eq('user_id', user.id)
         .eq('type', 'expense')
         .gte('date', monthStart)
@@ -202,12 +200,7 @@ export async function GET(request: NextRequest) {
         logger.warn('Wishlist', 'category spend unavailable:', spendError);
         spendKnown = false;
       } else {
-        const rows = spendRows ?? [];
-        const spendRates = await buildLiveRateMap(rows, preferredCurrency, 'Wishlist');
-        for (const tx of rows) {
-          const amount = convertToPreferred(tx, preferredCurrency, spendRates);
-          spendByCategory.set(tx.category_id, (spendByCategory.get(tx.category_id) ?? 0) + amount);
-        }
+        spendByCategory = storedTotalsBy(spendRows, baseCurrency, (tx) => tx.category_id);
       }
     }
 
@@ -246,7 +239,7 @@ export async function GET(request: NextRequest) {
               categoryName: category.name,
               categoryKey: category.system_key,
               limitAmount,
-              spent: spendByCategory.get(item.category_id) ?? 0,
+              spent: spendByCategory.get(item.category_id)?.amount ?? 0,
             }
           : null;
 
@@ -274,7 +267,7 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    const response: WishlistResponse = { items: enriched };
+    const response: WishlistResponse = { items: enriched, baseCurrency, pendingCount };
     return NextResponse.json(response);
   } catch (error) {
     logger.error('Wishlist', 'GET failed:', error);

@@ -26,7 +26,7 @@ import {
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useBudgets } from '@/lib/hooks/useBudgets';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { BudgetSummary } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
@@ -43,14 +43,14 @@ export function BudgetHealthCard() {
   const t = useTranslations('budgets');
   const shownName = useCategoryName();
   const { data } = useBudgets();
-  const { preferences } = useUserPreferences();
-  const currencyCode = preferences?.currency_format || 'EUR';
 
   // Progressive disclosure: most users have no budgets, so render nothing while
   // loading (no skeleton flash / layout shift) and nothing when empty. With
   // keepPreviousData, stale data keeps the card up through transient errors.
   if (!data || data.budgets.length === 0) return null;
 
+  // The currency the amounts ARE in, as the server says.
+  const currencyCode = data.baseCurrency;
   const overCount = data.budgets.filter((b) => b.status === 'over').length;
 
   return (
@@ -133,6 +133,7 @@ export function BudgetHealthCard() {
                 )}
               </Box>
             ))}
+            <NotYetConverted count={data.pendingCount} mt={0} />
           </VStack>
         </CardBody>
       </Card>

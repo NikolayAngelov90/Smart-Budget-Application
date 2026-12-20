@@ -28,12 +28,6 @@ jest.mock('swr', () =>
   }))
 );
 
-jest.mock('@/lib/hooks/useUserPreferences', () => ({
-  useUserPreferences: () => ({
-    preferences: { currency_format: 'EUR' },
-  }),
-}));
-
 jest.mock('next-intl', () => ({
   // The app language, as the formatters require it (Phase B).
   useLocale: () => 'en',
@@ -150,7 +144,9 @@ describe('WishlistSection', () => {
   });
 
   it('renders the heading, subtitle and add form', () => {
-    mockUseWishlist.mockReturnValue(hookResult({ data: { items: [] } }));
+    mockUseWishlist.mockReturnValue(
+      hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] } })
+    );
     renderWithChakra(<WishlistSection />);
 
     expect(screen.getByText('Wishlist')).toBeInTheDocument();
@@ -160,7 +156,9 @@ describe('WishlistSection', () => {
   });
 
   it('shows the empty state when there are no items', () => {
-    mockUseWishlist.mockReturnValue(hookResult({ data: { items: [] } }));
+    mockUseWishlist.mockReturnValue(
+      hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] } })
+    );
     renderWithChakra(<WishlistSection />);
 
     expect(screen.getByText('Your wishlist is empty.')).toBeInTheDocument();
@@ -174,7 +172,9 @@ describe('WishlistSection', () => {
   });
 
   it('renders an item with all impact lines', () => {
-    mockUseWishlist.mockReturnValue(hookResult({ data: { items: [makeItem()] } }));
+    mockUseWishlist.mockReturnValue(
+      hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [makeItem()] } })
+    );
     renderWithChakra(<WishlistSection />);
 
     expect(screen.getByText('Headphones')).toBeInTheDocument();
@@ -188,6 +188,8 @@ describe('WishlistSection', () => {
     mockUseWishlist.mockReturnValue(
       hookResult({
         data: {
+          baseCurrency: 'EUR',
+          pendingCount: 0,
           items: [
             makeItem({
               impact: {
@@ -215,6 +217,8 @@ describe('WishlistSection', () => {
     mockUseWishlist.mockReturnValue(
       hookResult({
         data: {
+          baseCurrency: 'EUR',
+          pendingCount: 0,
           items: [
             makeItem({
               category_id: null,
@@ -240,7 +244,9 @@ describe('WishlistSection', () => {
 
   it('adds an item via POST and revalidates', async () => {
     const mutate = jest.fn();
-    mockUseWishlist.mockReturnValue(hookResult({ data: { items: [] }, mutate }));
+    mockUseWishlist.mockReturnValue(
+      hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] }, mutate })
+    );
     renderWithChakra(<WishlistSection />);
 
     fireEvent.change(screen.getByPlaceholderText('e.g., New headphones'), {
@@ -266,7 +272,9 @@ describe('WishlistSection', () => {
   });
 
   it('rejects an invalid price without calling the API', async () => {
-    mockUseWishlist.mockReturnValue(hookResult({ data: { items: [] } }));
+    mockUseWishlist.mockReturnValue(
+      hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] } })
+    );
     renderWithChakra(<WishlistSection />);
 
     fireEvent.change(screen.getByPlaceholderText('e.g., New headphones'), {
@@ -282,7 +290,9 @@ describe('WishlistSection', () => {
   });
 
   it('marks an item purchased via PATCH (optimistic mutate)', async () => {
-    const result = hookResult({ data: { items: [makeItem()] } });
+    const result = hookResult({
+      data: { baseCurrency: 'EUR', pendingCount: 0, items: [makeItem()] },
+    });
     mockUseWishlist.mockReturnValue(result);
     renderWithChakra(<WishlistSection />);
 
@@ -308,6 +318,8 @@ describe('WishlistSection', () => {
     mockUseWishlist.mockReturnValue(
       hookResult({
         data: {
+          baseCurrency: 'EUR',
+          pendingCount: 0,
           items: [makeItem(), makeItem({ id: 'w-2', name: 'Old thing', status: 'purchased' })],
         },
       })
@@ -354,7 +366,9 @@ describe('WishlistSection category picker', () => {
       ok: true,
       json: async () => ({ data: {} }),
     }) as jest.Mock;
-    mockUseWishlist.mockReturnValue(hookResult({ data: { items: [] } }));
+    mockUseWishlist.mockReturnValue(
+      hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] } })
+    );
   });
 
   afterEach(() => {
@@ -473,7 +487,9 @@ describe('WishlistSection - names in any script', () => {
   });
 
   it('sends a Bulgarian name normalised', async () => {
-    mockUseWishlist.mockReturnValue(hookResult({ data: { items: [] }, mutate: jest.fn() }));
+    mockUseWishlist.mockReturnValue(
+      hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] }, mutate: jest.fn() })
+    );
     renderWithChakra(<WishlistSection />);
     fireEvent.change(screen.getByPlaceholderText('e.g., New headphones'), {
       target: { value: '  Дрехи  & обувки ' },
@@ -491,7 +507,9 @@ describe('WishlistSection - names in any script', () => {
   });
 
   it('refuses a zero-width space: the translated message, and nothing is sent', async () => {
-    mockUseWishlist.mockReturnValue(hookResult({ data: { items: [] }, mutate: jest.fn() }));
+    mockUseWishlist.mockReturnValue(
+      hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] }, mutate: jest.fn() })
+    );
     renderWithChakra(<WishlistSection />);
     (global.fetch as jest.Mock).mockClear();
     fireEvent.change(screen.getByPlaceholderText('e.g., New headphones'), {
@@ -506,7 +524,9 @@ describe('WishlistSection - names in any script', () => {
   });
 
   it('a name past 100 characters: the WISHLIST ITEM limit, and nothing is sent', async () => {
-    mockUseWishlist.mockReturnValue(hookResult({ data: { items: [] }, mutate: jest.fn() }));
+    mockUseWishlist.mockReturnValue(
+      hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] }, mutate: jest.fn() })
+    );
     renderWithChakra(<WishlistSection />);
     (global.fetch as jest.Mock).mockClear();
     const input = screen.getByPlaceholderText('e.g., New headphones');
@@ -516,5 +536,15 @@ describe('WishlistSection - names in any script', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add to wishlist' }));
     expect(await screen.findByText('Use at most 100 characters.')).toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalledWith('/api/wishlist', expect.anything());
+  });
+
+  it('MUST-FIND: the currency the server named, and how many amounts are waiting (T10)', () => {
+    mockUseWishlist.mockReturnValue(
+      hookResult({ data: { baseCurrency: 'USD', pendingCount: 2, items: [makeItem()] } })
+    );
+    const { container } = renderWithChakra(<WishlistSection />);
+    expect(container.textContent).toContain('$');
+    expect(container.textContent).not.toContain('€');
+    expect(screen.getByTestId('not-yet-converted')).toBeInTheDocument();
   });
 });
