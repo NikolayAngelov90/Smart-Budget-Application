@@ -29,6 +29,7 @@ const NUDGE: NudgePayload = {
   budgetSource: 'explicit',
   affectedGoalName: 'Vacation',
   currency: 'EUR',
+  pendingCount: 2,
 };
 
 describe('SmartNudge — accessibility (Story 15.8)', () => {
@@ -52,6 +53,7 @@ describe('SmartNudge — accessibility (Story 15.8)', () => {
     expect(
       screen.getByText(
         "You've used 85% of your Groceries budget for the month (€85.00 of €100.00). " +
+          '2 amounts not yet converted. ' +
           'Keeping an eye on this may help with your Vacation goal.'
       )
     ).toBeInTheDocument();

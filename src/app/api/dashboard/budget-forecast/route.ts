@@ -16,7 +16,8 @@ import { createClient } from '@/lib/supabase/server';
 import { computeEndOfMonthForecasts } from '@/lib/ai/forecastEngine';
 import { AVERAGE_WINDOW_MONTHS } from '@/lib/ai/spendingAnalysis';
 import { toLocalISODate, resolveClientToday } from '@/lib/utils/date';
-import { inBaseCurrency } from '@/lib/money/periodTotals';
+import { inBaseCurrency, knownHistory, waitingInComparison } from '@/lib/money/periodTotals';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { logger } from '@/lib/utils/logger';
 
 export const dynamic = 'force-dynamic';
@@ -52,36 +53,39 @@ export async function GET(request: NextRequest) {
     );
 
     // Fetch current-month, prior-3-months, categories, and explicit budgets in parallel
-    const [currentResult, historicalResult, categoriesResult, budgetsResult] = await Promise.all([
-      supabase
-        .from('transactions')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('type', 'expense')
-        .gte('date', currentMonthStart)
-        .lte('date', currentMonthEnd),
+    const [currentResult, historicalResult, categoriesResult, budgetsResult, baseCurrency] =
+      await Promise.all([
+        supabase
+          .from('transactions')
+          .select('*')
+          .eq('user_id', user.id)
+          .eq('type', 'expense')
+          .gte('date', currentMonthStart)
+          .lte('date', currentMonthEnd),
 
-      supabase
-        .from('transactions')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('type', 'expense')
-        .gte('date', threeMonthsAgo)
-        .lt('date', currentMonthStart),
+        supabase
+          .from('transactions')
+          .select('*')
+          .eq('user_id', user.id)
+          .eq('type', 'expense')
+          .gte('date', threeMonthsAgo)
+          .lt('date', currentMonthStart),
 
-      // Every category the caller can SEE, not only their own: they may spend in one
-      // somebody else shared, and that spending is theirs (the transactions above are
-      // own-only, and a category without any is skipped).
-      supabase.from('categories').select('*'),
+        // Every category the caller can SEE, not only their own: they may spend in one
+        // somebody else shared, and that spending is theirs (the transactions above are
+        // own-only, and a category without any is skipped).
+        supabase.from('categories').select('*'),
 
-      // ADR-025: explicit personal budget limits (fallback to averages when absent)
-      supabase
-        .from('category_budgets')
-        .select('category_id, limit_amount')
-        .eq('user_id', user.id)
-        .eq('period', 'monthly')
-        .is('household_id', null),
-    ]);
+        // ADR-025: explicit personal budget limits (fallback to averages when absent)
+        supabase
+          .from('category_budgets')
+          .select('category_id, limit_amount')
+          .eq('user_id', user.id)
+          .eq('period', 'monthly')
+          .is('household_id', null),
+
+        readBaseCurrency(supabase, user.id),
+      ]);
 
     if (currentResult.error) throw currentResult.error;
     if (historicalResult.error) throw historicalResult.error;
@@ -99,7 +103,7 @@ export async function GET(request: NextRequest) {
 
     // Limits are in the base currency, so the spending compared with them is too.
     const currentMonthTransactions = inBaseCurrency(currentResult.data ?? []);
-    const historicalTransactions = inBaseCurrency(historicalResult.data ?? []);
+    const historicalTransactions = knownHistory(historicalResult.data ?? []);
     const categories = categoriesResult.data ?? [];
     const budgets = new Map<string, number>(
       (budgetsResult.error ? [] : (budgetsResult.data ?? [])).map((b) => [
@@ -108,10 +112,18 @@ export async function GET(request: NextRequest) {
       ])
     );
 
+    const pendingCount = waitingInComparison(
+      currentResult.data ?? [],
+      historicalResult.data ?? [],
+      budgets
+    );
+
     if (currentMonthTransactions.length === 0) {
       return NextResponse.json({
         forecasts: [],
         hasCurrentMonthData: false,
+        baseCurrency,
+        pendingCount,
         generated_at: today.toISOString(),
       });
     }
@@ -128,6 +140,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       forecasts: forecasts.map((f) => ({ ...f, isOwn: ownCategories.has(f.category_id) })),
       hasCurrentMonthData: true,
+      baseCurrency,
+      pendingCount,
       generated_at: today.toISOString(),
     });
   } catch (error) {

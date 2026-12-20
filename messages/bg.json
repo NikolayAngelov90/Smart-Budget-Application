@@ -950,6 +950,7 @@
     "nearUsualBody": "Похарчили сте {percent}% от обичайното за месец в категория „{category}“ ({spent} от около {baseline}).",
     "overBudgetBody": "Този месец сте похарчили {spent} в категория „{category}“. Бюджетът ви е {baseline}.",
     "overUsualBody": "Този месец сте похарчили {spent} в категория „{category}“. Обичайно харчите средно {baseline} на месец.",
+    "notYetConverted": "{count, plural, one {# сума все още не е преизчислена.} other {# суми все още не са преизчислени.}}",
     "goalHint": "Ако следите тези разходи, това може да помогне за целта „{goal}“.",
     "dismiss": "Затвори"
   },

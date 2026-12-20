@@ -109,7 +109,7 @@ describe('BudgetScoreRing', () => {
     // BudgetScoreRing.tsx) is verified by inspection, not exercised here.
     mockReducedMotion.mockReturnValue(true);
     mockUseBudgetScore.mockReturnValue(
-      hookResult({ data: { hasData: true, budgetScore: makeScore() } })
+      hookResult({ data: { hasData: true, pendingCount: 0, budgetScore: makeScore() } })
     );
     renderWithChakra(<BudgetScoreRing />);
     expect(mockReducedMotion).toHaveBeenCalled();
@@ -139,14 +139,16 @@ describe('BudgetScoreRing', () => {
   });
 
   it('renders nothing when hasData is false', () => {
-    mockUseBudgetScore.mockReturnValue(hookResult({ data: { hasData: false, budgetScore: null } }));
+    mockUseBudgetScore.mockReturnValue(
+      hookResult({ data: { hasData: false, pendingCount: 0, budgetScore: null } })
+    );
     renderWithChakra(<BudgetScoreRing />);
     expect(screen.queryByText(/Budget Score/)).not.toBeInTheDocument();
   });
 
   it('shows the score, level badge, and UX-mandated aria-label', () => {
     mockUseBudgetScore.mockReturnValue(
-      hookResult({ data: { hasData: true, budgetScore: makeScore() } })
+      hookResult({ data: { hasData: true, pendingCount: 0, budgetScore: makeScore() } })
     );
     renderWithChakra(<BudgetScoreRing />);
 
@@ -157,7 +159,7 @@ describe('BudgetScoreRing', () => {
 
   it('opens the factor breakdown with statuses on click', () => {
     mockUseBudgetScore.mockReturnValue(
-      hookResult({ data: { hasData: true, budgetScore: makeScore() } })
+      hookResult({ data: { hasData: true, pendingCount: 0, budgetScore: makeScore() } })
     );
     renderWithChakra(<BudgetScoreRing />);
 
@@ -171,9 +173,20 @@ describe('BudgetScoreRing', () => {
     expect(screen.getByText('40/50')).toBeInTheDocument();
   });
 
+  it('says once, under the budget factor, what its spending misses (T10)', () => {
+    mockUseBudgetScore.mockReturnValue(
+      hookResult({ data: { hasData: true, pendingCount: 2, budgetScore: makeScore() } })
+    );
+    renderWithChakra(<BudgetScoreRing />);
+    fireEvent.click(screen.getByLabelText('Budget Score: 72 out of 100, level Steady'));
+    expect(screen.getByTestId('not-yet-converted').parentElement).toHaveTextContent(
+      'Budget adherence'
+    );
+  });
+
   it('shows the unlock hint for unscored factors instead of points', () => {
     mockUseBudgetScore.mockReturnValue(
-      hookResult({ data: { hasData: true, budgetScore: makeScore() } })
+      hookResult({ data: { hasData: true, pendingCount: 0, budgetScore: makeScore() } })
     );
     renderWithChakra(<BudgetScoreRing />);
 
@@ -189,6 +202,7 @@ describe('BudgetScoreRing', () => {
       hookResult({
         data: {
           hasData: true,
+          pendingCount: 0,
           budgetScore: makeScore({
             score: 100,
             level: 'master',

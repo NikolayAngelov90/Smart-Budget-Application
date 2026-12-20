@@ -417,7 +417,7 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 | Spending by category, and the categories screen that reads the same answer | Done. Converted with the old per-row rate before, so a waiting amount was in the donut (at a live rate) and not in the main card. |
 | Trends | Done. On the old code the script read "2500,00 / 120,00 щ.д." where the main card said "2676,00 / 127,04 щ.д.": 100 euro and 20 dollars had been added together. |
 | Month over month | Done. A category with an amount not converted yet is **not compared** (and counted, T10): a month that is only waiting would read as 0, and the other as +100%. |
-| Forecast, budget score, nudge, allowance card | stored amounts since step 5; still to show T10 where missing and to join the script |
+| Forecast, budget score, nudge, allowance card | Done. They say what their figures miss (the allowance card already did). **A category with an amount waiting in its last three months has no "usual spending" yet**, so it is neither "at risk" nor over its usual, and it costs the score nothing. Before, half a month's history made the usual too low: 3.33 EUR where 500 USD were waiting. |
 | Heatmap, projections, seasonal, values | Done, in one PR: they read the same rows the same way. A month that only holds waiting amounts is not divided by in the projections. |
 | Recovery plans | Done. Their stored targets convert with the currency change (section 18). |
 | Insights | Done. **An insight keeps the currency its amounts are in**, so one made before a currency change still reads "500 €" and never "500 $"; after a change they are made again. A category with a waiting amount gets no insight until it is converted. |

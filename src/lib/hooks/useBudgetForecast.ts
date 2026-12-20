@@ -16,6 +16,8 @@ export const BUDGET_FORECAST_KEY = '/api/dashboard/budget-forecast';
 export interface UseBudgetForecastResult {
   forecasts: CategoryForecast[];
   hasCurrentMonthData: boolean;
+  baseCurrency: string;
+  pendingCount: number;
   generated_at: string | null;
   isLoading: boolean;
   error: Error | undefined;
@@ -45,6 +47,8 @@ export function useBudgetForecast(): UseBudgetForecastResult {
   return {
     forecasts: data?.forecasts ?? [],
     hasCurrentMonthData: data?.hasCurrentMonthData ?? false,
+    baseCurrency: data?.baseCurrency ?? '',
+    pendingCount: data?.pendingCount ?? 0,
     generated_at: data?.generated_at ?? null,
     isLoading,
     error,

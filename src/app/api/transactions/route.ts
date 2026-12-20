@@ -53,7 +53,7 @@ import { categoryName, storedName } from '@/lib/categories/categoryName';
 import { localeFromCookieHeader } from '@/lib/auth/emailLocale';
 import { DEFAULT_LOCALE, ENGLISH_SERVER_COPY } from '@/i18n/config';
 import type { Category } from '@/types/database.types';
-import { inBaseCurrency } from '@/lib/money/periodTotals';
+import { inBaseCurrency, knownHistory } from '@/lib/money/periodTotals';
 import { logger } from '@/lib/utils/logger';
 
 /** Rows per request when everything is read. At most the API's own limit (max_rows). */
@@ -777,7 +777,7 @@ async function evaluateNudgeForTransaction(
   const [currentResult, historicalResult, goalResult, budgetResult] = await Promise.all([
     supabase
       .from('transactions')
-      .select('amount, base_amount')
+      .select('category_id, amount, base_amount')
       .eq('user_id', userId)
       .eq('category_id', categoryId)
       .eq('type', 'expense')
@@ -785,7 +785,7 @@ async function evaluateNudgeForTransaction(
 
     supabase
       .from('transactions')
-      .select('amount, base_amount, date')
+      .select('category_id, amount, base_amount, date')
       .eq('user_id', userId)
       .eq('category_id', categoryId)
       .eq('type', 'expense')
@@ -822,7 +822,7 @@ async function evaluateNudgeForTransaction(
 
   // Historical avg: group by YYYY-MM, fixed window — see fixedWindowMonthlyAverage
   const monthMap = new Map<string, number>();
-  for (const tx of inBaseCurrency(historicalResult.data ?? [])) {
+  for (const tx of knownHistory(historicalResult.data ?? [])) {
     const key = tx.date.substring(0, 7);
     monthMap.set(key, (monthMap.get(key) ?? 0) + tx.amount);
   }
@@ -845,5 +845,6 @@ async function evaluateNudgeForTransaction(
     budgetSource: resolved.source,
     affectedGoalName,
     currency,
+    pendingCount: (currentResult.data ?? []).filter((t) => t.base_amount === null).length,
   });
 }

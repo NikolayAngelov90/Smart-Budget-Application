@@ -14,7 +14,7 @@
 import { Badge, Box, Flex, Heading, Skeleton, Text, VStack } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { useBudgetForecast } from '@/lib/hooks/useBudgetForecast';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { CategoryForecast } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
@@ -120,9 +120,8 @@ function ForecastRow({ forecast, among, currency }: ForecastRowProps) {
 
 export function BudgetForecast() {
   const t = useTranslations('budgetForecast');
-  const { forecasts, hasCurrentMonthData, isLoading } = useBudgetForecast();
-  const { preferences } = useUserPreferences();
-  const currency = preferences?.currency_format ?? '';
+  const { forecasts, hasCurrentMonthData, baseCurrency, pendingCount, isLoading } =
+    useBudgetForecast();
 
   // Progressive disclosure: hide entirely until there is current-month data
   if (!hasCurrentMonthData && !isLoading) return null;
@@ -151,9 +150,15 @@ export function BudgetForecast() {
 
         <Box borderRadius="md" border="1px solid" borderColor="border" overflow="hidden">
           {forecasts.map((f) => (
-            <ForecastRow key={f.category_id} forecast={f} among={forecasts} currency={currency} />
+            <ForecastRow
+              key={f.category_id}
+              forecast={f}
+              among={forecasts}
+              currency={baseCurrency}
+            />
           ))}
         </Box>
+        <NotYetConverted count={pendingCount} mt={0} />
       </VStack>
     </Box>
   );

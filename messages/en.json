@@ -950,6 +950,7 @@
     "nearUsualBody": "You've spent {percent}% of what you usually spend on {category} in a month ({spent} of about {baseline}).",
     "overBudgetBody": "You've spent {spent} in {category} this month — your budget is {baseline}.",
     "overUsualBody": "You've spent {spent} in {category} this month — your usual monthly average is {baseline}.",
+    "notYetConverted": "{count, plural, one {# amount not yet converted.} other {# amounts not yet converted.}}",
     "goalHint": "Keeping an eye on this may help with your {goal} goal.",
     "dismiss": "Dismiss"
   },
