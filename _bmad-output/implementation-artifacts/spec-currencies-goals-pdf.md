@@ -210,7 +210,7 @@ Members can have different base currencies, so one member's `base_amount` and an
 **Recommendation: A.** It mirrors "a shared goal takes its creator's", and it converts at the day of entry. Today all 3 users are on EUR, so nothing breaks while Niki decides. **Niki: A, B, C or D?**
 
 **The totals, 2026-12-20 (migration 20261220170000, apply-first).** The three SQL totals add `household_amount`, name their currency, and count what has no household amount in it yet.
-- **When ownership moves, this differs from the table above on purpose.** The household amounts are derived again at once from the rates already stored: the new owner's own rows, and every row in their currency. The rest wait for their entry day's rate and are counted (T10). Converting everything at that day's rate would have made deleting an account depend on the ECB.
+- **When ownership moves: a DELIBERATE DEVIATION from the table above, accepted by Niki on 2026-12-20.** The table says everything is converted at that day's rate in one transaction. It is not. The reason: **an account deletion must never depend on the ECB being reachable.** The household amounts are derived again at once from the rates already stored: the new owner's own rows, and every row in their currency. The rest wait for their entry day's rate and are counted (T10).
 - Shared budgets: no screen makes one and production has none, so there is nothing to move there.
 - Production, read-only, the same day: 188 household transactions, 1 of them foreign (12.00 USD, stored as 10.30 EUR), none without a household amount.
 
@@ -264,7 +264,7 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 
 ## 10. Niki's second round (2026-12-17)
 
-1. **Household totals: option A.** The household owner's currency. It is recomputed once when the owner changes currency or when ownership moves; the deletion transfer calls the same function.
+1. **Household totals: option A.** The household owner's currency. It is recomputed once when the owner changes currency or when ownership moves; the deletion transfer calls the same function. *(Changed 2026-12-20 for ownership moves: see the deliberate deviation in 7.5.)*
 2. **A foreign-currency transaction with no rate is SAVED, never refused.** A recorded expense must never be lost, and the app works offline. This replaces T5's refusal (10.1).
    - Contributions stay refused with T6.
    - The currency change stays refused with T4; nothing is lost.
@@ -419,12 +419,12 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 | Month over month | Done. A category with an amount not converted yet is **not compared** (and counted, T10): a month that is only waiting would read as 0, and the other as +100%. |
 | Forecast, budget score, nudge, allowance card | stored amounts since step 5; still to show T10 where missing and to join the script |
 | Heatmap, projections, seasonal, values | Done, in one PR: they read the same rows the same way. A month that only holds waiting amounts is not divided by in the projections. |
-| Recovery plans | to do. **Their target amounts are STORED in the base currency of the day they were made**, so a currency change leaves them behind. Adding up the spending is not enough. |
+| Recovery plans | Done. Their stored targets convert with the currency change (section 18). |
 | Insights | Done. **An insight keeps the currency its amounts are in**, so one made before a currency change still reads "500 €" and never "500 $"; after a change they are made again. A category with a waiting amount gets no insight until it is converted. |
 | Weekly digest | Done. Not written while an amount of its two weeks is waiting: it is stored once and can't correct itself. The daily run tries again, and no push announces it before. Not in the browser check: it is only made by a scheduled job that needs the push keys. The database test covers it. |
 | Subscriptions, the welcome-back summary | Done. A subscription stays in the currency it is charged in, and is never found from charges in two currencies. The total converts at the person's own newest stored rate, so there is no second rate source. |
-| Budgets, wishlist, what-if | to do: they still convert per row with the old rate (`currencyConversion.ts`), like spending by category did. When they move, that file goes. |
-| Household totals | to do (option A, section 7.5) |
+| Budgets, wishlist, what-if | Done. `currencyConversion.ts` is gone. |
+| Household totals | Done (option A, section 7.5) |
 | The guard at 0 | last: the lint rule and the SQL migration check (section 7.6) |
 
 **Budgets, wishlist and what-if are done too** (2026-12-20; their row in the table follows with the next area). `currencyConversion.ts` and its live rates are gone: nothing converts while reading any more. The wishlist and what-if only use a savings goal in the base currency. A goal keeps its own, and a price in dollars can't be set against a target in euro; without such a goal there is no goal line.
