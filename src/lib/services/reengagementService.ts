@@ -7,6 +7,9 @@
  * as a parameter (service-layer pattern). DB errors throw.
  */
 
+import { inBaseCurrency } from '@/lib/money/periodTotals';
+import { newestStoredRates, subscriptionsInBase } from '@/lib/money/storedRates';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildReengagementSummary } from '@/lib/ai/reengagementAnalysis';
 import { toLocalISODate } from '@/lib/utils/date';
@@ -75,11 +78,29 @@ export async function getReengagementSummary(
   if (subsResult.error) throw subsResult.error;
   if (goalsResult.error) throw goalsResult.error;
 
-  return buildReengagementSummary({
-    lastActivityDate,
-    today,
-    historicalTransactions: (historyResult.data ?? []) as Transaction[],
-    subscriptions: (subsResult.data ?? []) as DetectedSubscription[],
-    goals: (goalsResult.data ?? []) as Goal[],
-  });
+  const baseCurrency = await readBaseCurrency(supabase, userId);
+  const history = historyResult.data as Transaction[];
+  const historicalTransactions = inBaseCurrency(history);
+  const charged = subsResult.data as DetectedSubscription[];
+  const rates = await newestStoredRates(
+    supabase,
+    userId,
+    baseCurrency,
+    charged.map((s) => s.currency)
+  );
+  const subscriptions = subscriptionsInBase(charged, rates);
+
+  return {
+    ...buildReengagementSummary({
+      lastActivityDate,
+      today,
+      historicalTransactions,
+      subscriptions: subscriptions.converted,
+      goals: goalsResult.data as Goal[],
+    }),
+    // All of them, also one whose price has no rate yet.
+    active_subscription_count: charged.length,
+    baseCurrency,
+    pendingCount: history.length - historicalTransactions.length + subscriptions.pendingCount,
+  };
 }

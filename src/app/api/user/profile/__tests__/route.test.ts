@@ -15,6 +15,16 @@ jest.mock('@/lib/supabase/server');
 // Mock settings service
 jest.mock('@/lib/services/settingsService');
 const mockChangeCurrency = jest.fn();
+/** What the route left for after the answer. */
+const mockAfter: Array<() => Promise<void>> = [];
+jest.mock('next/server', () => ({
+  ...jest.requireActual('next/server'),
+  after: (task: () => Promise<void>) => mockAfter.push(task),
+}));
+const mockGenerateInsights = jest.fn();
+jest.mock('@/lib/services/insightService', () => ({
+  generateInsights: (...args: unknown[]) => mockGenerateInsights(...args),
+}));
 jest.mock('@/lib/services/currencyChange', () => {
   class CurrencyChangeRefusedError extends Error {}
   return {
@@ -199,6 +209,8 @@ describe('/api/user/profile', () => {
       beforeEach(() => {
         mockSupabase.auth.getUser.mockResolvedValue({ data: { user: mockUser }, error: null });
         mockChangeCurrency.mockReset().mockResolvedValue(undefined);
+        mockGenerateInsights.mockReset().mockResolvedValue([]);
+        mockAfter.length = 0;
         mockGetUserProfile.mockResolvedValue(mockUpdatedProfile);
       });
 
@@ -210,6 +222,15 @@ describe('/api/user/profile', () => {
         expect(mockUpdateUserProfile).not.toHaveBeenCalled();
       });
 
+      test('after a change the insights are made again; their failure changes nothing', async () => {
+        const res = await put({ preferences: { currency_format: 'USD' } });
+        expect(mockGenerateInsights).not.toHaveBeenCalled(); // not while the person waits
+        mockGenerateInsights.mockRejectedValue(new Error('down'));
+        await expect(Promise.all(mockAfter.map((task) => task()))).resolves.toHaveLength(1);
+        expect(mockGenerateInsights).toHaveBeenCalledWith(mockUser.id, true);
+        expect(res.status).toBe(200);
+      });
+
       test('MUST-FIND: refused (no rate) -> 503 with its code, and NOTHING else is saved', async () => {
         mockChangeCurrency.mockRejectedValue(new CurrencyChangeRefusedError('no ECB rate'));
         const res = await put({
@@ -218,6 +239,7 @@ describe('/api/user/profile', () => {
         });
         expect(res.status).toBe(503);
         expect((await res.json()).error.code).toBe('CURRENCY_RATES_UNAVAILABLE');
+        expect(mockAfter).toEqual([]);
         expect(mockUpdateUserProfile).not.toHaveBeenCalled();
       });
 

@@ -10,6 +10,12 @@
 import { endOfWeek, subWeeks, format } from 'date-fns';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServiceRoleClient } from '@/lib/supabase/server';
+import {
+  periodTotals,
+  storedTotalsBy,
+  STORED_AMOUNT_COLUMNS,
+  type StoredAmountRow,
+} from '@/lib/money/periodTotals';
 import { logger } from '@/lib/utils/logger';
 import type { DigestTopCategory, Json, WeeklyDigest } from '@/types/database.types';
 import { formatAmount } from '@/lib/utils/formatAmount';
@@ -54,11 +60,9 @@ export function buildHighlight(
 
 type DigestCategory = Pick<Category, 'name' | 'color' | 'system_key'>;
 
-interface TransactionRow {
-  amount: number;
+interface TransactionRow extends StoredAmountRow {
   category_id: string;
-  // Supabase returns joined table as object (singular FK) — may be typed as array internally
-  categories: DigestCategory | DigestCategory[] | null;
+  categories: DigestCategory | null;
 }
 
 async function fetchWeekSpending(
@@ -69,35 +73,31 @@ async function fetchWeekSpending(
 ): Promise<TransactionRow[]> {
   const { data, error } = await supabase
     .from('transactions')
-    .select('amount, category_id, categories(name, color, system_key)')
+    .select(`category_id, ${STORED_AMOUNT_COLUMNS}, categories(name, color, system_key)`)
     .eq('user_id', userId)
     .eq('type', 'expense')
     .gte('date', format(weekStart, 'yyyy-MM-dd'))
     .lte('date', format(weekEnd, 'yyyy-MM-dd'));
 
   if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as TransactionRow[];
+  // Each expense has one category: PostgREST answers an object, the types say a list.
+  return data as unknown as TransactionRow[];
 }
 
-function aggregateByCategory(rows: TransactionRow[]): DigestTopCategory[] {
-  const map = new Map<string, DigestTopCategory>();
-  for (const row of rows) {
-    // Normalise the join result: Supabase may return object or array
-    const cat = Array.isArray(row.categories) ? row.categories[0] : row.categories;
-    const existing = map.get(row.category_id);
-    if (existing) {
-      existing.total += row.amount;
-    } else {
-      map.set(row.category_id, {
-        category_id: row.category_id,
-        name: cat?.name ?? asStoredName('Unknown'),
-        system_key: cat?.system_key ?? null,
-        color: cat?.color ?? '#A0AEC0',
-        total: row.amount,
-      });
-    }
-  }
-  return Array.from(map.values()).sort((a, b) => b.total - a.total);
+function aggregateByCategory(rows: TransactionRow[], currency: string): DigestTopCategory[] {
+  const categoryOf = new Map(rows.map((row) => [row.category_id, row.categories]));
+  return [...storedTotalsBy(rows, currency, (row) => row.category_id)]
+    .map(([category_id, { amount }]) => {
+      const category = categoryOf.get(category_id);
+      return {
+        category_id,
+        name: category?.name ?? asStoredName('Unknown'),
+        system_key: category?.system_key ?? null,
+        color: category?.color ?? '#A0AEC0',
+        total: amount,
+      };
+    })
+    .sort((a, b) => b.total - a.total);
 }
 
 // ============================================================================
@@ -107,13 +107,17 @@ function aggregateByCategory(rows: TransactionRow[]): DigestTopCategory[] {
 /**
  * Generate (or upsert) a digest for a user for the given week.
  * Uses service-role client internally — only call from cron routes.
+ *
+ * 'waiting' when an expense of the two weeks it compares has no stored amount in
+ * `currency` yet: nothing is written. A digest is stored once and cannot correct
+ * itself, so one with an amount missing would stay wrong. The next daily run tries
+ * again.
  */
 export async function generateDigestForUser(
   userId: string,
   weekStart: Date,
-  // eslint-disable-next-line no-restricted-syntax
-  currency = 'EUR'
-): Promise<void> {
+  currency: string
+): Promise<'written' | 'waiting'> {
   const supabase = createServiceRoleClient();
 
   const weekEnd = endOfWeek(weekStart, { weekStartsOn: 1 });
@@ -125,10 +129,17 @@ export async function generateDigestForUser(
     fetchWeekSpending(supabase, userId, prevWeekStart, prevWeekEnd),
   ]);
 
-  const total = currentRows.reduce((sum, r) => sum + r.amount, 0);
-  const prevTotal = prevRows.reduce((sum, r) => sum + r.amount, 0);
+  const { expenses: total, pendingCount } = periodTotals(currentRows, currency);
+  const { expenses: prevTotal, pendingCount: prevPending } = periodTotals(prevRows, currency);
+  if (pendingCount + prevPending > 0) {
+    logger.info(
+      'DigestService',
+      `Digest for user ${userId} waits: ${pendingCount + prevPending} amount(s) not converted yet`
+    );
+    return 'waiting';
+  }
 
-  const allCategories = aggregateByCategory(currentRows);
+  const allCategories = aggregateByCategory(currentRows, currency);
   const topCategories = allCategories.slice(0, 3);
 
   // AC-5 from story: when prevTotal=0 and total>0, use 100 as bounded pct
@@ -164,6 +175,7 @@ export async function generateDigestForUser(
   }
 
   logger.info('DigestService', `Digest upserted for user ${userId} week ${payload.week_start}`);
+  return 'written';
 }
 
 /**

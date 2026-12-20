@@ -215,6 +215,29 @@ describe('detectSubscriptions', () => {
     expect(result[0]!.estimated_amount).toBe(9.99);
   });
 
+  it('MUST-FIND: never one subscription out of two currencies', async () => {
+    const charge = (date: string, amount: number, currency: string) => ({
+      id: date,
+      user_id: 'user-1',
+      category_id: 'cat-1',
+      type: 'expense',
+      notes: 'Netflix',
+      date,
+      amount,
+      currency,
+    });
+    const usd = ['2026-01-15', '2026-02-15', '2026-03-15'].map((d) => charge(d, 10, 'USD'));
+    // Charged in EUR since April: the price is 9, in EUR, once there are enough charges.
+    const eur = ['2026-04-15', '2026-05-15'].map((d) => charge(d, 9, 'EUR'));
+    detectDb([...usd, ...eur]);
+    expect(await detectSubscriptions('user-1')).toEqual([]);
+
+    detectDb([...usd, ...eur, charge('2026-06-15', 9, 'EUR')]);
+    expect(await detectSubscriptions('user-1')).toMatchObject([
+      { merchant_pattern: 'netflix', estimated_amount: 9, currency: 'EUR', frequency: 'monthly' },
+    ]);
+  });
+
   it('ignores income transactions', async () => {
     const transactions = [
       {

@@ -46,6 +46,9 @@ jest.mock('@/lib/services/pushService', () => ({
   isPushConfigured: jest.fn(() => true),
 }));
 
+jest.mock('@/lib/services/transactionConversion', () => ({
+  convertPendingTransactions: jest.fn(),
+}));
 jest.mock('@/lib/services/digestService', () => ({
   generateDigestForUser: jest.fn(),
 }));

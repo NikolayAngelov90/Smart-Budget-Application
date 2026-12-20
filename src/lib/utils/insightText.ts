@@ -14,6 +14,7 @@
 
 import type { Insight, InsightMetadata } from '@/types/database.types';
 import { formatCurrency } from '@/lib/utils/currency';
+import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import type { SupportedLocale } from '@/i18n/config';
 import { categoryName as shownName } from '@/lib/categories/categoryName';
 
@@ -25,17 +26,26 @@ export interface LocalizedInsightText {
   description: string;
 }
 
+/**
+ * The currency an insight's amounts are in: the one it was made in, not the person's
+ * setting, which may have changed since. One without it was made before they carried
+ * it, when every person's base currency was EUR (production, read 2026-12-20: 0
+ * currency changes ever), so EUR is a fact about it and not a guess.
+ */
+export function insightCurrency(insight: Pick<Insight, 'metadata'>): string {
+  return (insight.metadata as InsightMetadata | null)?.currency ?? DEFAULT_CURRENCY;
+}
+
 export function getLocalizedInsightText(
   insight: Insight,
   t: Translate,
-  currencyCode: string | undefined,
   locale: SupportedLocale
 ): LocalizedInsightText {
   const meta = insight.metadata as InsightMetadata | null;
   const categoryName = meta?.category_name
     ? shownName({ category_name: meta.category_name, category_key: meta.category_key }, locale)
     : '';
-  const fmt = (amount?: number) => formatCurrency(amount ?? 0, locale, currencyCode);
+  const fmt = (amount?: number) => formatCurrency(amount ?? 0, locale, insightCurrency(insight));
 
   switch (insight.type) {
     case 'spending_increase': {

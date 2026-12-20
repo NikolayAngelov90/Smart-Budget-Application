@@ -10,13 +10,14 @@
  * AC-8.3.6: Optimistic UI updates
  */
 
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getUserProfile, updateUserProfile } from '@/lib/services/settingsService';
 import type { UpdateUserProfilePayload } from '@/types/user.types';
 import { logger } from '@/lib/utils/logger';
 import { errorBody } from '@/lib/errors/errorCodes';
 import { isSelectableCurrency } from '@/lib/config/currencies';
+import { generateInsights } from '@/lib/services/insightService';
 import { changeBaseCurrency, CurrencyChangeRefusedError } from '@/lib/services/currencyChange';
 import { checkName, nameApiMessage, normalizeName } from '@/lib/validation/names';
 import { emailLocaleData, isSupportedLocale, storedEmailLocale } from '@/lib/auth/emailLocale';
@@ -161,6 +162,15 @@ export async function PUT(request: NextRequest) {
           status: 503,
         });
       }
+      // The insights on screen were made in the old currency, and say so. Make them
+      // again in the new one, after the answer. They are not part of the change.
+      after(async () => {
+        try {
+          await generateInsights(user.id, true);
+        } catch (error) {
+          logger.error('Profile', '[INSIGHTS_AFTER_CURRENCY_CHANGE_FAILED]', error);
+        }
+      });
       updates.preferences = Object.keys(otherPreferences).length > 0 ? otherPreferences : undefined;
     }
 

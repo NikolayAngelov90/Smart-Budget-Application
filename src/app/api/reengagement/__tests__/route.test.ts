@@ -64,6 +64,8 @@ describe('GET /api/reengagement', () => {
       active_subscription_monthly_total: 25,
       goals: [],
       recommended_action: 'Review your subscriptions.',
+      baseCurrency: 'EUR',
+      pendingCount: 0,
     });
     const res = await GET();
     expect(res.status).toBe(200);

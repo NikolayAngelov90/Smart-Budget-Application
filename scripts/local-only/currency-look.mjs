@@ -138,6 +138,20 @@ const AREAS = [
     },
   },
   {
+    area: 'insights',
+    page: '/insights',
+    // "... (127,04 щ.д. срещу 53,52 щ.д. предходния месец) ..."
+    read: async (page) => {
+      const text = await page
+        .getByText(/нараснаха с .* спрямо миналия месец/)
+        .filter({ hasText: 'look expense' })
+        .first()
+        .innerText();
+      const [current, previous] = text.split('(')[1].split(' срещу ');
+      return { expenses: money(current), previousExpenses: money(previous) };
+    },
+  },
+  {
     area: 'month over month',
     page: '/dashboard',
     // "127,04 щ.д. срещу 53,52 щ.д.": this month against the last one.
@@ -150,6 +164,29 @@ const AREAS = [
           .innerText()
       ).split(' срещу ');
       return { expenses: money(current), previousExpenses: money(previous) };
+    },
+  },
+  {
+    // LAST: it makes the person one who has been away, which no other area expects.
+    area: 'the welcome-back summary',
+    page: '/dashboard',
+    before: async (admin, userId) => {
+      const away = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString();
+      must(
+        await admin
+          .from('transactions')
+          .update({ created_at: away })
+          .eq('user_id', userId)
+          .select('id')
+      );
+    },
+    read: async (page) => {
+      const card = page.getByRole('region', { name: 'Добре дошли отново!' });
+      const total = await card.getByText(/^~.*\/мес$/).innerText();
+      return {
+        typical: money(await card.getByLabel(/^Обичайни месечни разходи: /).innerText()),
+        subscriptions: money(total.split('/мес')[0]),
+      };
     },
   },
 ];
@@ -280,6 +317,27 @@ export default async function currencyLook({ page, context, base, signIn }) {
     await page.getByRole('button', { name: 'Потвърди' }).click();
     if (!(await answer).ok()) throw new Error(`the change was refused: ${(await answer).status()}`);
 
+    // 10 EUR and 7 USD a month: each keeps the currency it is charged in.
+    must(
+      await admin
+        .from('detected_subscriptions')
+        .insert(
+          [
+            ['look music', 10, 'EUR'],
+            ['look films', 7, 'USD'],
+          ].map(([merchant_pattern, estimated_amount, currency]) => ({
+            user_id: user.id,
+            merchant_pattern,
+            estimated_amount,
+            currency,
+            frequency: 'monthly',
+            last_seen_at: new Date().toISOString(),
+            status: 'active',
+          }))
+        )
+        .select('id')
+    );
+
     // An amount entered after the change, whose rate is not here yet: it converts at the
     // person's next save, not before. It is in NO figure below (T10 says it is waiting).
     const [waiting] = must(
@@ -310,7 +368,11 @@ export default async function currencyLook({ page, context, base, signIn }) {
     const wrong = [];
     expected.monthly = usd(round(50 * rate));
     expected.wholeExpenses = usd(Math.round(expected.expenses.amount)); // values are whole
-    for (const { area, page: where, read } of AREAS) {
+    // The last 6 months and this one: 50 EUR in each of the 6, 50 more last month.
+    expected.typical = usd(round((7 * round(50 * rate) + expected.expenses.amount) / 7));
+    expected.subscriptions = usd(round(round(10 * rate) + 7));
+    for (const { area, page: where, read, before } of AREAS) {
+      await before?.(admin, user.id);
       await open(where);
       // The figures come after their page: wait for this area to settle on an answer.
       let shown;

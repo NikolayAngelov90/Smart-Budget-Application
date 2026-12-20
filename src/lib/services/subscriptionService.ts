@@ -175,9 +175,15 @@ export async function detectSubscriptions(userId: string): Promise<DetectedSubsc
     if (group.transactions.length < MIN_TRANSACTIONS_FOR_DETECTION) continue;
 
     // Sort by date ascending
-    const sorted = [...group.transactions].sort(
+    const byDate = [...group.transactions].sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
     );
+    // A subscription is a price in the currency it is charged in, so this is the one
+    // place that compares ENTERED amounts: the stored ones move with the rate. Only of
+    // one currency, the latest charge's: 10 USD and 10 EUR are not the same price.
+    const { currency } = byDate[byDate.length - 1]!;
+    const sorted = byDate.filter((t) => t.currency === currency);
+    if (sorted.length < MIN_TRANSACTIONS_FOR_DETECTION) continue;
 
     // Calculate intervals between consecutive transactions
     const intervals: number[] = [];
@@ -208,7 +214,7 @@ export async function detectSubscriptions(userId: string): Promise<DetectedSubsc
       user_id: userId,
       merchant_pattern: group.merchant,
       estimated_amount: medianAmount,
-      currency: lastTransaction.currency,
+      currency,
       frequency,
       last_seen_at: new Date(lastTransaction.date).toISOString(),
       status: 'active',
