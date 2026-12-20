@@ -58,7 +58,7 @@ function write(locale: SupportedLocale) {
   const ofHousehold = (i: HouseholdInsight) =>
     Object.values(householdInsightText(i, t('householdInsights'), 'EUR', locale));
   const ofInsight = (i: Insight) =>
-    Object.values(getLocalizedInsightText(i, t('insights'), 'EUR', locale));
+    Object.values(getLocalizedInsightText(i, t('insights'), locale));
   const ofDigest = (d: object) => [digestHighlight(d as Digest, t('digest'), locale)];
 
   const marked: Record<string, string[]> = {

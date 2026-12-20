@@ -15,7 +15,8 @@ import { endOfMonth, startOfMonth, subMonths } from 'date-fns';
 import { toLocalISODate } from '@/lib/utils/date';
 import { logger } from '@/lib/utils/logger';
 import { fingerprintFor, toUpsertRow } from '@/lib/ai/insightFingerprint';
-import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
+import { inBaseCurrency } from '@/lib/money/periodTotals';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import {
   detectSpendingIncrease,
   recommendBudgetLimit,
@@ -214,7 +215,7 @@ export async function generateInsights(
   const threeMonthsAgo = startOfMonth(subMonths(currentMonth, 3));
 
   // Fetch transactions for the last 3 months (including current month)
-  const { data: transactions, error: txError } = await supabase
+  const { data: rows, error: txError } = await supabase
     .from('transactions')
     .select('*')
     .eq('user_id', userId)
@@ -228,6 +229,13 @@ export async function generateInsights(
     throw new Error(`Failed to fetch transactions: ${txError.message}`);
   }
 
+  // In the base currency, like everything an insight compares. A category with an
+  // amount that is not converted yet is left out until it is: a month that is only
+  // waiting reads as a drop, and the next one as a jump.
+  const currency = await readBaseCurrency(supabase, userId);
+  const waiting = new Set(rows.filter((t) => t.base_amount === null).map((t) => t.category_id));
+  const transactions = inBaseCurrency(rows.filter((t) => !waiting.has(t.category_id)));
+
   // Every category the person can SEE (RLS), not only their own: they may spend in
   // one somebody else shared. The transactions above are own-only, and a category
   // without any is skipped.
@@ -239,10 +247,10 @@ export async function generateInsights(
   }
 
   // If no transactions or categories, return empty array
-  if (!transactions || transactions.length === 0 || !categories || categories.length === 0) {
+  if (transactions.length === 0 || categories.length === 0) {
     logger.info(
       'Insight Service',
-      `No data to generate insights - Transactions: ${transactions?.length || 0}, Categories: ${categories?.length || 0}`
+      `No data to generate insights - Transactions: ${transactions.length}, Categories: ${categories.length}`
     );
 
     // Update cache even if no data
@@ -250,17 +258,6 @@ export async function generateInsights(
 
     return [];
   }
-
-  // Resolve the user's display currency so all insight messages format amounts
-  // with the right symbol (never hardcode — see ESLint no-restricted-syntax guard).
-  const { data: profile } = await supabase
-    .from('user_profiles')
-    .select('preferences')
-    .eq('id', userId)
-    .maybeSingle();
-  const prefs = (profile?.preferences as Record<string, unknown> | null) ?? {};
-  const currency =
-    typeof prefs.currency_format === 'string' ? prefs.currency_format : DEFAULT_CURRENCY;
 
   // Budget table is not part of the current MVP scope.
   // Rules handle the absence of budgets gracefully by skipping budget-based insights.
@@ -336,19 +333,25 @@ export async function generateInsights(
   // Pattern detection (cross-category analysis requiring 2+ months of data)
   const anomalyInsights = detectSpendingAnomalies({
     userId,
-    transactions: transactions ?? [],
-    categories: categories ?? [],
+    transactions,
+    categories,
     currentMonth,
     currency,
   });
   const newHighSpendInsights = detectNewHighSpendCategories({
     userId,
-    transactions: transactions ?? [],
-    categories: categories ?? [],
+    transactions,
+    categories,
     currentMonth,
     currency,
   });
   allInsights.push(...anomalyInsights, ...newHighSpendInsights);
+
+  // The amounts keep the currency they are in: an insight outlives a currency change,
+  // and 500 EUR must never read as 500 USD (insightCurrency).
+  for (const insight of allInsights) {
+    insight.metadata = { ...(insight.metadata as object), currency };
+  }
 
   // Sort by priority (5 = highest, 1 = lowest)
   allInsights.sort((a, b) => (b.priority || 0) - (a.priority || 0));

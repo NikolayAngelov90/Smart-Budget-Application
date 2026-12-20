@@ -28,7 +28,7 @@ import {
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { useReengagement } from '@/lib/hooks/useReengagement';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
 import { useAppLocale } from '@/i18n/useAppLocale';
@@ -37,8 +37,6 @@ export function ReengagementSummary() {
   const locale = useAppLocale();
   const t = useTranslations('reengagement');
   const { summary, isLoading, dismiss } = useReengagement();
-  const { preferences } = useUserPreferences();
-  const currency = preferences?.currency_format ?? '';
   const [busy, setBusy] = useState(false);
   const toast = useToast();
 
@@ -50,6 +48,7 @@ export function ReengagementSummary() {
   }
 
   if (!summary) return null;
+  const currency = summary.baseCurrency;
 
   const handleDismiss = async () => {
     setBusy(true);
@@ -115,6 +114,8 @@ export function ReengagementSummary() {
               </Text>
             </Flex>
           )}
+
+          <NotYetConverted count={summary.pendingCount} mt={0} />
 
           {/* Goals */}
           {summary.goals.length > 0 && (

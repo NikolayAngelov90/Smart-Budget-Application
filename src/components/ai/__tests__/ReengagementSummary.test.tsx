@@ -11,10 +11,6 @@ jest.mock('@/lib/hooks/useReengagement', () => ({
   useReengagement: jest.fn(),
 }));
 
-jest.mock('@/lib/hooks/useUserPreferences', () => ({
-  useUserPreferences: jest.fn(),
-}));
-
 jest.mock('next-intl', () => ({
   // The app language, as the formatters require it (Phase B).
   useLocale: () => 'en',
@@ -35,13 +31,10 @@ jest.mock('next-intl', () => ({
 }));
 
 import { useReengagement } from '@/lib/hooks/useReengagement';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 
 const mockUseReengagement = useReengagement as jest.MockedFunction<typeof useReengagement>;
-const mockUsePrefs = useUserPreferences as jest.MockedFunction<typeof useUserPreferences>;
 
 const renderWithChakra = (ui: React.ReactElement) => render(<ChakraProvider>{ui}</ChakraProvider>);
-const PREFS = { preferences: { currency_format: 'USD' } } as ReturnType<typeof useUserPreferences>;
 
 function hookResult(overrides: Partial<ReturnType<typeof useReengagement>>) {
   return {
@@ -62,12 +55,13 @@ const SUMMARY: Summary = {
   active_subscription_monthly_total: 25,
   goals: [{ id: 'g1', name: 'Vacation', current_amount: 500, target_amount: 1000, pct: 50 }],
   recommended_action: 'Review your 2 subscriptions.',
+  baseCurrency: 'USD',
+  pendingCount: 0,
 };
 
 describe('ReengagementSummary', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUsePrefs.mockReturnValue(PREFS);
   });
 
   it('renders nothing when no summary', () => {
@@ -105,5 +99,13 @@ describe('ReengagementSummary', () => {
       fireEvent.click(screen.getByLabelText('Dismiss'));
     });
     expect(dismiss).toHaveBeenCalled();
+  });
+
+  it('MUST-FIND: the currency the server named, and how many amounts are waiting (T10)', () => {
+    mockUseReengagement.mockReturnValue(hookResult({ summary: { ...SUMMARY, pendingCount: 2 } }));
+    const { container } = renderWithChakra(<ReengagementSummary />);
+    expect(container.textContent).toContain('$300.00');
+    expect(container.textContent).not.toContain('€');
+    expect(screen.getByTestId('not-yet-converted')).toBeInTheDocument();
   });
 });

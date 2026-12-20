@@ -18,7 +18,6 @@ import { InsightMetadata } from './InsightMetadata';
 import { InsightErrorBoundary } from './InsightErrorBoundary';
 import { getInsightToneTokens } from '@/lib/utils/insightGroups';
 import { getLocalizedInsightText } from '@/lib/utils/insightText';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { useAppLocale } from '@/i18n/useAppLocale';
 
 interface InsightDetailModalProps {
@@ -47,7 +46,6 @@ export function InsightDetailModal({ insight, isOpen, onClose }: InsightDetailMo
   const modalSize = useBreakpointValue({ base: 'full', md: 'xl' });
   const t = useTranslations('insights');
   const tCommon = useTranslations('common');
-  const { preferences } = useUserPreferences();
 
   if (!insight) return null;
 
@@ -58,7 +56,6 @@ export function InsightDetailModal({ insight, isOpen, onClose }: InsightDetailMo
   const { title: localizedTitle, description: localizedDescription } = getLocalizedInsightText(
     insight,
     t,
-    preferences?.currency_format,
     locale
   );
 

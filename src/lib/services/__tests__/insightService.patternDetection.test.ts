@@ -40,6 +40,8 @@ const fakeTx = {
   user_id: 'user-abc',
   category_id: 'cat-1',
   amount: 100,
+  base_amount: 107.04,
+  base_currency: 'USD',
   type: 'expense',
   date: '2026-06-01',
   notes: null,
@@ -75,13 +77,14 @@ jest.mock('@/lib/supabase/server', () => ({
   createServiceRoleClient: jest.fn(),
 }));
 
-function wireClients() {
+const USD = { data: { preferences: { currency_format: 'USD' } }, error: null };
+function wireClients(transactions: unknown[] = [fakeTx], profile: unknown = USD) {
   const db = createSupabaseMock({
     tables: {
-      transactions: { data: [fakeTx], error: null },
+      transactions: { data: transactions, error: null },
       categories: { data: [fakeCat], error: null },
       // the user's display currency (Story 12.x currency fix)
-      user_profiles: { data: { preferences: { currency_format: 'USD' } }, error: null },
+      user_profiles: profile as never,
       insights: { data: [], error: null },
     },
   });
@@ -114,5 +117,46 @@ describe('generateInsights — pattern detection wiring (Story 12.1)', () => {
     const { generateInsights } = await import('@/lib/services/insightService');
     await generateInsights('user-abc', true);
     expect(mockDetectNewHigh).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-abc' }));
+  });
+
+  it('MUST-FIND: the rules get the STORED amounts, and no category that is still waiting', async () => {
+    wireClients([
+      fakeTx,
+      { ...fakeTx, id: 'tx-2', category_id: 'cat-2', base_amount: 5 },
+      { ...fakeTx, id: 'tx-3', category_id: 'cat-2', base_amount: null, base_currency: null },
+    ]);
+    const { generateInsights } = await import('@/lib/services/insightService');
+    await generateInsights('user-abc', true);
+    expect(mockDetectAnomalies.mock.calls[0]![0]).toMatchObject({
+      currency: 'USD',
+      transactions: [{ id: 'tx-1', amount: 107.04 }],
+    });
+    expect(mockDetectAnomalies.mock.calls[0]![0].transactions).toHaveLength(1);
+  });
+
+  it('MUST-FIND: every insight is stored with the currency its amounts are in', async () => {
+    const db = wireClients();
+    mockDetectAnomalies.mockReturnValue([
+      {
+        user_id: 'user-abc',
+        type: 'spending_anomaly',
+        priority: 4,
+        title: 't',
+        description: 'd',
+        metadata: { category_id: 'cat-1', current_amount: 107.04 },
+        is_dismissed: false,
+      },
+    ]);
+    const { generateInsights } = await import('@/lib/services/insightService');
+    await generateInsights('user-abc', true);
+    expect(db.allCallsTo('insights', 'upsert')[0]![0]).toMatchObject([
+      { metadata: { category_id: 'cat-1', current_amount: 107.04, currency: 'USD' } },
+    ]);
+  });
+
+  it('an unreadable base currency is an error, never insights in euro', async () => {
+    wireClients([fakeTx], { data: null, error: { message: 'down' } });
+    const { generateInsights } = await import('@/lib/services/insightService');
+    await expect(generateInsights('user-abc', true)).rejects.toThrow('base currency');
   });
 });

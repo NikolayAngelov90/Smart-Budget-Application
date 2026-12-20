@@ -410,7 +410,9 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 | Forecast, budget score, nudge, allowance card | stored amounts since step 5; still to show T10 where missing and to join the script |
 | Heatmap, projections, seasonal, values | Done, in one PR: they read the same rows the same way. A month that only holds waiting amounts is not divided by in the projections. |
 | Recovery plans | to do. **Their target amounts are STORED in the base currency of the day they were made**, so a currency change leaves them behind. Adding up the spending is not enough. |
-| Insights, digest, the welcome-back summary, subscriptions | to do. Insights and subscriptions also hold stored amounts. |
+| Insights | Done. **An insight keeps the currency its amounts are in**, so one made before a currency change still reads "500 €" and never "500 $"; after a change they are made again. A category with a waiting amount gets no insight until it is converted. |
+| Weekly digest | Done. Not written while an amount of its two weeks is waiting: it is stored once and can't correct itself. The daily run tries again, and no push announces it before. Not in the browser check: it is only made by a scheduled job that needs the push keys. The database test covers it. |
+| Subscriptions, the welcome-back summary | Done. A subscription stays in the currency it is charged in, and is never found from charges in two currencies. The total converts at the person's own newest stored rate, so there is no second rate source. |
 | Budgets, wishlist, what-if | to do: they still convert per row with the old rate (`currencyConversion.ts`), like spending by category did. When they move, that file goes. |
 | Household totals | to do (option A, section 7.5) |
 | The guard at 0 | last: the lint rule and the SQL migration check (section 7.6) |

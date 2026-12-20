@@ -33,6 +33,10 @@ jest.mock('@/lib/services/pushService', () => ({
   // every test in the file fails.
   isPushConfigured: jest.fn(() => true),
 }));
+const mockConvertPending = jest.fn().mockResolvedValue(undefined);
+jest.mock('@/lib/services/transactionConversion', () => ({
+  convertPendingTransactions: (...args: unknown[]) => mockConvertPending(...args),
+}));
 jest.mock('@/lib/services/digestService', () => ({
   generateDigestForUser: jest.fn(),
 }));
@@ -177,7 +181,7 @@ describe('GET /api/cron/weekly-digest', () => {
     ];
     const supabaseMock = digestDb({ data: users, error: null });
     mockCreateServiceRoleClient.mockReturnValue(supabaseMock as never);
-    mockGenerateDigest.mockResolvedValue(undefined);
+    mockGenerateDigest.mockResolvedValue('written');
 
     const response = (await GET(makeRequest(CRON_SECRET))) as {
       status: number;
@@ -201,7 +205,7 @@ describe('GET /api/cron/weekly-digest', () => {
     };
     const supabaseMock = digestDb({ data: [{ id: 'user-1', preferences: {} }], error: null });
     mockCreateServiceRoleClient.mockReturnValue(supabaseMock as never);
-    mockGenerateDigest.mockResolvedValue(undefined);
+    mockGenerateDigest.mockResolvedValue('written');
 
     await GET(makeRequest(CRON_SECRET));
 
@@ -216,11 +220,31 @@ describe('GET /api/cron/weekly-digest', () => {
     );
   });
 
+  it('MUST-FIND: a digest that waits for a rate has no push and no mark, and is tried again', async () => {
+    const { dispatchCategorizedPush } = jest.requireMock('@/lib/services/pushService') as {
+      dispatchCategorizedPush: jest.Mock;
+    };
+    const supabaseMock = digestDb({ data: [{ id: 'user-1', preferences: {} }], error: null });
+    mockCreateServiceRoleClient.mockReturnValue(supabaseMock as never);
+    mockGenerateDigest.mockResolvedValue('waiting');
+
+    const response = (await GET(makeRequest(CRON_SECRET))) as {
+      json: () => Promise<{ digestsGenerated: number; digestsWaiting: number }>;
+    };
+
+    expect(await response.json()).toMatchObject({ digestsGenerated: 0, digestsWaiting: 1 });
+    expect(dispatchCategorizedPush).not.toHaveBeenCalled();
+    // The waiting amounts got their chance before any digest was made.
+    expect(mockConvertPending.mock.invocationCallOrder[0]).toBeLessThan(
+      mockGenerateDigest.mock.invocationCallOrder[0]!
+    );
+  });
+
   it('passes user currency_format preference to generateDigestForUser', async () => {
     const users = [{ id: 'user-1', preferences: { currency_format: 'USD' } }];
     const supabaseMock = digestDb({ data: users, error: null });
     mockCreateServiceRoleClient.mockReturnValue(supabaseMock as never);
-    mockGenerateDigest.mockResolvedValue(undefined);
+    mockGenerateDigest.mockResolvedValue('written');
 
     await GET(makeRequest(CRON_SECRET));
 
@@ -231,7 +255,7 @@ describe('GET /api/cron/weekly-digest', () => {
     const users = [{ id: 'user-1', preferences: {} }];
     const supabaseMock = digestDb({ data: users, error: null });
     mockCreateServiceRoleClient.mockReturnValue(supabaseMock as never);
-    mockGenerateDigest.mockResolvedValue(undefined);
+    mockGenerateDigest.mockResolvedValue('written');
 
     await GET(makeRequest(CRON_SECRET));
 
@@ -259,7 +283,7 @@ describe('GET /api/cron/weekly-digest', () => {
     ];
     const supabaseMock = digestDb({ data: users, error: null });
     mockCreateServiceRoleClient.mockReturnValue(supabaseMock as never);
-    mockGenerateDigest.mockResolvedValue(undefined);
+    mockGenerateDigest.mockResolvedValue('written');
 
     const response = (await GET(makeRequest(CRON_SECRET))) as {
       status: number;
@@ -280,7 +304,7 @@ describe('GET /api/cron/weekly-digest', () => {
     mockCreateServiceRoleClient.mockReturnValue(supabaseMock as never);
     mockGenerateDigest
       .mockRejectedValueOnce(new Error('DB timeout'))
-      .mockResolvedValueOnce(undefined);
+      .mockResolvedValueOnce('written');
 
     const response = (await GET(makeRequest(CRON_SECRET))) as {
       status: number;

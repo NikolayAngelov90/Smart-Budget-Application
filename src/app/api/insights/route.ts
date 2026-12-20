@@ -20,7 +20,6 @@ import type { Insight, InsightMetadata } from '@/types/database.types';
 import { DEFAULT_LOCALE } from '@/i18n/config';
 import { serverTranslator } from '@/i18n/serverTranslator';
 import { localeFromCookieHeader } from '@/lib/auth/emailLocale';
-import { resolvePreferredCurrency } from '@/lib/services/preferredCurrency';
 import { getLocalizedInsightText } from '@/lib/utils/insightText';
 
 /** Any capitals, and any space: amounts are written with no-break spaces. */
@@ -179,12 +178,10 @@ export async function GET(request: NextRequest) {
     if (wanted) {
       const locale = localeFromCookieHeader(request.headers.get('cookie')) ?? DEFAULT_LOCALE;
       const t = serverTranslator(locale);
-      const currency = await resolvePreferredCurrency(supabase, user.id);
       const matching = withCurrentNames.filter((insight) => {
         const { title, description } = getLocalizedInsightText(
           insight as Insight,
           (key, values) => t(`insights.${key}`, values),
-          currency,
           locale
         );
         return forSearch(`${title} ${description}`).includes(wanted);

@@ -18,6 +18,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
 import { startOfWeek, subWeeks } from 'date-fns';
 import { createServiceRoleClient } from '@/lib/supabase/server';
+import { convertPendingTransactions } from '@/lib/services/transactionConversion';
 import { generateDigestForUser } from '@/lib/services/digestService';
 import { dispatchCategorizedPush, isPushConfigured } from '@/lib/services/pushService';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -121,9 +122,14 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Amounts still waiting for their rate get it now if it is there: a digest with one
+    // missing is not written (digestService). Never throws.
+    await convertPendingTransactions(supabase as unknown as SupabaseClient, { limit: 1000 });
+
     // 4. Process in batches of 20
     let usersProcessed = 0;
     let digestsGenerated = 0;
+    let digestsWaiting = 0;
     const errors: Array<{ userId: string; error: string }> = [];
 
     const batchSize = 20;
@@ -167,7 +173,13 @@ export async function GET(request: NextRequest) {
           const currency =
             // eslint-disable-next-line no-restricted-syntax
             typeof prefs.currency_format === 'string' ? prefs.currency_format : 'EUR';
-          await generateDigestForUser(user.id, weekStart, currency);
+          const digest = await generateDigestForUser(user.id, weekStart, currency);
+          if (digest === 'waiting') {
+            // No digest, so no push that announces one. Left unmarked ON PURPOSE: the
+            // next daily run finds the amounts converted and sends it then.
+            digestsWaiting++;
+            return;
+          }
           digestsGenerated++;
 
           // DW-4: the heads-up push now DEFERS instead of being dropped.
@@ -225,6 +237,7 @@ export async function GET(request: NextRequest) {
         success: true,
         usersProcessed,
         digestsGenerated,
+        digestsWaiting,
         noticePushes,
         errors: errors.length > 0 ? errors.slice(0, 10) : [],
         elapsedMs,

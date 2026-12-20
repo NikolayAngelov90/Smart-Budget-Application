@@ -30,7 +30,6 @@ import type { Insight } from '@/types/database.types';
 import { InsightErrorBoundary } from './InsightErrorBoundary';
 import { trackInsightEngagement } from '@/lib/services/insightEngagementService';
 import { trackInsightViewed } from '@/lib/services/analyticsService';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { getInsightToneTokens } from '@/lib/utils/insightGroups';
 import { getLocalizedInsightText } from '@/lib/utils/insightText';
 import { useAppLocale } from '@/i18n/useAppLocale';
@@ -97,13 +96,10 @@ export function AIInsightCard({
   const hasTrackedView = useRef(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const t = useTranslations('insights');
-  const { preferences } = useUserPreferences();
-  const currencyCode = preferences?.currency_format;
 
   const { title: localizedTitle, description: localizedDescription } = getLocalizedInsightText(
     insight,
     t,
-    currencyCode,
     locale
   );
 

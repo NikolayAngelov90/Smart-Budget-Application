@@ -21,9 +21,9 @@ import type {
 export interface ReengagementInput {
   lastActivityDate: Date;
   today: Date;
-  /** Expense-only transactions, ~6 months, for the baseline */
+  /** Expense-only transactions, ~6 months, for the baseline, in the base currency */
   historicalTransactions: Transaction[];
-  /** Active/kept subscriptions (caller filters) */
+  /** Active/kept subscriptions (caller filters), their amounts in the base currency */
   subscriptions: DetectedSubscription[];
   goals: Goal[];
 }
@@ -54,7 +54,9 @@ function toLocalDateString(d: Date): string {
 /**
  * Builds the welcome-back summary for a returning lapsed user.
  */
-export function buildReengagementSummary(input: ReengagementInput): ReengagementSummary {
+export function buildReengagementSummary(
+  input: ReengagementInput
+): Omit<ReengagementSummary, 'baseCurrency' | 'pendingCount'> {
   const { lastActivityDate, today, historicalTransactions, subscriptions, goals } = input;
 
   const lapsedDays = Math.max(

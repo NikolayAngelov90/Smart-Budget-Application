@@ -92,7 +92,12 @@ function makeTransactionRows(
   rows: { amount: number; category_id: string; name: string; color: string }[]
 ) {
   return rows.map((r) => ({
-    amount: r.amount,
+    // The stored amount; the entered one (1) is never what is added.
+    amount: 1,
+    type: 'expense',
+    currency: 'USD',
+    base_amount: r.amount,
+    base_currency: 'EUR',
     category_id: r.category_id,
     categories: { name: r.name, color: r.color },
   }));
@@ -160,7 +165,7 @@ describe('generateDigestForUser', () => {
     // Monday 2026-03-23
     const db = digestDb();
     const weekStart = new Date('2026-03-23T00:00:00Z');
-    await generateDigestForUser('user-1', weekStart);
+    await generateDigestForUser('user-1', weekStart, 'EUR');
 
     expect(db.callsTo('weekly_digests', 'upsert')).toHaveLength(1);
     const payload = upserted(db);
@@ -179,7 +184,7 @@ describe('generateDigestForUser', () => {
     // Current week, then previous week → empty
     const db = digestDb({ current: rows, prev: [] });
 
-    await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'));
+    await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'), 'EUR');
 
     const payload = upserted(db);
     expect(payload.total_spending).toBe(250); // 50+120+80
@@ -197,7 +202,7 @@ describe('generateDigestForUser', () => {
     ]);
     const db = digestDb({ current: currentRows, prev: prevRows });
 
-    await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'));
+    await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'), 'EUR');
 
     expect(upserted(db).spending_change_pct).toBeCloseTo(50, 1);
   });
@@ -211,7 +216,7 @@ describe('generateDigestForUser', () => {
     ]);
     const db = digestDb({ current: currentRows, prev: prevRows });
 
-    await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'));
+    await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'), 'EUR');
 
     expect(upserted(db).spending_change_pct).toBeCloseTo(-20, 1);
   });
@@ -222,7 +227,7 @@ describe('generateDigestForUser', () => {
     ]);
     const db = digestDb({ current: currentRows, prev: [] }); // prev = 0
 
-    await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'));
+    await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'), 'EUR');
 
     expect(upserted(db).spending_change_pct).toBe(100);
   });
@@ -236,16 +241,43 @@ describe('generateDigestForUser', () => {
     ]);
     const db = digestDb({ current: rows, prev: [] });
 
-    await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'));
+    await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'), 'EUR');
 
     expect(upserted(db).top_categories).toHaveLength(3);
+  });
+
+  it.each(['current', 'prev'] as const)(
+    'MUST-FIND: an amount not converted yet (%s week): nothing is written, it waits',
+    async (week) => {
+      const [row] = makeTransactionRows([
+        { amount: 80, category_id: 'c1', name: 'A', color: '#a' },
+      ]);
+      const db = digestDb({ [week]: [row, { ...row, base_amount: null, base_currency: null }] });
+      expect(await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'), 'EUR')).toBe(
+        'waiting'
+      );
+      expect(db.allCallsTo('weekly_digests', 'upsert')).toEqual([]);
+    }
+  );
+
+  it('CONTROL: with everything converted it is written, and says so', async () => {
+    const db = digestDb({
+      current: makeTransactionRows([
+        { amount: 0.1, category_id: 'c1', name: 'A', color: '#a' },
+        { amount: 0.2, category_id: 'c1', name: 'A', color: '#a' },
+      ]),
+    });
+    expect(await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'), 'EUR')).toBe(
+      'written'
+    );
+    expect(upserted(db)).toMatchObject({ total_spending: 0.3, currency: 'EUR' });
   });
 
   it('throws when upsert fails', async () => {
     digestDb({ upsertError: { message: 'upsert failed' } });
 
     await expect(
-      generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'))
+      generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'), 'EUR')
     ).rejects.toMatchObject({ message: 'upsert failed' });
   });
 });

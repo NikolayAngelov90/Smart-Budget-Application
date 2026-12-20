@@ -16,7 +16,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import type { Insight } from '@/types/database.types';
-import { getLocalizedInsightText } from '@/lib/utils/insightText';
+import { getLocalizedInsightText, insightCurrency } from '@/lib/utils/insightText';
 import { InsightMetadata, hasInsightMetadata } from '../InsightMetadata';
 
 jest.mock('next-intl', () => ({
@@ -54,7 +54,7 @@ const t = (key: string, values?: Record<string, unknown>) =>
 
 describe('getLocalizedInsightText', () => {
   it('returns translated copy, never the stored English', () => {
-    const { title, description } = getLocalizedInsightText(insight(), t, 'EUR', 'en');
+    const { title, description } = getLocalizedInsightText(insight(), t, 'en');
 
     expect(title).toContain('spending_increase_title');
     expect(description).toContain('spending_increase_desc');
@@ -63,12 +63,24 @@ describe('getLocalizedInsightText', () => {
     expect(description).not.toBe('You spent 40% more than last month.');
   });
 
+  it('MUST-FIND: the amounts keep the currency the insight was made in', () => {
+    const made = insight();
+    const inUsd = {
+      ...made,
+      metadata: { ...(made.metadata as object), currency: 'USD' },
+    } as Insight;
+    expect(getLocalizedInsightText(inUsd, t, 'en').description).toContain('$420.00');
+    expect(insightCurrency(inUsd)).toBe('USD');
+    // Made before insights carried it, when everybody was on EUR.
+    expect(getLocalizedInsightText(made, t, 'en').description).toContain('€420.00');
+    expect(insightCurrency({ metadata: null })).toBe('EUR');
+  });
+
   it('falls back to the stored columns when metadata is missing', () => {
     // A backstop, not the display source of truth — better than blank.
     const { title, description } = getLocalizedInsightText(
       insight({ metadata: null as never }),
       t,
-      'EUR',
       'en'
     );
 
@@ -79,8 +91,8 @@ describe('getLocalizedInsightText', () => {
   it('is the same function the card and the modal both call', () => {
     // Two call sites, one implementation — the modal drifting to the raw
     // columns is exactly what happens when this lives inside one component.
-    const fromCard = getLocalizedInsightText(insight(), t, 'EUR', 'en');
-    const fromModal = getLocalizedInsightText(insight(), t, 'EUR', 'en');
+    const fromCard = getLocalizedInsightText(insight(), t, 'en');
+    const fromModal = getLocalizedInsightText(insight(), t, 'en');
     expect(fromCard).toEqual(fromModal);
   });
 });

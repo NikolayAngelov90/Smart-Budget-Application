@@ -1812,6 +1812,10 @@ export interface ReengagementSummary {
   goals: ReengagementGoalSummary[];
   /** Coaching-tone, rule-based next step */
   recommended_action: string;
+  /** Currencies step 6: the currency both amounts are in. */
+  baseCurrency: string;
+  /** Expenses and subscriptions with no amount in it yet, in neither figure (T10). */
+  pendingCount: number;
 }
 
 /** API response shape from GET /api/reengagement */
@@ -1970,6 +1974,8 @@ export interface GoalsListResponse {
 }
 
 export interface InsightMetadata {
+  /** What every amount here is in. Missing on insights from before 2026-12: see insightCurrency. */
+  currency?: string;
   category_id?: string;
   category_name?: StoredCategoryName;
   category_key?: SystemCategoryKey | null;

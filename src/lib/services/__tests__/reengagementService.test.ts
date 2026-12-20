@@ -84,7 +84,7 @@ describe('getReengagementSummary', () => {
   it('returns the summary when lapsed >= 14 days and not dismissed', async () => {
     const supabase = makeSupabase({ lastTxRow: { created_at: '2026-05-01T00:00:00Z' } });
     const result = await getReengagementSummary(supabase.client, 'u1', null, TODAY);
-    expect(result).toEqual(SUMMARY);
+    expect(result).toEqual({ ...SUMMARY, baseCurrency: 'EUR', pendingCount: 0 });
     expect(mockBuild).toHaveBeenCalled();
   });
 
@@ -92,6 +92,55 @@ describe('getReengagementSummary', () => {
     const supabase = makeSupabase({ lastTxRow: { created_at: '2026-05-20T00:00:00Z' } }); // 26 days ago
     const prefs = { reengagement_dismissed_at: '2026-04-01T00:00:00Z' }; // before last activity
     const result = await getReengagementSummary(supabase.client, 'u1', prefs, TODAY);
-    expect(result).toEqual(SUMMARY);
+    expect(result).toEqual({ ...SUMMARY, baseCurrency: 'EUR', pendingCount: 0 });
+  });
+
+  it('MUST-FIND: adds stored amounts only, and counts what has none yet', async () => {
+    const expense = { date: '2026-04-02', type: 'expense', currency: 'EUR', amount: 1 };
+    const sub = { frequency: 'monthly', status: 'active' };
+    const db = createSupabaseMock({
+      tables: {
+        transactions: [
+          { data: { created_at: '2026-05-01T00:00:00Z' }, error: null },
+          {
+            data: [
+              { ...expense, base_amount: 50 },
+              { ...expense, base_amount: null },
+            ],
+            error: null,
+          },
+          { data: { base_rate: 1.0704 }, error: null }, // EUR -> USD, the newest stored one
+          { data: null, error: null }, // GBP: none
+        ],
+        detected_subscriptions: {
+          data: [
+            { ...sub, estimated_amount: 10, currency: 'EUR' },
+            { ...sub, estimated_amount: 7, currency: 'USD' },
+            { ...sub, estimated_amount: 5, currency: 'GBP' },
+          ],
+          error: null,
+        },
+        user_profiles: { data: { preferences: { currency_format: 'USD' } }, error: null },
+      },
+    });
+    const result = await getReengagementSummary(db.client, 'u1', null, TODAY);
+    const { historicalTransactions, subscriptions } = mockBuild.mock.calls[0]![0];
+    expect(historicalTransactions).toMatchObject([{ amount: 50 }]);
+    expect(subscriptions).toMatchObject([
+      { estimated_amount: 10.7, currency: 'EUR' },
+      { estimated_amount: 7, currency: 'USD' },
+    ]);
+    // One expense and the GBP subscription; the count of subscriptions has all three.
+    expect(result).toMatchObject({
+      baseCurrency: 'USD',
+      pendingCount: 2,
+      active_subscription_count: 3,
+    });
+    expect(db.allCallsTo('transactions', 'eq')).toEqual(
+      expect.arrayContaining([
+        ['currency', 'EUR'],
+        ['base_currency', 'USD'],
+      ])
+    );
   });
 });

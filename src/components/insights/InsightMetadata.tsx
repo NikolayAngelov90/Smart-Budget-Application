@@ -6,7 +6,7 @@ import { ArrowForwardIcon } from '@chakra-ui/icons';
 import type { Insight } from '@/types/database.types';
 import { format } from 'date-fns';
 import { formatCurrency } from '@/lib/utils/currency';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
+import { insightCurrency } from '@/lib/utils/insightText';
 import { useTranslations } from 'next-intl';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { getInsightToneTokens } from '@/lib/utils/insightGroups';
@@ -155,8 +155,7 @@ export function InsightMetadata({ insight }: InsightMetadataProps) {
   // Dates in the panel follow the UI language too — the shared helper, not
   // a fifth inlined `locale === 'bg' ? bg : undefined`.
   const locale = useAppLocale();
-  const { preferences } = useUserPreferences();
-  const currencyCode = preferences?.currency_format;
+  const currencyCode = insightCurrency(insight);
   const metadata = insight.metadata as Record<string, unknown>;
 
   // Render metadata based on insight type
