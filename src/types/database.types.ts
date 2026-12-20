@@ -966,6 +966,8 @@ export interface Database {
           category_name: StoredCategoryName;
           visibility_level: VisibilityLevel;
           total: number;
+          currency: string;
+          pending_count: number;
         }[];
       };
       // Story 13.7: per-member percentage + contributed total (sums, never rows)
@@ -978,6 +980,8 @@ export interface Database {
           email: string;
           contribution_percentage: number | null;
           contributed: number;
+          currency: string;
+          pending_count: number;
         }[];
       };
       // Story 13.2 follow-up: resolve an email to its auth.users id (service-role only)
@@ -1010,6 +1014,8 @@ export interface Database {
           category_name: StoredCategoryName;
           visibility_level: VisibilityLevel;
           total: number;
+          currency: string;
+          pending_count: number;
         }[];
       };
       // Story 13.11: membership-gated member roster (for the admin management UI)

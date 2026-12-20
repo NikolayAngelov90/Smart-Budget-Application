@@ -209,6 +209,11 @@ Members can have different base currencies, so one member's `base_amount` and an
 
 **Recommendation: A.** It mirrors "a shared goal takes its creator's", and it converts at the day of entry. Today all 3 users are on EUR, so nothing breaks while Niki decides. **Niki: A, B, C or D?**
 
+**The totals, 2026-12-20 (migration 20261220170000, apply-first).** The three SQL totals add `household_amount`, name their currency, and count what has no household amount in it yet.
+- **When ownership moves, this differs from the table above on purpose.** The household amounts are derived again at once from the rates already stored: the new owner's own rows, and every row in their currency. The rest wait for their entry day's rate and are counted (T10). Converting everything at that day's rate would have made deleting an account depend on the ECB.
+- Shared budgets: no screen makes one and production has none, so there is nothing to move there.
+- Production, read-only, the same day: 188 household transactions, 1 of them foreign (12.00 USD, stored as 10.30 EUR), none without a household amount.
+
 ### 7.6 The guard: which mechanism, and what covers SQL
 - **A branded type can't do it alone.** In TypeScript a branded `number & { __brand }` still adds with `+` and `reduce` like any number, so `sum + tx.amount` would compile either way. Only an opaque object type would block it, and that would rewrite every money line in the app.
 - **TypeScript side, a lint rule, `no-original-amount-arithmetic`:** in product code, any `+`, `+=`, `-`, `-=` or `reduce` accumulation that reads a property named `amount` is an error, outside the save-time conversion module. Sums use `base_amount`, `goal_amount` or `household_amount`. A justified exception carries `// original-amount-ok: <reason>`, the same pattern as swallow-ok, with a reason required. It gets must-finds (`s + t.amount`, `s += row.amount`, `reduce((a, t) => a + t.amount, 0)`, a subtraction) and look-alikes (`a + t.base_amount`, `t.amount.toFixed`, display of a single row), and a self-test in every product directory. It lands at 0 after the last area PR.
