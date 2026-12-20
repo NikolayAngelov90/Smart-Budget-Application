@@ -421,6 +421,11 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 
 **Trends:** stored amounts through `periodTotals`, month by month. The server names the currency in its answer, and the chart uses that, not the setting. T10 is shown under the lines, and in the empty state too. Each area also joins the one-assertion test on the real database (`currency-surfaces.rls.test.ts`).
 
+**Recovery plans:** the spending since the plan began and the targets are both stored amounts now, and the plan's answer names its currency.
+- Targets that are already stored are converted by the currency change itself (section 18, Niki 2026-12-20), so that migration goes first.
+- **A category with a waiting amount in its last three months gets no target.** A target is kept for 30 days, and a month that was only half counted would make it too low.
+- T10 counts only what is waiting in the plan's own categories.
+
 ## 16. The ECB path in production (2026-12-19)
 
 - **The displayed rates: CONFIRMED.** Settings showed "18.12.2026" on Saturday 2026-12-19.

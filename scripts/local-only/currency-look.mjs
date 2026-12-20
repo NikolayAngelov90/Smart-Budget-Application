@@ -119,6 +119,20 @@ const AREAS = [
     },
   },
   {
+    area: 'recovery plans',
+    page: '/dashboard',
+    // "127,04 щ.д. / 53,52 щ.д.": spent since the plan began, and the target, which was
+    // made in euro before the change.
+    read: async (page) => {
+      await openAhead(page);
+      const row = page
+        .getByRole('region', { name: '30-дневен план за възстановяване' })
+        .getByText(/ \/ /);
+      const [spent, target] = (await row.innerText()).split(' / ');
+      return { expenses: money(spent), previousExpenses: money(target) };
+    },
+  },
+  {
     area: 'seasonal',
     page: '/dashboard',
     read: async (page) => {
@@ -353,6 +367,24 @@ export default async function currencyLook({ page, context, base, signIn }) {
       await page.waitForLoadState('networkidle');
     };
     await signIn(email, password);
+
+    // A recovery plan, made with its button while the base is still euro. Its target is
+    // last month's 50 EUR, the leanest month of 'look expense'.
+    await open('/dashboard');
+    await openAhead(page);
+    const made = page.waitForResponse(
+      (r) => r.url().endsWith('/api/recovery-plan') && r.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: 'Създай моя план за възстановяване' }).click();
+    if (!(await made).ok()) throw new Error(`no recovery plan: ${(await made).status()}`);
+    // From the day the amounts are dated, which is another one around midnight.
+    must(
+      await admin
+        .from('recovery_plans')
+        .update({ start_date: date })
+        .eq('user_id', user.id)
+        .select('id')
+    );
 
     await open('/settings/preferences');
     await page.getByLabel('Основна валута').first().selectOption('USD');

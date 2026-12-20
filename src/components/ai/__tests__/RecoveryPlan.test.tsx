@@ -11,10 +11,6 @@ jest.mock('@/lib/hooks/useRecoveryPlan', () => ({
   useRecoveryPlan: jest.fn(),
 }));
 
-jest.mock('@/lib/hooks/useUserPreferences', () => ({
-  useUserPreferences: jest.fn(),
-}));
-
 jest.mock('next-intl', () => ({
   // The app language, as the formatters require it (Phase B).
   useLocale: () => 'en',
@@ -30,6 +26,7 @@ jest.mock('next-intl', () => ({
       onTrack: 'On track',
       overTarget: 'Over target',
       dismiss: "I'm done with this plan",
+      notYetConverted: `notYetConverted ${params?.count}`,
       compact: 'For educational purposes only — not licensed financial advice.',
     };
     return map[key] ?? key;
@@ -37,15 +34,11 @@ jest.mock('next-intl', () => ({
 }));
 
 import { useRecoveryPlan } from '@/lib/hooks/useRecoveryPlan';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { asStoredName } from '@/lib/categories/categoryName';
 
 const mockUseRecoveryPlan = useRecoveryPlan as jest.MockedFunction<typeof useRecoveryPlan>;
-const mockUseUserPreferences = useUserPreferences as jest.MockedFunction<typeof useUserPreferences>;
 
 const renderWithChakra = (ui: React.ReactElement) => render(<ChakraProvider>{ui}</ChakraProvider>);
-
-const PREFS = { preferences: { currency_format: 'USD' } } as ReturnType<typeof useUserPreferences>;
 
 function hookResult(overrides: Partial<ReturnType<typeof useRecoveryPlan>>) {
   return {
@@ -60,7 +53,7 @@ function hookResult(overrides: Partial<ReturnType<typeof useRecoveryPlan>>) {
   };
 }
 
-function makeActivePlan(): RecoveryPlanProgress {
+function makeActivePlan(pendingCount = 0): RecoveryPlanProgress {
   return {
     plan: {
       id: 'plan-1',
@@ -74,6 +67,8 @@ function makeActivePlan(): RecoveryPlanProgress {
     },
     days_elapsed: 10,
     days_remaining: 20,
+    baseCurrency: 'CHF',
+    pendingCount,
     categories: [
       {
         category_id: 'cat-d',
@@ -95,7 +90,6 @@ function makeActivePlan(): RecoveryPlanProgress {
 describe('RecoveryPlan', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseUserPreferences.mockReturnValue(PREFS);
   });
 
   it('renders nothing when no plan and cannot generate', () => {
@@ -128,6 +122,15 @@ describe('RecoveryPlan', () => {
     expect(screen.getByText('Dining')).toBeInTheDocument();
     expect(screen.getByText('Over target')).toBeInTheDocument();
     expect(screen.getByText(/Day 10 of 30/i)).toBeInTheDocument();
+    // In the currency the server names, and nothing said about waiting amounts.
+    expect(screen.getByText(/CHF.150\.00 \/ CHF.200\.00/)).toBeInTheDocument();
+    expect(screen.queryByTestId('not-yet-converted')).not.toBeInTheDocument();
+  });
+
+  it('says when amounts are missing from the spending (T10)', () => {
+    mockUseRecoveryPlan.mockReturnValue(hookResult({ plan: makeActivePlan(2) }));
+    renderWithChakra(<RecoveryPlan />);
+    expect(screen.getByTestId('not-yet-converted')).toHaveTextContent('notYetConverted 2');
   });
 
   it('renders the FinancialDisclaimer on the active plan (FR39)', () => {

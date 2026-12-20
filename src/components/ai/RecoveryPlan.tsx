@@ -28,9 +28,9 @@ import {
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { useRecoveryPlan } from '@/lib/hooks/useRecoveryPlan';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import type { RecoveryTargetProgress } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
@@ -98,8 +98,6 @@ function CategoryRow({
 export function RecoveryPlan() {
   const t = useTranslations('recoveryPlan');
   const { plan, canGenerate, isLoading, generate, dismiss } = useRecoveryPlan();
-  const { preferences } = useUserPreferences();
-  const currency = preferences?.currency_format ?? '';
   const [busy, setBusy] = useState(false);
   const toast = useToast();
 
@@ -197,10 +195,11 @@ export function RecoveryPlan() {
               key={c.category_id}
               category={c}
               among={plan.categories}
-              currency={currency}
+              currency={plan.baseCurrency}
             />
           ))}
         </Box>
+        <NotYetConverted count={plan.pendingCount} mt={0} />
 
         <FinancialDisclaimer />
       </VStack>

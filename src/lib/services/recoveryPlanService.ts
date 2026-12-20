@@ -10,6 +10,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildRecoveryPlanTargets } from '@/lib/ai/recoveryPlanner';
 import { AVERAGE_WINDOW_MONTHS } from '@/lib/ai/spendingAnalysis';
+import {
+  inBaseCurrency,
+  storedTotalsBy,
+  STORED_AMOUNT_COLUMNS,
+  type StoredAmountRow,
+} from '@/lib/money/periodTotals';
+import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { toLocalISODate } from '@/lib/utils/date';
 import type {
   Category,
@@ -23,7 +30,6 @@ import type {
 import { currentCategories } from '@/lib/categories/currentCategories';
 
 const PLAN_DAYS = 30;
-const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 interface PlanDataset {
   currentMonthTransactions: Transaction[];
@@ -31,7 +37,16 @@ interface PlanDataset {
   categories: Category[];
 }
 
-/** Fetches the current-month + prior-3-month expense transactions and categories. */
+/**
+ * Fetches the current-month + prior-3-month expense transactions and categories,
+ * with every `amount` in the person's base currency, as the targets are.
+ *
+ * A category with an amount still waiting for its rate in the prior months is left
+ * out. Its usual and its leanest month are not known yet, and a target is stored for
+ * 30 days: it would keep a month that was only half counted. One waiting THIS month
+ * is simply not in the spending: what is known can only be too low, so a category over
+ * its average is over it for certain.
+ */
 async function fetchPlanDataset(
   supabase: SupabaseClient,
   userId: string,
@@ -70,9 +85,16 @@ async function fetchPlanDataset(
   if (historicalResult.error) throw historicalResult.error;
   if (categoriesResult.error) throw categoriesResult.error;
 
+  const historical = (historicalResult.data ?? []) as Transaction[];
+  const unknownHistory = new Set(
+    historical.filter((tx) => tx.base_amount === null).map((tx) => tx.category_id)
+  );
+
   return {
-    currentMonthTransactions: (currentResult.data ?? []) as Transaction[],
-    historicalTransactions: (historicalResult.data ?? []) as Transaction[],
+    currentMonthTransactions: inBaseCurrency((currentResult.data ?? []) as Transaction[]),
+    historicalTransactions: inBaseCurrency(historical).filter(
+      (tx) => !unknownHistory.has(tx.category_id)
+    ),
     categories: (categoriesResult.data ?? []) as Category[],
   };
 }
@@ -90,21 +112,25 @@ async function computeProgress(
   const daysElapsed = Math.min(Math.max(rawElapsed, 0), PLAN_DAYS);
   const daysRemaining = Math.max(PLAN_DAYS - daysElapsed, 0);
 
-  // Sum expense spend per category since plan start
-  const { data: txData, error } = await supabase
-    .from('transactions')
-    .select('category_id, amount, type, date')
-    .eq('user_id', userId)
-    .eq('type', 'expense')
-    .gte('date', plan.start_date)
-    .lte('date', toLocalISODate(today));
+  // Expense spend per category since plan start, in the currency the targets are in
+  const [baseCurrency, { data: txData, error }] = await Promise.all([
+    readBaseCurrency(supabase, userId),
+    supabase
+      .from('transactions')
+      .select(`category_id, ${STORED_AMOUNT_COLUMNS}`)
+      .eq('user_id', userId)
+      .eq('type', 'expense')
+      .gte('date', plan.start_date)
+      .lte('date', toLocalISODate(today)),
+  ]);
 
   if (error) throw error;
 
-  const spendByCategory = new Map<string, number>();
-  for (const tx of (txData ?? []) as Array<{ category_id: string; amount: number }>) {
-    spendByCategory.set(tx.category_id, (spendByCategory.get(tx.category_id) ?? 0) + tx.amount);
-  }
+  const spendByCategory = storedTotalsBy(
+    (txData ?? []) as unknown as Array<StoredAmountRow & { category_id: string }>,
+    baseCurrency,
+    (tx) => tx.category_id
+  );
 
   // The plan keeps the names its categories had; show the ones they have now.
   const current = await currentCategories(
@@ -113,7 +139,7 @@ async function computeProgress(
   );
   const categories: RecoveryTargetProgress[] = plan.targets.map((target: RecoveryTarget) => {
     const category = current.get(target.category_id);
-    const currentSpend = round2(spendByCategory.get(target.category_id) ?? 0);
+    const currentSpend = spendByCategory.get(target.category_id)?.amount ?? 0;
     const proratedTarget = target.monthly_target * (daysElapsed / PLAN_DAYS);
     const onTrack = currentSpend <= proratedTarget;
     const pctOfTarget =
@@ -131,7 +157,18 @@ async function computeProgress(
     };
   });
 
-  return { plan, days_elapsed: daysElapsed, days_remaining: daysRemaining, categories };
+  return {
+    plan,
+    days_elapsed: daysElapsed,
+    days_remaining: daysRemaining,
+    categories,
+    baseCurrency,
+    // Only what is waiting in the plan's own categories: the figures shown are theirs.
+    pendingCount: plan.targets.reduce(
+      (count, target) => count + (spendByCategory.get(target.category_id)?.pending ?? 0),
+      0
+    ),
+  };
 }
 
 /**
