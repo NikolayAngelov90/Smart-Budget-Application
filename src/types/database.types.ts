@@ -524,6 +524,7 @@ export interface Database {
           end_date: string;
           status: RecoveryPlanStatus;
           targets: Json;
+          left_out_category_ids: string[];
           created_at: string;
           updated_at: string;
         };
@@ -534,6 +535,7 @@ export interface Database {
           end_date: string;
           status?: RecoveryPlanStatus;
           targets: Json;
+          left_out_category_ids?: string[];
           created_at?: string;
           updated_at?: string;
         };
@@ -544,6 +546,7 @@ export interface Database {
           end_date?: string;
           status?: RecoveryPlanStatus;
           targets?: Json;
+          left_out_category_ids?: string[];
           created_at?: string;
           updated_at?: string;
         };
