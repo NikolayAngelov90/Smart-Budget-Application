@@ -1743,6 +1743,10 @@ export interface RecoveryPlanProgress {
   days_elapsed: number;
   days_remaining: number;
   categories: RecoveryTargetProgress[];
+  /** The currency of every amount in `categories`. */
+  baseCurrency: string;
+  /** Amounts in the plan's categories with no stored value yet, not in the spending (T10). */
+  pendingCount: number;
 }
 
 /** API response shape from GET /api/recovery-plan */

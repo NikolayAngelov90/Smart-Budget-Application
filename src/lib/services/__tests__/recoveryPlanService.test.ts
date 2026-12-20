@@ -75,6 +75,7 @@ function makeSupabase(opts: {
       recovery_plans: recoveryPlans as never,
       transactions: { data: progressTx, error: null },
       categories: { data: [], error: null },
+      user_profiles: { data: { preferences: { currency_format: 'USD' } }, error: null },
     },
   });
 }
@@ -137,9 +138,14 @@ describe('recoveryPlanService', () => {
         created_at: '2026-06-05T00:00:00Z',
         updated_at: '2026-06-05T00:00:00Z',
       };
-      // 150 spent since start in cat-d
+      // 150 USD since start in cat-d, entered as 140 EUR. One more there is waiting, and
+      // so is one in a category the plan does not have: it is not counted.
+      const stored = { type: 'expense', currency: 'EUR', date: '2026-06-10' };
+      const waiting = { ...stored, amount: 500, base_amount: null, base_currency: null };
       const progressTx = [
-        { category_id: 'cat-d', amount: 150, type: 'expense', date: '2026-06-10' },
+        { ...stored, category_id: 'cat-d', amount: 140, base_amount: 150, base_currency: 'USD' },
+        { ...waiting, category_id: 'cat-d' },
+        { ...waiting, category_id: 'cat-other' },
       ];
       mockBuildTargets.mockReturnValue([]);
       const supabase = makeSupabase({ activePlanRow, progressTx });
@@ -153,6 +159,7 @@ describe('recoveryPlanService', () => {
       // prorated target = 200 * (10/30) = 66.7; 150 > 66.7 → not on track
       expect(cat.on_track).toBe(false);
       expect(cat.pct_of_target).toBe(75); // 150/200
+      expect(result.plan).toMatchObject({ baseCurrency: 'USD', pendingCount: 1 });
     });
   });
 

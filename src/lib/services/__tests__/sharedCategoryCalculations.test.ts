@@ -37,6 +37,8 @@ const tx = (category_id: string, back: number, amount: number) => ({
   user_id: ME,
   category_id,
   amount,
+  base_amount: amount,
+  base_currency: 'EUR',
   type: 'expense',
   date: monthStart(back),
   currency: 'EUR',
