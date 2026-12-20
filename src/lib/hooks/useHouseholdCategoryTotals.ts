@@ -12,10 +12,16 @@ import type { HouseholdCategoryTotal } from '@/types/database.types';
 
 interface CategoryTotalsResponse {
   data: HouseholdCategoryTotal[];
+  baseCurrency: string;
+  pendingCount: number;
 }
 
 export interface UseHouseholdCategoryTotalsResult {
   totals: HouseholdCategoryTotal[];
+  /** The currency of every total: the household owner's base currency. */
+  baseCurrency: string;
+  /** Amounts not converted yet, in no total (T10). */
+  pendingCount: number;
   isLoading: boolean;
   error: Error | undefined;
   mutate: KeyedMutator<CategoryTotalsResponse>;
@@ -35,6 +41,8 @@ export function useHouseholdCategoryTotals(): UseHouseholdCategoryTotalsResult {
 
   return {
     totals: data?.data ?? [],
+    baseCurrency: data?.baseCurrency ?? '',
+    pendingCount: data?.pendingCount ?? 0,
     isLoading,
     error,
     mutate,

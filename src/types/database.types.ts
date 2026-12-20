@@ -1120,6 +1120,10 @@ export interface HouseholdCategoryTotal {
   category_key?: SystemCategoryKey | null;
   visibility_level: VisibilityLevel;
   total: number;
+  /** The currency of `total`: the household owner's base currency. */
+  currency: string;
+  /** Amounts with no household amount yet, not in `total` (T10). */
+  pending_count: number;
   /** False when another member shares it. */
   isOwn?: boolean;
 }
@@ -1147,6 +1151,10 @@ export interface HouseholdContributionRow {
   email: string;
   contribution_percentage: number | null;
   contributed: number;
+  /** The currency of `contributed`: the household owner's base currency. */
+  currency: string;
+  /** Amounts with no household amount yet, not in `contributed` (T10). */
+  pending_count: number;
 }
 
 /** A member's computed split: fair share of the shared pot + contribution progress. */
@@ -1167,6 +1175,10 @@ export interface ContributionSummary {
   /** Total shared-expense pot (Σ contributed across members). */
   total: number;
   splits: ContributionSplit[];
+  /** The currency of every amount here: the household owner's base currency. */
+  baseCurrency: string;
+  /** Amounts not converted yet, in no figure here (T10). */
+  pendingCount: number;
 }
 
 // Story 13.9: Shared household savings goals
@@ -1270,6 +1282,9 @@ export interface HouseholdPeriodTotal {
   category_id: string;
   category_name: StoredCategoryName;
   total: number;
+  currency: string;
+  /** Amounts with no household amount yet, not in `total`. */
+  pending_count: number;
 }
 
 /** A generated household insight (computed on-demand; not persisted). */
@@ -1284,6 +1299,8 @@ export interface HouseholdInsight {
     isOwn?: boolean;
     current_amount?: number;
     previous_amount?: number;
+    /** The currency of both amounts: the household owner's base currency. */
+    currency?: string;
     percent_change?: number;
   };
 }

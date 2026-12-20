@@ -10,8 +10,14 @@ import {
 import type { HouseholdPeriodTotal } from '@/types/database.types';
 import { asStoredName } from '@/lib/categories/categoryName';
 
-function cat(id: string, name: string, total: number): HouseholdPeriodTotal {
-  return { category_id: id, category_name: asStoredName(name), total };
+function cat(id: string, name: string, total: number, pending_count = 0): HouseholdPeriodTotal {
+  return {
+    category_id: id,
+    category_name: asStoredName(name),
+    total,
+    currency: 'CHF',
+    pending_count,
+  };
 }
 /** These categories already had shared spending before last month, so they can be compared. */
 const sharedBefore = (...ids: string[]) => ids.map((id) => cat(id, id, 50));
@@ -28,6 +34,7 @@ describe('detectHouseholdCategoryChanges', () => {
       category_name: 'Groceries',
       current_amount: 120,
       previous_amount: 100,
+      currency: 'CHF',
       percent_change: 20,
     });
   });
@@ -143,6 +150,33 @@ describe('a category with no shared spending from before last month', () => {
         earlier: sharedBefore('old'),
       })
     ).toHaveLength(1);
+  });
+});
+
+describe('an amount still waiting for its rate', () => {
+  const both = {
+    current: [cat('a', 'A', 200), cat('b', 'B', 200)],
+    earlier: sharedBefore('a', 'b'),
+  };
+  const previous = [cat('a', 'A', 100), cat('b', 'B', 100)];
+
+  it.each([
+    ['this month', { ...both, current: [cat('a', 'A', 200, 1), both.current[1]!], previous }],
+    ['last month', { ...both, previous: [cat('a', 'A', 100, 1), previous[1]!] }],
+  ])('%s: that category is not compared, and neither is the whole', (_when, input) => {
+    expect(detectHouseholdCategoryChanges(input).map((i) => i.metadata.category_name)).toEqual([
+      'B',
+    ]);
+    expect(detectHouseholdSpendChange(input)).toEqual([]);
+  });
+
+  it('before last month: it still proves the category was shared', () => {
+    const earlier = [cat('a', 'A', 0, 1), cat('b', 'B', 50)];
+    expect(detectHouseholdCategoryChanges({ ...both, previous, earlier })).toHaveLength(2);
+    expect(detectHouseholdSpendChange({ ...both, previous, earlier })[0]!.metadata).toMatchObject({
+      current_amount: 400,
+      currency: 'CHF',
+    });
   });
 });
 

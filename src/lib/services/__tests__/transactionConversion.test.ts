@@ -32,6 +32,7 @@ const pending = (over: Record<string, unknown> = {}) => ({
   entry_base_currency: 'EUR',
   household_id: null,
   created_at: '2026-12-12T10:00:00Z',
+  conversion_status: 'pending',
   ...over,
 });
 const profile = (id: string, cur?: string) => ({
@@ -50,8 +51,10 @@ describe('convertPendingTransactions', () => {
       stillPending: 0,
     });
     expect(mockRates).not.toHaveBeenCalled();
-    // Pending rows only, oldest first, scoped when a person is given.
-    expect(db.callsTo('transactions', 'eq')).toContainEqual(['conversion_status', 'pending']);
+    // Only rows that wait: for their base amount, or for their household amount alone.
+    expect(db.callsTo('transactions', 'or')).toEqual([
+      ['conversion_status.eq.pending,and(household_id.not.is.null,household_amount.is.null)'],
+    ]);
   });
 
   it('scoped to one person when asked', async () => {
@@ -133,6 +136,58 @@ describe('convertPendingTransactions', () => {
       household_currency: 'EUR',
       household_rate: 1.17,
       household_rate_date: '2026-12-11',
+    });
+  });
+
+  describe('a row in its person’s base currency that has no household amount', () => {
+    const row = pending({
+      user_id: 'u-usd',
+      household_id: 'h-1',
+      conversion_status: 'converted',
+    });
+    const profiles = { data: [profile('u-usd', 'USD'), profile('u-owner', 'EUR')], error: null };
+
+    it('gets its household rate and nothing else', async () => {
+      const db = createSupabaseMock({
+        tables: {
+          transactions: [
+            { data: [row], error: null },
+            { data: null, error: null },
+          ],
+          households: { data: [{ id: 'h-1', created_by: 'u-owner' }], error: null },
+          user_profiles: profiles,
+        },
+      });
+      mockRates.mockResolvedValue(new Map([['EUR', rate(0.92421)]]));
+      expect((await convertPendingTransactions(db.client)).converted).toBe(1);
+      expect(mockRates).toHaveBeenCalledWith('USD', '2026-12-12', ['EUR']);
+      expect(db.callsTo('transactions', 'update', 1)).toEqual([
+        [
+          {
+            household_currency: 'EUR',
+            household_rate: 0.92421,
+            household_rate_date: '2026-12-11',
+          },
+        ],
+      ]);
+      // Only while it is STILL missing.
+      expect(db.callsTo('transactions', 'is', 1)).toEqual([['household_amount', null]]);
+    });
+
+    it('waits when the household could not be read', async () => {
+      const db = createSupabaseMock({
+        tables: {
+          transactions: { data: [row], error: null },
+          households: { data: null, error: { message: 'down' } },
+          user_profiles: profiles,
+        },
+      });
+      expect(await convertPendingTransactions(db.client)).toEqual({
+        considered: 1,
+        converted: 0,
+        stillPending: 1,
+      });
+      expect(mockRates).not.toHaveBeenCalled();
     });
   });
 

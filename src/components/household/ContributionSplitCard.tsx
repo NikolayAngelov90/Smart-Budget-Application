@@ -29,9 +29,9 @@ import {
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { useContributions } from '@/lib/hooks/useContributions';
-import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { apiErrorFrom } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
@@ -42,8 +42,7 @@ export function ContributionSplitCard() {
   const toast = useToast();
   const errorText = useErrorText();
   const { summary, isLoading, mutate } = useContributions();
-  const { preferences } = useUserPreferences();
-  const currency = preferences?.currency_format || 'EUR';
+  const currency = summary?.baseCurrency ?? '';
 
   const [value, setValue] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -136,6 +135,8 @@ export function ContributionSplitCard() {
               </Box>
             );
           })}
+
+          <NotYetConverted count={summary.pendingCount ?? 0} mt={0} />
 
           {showNormalizedHint && (
             <Text fontSize="xs" color="warning.fg">

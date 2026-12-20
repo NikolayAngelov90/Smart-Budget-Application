@@ -87,7 +87,7 @@ describe('GET /api/households/contributions', () => {
 
   it('returns the summary', async () => {
     mockCreateClient.mockResolvedValue(authClient({ id: 'u' }) as never);
-    mockSummary.mockResolvedValue({ total: 150, splits: [] });
+    mockSummary.mockResolvedValue({ total: 150, splits: [], baseCurrency: 'EUR', pendingCount: 0 });
     const res = await GET();
     expect(res.status).toBe(200);
     expect((await res.json()).data.total).toBe(150);

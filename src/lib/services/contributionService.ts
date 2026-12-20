@@ -68,7 +68,7 @@ export async function setContribution(userId: string, percentage: number): Promi
  * Returns the household's contribution split: each member's percentage, fair share of the
  * shared pot, contributed amount, and progress. Fair shares are normalized by the sum of
  * percentages so they always reconcile to the total; with no percentages set, the pot is
- * split equally.
+ * split equally. Every amount is in the household OWNER's base currency, which is named.
  */
 export async function getContributionSummary(userId: string): Promise<ContributionSummary> {
   const supabase = await createClient();
@@ -80,7 +80,7 @@ export async function getContributionSummary(userId: string): Promise<Contributi
     .maybeSingle();
   const householdId = membership?.household_id ?? null;
   if (!householdId) {
-    return { total: 0, splits: [] };
+    return { total: 0, splits: [], baseCurrency: '', pendingCount: 0 };
   }
 
   const { data, error } = await supabase.rpc('household_contributions', {
@@ -117,5 +117,10 @@ export async function getContributionSummary(userId: string): Promise<Contributi
     };
   });
 
-  return { total, splits };
+  return {
+    total,
+    splits,
+    baseCurrency: rows[0]?.currency ?? '',
+    pendingCount: rows.reduce((count, r) => count + Number(r.pending_count), 0),
+  };
 }
