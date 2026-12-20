@@ -16,12 +16,15 @@ import {
   type BudgetScoreInput,
 } from '../budgetScoreEngine';
 import type { Category, Goal, StreakState, Transaction } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 import { asStoredName } from '@/lib/categories/categoryName';
 
 const TODAY = new Date(2026, 6, 15); // 2026-07-15
 
-function tx(categoryId: string, amount: number, date: string): Transaction {
-  return { category_id: categoryId, amount, date, type: 'expense' } as Transaction;
+function tx(categoryId: string, amount: number, date: string): Converted<Transaction> {
+  // `amount` is as entered, in another currency: only base_amount counts.
+  const row = { category_id: categoryId, amount: amount * 7, base_amount: amount };
+  return { ...row, date, type: 'expense' } as Converted<Transaction>;
 }
 
 function cat(id: string): Category {
@@ -135,16 +138,16 @@ describe('adherence factor', () => {
   });
 
   it('single spike month divides by the fixed window, not months present', () => {
-    // One 900 spike → ÷3 average = 300 (not 900). Spending 100 MTD stays within.
+    // One 900 spike → ÷3 average = 300 (not 900), so 450 is half as much again: 0 pts.
     const result = computeBudgetScore(
       makeInput({
-        currentMonthTransactions: [tx('c1', 100, '2026-07-10')],
+        currentMonthTransactions: [tx('c1', 450, '2026-07-10')],
         historicalTransactions: [tx('c1', 900, '2026-06-10')],
         categories: [cat('c1')],
       })
     )!;
     const adherence = result.factors.find((f) => f.key === 'adherence')!;
-    expect(adherence.earned).toBe(ADHERENCE_MAX);
+    expect(adherence.earned).toBe(0);
   });
 
   it('skips zero-spend budgeted categories — dormant categories neither help nor hurt', () => {

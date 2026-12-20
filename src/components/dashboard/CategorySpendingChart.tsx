@@ -203,7 +203,7 @@ export function CategorySpendingChart({
   // Prepare chart data
   const chartData: ChartDataPoint[] = data.categories.map((cat) => ({
     name: shownName(cat, data.categories),
-    value: cat.amount,
+    value: cat.total,
     color: cat.category_color,
     percentage: cat.percentage,
     category_id: cat.category_id,
@@ -320,7 +320,7 @@ export function CategorySpendingChart({
             {data?.categories.map((cat) => (
               <tr key={cat.category_id}>
                 <td>{shownName(cat, data.categories)}</td>
-                <td>{formatCurrency(cat.amount, locale, currencyCode)}</td>
+                <td>{formatCurrency(cat.total, locale, currencyCode)}</td>
                 <td>{formatPercent(cat.percentage, locale)}</td>
               </tr>
             ))}

@@ -40,7 +40,7 @@ function DataProbe() {
 
 beforeEach(() => {
   localStorage.clear();
-  localStorage.setItem(VERSION_KEY, '4');
+  localStorage.setItem(VERSION_KEY, '5');
 });
 
 describe('Providers — stable SWR provider', () => {

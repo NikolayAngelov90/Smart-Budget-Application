@@ -19,6 +19,7 @@ import type {
   Json,
   Transaction,
 } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 import { categoryName as shownName, type StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
@@ -29,7 +30,7 @@ import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 export interface PatternDetectionInput {
   userId: string;
-  transactions: Transaction[];
+  transactions: Converted<Transaction>[];
   categories: Category[];
   currentMonth?: Date;
   /** ISO 4217 currency code from the user's preferences (used to format amounts). */
@@ -44,7 +45,7 @@ export interface PatternDetectionInput {
  * Returns the total expense amount for a category in a given month window.
  */
 function categoryTotalForMonth(
-  transactions: Transaction[],
+  transactions: Converted<Transaction>[],
   categoryId: string,
   monthStart: Date,
   monthEnd: Date
@@ -56,7 +57,7 @@ function categoryTotalForMonth(
         t.category_id === categoryId && t.type === 'expense' && d >= monthStart && d <= monthEnd
       );
     })
-    .reduce((sum, t) => sum + t.amount, 0);
+    .reduce((sum, t) => sum + t.base_amount, 0);
 }
 
 // ============================================================================

@@ -185,7 +185,7 @@ describe('no hardcoded English', () => {
             category_id: 'c1',
             category_name: 'Groceries',
             category_color: '#0B5E4A',
-            amount: 120,
+            total: 120,
             percentage: 100,
             transaction_count: 3,
           },
@@ -255,7 +255,7 @@ describe('currencies step 6', () => {
     category_id: 'c1',
     category_name: 'Food',
     category_color: '#0B5E4A',
-    amount: 127.04,
+    total: 127.04,
     percentage: 100,
     transaction_count: 2,
   };

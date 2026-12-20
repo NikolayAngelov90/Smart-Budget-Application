@@ -43,34 +43,34 @@ export function buildMonthlyReport<C extends ReportCategory>({
   // The expenses that have a stored amount, each with it.
   const expenses = transactions.flatMap((tx) => {
     if (tx.type !== 'expense') return [];
-    const amount = storedBaseAmount(tx, baseCurrency);
-    return amount === null ? [] : [{ tx, amount }];
+    const base_amount = storedBaseAmount(tx, baseCurrency);
+    return base_amount === null ? [] : [{ tx, base_amount }];
   });
 
   // By category, not by name: two categories can have one name.
   const byCategory = new Map<string | undefined, { category: C | null; cents: number }>();
-  for (const { tx, amount } of expenses) {
+  for (const { tx, base_amount } of expenses) {
     const entry = byCategory.get(tx.category?.id) ?? { category: tx.category, cents: 0 };
-    entry.cents += cents(amount);
+    entry.cents += cents(base_amount);
     byCategory.set(tx.category?.id, entry);
   }
 
   const categories = Array.from(byCategory.values())
     .map(({ category, cents: total }) => ({
       name: nameOf(category),
-      amount: total / 100,
+      total: total / 100,
       percentage: totals.expenses > 0 ? (total / 100 / totals.expenses) * 100 : 0,
       color: category?.color ?? '#gray',
     }))
-    .sort((a, b) => b.amount - a.amount);
+    .sort((a, b) => b.total - a.total);
 
   const topTransactions = [...expenses]
-    .sort((a, b) => b.amount - a.amount)
+    .sort((a, b) => b.base_amount - a.base_amount)
     .slice(0, 5)
-    .map(({ tx, amount }) => ({
+    .map(({ tx, base_amount }) => ({
       date: tx.date,
       category: nameOf(tx.category),
-      amount,
+      base_amount,
       notes: tx.notes || '',
     }));
 

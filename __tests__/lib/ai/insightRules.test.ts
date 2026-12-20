@@ -11,6 +11,7 @@ import {
   executeRulesForCategory,
 } from '@/lib/ai/insightRules';
 import type { Transaction, InsightMetadata } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 import { asStoredName } from '@/lib/categories/categoryName';
 import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
@@ -20,12 +21,12 @@ function createMockTransaction(
   date: Date,
   categoryId: string = 'cat-1',
   userId: string = 'user-1'
-): Transaction {
+): Converted<Transaction> {
   return {
     id: `tx-${Math.random()}`,
     user_id: userId,
     category_id: categoryId,
-    amount,
+    amount: amount * 7, // as entered, in another currency: only base_amount counts
     type: 'expense',
     date: format(date, 'yyyy-MM-dd'),
     notes: null,
@@ -48,7 +49,7 @@ describe('detectSpendingIncrease', () => {
 
   it('should detect 25% spending increase (above 20% threshold)', () => {
     // Previous month: $400, Current month: $500 = 25% increase
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       createMockTransaction(200, subMonths(currentMonth, 1), categoryId),
       createMockTransaction(200, subMonths(currentMonth, 1), categoryId),
       createMockTransaction(250, currentMonth, categoryId),
@@ -73,7 +74,7 @@ describe('detectSpendingIncrease', () => {
 
   it('should NOT trigger for exactly 20% increase (threshold boundary)', () => {
     // Previous month: $500, Current month: $600 = exactly 20%
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       createMockTransaction(500, subMonths(currentMonth, 1), categoryId),
       createMockTransaction(600, currentMonth, categoryId),
     ];
@@ -92,7 +93,7 @@ describe('detectSpendingIncrease', () => {
 
   it('should NOT trigger for 15% increase (below threshold)', () => {
     // Previous month: $400, Current month: $460 = 15% increase
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       createMockTransaction(400, subMonths(currentMonth, 1), categoryId),
       createMockTransaction(460, currentMonth, categoryId),
     ];
@@ -110,7 +111,7 @@ describe('detectSpendingIncrease', () => {
   });
 
   it('should NOT trigger for spending decrease', () => {
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       createMockTransaction(500, subMonths(currentMonth, 1), categoryId),
       createMockTransaction(300, currentMonth, categoryId),
     ];
@@ -128,7 +129,9 @@ describe('detectSpendingIncrease', () => {
   });
 
   it('should return null if no previous month data', () => {
-    const transactions: Transaction[] = [createMockTransaction(500, currentMonth, categoryId)];
+    const transactions: Converted<Transaction>[] = [
+      createMockTransaction(500, currentMonth, categoryId),
+    ];
 
     const result = detectSpendingIncrease({
       userId,
@@ -143,7 +146,7 @@ describe('detectSpendingIncrease', () => {
   });
 
   it('should use coaching tone in description', () => {
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       createMockTransaction(340, subMonths(currentMonth, 1), categoryId),
       createMockTransaction(480, currentMonth, categoryId),
     ];
@@ -178,7 +181,7 @@ describe('recommendBudgetLimit', () => {
     // card on every day but the last of the month.
     //
     // Oct 300 + Nov 440 + Dec 460 = 1200 / 3 = 400, +10% buffer => 440.
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       createMockTransaction(300, subMonths(currentMonth, 3), categoryId), // Oct
       createMockTransaction(340, subMonths(currentMonth, 2), categoryId), // Nov
       createMockTransaction(100, subMonths(currentMonth, 2), categoryId), // Nov
@@ -205,7 +208,7 @@ describe('recommendBudgetLimit', () => {
   });
 
   it('should return null with insufficient data (< 5 transactions)', () => {
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       createMockTransaction(300, subMonths(currentMonth, 2), categoryId),
       createMockTransaction(340, subMonths(currentMonth, 1), categoryId),
     ];
@@ -223,7 +226,7 @@ describe('recommendBudgetLimit', () => {
   });
 
   it('should return null if recommended budget is too small (< $20)', () => {
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       createMockTransaction(5, subMonths(currentMonth, 3), categoryId),
       createMockTransaction(5, subMonths(currentMonth, 2), categoryId),
       createMockTransaction(5, subMonths(currentMonth, 1), categoryId),
@@ -244,7 +247,7 @@ describe('recommendBudgetLimit', () => {
   });
 
   it('should return null if current budget is already close to recommendation', () => {
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       createMockTransaction(300, subMonths(currentMonth, 3), categoryId),
       createMockTransaction(340, subMonths(currentMonth, 2), categoryId),
       createMockTransaction(360, subMonths(currentMonth, 1), categoryId),
@@ -267,7 +270,7 @@ describe('recommendBudgetLimit', () => {
 
   it('should use supportive tone in description', () => {
     // Three COMPLETE months back — see the D1 note above.
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       createMockTransaction(300, subMonths(currentMonth, 3), categoryId),
       createMockTransaction(340, subMonths(currentMonth, 2), categoryId),
       createMockTransaction(100, subMonths(currentMonth, 2), categoryId),
@@ -297,7 +300,7 @@ describe('flagUnusualExpense', () => {
 
   it('should flag transaction 3 standard deviations from mean', () => {
     // Mean: ~50, StdDev: ~15, Outlier: 500 (30 stdDevs away)
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       ...Array(10)
         .fill(0)
         .map((_, i) => createMockTransaction(50, subDays(new Date(), i * 7), categoryId)),
@@ -320,7 +323,7 @@ describe('flagUnusualExpense', () => {
 
   it('should NOT flag transaction within 2 standard deviations', () => {
     // All values close to mean, no outliers
-    const transactions: Transaction[] = Array(15)
+    const transactions: Converted<Transaction>[] = Array(15)
       .fill(0)
       .map((_, i) =>
         createMockTransaction(50 + (i % 3) * 5, subDays(new Date(), i * 7), categoryId)
@@ -340,7 +343,7 @@ describe('flagUnusualExpense', () => {
   });
 
   it('should return null with insufficient data (< 10 transactions)', () => {
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       createMockTransaction(50, new Date(), categoryId),
       createMockTransaction(500, new Date(), categoryId),
     ];
@@ -359,7 +362,7 @@ describe('flagUnusualExpense', () => {
   });
 
   it('should use concerned but supportive tone', () => {
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       ...Array(10)
         .fill(0)
         .map((_, i) => createMockTransaction(50, subDays(new Date(), i * 7), categoryId)),
@@ -390,7 +393,9 @@ describe('generatePositiveReinforcement', () => {
 
   it('should generate positive feedback for 89% budget usage (below 90% threshold)', () => {
     const budget = 100;
-    const transactions: Transaction[] = [createMockTransaction(89, currentMonth, categoryId)];
+    const transactions: Converted<Transaction>[] = [
+      createMockTransaction(89, currentMonth, categoryId),
+    ];
 
     const result = generatePositiveReinforcement({
       userId,
@@ -411,7 +416,9 @@ describe('generatePositiveReinforcement', () => {
 
   it('should NOT trigger for 91% budget usage (above 90% threshold)', () => {
     const budget = 100;
-    const transactions: Transaction[] = [createMockTransaction(91, currentMonth, categoryId)];
+    const transactions: Converted<Transaction>[] = [
+      createMockTransaction(91, currentMonth, categoryId),
+    ];
 
     const result = generatePositiveReinforcement({
       userId,
@@ -427,7 +434,9 @@ describe('generatePositiveReinforcement', () => {
   });
 
   it('should return null if no budget is set', () => {
-    const transactions: Transaction[] = [createMockTransaction(50, currentMonth, categoryId)];
+    const transactions: Converted<Transaction>[] = [
+      createMockTransaction(50, currentMonth, categoryId),
+    ];
 
     const result = generatePositiveReinforcement({
       userId,
@@ -443,7 +452,7 @@ describe('generatePositiveReinforcement', () => {
   });
 
   it('should return null if no transactions in current month', () => {
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       createMockTransaction(50, subMonths(currentMonth, 1), categoryId),
     ];
 
@@ -461,7 +470,9 @@ describe('generatePositiveReinforcement', () => {
   });
 
   it('should use enthusiastic, encouraging tone', () => {
-    const transactions: Transaction[] = [createMockTransaction(70, currentMonth, categoryId)];
+    const transactions: Converted<Transaction>[] = [
+      createMockTransaction(70, currentMonth, categoryId),
+    ];
 
     const result = generatePositiveReinforcement({
       userId,
@@ -488,7 +499,7 @@ describe('executeRulesForCategory', () => {
 
   it('should execute all applicable rules', () => {
     // Create scenario where multiple rules might trigger
-    const transactions: Transaction[] = [
+    const transactions: Converted<Transaction>[] = [
       // 3 months ago
       createMockTransaction(300, subMonths(currentMonth, 3), categoryId),
       createMockTransaction(50, subMonths(currentMonth, 3), categoryId),
@@ -528,7 +539,9 @@ describe('executeRulesForCategory', () => {
 
   it('should return empty array if no rules trigger', () => {
     // Minimal data that won't trigger any rules
-    const transactions: Transaction[] = [createMockTransaction(100, currentMonth, categoryId)];
+    const transactions: Converted<Transaction>[] = [
+      createMockTransaction(100, currentMonth, categoryId),
+    ];
 
     const results = executeRulesForCategory({
       userId,

@@ -79,10 +79,11 @@ export function periodTotals(rows: readonly StoredAmountRow[], baseCurrency: str
 }
 
 export interface StoredTotal {
-  amount: number;
-  /** Rows in `amount`. */
+  /** The stored amounts of the rows, added up. */
+  total: number;
+  /** Rows in `total`. */
   count: number;
-  /** Rows with no stored amount in `baseCurrency` yet, not in `amount`. */
+  /** Rows with no stored amount in `baseCurrency` yet, not in `total`. */
   pending: number;
 }
 
@@ -94,14 +95,14 @@ export function storedTotalsBy<T extends Pick<StoredAmountRow, 'base_amount' | '
 ): Map<K, StoredTotal> {
   const totals = new Map<K, StoredTotal>();
   for (const row of rows) {
-    const total = totals.get(keyOf(row)) ?? { amount: 0, count: 0, pending: 0 };
-    const amount = storedBaseAmount(row, baseCurrency);
-    if (amount === null) total.pending += 1;
+    const entry = totals.get(keyOf(row)) ?? { total: 0, count: 0, pending: 0 };
+    const stored = storedBaseAmount(row, baseCurrency);
+    if (stored === null) entry.pending += 1;
     else {
-      total.amount = (toCents(total.amount) + toCents(amount)) / 100;
-      total.count += 1;
+      entry.total = (toCents(entry.total) + toCents(stored)) / 100;
+      entry.count += 1;
     }
-    totals.set(keyOf(row), total);
+    totals.set(keyOf(row), entry);
   }
   return totals;
 }
@@ -109,20 +110,22 @@ export function storedTotalsBy<T extends Pick<StoredAmountRow, 'base_amount' | '
 /** Columns every caller of `periodTotals` must select. */
 export const STORED_AMOUNT_COLUMNS = 'type, currency, base_amount, base_currency';
 
+/** A row that has its stored amount: the only kind a calculation accepts. */
+export type Converted<T> = T & { base_amount: number };
+
 /**
- * The rows with `amount` in the base currency, for the calculations that add or
- * compare `amount` themselves (a budget limit is in the base currency, so what it
- * is compared with must be too). A row not converted yet is left out.
+ * The rows that have a stored amount, for the calculations that add or compare
+ * `base_amount` themselves (a budget limit is in the base currency, so what it is
+ * compared with must be too). A row not converted yet is left out, and the type says
+ * so: a calculation that takes `Converted` rows does not compile with any others.
  */
-export function inBaseCurrency<T extends { amount: number; base_amount: number | null }>(
+export function convertedRows<T extends { base_amount: number | null }>(
   rows: readonly T[]
-): T[] {
-  return rows.flatMap((row) =>
-    row.base_amount === null ? [] : [{ ...row, amount: row.base_amount }]
-  );
+): Array<Converted<T>> {
+  return rows.filter((row): row is Converted<T> => row.base_amount !== null);
 }
 
-type CategoryRow = { category_id: string; amount: number; base_amount: number | null };
+type CategoryRow = { category_id: string; base_amount: number | null };
 
 /**
  * The rows "what you usually spend" may be worked out from, in the base currency:
@@ -130,9 +133,9 @@ type CategoryRow = { category_id: string; amount: number; base_amount: number | 
  * counted its usual spending would come out too low, and "over your usual" would be a
  * claim nobody checked. Such a category has no baseline until its amounts convert.
  */
-export function knownHistory<T extends CategoryRow>(rows: readonly T[]): T[] {
+export function knownHistory<T extends CategoryRow>(rows: readonly T[]): Array<Converted<T>> {
   const unknown = new Set(rows.filter((r) => r.base_amount === null).map((r) => r.category_id));
-  return inBaseCurrency(rows).filter((r) => !unknown.has(r.category_id));
+  return convertedRows(rows).filter((r) => !unknown.has(r.category_id));
 }
 
 /**
@@ -145,7 +148,7 @@ export function waitingInComparison(
   history: readonly CategoryRow[],
   budgets: { has(categoryId: string): boolean }
 ): number {
-  const spentIn = new Set(inBaseCurrency(currentMonth).map((r) => r.category_id));
+  const spentIn = new Set(convertedRows(currentMonth).map((r) => r.category_id));
   const waits = (r: CategoryRow) => r.base_amount === null;
   return (
     currentMonth.filter(waits).length +

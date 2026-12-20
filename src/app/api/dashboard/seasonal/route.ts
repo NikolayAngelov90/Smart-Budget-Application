@@ -12,7 +12,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { analyzeSeasonalPatterns } from '@/lib/ai/seasonalAnalysis';
 import { toLocalISODate } from '@/lib/utils/date';
-import { inBaseCurrency } from '@/lib/money/periodTotals';
+import { convertedRows } from '@/lib/money/periodTotals';
 import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { logger } from '@/lib/utils/logger';
 import type { Transaction } from '@/types/database.types';
@@ -52,7 +52,7 @@ export async function GET() {
     if (error) throw error;
 
     // In the base currency; what is not converted yet is counted, not analysed
-    const transactions: Transaction[] = inBaseCurrency(data);
+    const transactions = convertedRows<Transaction>(data);
     const result = analyzeSeasonalPatterns({ transactions, today });
 
     return NextResponse.json({

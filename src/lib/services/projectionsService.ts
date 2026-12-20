@@ -129,7 +129,7 @@ export async function getAnnualizedProjections(
 
   // Build projections array
   const projections: CategoryProjection[] = [];
-  for (const [catId, { amount: total, count }] of currTotals) {
+  for (const [catId, { total, count }] of currTotals) {
     const category = categoryOf.get(catId);
     if (!category) continue; // one the person can no longer see
     const monthly_avg = Math.round((total / months_analyzed) * 100) / 100;
@@ -139,8 +139,8 @@ export async function getAnnualizedProjections(
     let trend: CategoryProjection['trend'] = 'new';
     let trend_percentage: number | null = null;
     const prevEntry = prevTotals.get(catId);
-    if (prevEntry && prevEntry.amount > 0) {
-      const prevMonthlyAvg = prevEntry.amount / prevMonthsAnalyzed;
+    if (prevEntry && prevEntry.total > 0) {
+      const prevMonthlyAvg = prevEntry.total / prevMonthsAnalyzed;
       const pct = Math.round(((monthly_avg - prevMonthlyAvg) / prevMonthlyAvg) * 100);
       trend_percentage = pct;
       if (Math.abs(pct) < 5) {

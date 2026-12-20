@@ -51,7 +51,7 @@ export async function getDailySpending(
     data: [...perDay]
       .filter(([, { count }]) => count > 0)
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, { amount, count }]) => ({ date, total: amount, count })),
+      .map(([date, { total, count }]) => ({ date, total, count })),
   };
 }
 

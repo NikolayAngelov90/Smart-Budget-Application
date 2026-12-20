@@ -18,7 +18,7 @@ import { localStorageProvider, loadPersistedEntries } from '@/lib/swr/localStora
 const PREFIX = 'smart-budget-swr-cache';
 const META_KEY = 'smart-budget-cache-metadata';
 const VERSION_KEY = 'smart-budget-cache-version';
-const CURRENT_VERSION = '4';
+const CURRENT_VERSION = '5';
 
 /** Seed a persisted entry the way SWR's cache value is stored ({ data, ... }). */
 function seedEntry(key: string, value: unknown) {

@@ -125,7 +125,7 @@ describe('getReengagementSummary', () => {
     });
     const result = await getReengagementSummary(db.client, 'u1', null, TODAY);
     const { historicalTransactions, subscriptions } = mockBuild.mock.calls[0]![0];
-    expect(historicalTransactions).toMatchObject([{ amount: 50 }]);
+    expect(historicalTransactions).toMatchObject([{ base_amount: 50 }]);
     expect(subscriptions).toMatchObject([
       { estimated_amount: 10.7, currency: 'EUR' },
       { estimated_amount: 7, currency: 'USD' },

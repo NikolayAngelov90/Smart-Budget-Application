@@ -50,7 +50,7 @@ export interface SpendingByCategoryResponse {
     /** False when another member shares it. */
     isOwn?: boolean;
     category_color: string;
-    amount: number;
+    total: number;
     percentage: number; // 0-100
     transaction_count: number;
   }>;
@@ -154,7 +154,7 @@ export async function GET(request: NextRequest) {
     const categoryOf = new Map(rows.map((row) => [row.category_id, row.category]));
 
     const categories = [...categoryOf].flatMap(([categoryId, category]) => {
-      const { amount, count } = totals.get(categoryId)!;
+      const { total, count } = totals.get(categoryId)!;
       // Only amounts that are not converted yet: counted above, no slice of 0.
       if (count === 0) return [];
       return [
@@ -164,15 +164,15 @@ export async function GET(request: NextRequest) {
           category_key: category.system_key,
           isOwn: category.user_id === user.id,
           category_color: category.color,
-          amount,
+          total,
           transaction_count: count,
-          percentage: totalExpenses > 0 ? (amount / totalExpenses) * 100 : 0,
+          percentage: totalExpenses > 0 ? (total / totalExpenses) * 100 : 0,
         },
       ];
     });
 
-    // Sort by amount descending (highest spending first)
-    categories.sort((a, b) => b.amount - a.amount);
+    // Highest spending first
+    categories.sort((a, b) => b.total - a.total);
 
     // Format response
     const response: SpendingByCategoryResponse = {

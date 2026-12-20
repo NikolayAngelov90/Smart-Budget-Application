@@ -32,7 +32,7 @@ export interface PDFReportData {
   /** Category breakdown with amounts and percentages */
   categories: Array<{
     name: string;
-    amount: number;
+    total: number;
     percentage: number;
     color: string;
   }>;
@@ -41,7 +41,8 @@ export interface PDFReportData {
   topTransactions: Array<{
     date: string;
     category: string;
-    amount: number;
+    /** The stored amount, in `baseCurrency`. */
+    base_amount: number;
     notes: string;
   }>;
 }

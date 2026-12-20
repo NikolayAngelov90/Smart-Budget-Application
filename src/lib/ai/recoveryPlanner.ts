@@ -13,12 +13,13 @@
 
 import { fixedWindowMonthlyAverage } from './spendingAnalysis';
 import type { Category, RecoveryTarget, Transaction } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 
 export interface RecoveryPlannerInput {
   /** Expense-only transactions for the current calendar month */
-  currentMonthTransactions: Transaction[];
+  currentMonthTransactions: Converted<Transaction>[];
   /** Expense-only transactions for the prior 3 calendar months */
-  historicalTransactions: Transaction[];
+  historicalTransactions: Converted<Transaction>[];
   categories: Category[];
 }
 
@@ -46,7 +47,10 @@ export function buildRecoveryPlanTargets(input: RecoveryPlannerInput): RecoveryT
   const currentSpendMap = new Map<string, number>();
   for (const tx of currentMonthTransactions) {
     if (tx.type !== 'expense') continue;
-    currentSpendMap.set(tx.category_id, (currentSpendMap.get(tx.category_id) ?? 0) + tx.amount);
+    currentSpendMap.set(
+      tx.category_id,
+      (currentSpendMap.get(tx.category_id) ?? 0) + tx.base_amount
+    );
   }
 
   // Aggregate historical expense per category per calendar month (YYYY-MM)
@@ -59,7 +63,7 @@ export function buildRecoveryPlanTargets(input: RecoveryPlannerInput): RecoveryT
     }
     historicalMonthMap
       .get(tx.category_id)!
-      .set(monthKey, (historicalMonthMap.get(tx.category_id)!.get(monthKey) ?? 0) + tx.amount);
+      .set(monthKey, (historicalMonthMap.get(tx.category_id)!.get(monthKey) ?? 0) + tx.base_amount);
   }
 
   const scored: Array<{ target: RecoveryTarget; severity: number }> = [];

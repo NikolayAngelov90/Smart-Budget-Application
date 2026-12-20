@@ -13,12 +13,13 @@ import { endOfMonth } from 'date-fns';
 import { fixedWindowMonthlyAverage } from './spendingAnalysis';
 import { resolveBudget } from './budgetResolver';
 import type { Category, CategoryForecast, Transaction } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 
 export interface ForecastEngineInput {
   /** Expense-only transactions for the current calendar month */
-  currentMonthTransactions: Transaction[];
+  currentMonthTransactions: Converted<Transaction>[];
   /** Expense-only transactions for the prior 3 calendar months */
-  historicalTransactions: Transaction[];
+  historicalTransactions: Converted<Transaction>[];
   categories: Category[];
   today: Date;
   /** Explicit monthly limits by category id (ADR-025); absent = average fallback */
@@ -50,7 +51,10 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
   const currentSpendMap = new Map<string, number>();
   for (const tx of currentMonthTransactions) {
     if (tx.type !== 'expense') continue;
-    currentSpendMap.set(tx.category_id, (currentSpendMap.get(tx.category_id) ?? 0) + tx.amount);
+    currentSpendMap.set(
+      tx.category_id,
+      (currentSpendMap.get(tx.category_id) ?? 0) + tx.base_amount
+    );
   }
 
   // Aggregate historical spend per category per calendar month
@@ -63,7 +67,7 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
       historicalMonthMap.set(tx.category_id, new Map());
     }
     const monthlyMap = historicalMonthMap.get(tx.category_id)!;
-    monthlyMap.set(monthKey, (monthlyMap.get(monthKey) ?? 0) + tx.amount);
+    monthlyMap.set(monthKey, (monthlyMap.get(monthKey) ?? 0) + tx.base_amount);
   }
 
   const forecasts: CategoryForecast[] = [];

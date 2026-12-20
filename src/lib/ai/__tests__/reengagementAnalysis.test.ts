@@ -5,18 +5,23 @@
 
 import { buildReengagementSummary } from '../reengagementAnalysis';
 import type { DetectedSubscription, Goal, Transaction } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
 const TODAY = new Date('2026-06-15T12:00:00');
 
 let seq = 0;
-function tx(amount: number, date: string, type: 'expense' | 'income' = 'expense'): Transaction {
+function tx(
+  amount: number,
+  date: string,
+  type: 'expense' | 'income' = 'expense'
+): Converted<Transaction> {
   seq += 1;
   return {
     id: `t${seq}`,
     user_id: 'u1',
     category_id: 'c1',
-    amount,
+    amount: amount * 7, // as entered, in another currency: only base_amount counts
     date,
     type,
     notes: null,

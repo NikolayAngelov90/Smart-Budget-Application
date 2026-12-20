@@ -41,7 +41,7 @@ export interface SpendingByCategoryResponse {
     /** False when another member shares it. */
     isOwn?: boolean;
     category_color: string;
-    amount: number;
+    total: number;
     percentage: number; // 0-100
     transaction_count: number;
   }>;

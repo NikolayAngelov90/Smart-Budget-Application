@@ -74,8 +74,8 @@ test('the PDF gets the stored amounts, the currencies and the pending count', as
     currencies: ['EUR'],
     pendingCount: 1,
     summary: { totalIncome: 0, totalExpenses: 108, netBalance: -108 },
-    categories: [{ name: 'Food', amount: 108, percentage: 100 }],
-    topTransactions: [{ category: 'Food', amount: 108 }],
+    categories: [{ name: 'Food', total: 108, percentage: 100 }],
+    topTransactions: [{ category: 'Food', base_amount: 108 }],
   });
   expect(locale).toBe('en');
   // Each translator in its own namespace: T7 is in exports, T10 in common.

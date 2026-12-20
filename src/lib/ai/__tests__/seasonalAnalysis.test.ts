@@ -7,6 +7,7 @@
 
 import { analyzeSeasonalPatterns } from '../seasonalAnalysis';
 import type { Transaction } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
 const TODAY = new Date('2026-06-15T12:00:00');
@@ -17,13 +18,13 @@ function tx(
   amount: number,
   date: string,
   type: 'expense' | 'income' = 'expense'
-): Transaction {
+): Converted<Transaction> {
   seq += 1;
   return {
     id: `t${seq}`,
     user_id: 'u1',
     category_id: categoryId,
-    amount,
+    amount: amount * 7, // as entered, in another currency: only base_amount counts
     date,
     type,
     notes: null,
@@ -39,7 +40,7 @@ function tx(
 }
 
 /** One transaction per month from 2025-07 .. 2026-06 (12 months), each `amount`. */
-function twelveMonths(amount: number): Transaction[] {
+function twelveMonths(amount: number): Converted<Transaction>[] {
   const months = [
     '2025-07',
     '2025-08',

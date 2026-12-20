@@ -72,8 +72,8 @@ test('storedTotalsBy: per key, in whole cents, what is waiting counted apart', (
     { key: 'b', ...pending },
   ];
   expect([...storedTotalsBy(rows, 'EUR', (row) => row.key)]).toEqual([
-    ['a', { amount: 0.3, count: 2, pending: 1 }],
-    ['b', { amount: 0, count: 0, pending: 1 }],
+    ['a', { total: 0.3, count: 2, pending: 1 }],
+    ['b', { total: 0, count: 0, pending: 1 }],
   ]);
 });
 
@@ -86,7 +86,7 @@ describe('this month against the usual spending', () => {
   const history = [row('known', 10), row('half', 10), row('half', null), row('idle', null)];
 
   test('knownHistory: a category with one amount waiting has no history yet', () => {
-    expect(knownHistory(history)).toEqual([{ ...row('known', 10), amount: 10 }]);
+    expect(knownHistory(history)).toEqual([row('known', 10)]);
   });
 
   test('waitingInComparison: this month, and the history a shown category is compared with', () => {

@@ -32,12 +32,13 @@ import type {
   StreakState,
   Transaction,
 } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 
 export interface BudgetScoreInput {
   /** Own expense transactions for the current calendar month (MTD) */
-  currentMonthTransactions: Transaction[];
+  currentMonthTransactions: Converted<Transaction>[];
   /** Own expense transactions for the prior 3 calendar months */
-  historicalTransactions: Transaction[];
+  historicalTransactions: Converted<Transaction>[];
   /** The user's own categories */
   categories: Category[];
   /** category_id → explicit monthly limit (ADR-025); may be empty */
@@ -108,7 +109,7 @@ function adherenceEarned(input: BudgetScoreInput): number | null {
   const currentSpend = new Map<string, number>();
   for (const tx of currentMonthTransactions) {
     if (tx.type !== 'expense') continue;
-    currentSpend.set(tx.category_id, (currentSpend.get(tx.category_id) ?? 0) + tx.amount);
+    currentSpend.set(tx.category_id, (currentSpend.get(tx.category_id) ?? 0) + tx.base_amount);
   }
 
   // Historical per-category per-month totals (YYYY-MM string keys — never Date-parse
@@ -121,7 +122,7 @@ function adherenceEarned(input: BudgetScoreInput): number | null {
       historicalMonthMap.set(tx.category_id, new Map());
     }
     const monthly = historicalMonthMap.get(tx.category_id)!;
-    monthly.set(monthKey, (monthly.get(monthKey) ?? 0) + tx.amount);
+    monthly.set(monthKey, (monthly.get(monthKey) ?? 0) + tx.base_amount);
   }
 
   const subScores: number[] = [];

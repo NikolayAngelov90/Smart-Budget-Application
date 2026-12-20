@@ -239,7 +239,7 @@ export async function GET(request: NextRequest) {
               categoryName: category.name,
               categoryKey: category.system_key,
               limitAmount,
-              spent: spendByCategory.get(item.category_id)?.amount ?? 0,
+              spent: spendByCategory.get(item.category_id)?.total ?? 0,
             }
           : null;
 

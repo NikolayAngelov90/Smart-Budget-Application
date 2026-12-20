@@ -87,14 +87,14 @@ async function fetchWeekSpending(
 function aggregateByCategory(rows: TransactionRow[], currency: string): DigestTopCategory[] {
   const categoryOf = new Map(rows.map((row) => [row.category_id, row.categories]));
   return [...storedTotalsBy(rows, currency, (row) => row.category_id)]
-    .map(([category_id, { amount }]) => {
+    .map(([category_id, { total }]) => {
       const category = categoryOf.get(category_id);
       return {
         category_id,
         name: category?.name ?? asStoredName('Unknown'),
         system_key: category?.system_key ?? null,
         color: category?.color ?? '#A0AEC0',
-        total: amount,
+        total,
       };
     })
     .sort((a, b) => b.total - a.total);

@@ -9,6 +9,7 @@
 
 import { detectSpendingAnomalies, detectNewHighSpendCategories } from '../patternDetection';
 import type { Category, InsightMetadata, Transaction } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 import { asStoredName } from '@/lib/categories/categoryName';
 import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
@@ -33,12 +34,17 @@ function makeCategory(id: string, name: string): Category {
   };
 }
 
-function makeTx(id: string, categoryId: string, amount: number, date: string): Transaction {
+function makeTx(
+  id: string,
+  categoryId: string,
+  amount: number,
+  date: string
+): Converted<Transaction> {
   return {
     id,
     user_id: 'user-1',
     category_id: categoryId,
-    amount,
+    amount: amount * 7, // as entered, in another currency: only base_amount counts
     date,
     type: 'expense',
     notes: null,
@@ -223,7 +229,7 @@ describe('detectSpendingAnomalies', () => {
 
     it('caps results at 3 even when 5 categories trigger', () => {
       const categories = [CAT_DINING, CAT_TRANSPORT, CAT_UTILITIES, CAT_SHOPPING, CAT_HEALTH];
-      const transactions: Transaction[] = [];
+      const transactions: Converted<Transaction>[] = [];
       let idx = 0;
       for (const cat of categories) {
         // All categories: current = 600 vs baseline 200 (200% above)
@@ -308,7 +314,7 @@ describe('detectNewHighSpendCategories', () => {
 
     it('returns [] when user has no prior-month transaction history (new user)', () => {
       // 5 current-month transactions but zero history in prior 2 months
-      const transactions: Transaction[] = [
+      const transactions: Converted<Transaction>[] = [
         makeTx('t1', 'cat-dining', 300, '2026-06-01'),
         makeTx('t2', 'cat-transport', 250, '2026-06-02'),
         makeTx('t3', 'cat-utilities', 200, '2026-06-03'),
@@ -327,7 +333,7 @@ describe('detectNewHighSpendCategories', () => {
 
     it('returns [] when all current top-3 categories were already in historical top-5', () => {
       // Dining, Transport, Utilities are top-3 now AND were in historical top-5
-      const transactions: Transaction[] = [
+      const transactions: Converted<Transaction>[] = [
         // 5 current-month transactions
         makeTx('t1', 'cat-dining', 300, '2026-06-01'),
         makeTx('t2', 'cat-transport', 250, '2026-06-02'),
@@ -355,7 +361,7 @@ describe('detectNewHighSpendCategories', () => {
   describe('new entrant detection', () => {
     it('detects a category newly in top-3 that was not in historical top-5', () => {
       // Entertainment is new top-2 this month but had no historical spend
-      const transactions: Transaction[] = [
+      const transactions: Converted<Transaction>[] = [
         // Current month (≥5 tx)
         makeTx('t1', 'cat-dining', 300, '2026-06-01'),
         makeTx('t2', 'cat-entertainment', 280, '2026-06-02'),
@@ -393,7 +399,7 @@ describe('detectNewHighSpendCategories', () => {
 
     it('returns max 1 insight even when multiple new categories appear', () => {
       // Both Entertainment and Health are new top spenders this month
-      const transactions: Transaction[] = [
+      const transactions: Converted<Transaction>[] = [
         // Current month (≥5 tx)
         makeTx('t1', 'cat-entertainment', 400, '2026-06-01'),
         makeTx('t2', 'cat-health', 380, '2026-06-02'),
@@ -417,7 +423,7 @@ describe('detectNewHighSpendCategories', () => {
     });
 
     it('insight uses coaching tone (no blame language)', () => {
-      const transactions: Transaction[] = [
+      const transactions: Converted<Transaction>[] = [
         makeTx('t1', 'cat-dining', 300, '2026-06-01'),
         makeTx('t2', 'cat-entertainment', 280, '2026-06-02'),
         makeTx('t3', 'cat-transport', 200, '2026-06-03'),

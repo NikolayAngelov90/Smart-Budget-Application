@@ -17,12 +17,13 @@ import type {
   ReengagementSummary,
   Transaction,
 } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 
 export interface ReengagementInput {
   lastActivityDate: Date;
   today: Date;
   /** Expense-only transactions, ~6 months, for the baseline, in the base currency */
-  historicalTransactions: Transaction[];
+  historicalTransactions: Converted<Transaction>[];
   /** Active/kept subscriptions (caller filters), their amounts in the base currency */
   subscriptions: DetectedSubscription[];
   goals: Goal[];
@@ -69,7 +70,7 @@ export function buildReengagementSummary(
   for (const tx of historicalTransactions) {
     if (tx.type !== 'expense') continue;
     const key = tx.date.substring(0, 7);
-    monthlyTotals.set(key, (monthlyTotals.get(key) ?? 0) + tx.amount);
+    monthlyTotals.set(key, (monthlyTotals.get(key) ?? 0) + tx.base_amount);
   }
   const typicalMonthlySpend = round2(calculateMean(Array.from(monthlyTotals.values())));
 

@@ -34,6 +34,7 @@
 
 import { flagUnusualExpense } from '@/lib/ai/insightRules';
 import type { InsightInsert, InsightMetadata, Transaction } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 import { asStoredName } from '@/lib/categories/categoryName';
 import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
@@ -42,12 +43,12 @@ const CATEGORY = 'cat-shopping';
 const NOW = new Date('2026-08-15T12:00:00');
 
 let nextId = 0;
-const txs = (amounts: number[]): Transaction[] =>
+const txs = (amounts: number[]): Converted<Transaction>[] =>
   amounts.map((amount) => ({
     id: `tx-${nextId++}`,
     user_id: USER,
     category_id: CATEGORY,
-    amount,
+    amount: amount * 7, // as entered, in another currency: only base_amount counts
     type: 'expense' as const,
     date: '2026-08-10',
     notes: null,
@@ -61,7 +62,7 @@ const txs = (amounts: number[]): Transaction[] =>
     updated_at: NOW.toISOString(),
   }));
 
-const run = (transactions: Transaction[]) =>
+const run = (transactions: Converted<Transaction>[]) =>
   flagUnusualExpense({
     userId: USER,
     categoryId: CATEGORY,

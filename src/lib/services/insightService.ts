@@ -15,7 +15,7 @@ import { endOfMonth, startOfMonth, subMonths } from 'date-fns';
 import { toLocalISODate } from '@/lib/utils/date';
 import { logger } from '@/lib/utils/logger';
 import { fingerprintFor, toUpsertRow } from '@/lib/ai/insightFingerprint';
-import { inBaseCurrency } from '@/lib/money/periodTotals';
+import { convertedRows } from '@/lib/money/periodTotals';
 import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import {
   detectSpendingIncrease,
@@ -234,7 +234,7 @@ export async function generateInsights(
   // waiting reads as a drop, and the next one as a jump.
   const currency = await readBaseCurrency(supabase, userId);
   const waiting = new Set(rows.filter((t) => t.base_amount === null).map((t) => t.category_id));
-  const transactions = inBaseCurrency(rows.filter((t) => !waiting.has(t.category_id)));
+  const transactions = convertedRows(rows.filter((t) => !waiting.has(t.category_id)));
 
   // Every category the person can SEE (RLS), not only their own: they may spend in
   // one somebody else shared. The transactions above are own-only, and a category

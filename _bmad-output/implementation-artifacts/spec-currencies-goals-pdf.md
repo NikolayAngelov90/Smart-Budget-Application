@@ -225,6 +225,12 @@ Members can have different base currencies, so one member's `base_amount` and an
 - **SQL side, a migration check, like #152's GRANT check:** a script fails any migration after the schema migration that applies `SUM`/`AVG`/`+` to a transactions or contributions `amount` column, unless the line carries `-- original-amount-ok: <reason>`. Must-finds: `SUM(t.amount)`, `SUM(gc.amount)`. Look-alike: `SUM(t.base_amount)`. The existing SQL functions summing raw amounts (two household totals, `household_goal_breakdown`, the #103 trigger) are rewritten in this story. The check then keeps new ones out.
 - **Why not one mechanism for both:** no TypeScript type reaches SQL. The two checks share one definition of what may be summed (the three stored-amount columns), written in both files and tested by each one's must-finds.
 
+**Landed at 0, 2026-12-20.**
+- The rule also finds `rows.map((t) => t.amount)`, a list of original amounts for somebody else to add up.
+- **On the code before the renames it reported 25 lines.** 24 of them added converted amounts under the old name `amount`, and now read `base_amount` or `total`. The calculations take only rows whose type says they are converted, so one that is not does not compile.
+- **One exception, and it is a true one:** finding a subscription compares original amounts, after keeping the charges in one currency only.
+- The tests of the calculations now enter 7 times the stored amount, so reading the wrong one fails. Before, the two were equal, and nothing would have noticed.
+
 ## 8. New texts, for Niki's approval
 
 | Key | English | Bulgarian (proposed) |
@@ -426,7 +432,7 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 | Subscriptions, the welcome-back summary | Done. A subscription stays in the currency it is charged in, and is never found from charges in two currencies. The total converts at the person's own newest stored rate, so there is no second rate source. |
 | Budgets, wishlist, what-if | Done. `currencyConversion.ts` is gone. |
 | Household totals | Done (option A, section 7.5) |
-| The guard at 0 | last: the lint rule and the SQL migration check (section 7.6) |
+| The guard at 0 | Done: the lint rule and the SQL migration check (section 7.6) |
 
 **Budgets, wishlist and what-if are done too** (2026-12-20; their row in the table follows with the next area). `currencyConversion.ts` and its live rates are gone: nothing converts while reading any more. The wishlist and what-if only use a savings goal in the base currency. A goal keeps its own, and a price in dollars can't be set against a target in euro; without such a goal there is no goal line.
 

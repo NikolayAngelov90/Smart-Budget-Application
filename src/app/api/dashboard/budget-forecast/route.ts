@@ -16,7 +16,7 @@ import { createClient } from '@/lib/supabase/server';
 import { computeEndOfMonthForecasts } from '@/lib/ai/forecastEngine';
 import { AVERAGE_WINDOW_MONTHS } from '@/lib/ai/spendingAnalysis';
 import { toLocalISODate, resolveClientToday } from '@/lib/utils/date';
-import { inBaseCurrency, knownHistory, waitingInComparison } from '@/lib/money/periodTotals';
+import { convertedRows, knownHistory, waitingInComparison } from '@/lib/money/periodTotals';
 import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { logger } from '@/lib/utils/logger';
 
@@ -102,7 +102,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Limits are in the base currency, so the spending compared with them is too.
-    const currentMonthTransactions = inBaseCurrency(currentResult.data ?? []);
+    const currentMonthTransactions = convertedRows(currentResult.data ?? []);
     const historicalTransactions = knownHistory(historicalResult.data ?? []);
     const categories = categoriesResult.data ?? [];
     const budgets = new Map<string, number>(

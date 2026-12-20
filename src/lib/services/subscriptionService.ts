@@ -194,6 +194,7 @@ export async function detectSubscriptions(userId: string): Promise<DetectedSubsc
     }
 
     // Check amount consistency: use median amount
+    // original-amount-ok: `sorted` holds charges in one currency only, filtered just above
     const amounts = sorted.map((t) => t.amount);
     const sortedAmounts = [...amounts].sort((a, b) => a - b);
     const medianAmount = sortedAmounts[Math.floor(sortedAmounts.length / 2)] as number;
