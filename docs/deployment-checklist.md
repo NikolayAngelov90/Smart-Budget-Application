@@ -74,6 +74,12 @@ invisible to the app. `scripts/ci/migration-grants.mjs` enforces it in the test 
 every migration after `20261216100000`. Of the 27 tables created before it, 26 left at
 least one role to the defaults.
 
+**A migration never adds up original amounts.** `amount` is what the person typed, in any
+currency. Add `base_amount`, `household_amount` or `goal_amount`, which are stored in one.
+`scripts/ci/migration-original-amounts.mjs` enforces it in the test job, for every
+migration after `20261217100000`. An exception needs its reason on the line:
+`-- original-amount-ok: <reason>`.
+
 **Release order: every migration PR declares one** (enforced by the *Migration
 PR check*, `.github/workflows/migration-pr.yml`, which also posts one comment on
 the PR: "MERGING IT APPLIES IT TO PRODUCTION"). The PR body carries one line:
