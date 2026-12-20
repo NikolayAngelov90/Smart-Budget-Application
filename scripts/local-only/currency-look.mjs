@@ -46,21 +46,16 @@ const AREAS = [
   {
     area: 'budgets',
     page: '/dashboard',
-    // Two limits: one typed in euro before the change, one on the category that only
-    // holds the waiting amount, which nothing has been spent from yet.
+    // "0,00 щ.д. от 535,20 щ.д.": a limit typed in euro before the change, on the
+    // category whose only amount this month is waiting. Not on 'look expense': the
+    // categories screen shows no caption for a category with a budget.
     read: async (page) => {
-      const card = page.getByRole('region', { name: 'Състояние на бюджета' });
-      const of = async (name) =>
-        (
-          await card
-            .getByText(name, { exact: true })
-            .locator('xpath=../..')
-            .getByText(/ от /)
-            .innerText()
-        ).split(' от ');
-      const [spent, limit] = await of('look expense');
-      const [waitingSpent] = await of('look waiting');
-      return { expenses: money(spent), limit: money(limit), waitingSpent: money(waitingSpent) };
+      const text = await page
+        .getByRole('region', { name: 'Състояние на бюджета' })
+        .getByText(/ от /)
+        .innerText();
+      const [spent, limit] = text.split(' от ');
+      return { waitingSpent: money(spent), limit: money(limit) };
     },
   },
   {
@@ -310,8 +305,7 @@ export default async function currencyLook({ page, context, base, signIn }) {
     );
 
     // A limit and a price typed in euro: the change converts them too.
-    const expenseCategory = categories.find((c) => c.type === 'expense').id;
-    await only('category_budgets', { category_id: expenseCategory, limit_amount: 500 });
+    await only('category_budgets', { category_id: history, limit_amount: 500 });
     await only('wishlist_items', { name: 'look bike', price: 100 });
 
     await context.addCookies([{ name: 'NEXT_LOCALE', value: 'bg', url: base }]);
@@ -346,20 +340,27 @@ export default async function currencyLook({ page, context, base, signIn }) {
         .select('id')
     );
 
-    // The same last month, for the areas that only read the past; and a limit on it.
+    // Two more: last month, for the areas that only read the past, and in the category
+    // with a budget.
+    const waitingToo = row('expense', 30, 'EUR');
     must(
       await admin
         .from('transactions')
-        .insert({
-          ...row('expense', 30, 'EUR'),
-          category_id: waiting.id,
-          date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 10))
-            .toISOString()
-            .slice(0, 10),
-        })
+        .insert([
+          {
+            ...waitingToo,
+            category_id: waiting.id,
+            date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 10))
+              .toISOString()
+              .slice(0, 10),
+          },
+          { ...waitingToo, category_id: history },
+        ])
         .select('id')
     );
-    await only('category_budgets', { category_id: waiting.id, limit_amount: 100 });
+    // From here on only reads: one that is not there yet is tried again, not waited for.
+    page.setDefaultNavigationTimeout(120_000);
+    page.setDefaultTimeout(1_000);
 
     const [change] = must(
       await admin.from('currency_changes').select('rates').eq('user_id', user.id)
