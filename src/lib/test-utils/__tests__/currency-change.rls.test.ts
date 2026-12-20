@@ -66,6 +66,30 @@ rlsDescribe('Currencies: changing the base currency', () => {
   let memberCategory = '';
   let restoreEnv: () => void;
   const ids: Record<string, string> = {};
+  const PLAN = [
+    {
+      category_id: '00000000-0000-4000-8000-000000000001',
+      category_name: 'mine',
+      category_color: '#38a169',
+      historical_avg: 500,
+      historical_min: 300,
+      monthly_target: 300,
+      weekly_target: 70,
+      daily_target: 10,
+      current_spend: 600,
+    },
+    {
+      category_id: '00000000-0000-4000-8000-000000000002',
+      category_name: 'tiny',
+      category_color: '#3182ce',
+      historical_avg: 10,
+      historical_min: 0.01,
+      monthly_target: 0.01,
+      weekly_target: 0,
+      daily_target: 0,
+      current_spend: 20,
+    },
+  ];
 
   const must = async <T>(q: PromiseLike<{ data: T; error: unknown }>): Promise<NonNullable<T>> => {
     const { data, error } = await q;
@@ -106,6 +130,12 @@ rlsDescribe('Currencies: changing the base currency', () => {
     allowance: (
       await db.query(
         'select id, monthly_amount, currency from public.personal_allowances where user_id=$1',
+        [ownerId]
+      )
+    ).rows,
+    plans: (
+      await db.query(
+        'select status, targets from public.recovery_plans where user_id=$1 order by status',
         [ownerId]
       )
     ).rows,
@@ -255,6 +285,16 @@ rlsDescribe('Currencies: changing the base currency', () => {
         .insert({ user_id: ownerId, name: 'Trip', target_amount: 1000, current_amount: 250 })
         .select('id')
     );
+    const plan = { user_id: ownerId, start_date: TODAY, end_date: TODAY, targets: PLAN };
+    await must(
+      svc
+        .from('recovery_plans')
+        .insert([
+          { ...plan, status: 'active' },
+          { ...plan, status: 'completed' },
+        ])
+        .select('id')
+    );
   });
 
   afterAll(async () => {
@@ -330,6 +370,32 @@ rlsDescribe('Currencies: changing the base currency', () => {
     expect(usd.wishlist.map((w) => w.price).sort()).toEqual(['0.01', '356.80']);
     expect(usd.allowance[0]).toMatchObject({ monthly_amount: '107.04', currency: 'USD' });
     expect(usd.goals).toEqual(before.goals); // goals do not convert
+    // The active recovery plan converts, every amount of every target, in their order.
+    const [ended, active] = [usd.plans[1], usd.plans[0]];
+    expect(active).toEqual({
+      status: 'active',
+      targets: [
+        {
+          ...PLAN[0],
+          historical_avg: 535.2,
+          historical_min: 321.12,
+          monthly_target: 321.12,
+          weekly_target: 74.93,
+          daily_target: 10.7,
+          current_spend: 642.24,
+        },
+        {
+          ...PLAN[1],
+          historical_avg: 10.7,
+          historical_min: 0.01, // 0.01 x 1.0704 = 0.0107
+          monthly_target: 0.01,
+          weekly_target: 0,
+          daily_target: 0,
+          current_spend: 21.41,
+        },
+      ],
+    });
+    expect(ended).toEqual(before.plans[1]); // a plan that ended is history
 
     // What happened, and the rate fixed at entry, never change.
     const facts = (snap: typeof before) =>
@@ -429,6 +495,52 @@ rlsDescribe('Currencies: changing the base currency', () => {
     ]);
   });
 
+  it('a plan made in between is what comes back converted, not the older one', async () => {
+    expect((await putCurrency('USD')).status).toBe(200);
+    const made = [{ ...PLAN[0], monthly_target: 100 }];
+    await db.query(
+      "update public.recovery_plans set targets = $2 where user_id = $1 and status = 'active'",
+      [ownerId, JSON.stringify(made)]
+    );
+    rates = DAY_2;
+    expect((await putCurrency('EUR')).status).toBe(200);
+    expect((await snapshot()).plans[0].targets).toMatchObject([{ monthly_target: 81 }]); // 100 x 0.81
+    await db.query(
+      "update public.recovery_plans set targets = $2 where user_id = $1 and status = 'active'",
+      [ownerId, JSON.stringify(PLAN)]
+    );
+  });
+
+  it('MUST-FIND: a plan alone is something to convert: no rate, no change', async () => {
+    const email = `rls-change-plan-${stamp}@example.test`;
+    const planId = await createTestUser(email, PWD);
+    const previous = caller;
+    const plan = { user_id: planId, start_date: TODAY, end_date: TODAY, targets: PLAN };
+    try {
+      caller = await signInAsTestUser(email, PWD);
+      rates = null;
+      // CONTROL: one that ended is not.
+      await must(
+        svc
+          .from('recovery_plans')
+          .insert({ ...plan, status: 'abandoned' })
+          .select('id')
+      );
+      expect((await putCurrency('USD')).status).toBe(200);
+      expect((await putCurrency('EUR')).status).toBe(200);
+      await must(
+        svc
+          .from('recovery_plans')
+          .insert({ ...plan, status: 'active' })
+          .select('id')
+      );
+      expect((await putCurrency('USD')).status).toBe(503);
+    } finally {
+      caller = previous;
+      await deleteTestUser(planId);
+    }
+  });
+
   it('choosing the currency already set changes nothing, needs no rate and logs nothing', async () => {
     const before = await snapshot();
     const logged = (await log()).length;
@@ -467,7 +579,9 @@ rlsDescribe('Currencies: changing the base currency', () => {
     const before = await snapshot();
     rates = { 'EUR|USD': 0.4, 'USD|EUR': 2.5 }; // 0.01 x 0.4 = 0.004
     expect((await putCurrency('USD')).status).toBe(200);
-    expect((await snapshot()).wishlist.map((w) => w.price).sort()).toEqual(['0.01', '133.33']);
+    const usd = await snapshot();
+    expect(usd.wishlist.map((w) => w.price).sort()).toEqual(['0.01', '133.33']);
+    expect(usd.plans[0].targets[1]).toMatchObject({ monthly_target: 0.01, daily_target: 0 });
     expect((await putCurrency('EUR')).status).toBe(200);
     expect(await snapshot()).toEqual(before);
   });

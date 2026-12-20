@@ -435,3 +435,12 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
   - Removing it. No setting means EUR, so for someone on USD that is a change.
   - Deleting the profile row, which a signed-in person could do. No profile also means EUR. The app never does it, so the right is taken away; deleting the account still removes the profile.
 - **The stored ECB conversion in production is still not confirmed.** No USD transaction has been saved, so there is nothing to confirm from.
+
+## 18. A currency change also converts an active recovery plan (2026-12-20)
+
+- **Niki, 2026-12-20:** yes, like budget limits, so the person keeps the plan and its progress. Converted once, at that day's rate, in the same transaction; what the plan was made with stays in the log; EUR → USD → EUR restores it exactly.
+- **Migration 20261220160000, `apply-first`**, in a PR of its own: the deployed app calls the same two functions with the same arguments.
+- **Only an active plan.** One that ended is history, and no screen shows its targets.
+- **The plan's list of targets is logged whole**, so every amount and their order come back as they were.
+- **A plan alone is something to convert**, so it needs a rate, and without one the change is refused (T4).
+- **The recovery-plan area comes after this.** Until then, the plan's targets are converted and the spending next to them still adds entered amounts.
