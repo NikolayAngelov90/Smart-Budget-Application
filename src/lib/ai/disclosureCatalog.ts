@@ -30,17 +30,17 @@ export const FEATURE_DISCLOSURE: Record<FeatureKey, FeatureDisclosure> = {
   heatmap: {
     requirement: { metric: 'transactions_count', value: 30 },
     introKey: 'heatmap',
-    url: '/dashboard',
+    url: '/insights/heatmap',
   },
   projections: {
     requirement: { metric: 'days_active', value: 14 },
     introKey: 'projections',
-    url: '/dashboard',
+    url: '/insights/projections',
   },
   subscriptions: {
     requirement: { metric: 'transactions_count', value: 50 },
     introKey: 'subscriptions',
-    url: '/insights',
+    url: '/insights/subscriptions',
   },
 };
 

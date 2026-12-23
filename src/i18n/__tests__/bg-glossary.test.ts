@@ -147,16 +147,17 @@ describe('names are in quotes', () => {
    * `condition`: when a hub topic will appear ("първите разходи"), a phrase, not a name (17-3).
    */
   const NOT_NAMES = (
-    'amount average base baseline budget button categories color condition count currencies currency current currentAmount date ' +
+    'amount average base baseline budget button categories change color condition count currencies currency current currentAmount date ' +
     'day days daysInMonth daysRemaining device email end level limit ' +
     'longest max maxMb minutes month months newOwner owner page ' +
     'pct percent percentage preset previous previousAmount progress savings score ' +
     'fromCurrency seconds spent start target time toCurrency total txWord typical weeks word ' +
-    'year'
+    'weekday year'
   ).split(' ');
   /** The name stands alone, or the value is not a name. */
   const ALONE: Record<string, string> = {
     'categoryNames.default': 'a label in a list or a chart, not a sentence',
+    'hub.tile.categoriesValue': 'a label on a hub tile: the category and its amount (17-4)',
     'categoryNames.shared': 'a label in a list or a chart, not a sentence',
     'insights.meta_period': 'the value is a month',
     'insights.meta_compared_to': 'the value is a month',

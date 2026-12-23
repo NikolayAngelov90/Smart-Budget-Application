@@ -66,6 +66,24 @@ const supabaseHostname = process.env.NEXT_PUBLIC_SUPABASE_URL
     'localhost';
 
 const nextConfig: NextConfig = {
+  // 17-4: /insights became the Анализи hub; the insight feed is /insights/all. An old link to
+  // the filtered or paged feed (push, bookmarks) still lands on it, with its filters.
+  async redirects() {
+    return [
+      {
+        source: '/insights',
+        has: [{ type: 'query', key: 'type' }],
+        destination: '/insights/all',
+        permanent: false,
+      },
+      {
+        source: '/insights',
+        has: [{ type: 'query', key: 'page' }],
+        destination: '/insights/all',
+        permanent: false,
+      },
+    ];
+  },
   experimental: {
     optimizePackageImports: ['@chakra-ui/react'],
   },

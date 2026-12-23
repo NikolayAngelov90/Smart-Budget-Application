@@ -23,7 +23,6 @@ import {
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { AchievementsSection } from '@/components/settings/AchievementsSection';
-import { ValuesPlanSection } from '@/components/values/ValuesPlanSection';
 import { useSettingsProfile } from '@/lib/hooks/useSettingsProfile';
 import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
 
@@ -85,7 +84,7 @@ export function PersonalizationSection() {
           </CardBody>
         </Card>
 
-        <ValuesPlanSection />
+        {/* The values plan editor moved to Анализи → Ценности, next to what it shapes (17-4). */}
         <AchievementsSection />
       </VStack>
     </SettingsSectionGate>

@@ -51,6 +51,22 @@ const SETTINGS_SUB = [
   'about',
 ];
 const HOUSEHOLD_SUB = ['members', 'sharing', 'money', 'goals'];
+const INSIGHTS_SUB = [
+  'all',
+  'categories',
+  'forecast',
+  'month-over-month',
+  'heatmap',
+  'trends',
+  'projections',
+  'seasonal',
+  'values',
+  'recovery',
+  'subscriptions',
+  'digest',
+];
+/** 17-4 gave each Анализи topic its page; the dashboard keeps them until 17-6, the slim home. */
+const until176 = (topic: string) => ['/dashboard', `/insights/${topic}`];
 
 const CONTRACT: Block[] = [
   // Navigation, on every signed-in page
@@ -68,6 +84,7 @@ const CONTRACT: Block[] = [
     routes: [
       ...SETTINGS_SUB.map((s) => `/settings/${s}`),
       ...HOUSEHOLD_SUB.map((s) => `/household/${s}`),
+      ...INSIGHTS_SUB.map((s) => `/insights/${s}`),
     ],
   },
   // /dashboard, in render order
@@ -81,17 +98,17 @@ const CONTRACT: Block[] = [
   { block: 'BudgetScoreRing', routes: ['/dashboard'] },
   { block: 'BudgetHealthCard', routes: ['/dashboard'] },
   { block: 'AIBudgetCoach', routes: ['/dashboard'] },
-  { block: 'CategorySpendingChart', routes: ['/dashboard'] },
-  { block: 'SpendingTrendsChart', routes: ['/dashboard'] },
+  { block: 'CategorySpendingChart', routes: until176('categories') },
+  { block: 'SpendingTrendsChart', routes: until176('trends') },
   { block: 'RecentTransactions', routes: ['/dashboard'] },
-  { block: 'MonthOverMonth', routes: ['/dashboard'] },
-  { block: 'ValuesSpendingCard', routes: ['/dashboard'] },
-  { block: 'SpendingHeatmap', routes: ['/dashboard'] },
-  { block: 'AnnualizedProjections', routes: ['/dashboard'] },
-  { block: 'BudgetForecast', routes: ['/dashboard'] },
-  { block: 'RecoveryPlan', routes: ['/dashboard'] },
-  { block: 'SeasonalAwareness', routes: ['/dashboard'] },
-  { block: 'WeeklyDigestCard', routes: ['/dashboard'] },
+  { block: 'MonthOverMonth', routes: until176('month-over-month') },
+  { block: 'ValuesSpendingCard', routes: until176('values') },
+  { block: 'SpendingHeatmap', routes: until176('heatmap') },
+  { block: 'AnnualizedProjections', routes: until176('projections') },
+  { block: 'BudgetForecast', routes: until176('forecast') },
+  { block: 'RecoveryPlan', routes: until176('recovery') },
+  { block: 'SeasonalAwareness', routes: until176('seasonal') },
+  { block: 'WeeklyDigestCard', routes: until176('digest') },
   // /transactions
   {
     block: 'Transactions: CSV export of the (filtered) list',
@@ -136,10 +153,17 @@ const CONTRACT: Block[] = [
   { block: 'GoalForm', routes: ['/goals'] },
   { block: 'WishlistSection', routes: ['/goals'] },
   { block: 'WhatIfSimulator', routes: ['/goals'] },
-  // /insights (AIInsightCard is the card inside AIBudgetCoach and InsightsPageContent, not a block)
-  { block: 'InsightsPageContent', routes: ['/insights'] },
-  { block: 'RefreshInsightsButton', routes: ['/insights'] },
-  { block: 'SubscriptionGraveyard', routes: ['/insights'] },
+  // /insights: the Анализи hub (17-4); the feed is /insights/all. (AIInsightCard is the card
+  // inside AIBudgetCoach and InsightsPageContent, not a block.)
+  { block: 'Insights hub: the topics', marker: /=\s*useInsightsTopics\(\)/, routes: ['/insights'] },
+  {
+    block: 'Insights hub: the latest insights',
+    marker: key('insightsHub.recent'),
+    routes: ['/insights'],
+  },
+  { block: 'InsightsPageContent', routes: ['/insights/all'] },
+  { block: 'RefreshInsightsButton', routes: ['/insights/all'] },
+  { block: 'SubscriptionGraveyard', routes: ['/insights/subscriptions'] },
   // /household and its four sub-pages
   { block: 'HouseholdSummaryCard', routes: ['/household'] },
   { block: 'HouseholdInsightsCard', routes: ['/household'] },
@@ -170,7 +194,8 @@ const CONTRACT: Block[] = [
     marker: key('showAllFeatures'),
     routes: ['/settings/personalization'],
   },
-  { block: 'ValuesPlanSection', routes: ['/settings/personalization'] },
+  // The values plan editor moved next to what it shapes (17-4; spec principle 7).
+  { block: 'ValuesPlanSection', routes: ['/insights/values'] },
   { block: 'AchievementsSection', routes: ['/settings/personalization'] },
   { block: 'DataSection', routes: ['/settings/data'] },
   { block: 'SecuritySection', routes: ['/settings/security'] },
@@ -407,21 +432,33 @@ describe('every page can be reached from its hub or the navigation', () => {
   const NAV = ['Sidebar.tsx', 'MoreSheet.tsx', 'BottomNav.tsx'].map((f) =>
     path.join(SRC, 'components', 'layout', f)
   );
-  const HUBS: Record<string, string> = {
-    '/settings/': path.join(APP, '(dashboard)', 'settings', 'page.tsx'),
-    '/household/': path.join(APP, 'household', 'page.tsx'),
+  const HUBS: Record<string, string[]> = {
+    '/settings/': [path.join(APP, '(dashboard)', 'settings', 'page.tsx')],
+    '/household/': [path.join(APP, 'household', 'page.tsx')],
+    // The Анализи hub links each topic through its id in SECTIONS (`/insights/${id}`).
+    '/insights/': [
+      path.join(APP, 'insights', 'page.tsx'),
+      path.join(SRC, 'lib', 'insightsHub', 'useInsightsTopics.ts'),
+    ],
   };
+  const TOPICS = path.join(SRC, 'lib', 'insightsHub', 'useInsightsTopics.ts');
+  const topicLinked = (route: string) =>
+    route.startsWith('/insights/') &&
+    read(TOPICS).includes('`/insights/${id}`') &&
+    new RegExp(`'${route.slice('/insights/'.length)}'`).test(
+      read(TOPICS).slice(read(TOPICS).indexOf('export const SECTIONS'))
+    );
 
   it.each(Object.keys(PAGES).filter((r) => !(r in REACHED_FROM_OUTSIDE)))('%s', (route) => {
     const hub = Object.entries(HUBS).find(([prefix]) => route.startsWith(prefix))?.[1];
-    const from = hub ? [hub] : NAV;
-    expect(
-      from.filter((file) => linked(file, route)).map((f) => path.relative(SRC, f))
-    ).not.toEqual([]);
+    const from = hub ?? NAV;
+    const found = from.filter((file) => linked(file, route)).map((f) => path.relative(SRC, f));
+    expect(found.length > 0 || topicLinked(route)).toBe(true);
   });
 
   it('MUST-FIND: a sub-page missing from its hub is caught, and a link in a comment is no link', () => {
-    expect(linked(HUBS['/settings/']!, '/settings/no-such-page')).toBe(false);
+    expect(linked(HUBS['/settings/']![0]!, '/settings/no-such-page')).toBe(false);
+    expect(topicLinked('/insights/no-such-topic')).toBe(false);
     expect(stripComments("// href: '/settings/commented'\nconst a = 1;")).not.toContain(
       '/settings/'
     );

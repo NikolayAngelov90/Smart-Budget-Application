@@ -146,7 +146,7 @@ export function AIBudgetCoach() {
             <Flex justifyContent="flex-end" mt={4}>
               <ChakraLink
                 as={Link}
-                href="/insights"
+                href="/insights/all"
                 color="accent"
                 fontWeight="medium"
                 fontSize={{ base: 'sm', md: 'md' }}

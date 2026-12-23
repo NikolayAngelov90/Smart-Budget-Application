@@ -1,7 +1,16 @@
 {
   "hub": {
     "tile": {
-      "notYet": "Appears after {condition}"
+      "notYet": "Appears after {condition}",
+      "categories": "Categories",
+      "categoriesValue": "{category} · {amount}",
+      "forecast": "Forecast",
+      "forecastValue": "~{amount} by the end of the month"
+    },
+    "condition": {
+      "firstSpending": "your first expenses",
+      "days": "{count} days of data",
+      "months": "{count, plural, one {a full month} other {# full months}}"
     }
   },
   "values": {
@@ -1459,5 +1468,34 @@
     "removedBody": "You've been removed from {household}.",
     "removedBodyNoName": "You've been removed from your household.",
     "testBody": "Test notification — your notifications are working! 🎉"
+  },
+  "insightsHub": {
+    "recent": "Latest insights",
+    "all": "All insights",
+    "sectionThisMonth": "This month",
+    "sectionOverTime": "Over time",
+    "sectionPlans": "Plans",
+    "sectionDigest": "Digest",
+    "tile": {
+      "monthOverMonth": "Month over month",
+      "monthOverMonthValue": "{count, plural, one {# category changed} other {# categories changed}}",
+      "heatmap": "Heatmap",
+      "heatmapValue": "Costliest day: {weekday}",
+      "trends": "Trends",
+      "trendsValue": "Expenses {change} over 3 months",
+      "projections": "Yearly forecast",
+      "projectionsValue": "~{amount} a year",
+      "seasonal": "Seasons",
+      "seasonalValue": "Costliest month: {month}",
+      "values": "Values",
+      "valuesEmpty": "Put your values in order",
+      "recovery": "Recovery plan",
+      "recoveryDay": "Day {day} of 30",
+      "recoveryAvailable": "Create a plan",
+      "subscriptions": "Subscriptions",
+      "subscriptionsValue": "{count, plural, one {# active} other {# active}} · {amount}/month",
+      "digest": "Weekly digest",
+      "digestValue": "{amount} last week, {change}"
+    }
   }
 }
