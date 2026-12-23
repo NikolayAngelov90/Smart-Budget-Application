@@ -1,7 +1,8 @@
 # Epic 17 (continued): one topic per page
 
-**Status: DRAFT, waiting for Niki's checkpoint** (the information architecture, the
-wireframes and the new texts). Nothing is built before that.
+**Status: decisions D1–D4 and the departures in section 2 ACCEPTED by Niki (2026-12-23).
+Waiting for his approval of the wireframes and the new texts** before 17-3 onwards. 17-2
+(accessibility) is independent and starts now.
 
 **Epic 17 — Information Architecture** started in August with 17-1 (the household became a
 hub with four sub-pages, the way 16.8 did it for Settings). This spec carries it through the
@@ -11,8 +12,8 @@ Inputs:
 - The audit: `ui-audit-2026-12.md` (accepted by Niki, 2026-12-23).
 - The contract: `ui-audit-2026-12-inventory.md`. Every block on every page, what it does,
   where its data comes from. Nothing in it may be lost.
-- The screenshots: `C:\tmp\ui-audit-2026-12-screens.zip` (49 images, not in git).
-- The wireframes: `epic-17-wireframes.html`, also as PNGs in `C:\tmp\epic-17-wireframes\`.
+- The screenshots: `AI-First-Development\epic-17\ui-audit-2026-12-screens.zip` (49 images, not in git).
+- The wireframes: `epic-17-wireframes.html`, also as PNGs in `AI-First-Development\epic-17\wireframes\`. The new texts alone: `epic-17\epic-17-new-texts.md` (and `.csv`).
 
 ## 1. Principles (cite them in every story)
 
@@ -211,8 +212,9 @@ here.
   requests, API calls and time to interactive on a mobile profile, and reports them against
   the production baseline.
 - **The production baseline comes first** (Niki, 2026-12-23): measured read-only on the live
-  site once Niki signs the QA account into the Playwright browser. If it is not measured when
-  the first build PR is ready, that PR is held.
+  site once Niki signs the QA account into the Playwright browser (he types the credentials
+  in that window himself). It must exist before **17-6** merges, the first story that
+  changes what the home page loads (D3); if it does not, 17-6 is held.
 - **Accessibility:** tiles are links with names; focus order follows the visual order; touch
   targets ≥ 44 px; the iPhone safe areas stay correct (the August Dynamic Island modal bug
   must not return: checked on a real device for the PRs that change layout shells).
@@ -226,16 +228,18 @@ here.
 - `npm run verify`, the RLS suite where touched, and the masked-failure detector, tally lines
   pasted.
 
-## 8. Decisions for Niki
+## 8. Decisions (Niki, 2026-12-23)
 
-- **D1** Budgets get their own page (/budgets), and the budget editor moves there from the
-  category cards (which keep a one-line progress linking to it). Or: keep editing on
-  /categories and make /budgets read-only.
-- **D2** The achievements list moves from Settings → Персонализация to /budgets, next to
-  the score; the on/off switch stays in Settings.
-- **D3** Does 17-2 (accessibility, changes no requests) wait for the production baseline
-  too, or only the first PR that touches what the home page loads (17-6)?
-- **D4** A tile with no data yet: greyed with "when it appears" (this spec), or hidden.
+- **D1** **/budgets is THE place to set budgets.** The budget editor moves there from the
+  category cards; each card keeps a one-line progress that links to it.
+- **D2** **The achievements list moves next to the score on /budgets.** The on/off switch
+  stays in Settings.
+- **D3** **17-2 does not wait for the production baseline.** Only the first story that
+  changes what the home page loads (17-6) waits for it.
+- **D4** **A topic with no data yet is shown greyed, with when it will appear.**
+- **Section 2's departures are accepted:** the streak in the hero, "welcome back" in the
+  attention order, /budgets, the full insights list on its own page, the values editor on
+  the values page.
 
 ## 9. New texts, for Niki's approval
 

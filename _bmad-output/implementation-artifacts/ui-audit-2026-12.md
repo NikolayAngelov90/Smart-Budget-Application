@@ -5,7 +5,8 @@ is in `ui-audit-2026-12-inventory.md`.
 
 ## How it was measured
 
-- **Where:** the LOCAL app (`npm run dev:local` + `npm run look -- scripts/local-only/ui-audit-look.mjs`),
+- **Where:** the LOCAL app (`npm run dev:local` + `npm run look -- scripts/local-only/ui-audit-look.mjs`;
+  the script lands with story 17-2, whose axe gate reuses its seeding),
   not production. The QA account's password lives in CI secrets only, and the Playwright
   session for the live site was not signed in. So the screenshots show a seeded Bulgarian
   person, with data on every screen: a year of history, a household with a second member,
