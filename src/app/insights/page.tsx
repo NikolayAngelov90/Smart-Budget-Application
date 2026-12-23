@@ -148,6 +148,7 @@ export default function InsightsHubPage() {
                       value={topic.value}
                       isLoading={topic.isLoading}
                       notYet={topic.notYet}
+                      valuePosition="below"
                     />
                   ))}
                 </HubRowGroup>

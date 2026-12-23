@@ -61,7 +61,7 @@ export function HubTile({
         {icon ? (
           <Icon as={icon} boxSize={5} color={dim ? 'fg.subtle' : 'accent'} flexShrink={0} />
         ) : null}
-        <Text fontWeight="semibold" color={dim ? 'fg.muted' : 'fg'} flex={1} noOfLines={1}>
+        <Text fontWeight="semibold" color={dim ? 'fg.muted' : 'fg'} flex={1} noOfLines={2}>
           {title}
         </Text>
         <Icon as={ChevronRightIcon} boxSize={4} color="fg.subtle" flexShrink={0} />
@@ -75,7 +75,12 @@ export function HubTile({
           {isLoading ? (
             <Skeleton height="20px" width="70%" borderRadius="sm" />
           ) : value !== undefined && value !== null ? (
-            <Box fontFamily="mono" fontWeight="semibold" fontSize="md" color="fg">
+            <Box
+              fontWeight="semibold"
+              fontSize="md"
+              color="fg"
+              sx={{ fontVariantNumeric: 'tabular-nums' }}
+            >
               {value}
             </Box>
           ) : null}
