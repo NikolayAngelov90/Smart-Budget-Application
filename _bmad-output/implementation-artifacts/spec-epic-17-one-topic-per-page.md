@@ -230,6 +230,19 @@ here.
   site once Niki signs the QA account into the Playwright browser (he types the credentials
   in that window himself). It must exist before **17-6** merges, the first story that
   changes what the home page loads (D3); if it does not, 17-6 is held.
+  **Measured 2026-12-23** (`epic-17-production-baseline-2026-12-23.json`): the QA account,
+  confirmed by exact email first (`scripts/qa-account.mjs`); 6 cold loads per profile, median
+  and range:
+
+  | Profile | Requests | API calls (15 routes) | Load | Usable (H1, no skeleton) | Network quiet |
+  |---|---|---|---|---|---|
+  | Phone 430 x 932 | 63 (63–63) | 17 (17–17) | 1106 ms (784–1730) | **1935 ms (1406–3051)** | 2600 ms (2059–3771) |
+  | Desktop 1440 x 900 | 68 (68–68) | 18 (18–18) | 959 ms (853–1307) | **1846 ms (1527–2103)** | 2501 ms (2161–2830) |
+
+  **A light account:** 56 transactions, 11 default categories, 0 custom; a real user with more
+  data, budgets, goals and a household loads more blocks and may take longer. No throttling (a
+  home connection); 1 direct Supabase request; no writes (only Vercel's analytics beacons).
+  17-6 compares its own measurement, the same way, with these numbers.
 - **Accessibility:** tiles are links with names; focus order follows the visual order; touch
   targets ≥ 44 px; the iPhone safe areas stay correct (the August Dynamic Island modal bug
   must not return: checked on a real device for the PRs that change layout shells).

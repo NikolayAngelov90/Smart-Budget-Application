@@ -1,0 +1,154 @@
+{
+ "what": "The production baseline of the home page (/dashboard) for Epic 17: 17-6 (the slim home) must not be heavier.",
+ "measured": "2026-12-23, about 20:45 UTC, on https://smart-budget-application.vercel.app/dashboard",
+ "account": "the QA account (confirmed by exact email, read-only, before measuring; see scripts/qa-account.mjs)",
+ "accountData": {
+  "transactions": 56,
+  "categories": 11,
+  "defaultCategories": 11,
+  "customCategories": 0,
+  "note": "a light account: real users with more data, budgets, goals and a household may load more blocks and take longer"
+ },
+ "method": "6 cold loads per profile, each in a fresh browser context with the signed-in session's cookies copied (empty cache, empty localStorage, no service worker yet). No throttling: a home connection in Bulgaria. No clicks; the only non-GET requests were Vercel's analytics beacons (POST /_vercel/insights/view, /_vercel/speed-insights/vitals).",
+ "usable": "readyMs: the time from navigation until the page's H1 is there, no block is a skeleton, and the document is complete",
+ "profiles": {
+  "phone (430x932, touch, 3x)": {
+   "requests": {
+    "median": 63.0,
+    "min": 63,
+    "max": 63,
+    "runs": [
+     63,
+     63,
+     63,
+     63,
+     63,
+     63
+    ]
+   },
+   "api": {
+    "median": 17.0,
+    "min": 17,
+    "max": 17,
+    "runs": [
+     17,
+     17,
+     17,
+     17,
+     17,
+     17
+    ]
+   },
+   "load": {
+    "median": 1105.5,
+    "min": 784,
+    "max": 1730,
+    "runs": [
+     1730,
+     1147,
+     1064,
+     1023,
+     1378,
+     784
+    ]
+   },
+   "ready": {
+    "median": 1934.5,
+    "min": 1406,
+    "max": 3051,
+    "runs": [
+     3051,
+     2021,
+     1795,
+     1848,
+     2027,
+     1406
+    ]
+   },
+   "idle": {
+    "median": 2599.5,
+    "min": 2059,
+    "max": 3771,
+    "runs": [
+     3771,
+     2582,
+     2402,
+     2725,
+     2617,
+     2059
+    ]
+   },
+   "uniqueApiRoutes": 15,
+   "directSupabaseRequests": 1
+  },
+  "desktop (1440x900)": {
+   "requests": {
+    "median": 68.0,
+    "min": 68,
+    "max": 68,
+    "runs": [
+     68,
+     68,
+     68,
+     68,
+     68,
+     68
+    ]
+   },
+   "api": {
+    "median": 18.0,
+    "min": 18,
+    "max": 18,
+    "runs": [
+     18,
+     18,
+     18,
+     18,
+     18,
+     18
+    ]
+   },
+   "load": {
+    "median": 959.0,
+    "min": 853,
+    "max": 1307,
+    "runs": [
+     853,
+     1003,
+     1307,
+     1095,
+     915,
+     905
+    ]
+   },
+   "ready": {
+    "median": 1845.5,
+    "min": 1527,
+    "max": 2103,
+    "runs": [
+     1527,
+     1946,
+     2103,
+     1911,
+     1752,
+     1780
+    ]
+   },
+   "idle": {
+    "median": 2501.0,
+    "min": 2161,
+    "max": 2830,
+    "runs": [
+     2161,
+     2664,
+     2830,
+     2515,
+     2339,
+     2487
+    ]
+   },
+   "uniqueApiRoutes": 15,
+   "directSupabaseRequests": 1
+  }
+ }
+}
