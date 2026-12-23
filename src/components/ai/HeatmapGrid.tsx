@@ -240,9 +240,11 @@ export function HeatmapGrid({
                     role="gridcell"
                     aria-hidden="true"
                     // A day is a touch target: up to 44 px on a phone (17-2), its column's width
-                    // on a narrower one; 40 px on desktop, as before.
+                    // on a narrower one; 40 px with a mouse, as before.
                     w="100%"
                     maxW={{ base: '44px', md: '40px' }}
+                    // A touch screen gets 44 px at any width (a tablet is md and up).
+                    sx={{ '@media (pointer: coarse)': { maxW: '44px' } }}
                     aspectRatio={1}
                   />
                 );
@@ -286,9 +288,11 @@ export function HeatmapGrid({
                     aria-label={ariaLabel}
                     tabIndex={0}
                     // A day is a touch target: up to 44 px on a phone (17-2), its column's width
-                    // on a narrower one; 40 px on desktop, as before.
+                    // on a narrower one; 40 px with a mouse, as before.
                     w="100%"
                     maxW={{ base: '44px', md: '40px' }}
+                    // A touch screen gets 44 px at any width (a tablet is md and up).
+                    sx={{ '@media (pointer: coarse)': { maxW: '44px' } }}
                     aspectRatio={1}
                     bg={bgColor}
                     borderRadius="sm"

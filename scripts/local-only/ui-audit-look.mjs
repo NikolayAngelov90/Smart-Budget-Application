@@ -16,13 +16,17 @@
  * AUDIT_ONLY=goals: one signed-in route (without its slash), a quick re-shoot.
  * Output: AUDIT_OUT (a folder; default ./ui-audit-out) with the screenshots and audit.json.
  *
- * AUDIT_GATE=1 makes it the accessibility gate (17-2, run in CI by a11y.yml): it fails when
- * any route has an axe finding of impact critical or serious, when a signed-in page has not
- * exactly one H1, or when the phone run finds a touch target under 44 x 44 (or was not
- * measured with a touch pointer, so its sizes would prove nothing). A 1 x 1 element
- * is a visually hidden input (a switch, a segmented control) whose visible label is the
- * target, and does not count.
- * The seeded people are deleted at the end.
+ * AUDIT_GATE=1 makes it the accessibility gate (17-2, run in CI by a11y.yml). It fails when:
+ *   - a page has an axe finding of impact critical or serious;
+ *   - a page has not exactly one H1;
+ *   - the phone run finds a touch target under 44 x 44, or was not measured with a touch
+ *     pointer (its sizes would prove nothing);
+ *   - what was measured is not what was asked for: the page landed elsewhere or answered
+ *     with an error, blocks were still loading after 45 s, an opened state did not open, or
+ *     a route or a size is missing from the run.
+ * A visually hidden input (1 x 1: a switch, a segmented control) is measured by the label
+ * that is its visible target.
+ * The seeded people are deleted at the end, also when the run fails half-way.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -36,7 +40,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const OUT = path.resolve(process.env.AUDIT_OUT || 'ui-audit-out');
 const AXE = readFileSync(path.join(ROOT, 'node_modules', 'axe-core', 'axe.min.js'), 'utf8');
 
-const SIGNED_IN = [
+export const SIGNED_IN = [
   '/dashboard',
   '/transactions',
   '/categories',
@@ -57,16 +61,29 @@ const SIGNED_IN = [
   '/settings/security',
   '/settings/about',
   '/analytics',
+  // The invite link's target: it needs a signed-in person and sends anyone else to /login.
+  '/join',
 ];
-const SIGNED_OUT = [
+export const SIGNED_OUT = [
   '/',
   '/login',
   '/signup',
   '/forgot-password',
   '/reset-password',
   '/verify-email',
-  '/join',
 ];
+/** The opened states the run shoots besides each route as it loads. */
+export const OPENED = [
+  ['/dashboard', 'more'], // "Покажи още": the blocks below the fold
+  ['/categories', 'new'], // /categories?new=1: the category modal, its colour picker
+];
+/** Every measurement a full run must hold: `route (extra)` -> sizes. */
+export function expectedRuns() {
+  const runs = {};
+  for (const route of [...SIGNED_IN, ...SIGNED_OUT]) runs[route] = ['mobile', 'desktop'];
+  for (const [route, extra] of OPENED) runs[`${route} (${extra})`] = ['mobile', 'desktop'];
+  return runs;
+}
 
 const SYSTEM_NAMES = {
   salary: 'Salary',
@@ -86,7 +103,7 @@ const must = ({ data, error }) => {
 };
 const day = (d) => d.toISOString().slice(0, 10);
 
-async function seed(admin, password) {
+async function seed(admin, password, created) {
   const make = async (email, name) =>
     must(
       await admin.auth.admin.createUser({
@@ -96,9 +113,11 @@ async function seed(admin, password) {
         user_metadata: { onboarding_completed: true, display_name: name, language: 'bg' },
       })
     ).user;
+  // Recorded as each is made, so a seed that fails half-way still cleans up after itself.
+  const remember = (user) => (created.push(user), user);
   const stamp = Date.now();
-  const me = await make(`ui-audit-${stamp}@example.test`, 'Мария');
-  const partner = await make(`ui-audit-partner-${stamp}@example.test`, 'Иван');
+  const me = remember(await make(`ui-audit-${stamp}@example.test`, 'Мария'));
+  const partner = remember(await make(`ui-audit-partner-${stamp}@example.test`, 'Иван'));
 
   const { preferences } = must(
     await admin.from('user_profiles').select('preferences').eq('id', me.id).single()
@@ -134,10 +153,12 @@ async function seed(admin, password) {
   for (const [key, type, color] of [
     ['salary', 'income', '#2f855a'],
     ['freelance', 'income', '#38a169'],
-    ['rent', 'expense', '#9b2c2c'],
+    // The system default red and the old grey preset: neither reaches 4.5:1 with ink or
+    // white, so their badges go through the shading path (contrast.ts) in the browser too.
+    ['rent', 'expense', '#e53e3e'],
     ['dining', 'expense', '#c05621'],
     ['transport', 'expense', '#2b6cb0'],
-    ['utilities', 'expense', '#6b46c1'],
+    ['utilities', 'expense', '#718096'],
     ['shopping', 'expense', '#b83280'],
     ['entertainment', 'expense', '#d69e2e'],
     ['healthcare', 'expense', '#319795'],
@@ -324,12 +345,20 @@ async function measure(page) {
     };
     const interactive = [
       ...document.querySelectorAll(
-        'a[href], button, input, select, textarea, [role=button], [role=tab], [role=switch], [role=checkbox], [tabindex]:not([tabindex="-1"])'
+        'a[href], button, input, select, textarea, [role=button], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=slider], [role=menuitem], [role=option], [tabindex]:not([tabindex="-1"])'
       ),
     ].filter(visible);
+    // A visually hidden input (1 x 1) is tapped through its label: measure that instead.
+    const target = (el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 1 || r.height > 1) return r;
+      const label =
+        el.closest('label') || (el.id && document.querySelector(`label[for="${el.id}"]`));
+      return label ? label.getBoundingClientRect() : r;
+    };
     const small = interactive
       .map((el) => {
-        const r = el.getBoundingClientRect();
+        const r = target(el);
         const name = (
           el.getAttribute('aria-label') ||
           el.textContent ||
@@ -347,7 +376,9 @@ async function measure(page) {
       .map((h) => `${h.tagName} ${h.textContent.trim().replace(/\s+/g, ' ').slice(0, 50)}`);
     // Reading order versus Tab order: how often Tab jumps clearly upwards.
     const tabbable = interactive.filter((el) => el.tabIndex >= 0 && !el.disabled);
-    const ordered = [...tabbable].sort((a, b) => (a.tabIndex || 0) - (b.tabIndex || 0));
+    // As browsers do: positive tabindex first, ascending; then tabindex 0 in document order.
+    const rank = (el) => (el.tabIndex > 0 ? el.tabIndex : Infinity);
+    const ordered = [...tabbable].sort((a, b) => rank(a) - rank(b));
     let upward = 0;
     for (let i = 1; i < ordered.length; i++) {
       const prev = ordered[i - 1].getBoundingClientRect();
@@ -393,12 +424,28 @@ async function measure(page) {
   });
 }
 
-/** What the gate fails on, one line each. Exported for its own test. */
-export function gate(results) {
+/**
+ * What the gate fails on, one line each. Exported for its own test. `expected` (route ->
+ * sizes) is the run that must be there; the full run passes expectedRuns().
+ */
+export function gate(results, expected = {}) {
   const failures = [];
+  for (const [route, sizes] of Object.entries(expected)) {
+    for (const size of sizes) {
+      if (!results.routes[route]?.[size]) failures.push(`${route} [${size}] was not measured`);
+    }
+  }
   for (const [route, sizes] of Object.entries(results.routes)) {
-    const signedIn = !SIGNED_OUT.includes(route.split(' ')[0]);
+    const path = route.split(' ')[0];
     for (const [size, m] of Object.entries(sizes)) {
+      // What was measured must be what was asked for.
+      if (!(m.status >= 200 && m.status < 400) || m.finalUrl !== path) {
+        failures.push(
+          `${route} [${size}] landed on ${m.finalUrl} (${m.status}): not the page asked for`
+        );
+      }
+      if (m.loaded === false) failures.push(`${route} [${size}] was still loading after 45 s`);
+      if (m.opened === false) failures.push(`${route} [${size}] did not open`);
       for (const a of m.axe) {
         if (a.impact === 'critical' || a.impact === 'serious') {
           failures.push(
@@ -407,7 +454,7 @@ export function gate(results) {
         }
       }
       const h1 = m.headings.filter((h) => h.startsWith('H1 ')).length;
-      if (signedIn && h1 !== 1) failures.push(`${route} [${size}] has ${h1} H1 headings, not 1`);
+      if (h1 !== 1) failures.push(`${route} [${size}] has ${h1} H1 headings, not 1`);
       if (size === 'mobile' && m.coarse !== true) {
         failures.push(
           `${route} [mobile] was measured without a touch pointer: its sizes prove nothing`
@@ -415,7 +462,6 @@ export function gate(results) {
       }
       if (size === 'mobile') {
         for (const t of m.smallAll ?? []) {
-          if (t.w <= 1 && t.h <= 1) continue;
           failures.push(`${route} [mobile] touch target ${t.w}x${t.h}: ${t.name}`);
         }
       }
@@ -425,6 +471,9 @@ export function gate(results) {
 }
 
 export default async function uiAudit({ page, context, base, signIn }) {
+  // The gate judges a whole run; refuse a partial one before seeding anything.
+  if (process.env.AUDIT_GATE === '1' && process.env.AUDIT_ONLY)
+    throw new Error('the gate needs the full run: unset AUDIT_ONLY');
   const status = execFileSync(
     'npx',
     ['--yes', 'supabase@2.105.0', 'status', '--workdir', ROOT, '-o', 'env'],
@@ -443,9 +492,12 @@ export default async function uiAudit({ page, context, base, signIn }) {
 
   mkdirSync(OUT, { recursive: true });
   const password = 'ui-audit-1!';
-  const people = await seed(admin, password);
   const results = { routes: {}, baseline: {} };
+  const created = [];
+  let failure;
+  const cleanup = [];
   try {
+    const people = await seed(admin, password, created);
     // Signed out first: the public pages.
     const out = await newLocalContext(context.browser(), {
       viewport: { width: 430, height: 932 },
@@ -456,6 +508,12 @@ export default async function uiAudit({ page, context, base, signIn }) {
     });
     await proveBlocked(out, base);
     await out.context.addCookies([{ name: 'NEXT_LOCALE', value: 'bg', url: base }]);
+    const outDesktop = await newLocalContext(context.browser(), {
+      viewport: { width: 1440, height: 900 },
+      locale: 'bg-BG',
+    });
+    await proveBlocked(outDesktop, base);
+    await outDesktop.context.addCookies([{ name: 'NEXT_LOCALE', value: 'bg', url: base }]);
 
     // Signed in, two sizes.
     await context.addCookies([{ name: 'NEXT_LOCALE', value: 'bg', url: base }]);
@@ -504,27 +562,45 @@ export default async function uiAudit({ page, context, base, signIn }) {
       }
     };
     const shootOn = async (p, size, route, extra) => {
-      const res = await p.goto(new URL(route, base).href, { waitUntil: 'load', timeout: 120_000 });
+      // 'new' is the page's own deep link to its creation modal (?new=1).
+      const href = new URL(extra === 'new' ? `${route}?new=1` : route, base).href;
+      await p.goto(href, { waitUntil: 'load', timeout: 120_000 });
       await settle(p);
       // First visits compile in dev: visit twice before judging.
-      await p.goto(new URL(route, base).href, { waitUntil: 'load', timeout: 120_000 });
+      const res = await p.goto(href, { waitUntil: 'load', timeout: 120_000 });
       await settle(p);
       await p.waitForTimeout(2500);
+      let opened;
       if (extra === 'more') {
         const more = p.getByRole('button', { name: 'Покажи още' });
-        if (await more.count()) {
+        opened = (await more.count()) > 0;
+        if (opened) {
           await more.first().click();
           await settle(p);
           await p.waitForTimeout(2500);
         }
       }
+      if (extra === 'new') {
+        opened = await p
+          .getByRole('dialog')
+          .first()
+          .waitFor({ timeout: 15_000 })
+          .then(
+            () => true,
+            () => false
+          );
+        await p.waitForTimeout(1000);
+      }
       const name = `${size}${route.replace(/\//g, '_') || '_root'}${extra ? `-${extra}` : ''}`;
       // Nothing still loading: a skeleton is a block that has not arrived yet.
-      await p
+      const loaded = await p
         .waitForFunction(() => document.querySelectorAll('.chakra-skeleton').length === 0, null, {
           timeout: 45_000,
         })
-        .catch(() => console.log(`  ${size} ${route}: skeletons left after 45 s`));
+        .then(
+          () => true,
+          () => (console.log(`  ${size} ${route}: skeletons left after 45 s`), false)
+        );
       const m = await measure(p);
       await unfold(p);
       await p.waitForTimeout(500);
@@ -539,6 +615,8 @@ export default async function uiAudit({ page, context, base, signIn }) {
         status: res?.status(),
         finalUrl: new URL(p.url()).pathname,
         file: `${name}.jpg`,
+        loaded,
+        ...(opened === undefined ? {} : { opened }),
         ...m,
       };
       console.log(
@@ -554,12 +632,16 @@ export default async function uiAudit({ page, context, base, signIn }) {
       await shoot('mobile', route);
       await shoot('desktop', route);
     }
-    if (!only || only === 'dashboard') {
-      await shoot('mobile', '/dashboard', 'more');
-      await shoot('desktop', '/dashboard', 'more');
+    for (const [route, extra] of OPENED) {
+      if (only && route !== `/${only}`) continue;
+      await shoot('mobile', route, extra);
+      await shoot('desktop', route, extra);
     }
     if (!only)
-      for (const route of SIGNED_OUT) await shoot('mobile', route, '', () => out.context.newPage());
+      for (const route of SIGNED_OUT) {
+        await shoot('mobile', route, '', () => out.context.newPage());
+        await shoot('desktop', route, '', () => outDesktop.context.newPage());
+      }
 
     // The dashboard's cost on load: every request after one cold navigation.
     for (const [size, p] of [
@@ -579,7 +661,9 @@ export default async function uiAudit({ page, context, base, signIn }) {
         .map(
           (u) => new URL(u).pathname + new URL(u).search.replace(/today=[^&]*&?|tz=[^&]*&?/g, '')
         );
-      const supabase = requests.filter((u) => new URL(u).port === '54321').length;
+      const stackHost = new URL(value('API_URL')).host;
+      const supabase = requests.filter((u) => new URL(u).host === stackHost).length;
+      await p.close();
       results.baseline[size] = {
         requests: requests.length,
         apiRequests: api.length,
@@ -588,23 +672,42 @@ export default async function uiAudit({ page, context, base, signIn }) {
         msToNetworkIdleDev: settled,
       };
     }
+  } catch (error) {
+    failure = error;
   } finally {
     writeFileSync(path.join(OUT, 'audit.json'), JSON.stringify(results, null, 1));
-    for (const person of [people.me, people.partner]) {
-      await admin.from('transactions').delete().eq('user_id', person.id);
+    // EVERY person's transactions first, then each person: a transaction of the partner's
+    // in the creator's shared household category blocks deleting the creator otherwise
+    // (transactions_category_id_fkey; found by 17-2's review). One failure never leaves
+    // the others behind, and is reported after, never instead of, the run's own result.
+    for (const person of created) {
+      try {
+        must(await admin.from('transactions').delete().eq('user_id', person.id).select('id'));
+      } catch (error) {
+        cleanup.push(`${person.email} (transactions): ${error.message}`);
+      }
     }
-    for (const person of [people.me, people.partner])
-      must(await admin.auth.admin.deleteUser(person.id));
+    for (const person of created) {
+      try {
+        must(await admin.auth.admin.deleteUser(person.id));
+      } catch (error) {
+        cleanup.push(`${person.email}: ${error.message}`);
+      }
+    }
+    if (cleanup.length) console.error(`cleanup failed, delete by hand: ${cleanup.join('; ')}`);
   }
+  if (failure) throw failure;
+  // The verdict is printed even when the cleanup failed; then both are reported.
+  let failures = [];
   if (process.env.AUDIT_GATE === '1') {
-    if (process.env.AUDIT_ONLY) throw new Error('the gate needs the full run: unset AUDIT_ONLY');
-    const failures = gate(results);
+    failures = gate(results, expectedRuns());
     for (const f of failures) console.log(`GATE ${f}`);
     console.log(
       `accessibility gate: ${Object.keys(results.routes).length} routes, ${failures.length} failure(s)`
     );
-    if (failures.length)
-      throw new Error(`the accessibility gate failed: ${failures.length} failure(s)`);
   }
+  if (cleanup.length) throw new Error('the seeded people were not all deleted');
+  if (failures.length)
+    throw new Error(`the accessibility gate failed: ${failures.length} failure(s)`);
   return { out: OUT, baseline: results.baseline };
 }

@@ -262,7 +262,25 @@ const theme = extendTheme({
             props.colorScheme !== 'brand' &&
             props.colorScheme !== 'trustBlue'
           ) {
-            return {}; // let Chakra handle red/green/etc. (alerts, destructive)
+            // Red, green, orange and the rest (destructive actions, the type choice): Chakra
+            // puts white text on the 500 shade, 3.3 to 4.3:1 (17-2's gate, the category
+            // modal's "Разход"). The 600 shade clears 4.5:1 with white for every one of them
+            // (red 5.47, green 4.54, orange 4.57, blue 5.42, teal 5.03, purple 6.42, pink
+            // 5.52). Cyan and yellow keep Chakra's dark text; dark mode keeps Chakra's.
+            const c = props.colorScheme;
+            if (c === 'cyan' || c === 'yellow') return {};
+            return {
+              bg: `${c}.600`,
+              color: 'white',
+              _hover: { bg: `${c}.700`, _disabled: { bg: `${c}.600` } },
+              _active: { bg: `${c}.800` },
+              _dark: {
+                bg: `${c}.200`,
+                color: 'gray.800',
+                _hover: { bg: `${c}.300`, _disabled: { bg: `${c}.200` } },
+                _active: { bg: `${c}.400` },
+              },
+            };
           }
           return {
             bg: 'accent',
@@ -294,8 +312,17 @@ const theme = extendTheme({
     Input: {
       defaultProps: { focusBorderColor: 'accent' },
       sizes: {
-        md: { field: { [TOUCH]: { h: '44px' } }, addon: { [TOUCH]: { h: '44px' } } },
-        sm: { field: { [TOUCH]: { h: '44px' } }, addon: { [TOUCH]: { h: '44px' } } },
+        // The element (an icon inside the field) follows the field, or it sits off-centre.
+        md: {
+          field: { [TOUCH]: { h: '44px' } },
+          addon: { [TOUCH]: { h: '44px' } },
+          element: { [TOUCH]: { h: '44px' } },
+        },
+        sm: {
+          field: { [TOUCH]: { h: '44px' } },
+          addon: { [TOUCH]: { h: '44px' } },
+          element: { [TOUCH]: { h: '44px' } },
+        },
       },
     },
     Textarea: {
@@ -321,9 +348,31 @@ const theme = extendTheme({
     Tag: {
       baseStyle: { closeButton: { [TOUCH]: { boxSize: '44px', me: '-8px' } } },
     },
+    // A modal's or a drawer's close (x): 32 px by default.
+    CloseButton: {
+      baseStyle: { [TOUCH]: { minW: '44px', minH: '44px' } },
+    },
+    // The label is what a finger taps (the box itself is 16 px): 44 px tall on touch.
+    Checkbox: {
+      baseStyle: { container: { [TOUCH]: { minH: '44px' } } },
+    },
+    Radio: {
+      baseStyle: { container: { [TOUCH]: { minH: '44px' } } },
+    },
+    Menu: {
+      baseStyle: { item: { [TOUCH]: { minH: '44px' } } },
+    },
     Switch: {
       baseStyle: {
-        container: { [TOUCH]: { minH: '44px', display: 'inline-flex', alignItems: 'center' } },
+        container: {
+          [TOUCH]: {
+            minH: '44px',
+            minW: '44px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+        },
       },
     },
 

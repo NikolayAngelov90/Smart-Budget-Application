@@ -90,6 +90,22 @@ describe('WeeklyDigestCard', () => {
     expect(screen.getByTestId('weekly-digest-card')).toBeInTheDocument();
   });
 
+  // 17-2: a div may not carry an aria-label (axe aria-prohibited-attr); a section may.
+  it('while loading, the card is a busy region named for what it loads', () => {
+    mockUseWeeklyDigest.mockReturnValue({ digest: null, isLoading: true, error: undefined });
+    renderWithChakra(<WeeklyDigestCard />);
+    const region = screen.getByRole('region', { name: 'Loading weekly digest...' });
+    expect(region).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('with a digest, the card is a region named by its title and week', () => {
+    mockUseWeeklyDigest.mockReturnValue({ digest: baseDigest, isLoading: false, error: undefined });
+    renderWithChakra(<WeeklyDigestCard />);
+    expect(screen.getByRole('region', { name: /^Weekly Digest: / })).toBe(
+      screen.getByTestId('weekly-digest-card')
+    );
+  });
+
   it('renders the digest card with testid when digest exists', () => {
     mockUseWeeklyDigest.mockReturnValue({ digest: baseDigest, isLoading: false, error: undefined });
     renderWithChakra(<WeeklyDigestCard />);

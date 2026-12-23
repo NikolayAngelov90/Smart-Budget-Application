@@ -64,6 +64,9 @@ export default function VerifyEmailPage() {
               display: 'inline-flex',
               alignItems: 'center',
               minHeight: '44px',
+              // 44 px wide too: a short word „Влезте“ renders 43 px with Linux fonts.
+              minWidth: '44px',
+              justifyContent: 'center',
             }}
           >
             {t('signUpAgain')}

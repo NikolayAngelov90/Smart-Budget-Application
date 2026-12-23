@@ -327,6 +327,9 @@ export default function LoginPage() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   minHeight: '44px',
+                  // 44 px wide too: a short word „Влезте“ renders 43 px with Linux fonts.
+                  minWidth: '44px',
+                  justifyContent: 'center',
                 }}
               >
                 {t('forgotPasswordLink')}
@@ -367,6 +370,9 @@ export default function LoginPage() {
               display: 'inline-flex',
               alignItems: 'center',
               minHeight: '44px',
+              // 44 px wide too: a short word „Влезте“ renders 43 px with Linux fonts.
+              minWidth: '44px',
+              justifyContent: 'center',
             }}
           >
             {t('signUpLink')}

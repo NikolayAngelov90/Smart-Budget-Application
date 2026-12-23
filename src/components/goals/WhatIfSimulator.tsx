@@ -179,12 +179,20 @@ export function WhatIfSimulator() {
                         {/* On a phone a 44 px target (17-2) that still looks 28 px: a transparent
                             thumb around a visible circle. */}
                         <SliderThumb
-                          boxSize={{ base: '44px', md: 5 }}
-                          bg={{ base: 'transparent', md: 'white' }}
-                          boxShadow={{ base: 'none', md: 'base' }}
+                          boxSize={5}
+                          // By the pointer, not the width: a touch tablet is md and up.
+                          sx={{
+                            '@media (pointer: coarse)': {
+                              width: '44px',
+                              height: '44px',
+                              background: 'transparent',
+                              boxShadow: 'none',
+                            },
+                          }}
                         >
                           <Box
-                            display={{ base: 'block', md: 'none' }}
+                            display="none"
+                            sx={{ '@media (pointer: coarse)': { display: 'block' } }}
                             boxSize={7}
                             borderRadius="full"
                             bg="white"
