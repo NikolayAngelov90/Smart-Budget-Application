@@ -153,3 +153,6 @@ supabase/.temp/
 # Local design-prompt doc (kept local, not part of the tracked docs set)
 docs/SMART_BUDGET_FRONTEND_REDESIGN_PROMPT.md
 
+
+# UI audit screenshots: kept on disk, too heavy for git (2026-12-23)
+/_bmad-output/implementation-artifacts/ui-audit-2026-12/screens/

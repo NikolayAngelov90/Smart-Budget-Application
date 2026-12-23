@@ -132,6 +132,16 @@ development_status:
   # for Household what 16.8 did for Settings.
   epic-17: in-progress
   17-1-household-information-architecture: done
+  # 17-2 onwards: spec-epic-17-one-topic-per-page.md (2026-12-23), waiting for Niki's checkpoint.
+  17-2-accessibility-first: backlog
+  17-3-hub-tile-and-hub-row: backlog
+  17-4-insights-hub-and-pages: backlog
+  17-5-budgets-page: backlog
+  17-6-slim-home: backlog
+  17-7-household-hub-and-spending-page: backlog
+  17-8-goals-in-three-tabs: backlog
+  17-9-transactions-search-add-dense-list: backlog
+  17-10-categories-one-share-action: backlog
 
 # Closed non-story work. Deliberately NOT under development_status: these are
 # neither epics, stories, nor retrospectives, so the sprint-status schema

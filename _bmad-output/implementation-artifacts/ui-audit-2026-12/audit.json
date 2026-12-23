@@ -1,0 +1,2225 @@
+{
+ "routes": {
+  "/dashboard": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/dashboard",
+    "file": "mobile_dashboard.jpg",
+    "screens": 3,
+    "height": 2815,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Табло",
+     "H2 Състояние на бюджета",
+     "H2 AI бюджетен съветник",
+     "H2 Продължавайте да следите!",
+     "H2 Къде отиват парите",
+     "H3 Разходи по категория",
+     "H3 Тенденции на разходите",
+     "H2 Последни транзакции",
+     "H3 Този месец спрямо миналия",
+     "H2 Поглед напред"
+    ],
+    "cards": 0,
+    "interactive": 25,
+    "smallTargets": 11,
+    "smallExamples": [
+     {
+      "name": "Седмица",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Месец",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "3 месеца",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Година",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Управление на бюджети",
+      "w": 154,
+      "h": 20
+     },
+     {
+      "name": "Диаграма на разходите по категории. Избе",
+      "w": 53,
+      "h": 34
+     },
+     {
+      "name": "Диаграма на разходите по категории. Избе",
+      "w": 40,
+      "h": 40
+     },
+     {
+      "name": "Диаграма на разходите по категории. Избе",
+      "w": 32,
+      "h": 19
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": [
+     {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "ARIA progressbar nodes must have an accessible name",
+      "sample": [
+       ".chakra-progress"
+      ]
+     },
+     {
+      "id": "aria-prohibited-attr",
+      "impact": "serious",
+      "nodes": 5,
+      "help": "Elements must only use permitted ARIA attributes",
+      "sample": [
+       ".css-154odmw:nth-child(1) > .css-1l0644q.chakra-stack > .css-1uodvt1.chakra-stack > .css-pbs2cl[aria-label=\"Цвят на категорията „Храна“\"]",
+       ".css-154odmw:nth-child(3) > .css-1l0644q.chakra-stack > .css-1uodvt1.chakra-stack > .css-pbs2cl[aria-label=\"Цвят на категорията „Храна“\"]"
+      ]
+     },
+     {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "Elements must have their visible text as part of their accessible name",
+      "sample": [
+       "#popover-trigger-_r_m_"
+      ]
+     }
+    ]
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/dashboard",
+    "file": "desktop_dashboard.jpg",
+    "screens": 2.7,
+    "height": 2464,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Табло",
+     "H2 Състояние на бюджета",
+     "H2 AI бюджетен съветник",
+     "H2 Продължавайте да следите!",
+     "H2 Къде отиват парите",
+     "H3 Разходи по категория",
+     "H3 Тенденции на разходите",
+     "H2 Последни транзакции",
+     "H3 Този месец спрямо миналия",
+     "H2 Поглед напред"
+    ],
+    "cards": 0,
+    "interactive": 36,
+    "smallTargets": 13,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "Седмица",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Месец",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "3 месеца",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Година",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Серия на записване: 6 дни; 3 последовате",
+      "w": 220,
+      "h": 36
+     },
+     {
+      "name": "Управление на бюджети",
+      "w": 178,
+      "h": 23
+     },
+     {
+      "name": "Диаграма на разходите по категории. Избе",
+      "w": 53,
+      "h": 34
+     }
+    ],
+    "tabJumpsUp": 3,
+    "axe": [
+     {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "ARIA progressbar nodes must have an accessible name",
+      "sample": [
+       ".chakra-progress"
+      ]
+     },
+     {
+      "id": "aria-prohibited-attr",
+      "impact": "serious",
+      "nodes": 5,
+      "help": "Elements must only use permitted ARIA attributes",
+      "sample": [
+       ".css-154odmw:nth-child(1) > .css-1l0644q.chakra-stack > .css-1uodvt1.chakra-stack > .css-pbs2cl[aria-label=\"Цвят на категорията „Храна“\"]",
+       ".css-154odmw:nth-child(3) > .css-1l0644q.chakra-stack > .css-1uodvt1.chakra-stack > .css-pbs2cl[aria-label=\"Цвят на категорията „Храна“\"]"
+      ]
+     },
+     {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "Elements must have their visible text as part of their accessible name",
+      "sample": [
+       "#popover-trigger-_r_o_"
+      ]
+     }
+    ]
+   }
+  },
+  "/transactions": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/transactions",
+    "file": "mobile_transactions.jpg",
+    "screens": 3.7,
+    "height": 3439,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Транзакции"
+    ],
+    "cards": 0,
+    "interactive": 64,
+    "smallTargets": 8,
+    "smallExamples": [
+     {
+      "name": "Експорт на транзакции (CSV)",
+      "w": 239,
+      "h": 38
+     },
+     {
+      "name": "Филтри",
+      "w": 103,
+      "h": 38
+     },
+     {
+      "name": "Търсене по бележки, категория или сума..",
+      "w": 324,
+      "h": 40
+     },
+     {
+      "name": "Отиди на предишна страница",
+      "w": 47,
+      "h": 38
+     },
+     {
+      "name": "Отиди на следваща страница",
+      "w": 47,
+      "h": 38
+     },
+     {
+      "name": "Елементи на страница:",
+      "w": 80,
+      "h": 32
+     },
+     {
+      "name": "Преминаване към номер на страница",
+      "w": 70,
+      "h": 32
+     },
+     {
+      "name": "Отиди на страница",
+      "w": 72,
+      "h": 38
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": [
+     {
+      "id": "aria-prohibited-attr",
+      "impact": "serious",
+      "nodes": 25,
+      "help": "Elements must only use permitted ARIA attributes",
+      "sample": [
+       ".css-0:nth-child(1) > .css-1rd3bc > .css-0 > .css-ohwg9z > .css-lzz6te > .css-12qtrmz > .css-7oq4dy > .css-1uodvt1.chakra-stack > .css-1si6lkv[aria-label=\"Цвят на категорията „Храна“\"]",
+       ".css-0:nth-child(2) > .css-1rd3bc > .css-0 > .css-ohwg9z > .css-lzz6te > .css-12qtrmz > .css-7oq4dy > .css-1uodvt1.chakra-stack > .css-1si6lkv[aria-label=\"Цвят на категорията „Храна“\"]"
+      ]
+     }
+    ]
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/transactions",
+    "file": "desktop_transactions.jpg",
+    "screens": 3.8,
+    "height": 3408,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Транзакции"
+    ],
+    "cards": 0,
+    "interactive": 135,
+    "smallTargets": 60,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "INPUT",
+      "w": 202,
+      "h": 40
+     },
+     {
+      "name": "INPUT",
+      "w": 202,
+      "h": 40
+     },
+     {
+      "name": "Всички категорииБитови сметкиЗабавленияЗ",
+      "w": 202,
+      "h": 40
+     },
+     {
+      "name": "ВсичкиПриходРазход",
+      "w": 202,
+      "h": 40
+     },
+     {
+      "name": "Всички валути€ EUR$ USD",
+      "w": 202,
+      "h": 40
+     },
+     {
+      "name": "Търсене по бележки, категория или сума..",
+      "w": 1074,
+      "h": 40
+     },
+     {
+      "name": "Редактирай транзакция",
+      "w": 38,
+      "h": 38
+     }
+    ],
+    "tabJumpsUp": 2,
+    "axe": [
+     {
+      "id": "aria-prohibited-attr",
+      "impact": "serious",
+      "nodes": 25,
+      "help": "Elements must only use permitted ARIA attributes",
+      "sample": [
+       ".css-0:nth-child(1) > .css-1rd3bc > .css-0 > .css-ohwg9z > .css-lzz6te > .css-12qtrmz > .css-7oq4dy > .css-1uodvt1.chakra-stack > .css-1si6lkv[aria-label=\"Цвят на категорията „Храна“\"]",
+       ".css-0:nth-child(2) > .css-1rd3bc > .css-0 > .css-ohwg9z > .css-lzz6te > .css-12qtrmz > .css-7oq4dy > .css-1uodvt1.chakra-stack > .css-1si6lkv[aria-label=\"Цвят на категорията „Храна“\"]"
+      ]
+     },
+     {
+      "id": "label",
+      "impact": "critical",
+      "nodes": 2,
+      "help": "Form elements must have labels",
+      "sample": [
+       ".css-0:nth-child(1) > .css-1qpq6db[type=\"date\"][max=\"2026-12-23\"]",
+       ".css-0:nth-child(2) > .css-1qpq6db[type=\"date\"][max=\"2026-12-23\"]"
+      ]
+     },
+     {
+      "id": "select-name",
+      "impact": "critical",
+      "nodes": 3,
+      "help": "Select element must have an accessible name",
+      "sample": [
+       ".css-0:nth-child(3) > .css-42b2qy.chakra-select__wrapper > .css-pgnpem",
+       ".css-0:nth-child(4) > .css-42b2qy.chakra-select__wrapper > .css-pgnpem"
+      ]
+     }
+    ]
+   }
+  },
+  "/categories": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/categories",
+    "file": "mobile_categories.jpg",
+    "screens": 2.2,
+    "height": 2018,
+    "headings": [
+     "H1 Smart Budget",
+     "H2 Управление на категории"
+    ],
+    "cards": 0,
+    "interactive": 31,
+    "smallTargets": 3,
+    "smallExamples": [
+     {
+      "name": "Всички категории",
+      "w": 165,
+      "h": 39
+     },
+     {
+      "name": "Разход",
+      "w": 84,
+      "h": 39
+     },
+     {
+      "name": "Приход",
+      "w": 87,
+      "h": 39
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "sample": [
+       "#tabs-_R_al9r5esneiu6lb_--tabpanel-0 > .css-1u864ux > .css-xz39ct:nth-child(4) > .css-18nj40d.chakra-stack > .css-eliczj.chakra-stack > .css-1caxxdm.chakra-badge"
+      ]
+     }
+    ]
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/categories",
+    "file": "desktop_categories.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H2 Управление на категории"
+    ],
+    "cards": 0,
+    "interactive": 42,
+    "smallTargets": 24,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "Всички категории",
+      "w": 165,
+      "h": 39
+     },
+     {
+      "name": "Разход",
+      "w": 84,
+      "h": 39
+     },
+     {
+      "name": "Приход",
+      "w": 87,
+      "h": 39
+     },
+     {
+      "name": "Сподели",
+      "w": 68,
+      "h": 28
+     },
+     {
+      "name": "Задай бюджет",
+      "w": 100,
+      "h": 32
+     },
+     {
+      "name": "Сподели",
+      "w": 68,
+      "h": 28
+     },
+     {
+      "name": "Задай бюджет",
+      "w": 100,
+      "h": 32
+     }
+    ],
+    "tabJumpsUp": 4,
+    "axe": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "nodes": 2,
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "sample": [
+       "#tabs-_R_al9r5esneiu6lb_--tabpanel-0 > .css-1u864ux > .css-xz39ct:nth-child(4) > .css-18nj40d.chakra-stack > .css-eliczj.chakra-stack > .css-1caxxdm.chakra-badge",
+       "#tabs-_R_al9r5esneiu6lb_--tabpanel-0 > .css-1u864ux > .css-xz39ct:nth-child(7) > .css-18nj40d.chakra-stack > .css-eliczj.chakra-stack > .css-1t4fkwt.chakra-badge"
+      ]
+     }
+    ]
+   }
+  },
+  "/goals": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/goals",
+    "file": "mobile_goals.jpg",
+    "screens": 3.3,
+    "height": 3064,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Цели за спестявания",
+     "H2 Нов хладилник",
+     "H2 Резервен фонд",
+     "H2 Почивка на море",
+     "H2 Списък с желания",
+     "H2 Симулатор „Какво ако“"
+    ],
+    "cards": 0,
+    "interactive": 34,
+    "smallTargets": 21,
+    "smallExamples": [
+     {
+      "name": "Редактирай цел",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Изтрий цел",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Добави вноска",
+      "w": 128,
+      "h": 38
+     },
+     {
+      "name": "Редактирай цел",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Изтрий цел",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Добави вноска",
+      "w": 128,
+      "h": 38
+     },
+     {
+      "name": "Редактирай цел",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Изтрий цел",
+      "w": 38,
+      "h": 38
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": [
+     {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 3,
+      "help": "ARIA progressbar nodes must have an accessible name",
+      "sample": [
+       ".css-5pxqk3.chakra-card:nth-child(1) > .css-u3bux5.chakra-card__body > .css-0 > .css-l6a8kw > .css-18oae3p[role=\"progressbar\"][aria-valuemax=\"100\"]",
+       ".css-5pxqk3.chakra-card:nth-child(3) > .css-u3bux5.chakra-card__body > .css-0 > .css-l6a8kw > .css-18oae3p[role=\"progressbar\"][aria-valuemax=\"100\"]"
+      ]
+     }
+    ]
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/goals",
+    "file": "desktop_goals.jpg",
+    "screens": 1.9,
+    "height": 1694,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Цели за спестявания",
+     "H2 Нов хладилник",
+     "H2 Резервен фонд",
+     "H2 Почивка на море",
+     "H2 Списък с желания",
+     "H2 Симулатор „Какво ако“"
+    ],
+    "cards": 0,
+    "interactive": 45,
+    "smallTargets": 27,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "Редактирай цел",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Изтрий цел",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Добави вноска",
+      "w": 128,
+      "h": 38
+     },
+     {
+      "name": "Редактирай цел",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Изтрий цел",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Добави вноска",
+      "w": 128,
+      "h": 38
+     },
+     {
+      "name": "Редактирай цел",
+      "w": 38,
+      "h": 38
+     }
+    ],
+    "tabJumpsUp": 4,
+    "axe": [
+     {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 3,
+      "help": "ARIA progressbar nodes must have an accessible name",
+      "sample": [
+       ".css-5pxqk3.chakra-card:nth-child(1) > .css-u3bux5.chakra-card__body > .css-0 > .css-l6a8kw > .css-18oae3p[role=\"progressbar\"][aria-valuemax=\"100\"]",
+       ".css-5pxqk3.chakra-card:nth-child(3) > .css-u3bux5.chakra-card__body > .css-0 > .css-l6a8kw > .css-18oae3p[role=\"progressbar\"][aria-valuemax=\"100\"]"
+      ]
+     }
+    ]
+   }
+  },
+  "/insights": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/insights",
+    "file": "mobile_insights.jpg",
+    "screens": 1.2,
+    "height": 1140,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 AI анализи на бюджета",
+     "H2 Гробище на абонаменти"
+    ],
+    "cards": 0,
+    "interactive": 12,
+    "smallTargets": 4,
+    "smallExamples": [
+     {
+      "name": "Всички типовеУвеличения на разходитеБюдж",
+      "w": 366,
+      "h": 40
+     },
+     {
+      "name": "Търсене на анализи...",
+      "w": 366,
+      "h": 40
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Обнови анализите",
+      "w": 169,
+      "h": 38
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": [
+     {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "Elements must have their visible text as part of their accessible name",
+      "sample": [
+       "#accordion-button-_r_j_"
+      ]
+     }
+    ]
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/insights",
+    "file": "desktop_insights.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 AI анализи на бюджета",
+     "H2 Гробище на абонаменти"
+    ],
+    "cards": 0,
+    "interactive": 23,
+    "smallTargets": 5,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "Всички типовеУвеличения на разходитеБюдж",
+      "w": 200,
+      "h": 40
+     },
+     {
+      "name": "Търсене на анализи...",
+      "w": 200,
+      "h": 40
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Обнови анализите",
+      "w": 169,
+      "h": 38
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": [
+     {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "Elements must have their visible text as part of their accessible name",
+      "sample": [
+       "#accordion-button-_r_k_"
+      ]
+     }
+    ]
+   }
+  },
+  "/household": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/household",
+    "file": "mobile_household.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Домакинство",
+     "H2 Анализи за домакинството",
+     "H2 Общи разходи"
+    ],
+    "cards": 0,
+    "interactive": 10,
+    "smallTargets": 0,
+    "smallExamples": [],
+    "tabJumpsUp": 0,
+    "axe": [
+     {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "ARIA progressbar nodes must have an accessible name",
+      "sample": [
+       ".css-18oae3p"
+      ]
+     }
+    ]
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/household",
+    "file": "desktop_household.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Домакинство",
+     "H2 Анализи за домакинството",
+     "H2 Общи разходи"
+    ],
+    "cards": 0,
+    "interactive": 21,
+    "smallTargets": 1,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": [
+     {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "ARIA progressbar nodes must have an accessible name",
+      "sample": [
+       ".css-18oae3p"
+      ]
+     }
+    ]
+   }
+  },
+  "/household/members": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/household/members",
+    "file": "mobile_household_members.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Членове и покани",
+     "H3 Покани членове",
+     "H3 Членове"
+    ],
+    "cards": 0,
+    "interactive": 10,
+    "smallTargets": 1,
+    "smallExamples": [
+     {
+      "name": "Премахни",
+      "w": 95,
+      "h": 38
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/household/members",
+    "file": "desktop_household_members.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Членове и покани",
+     "H3 Покани членове",
+     "H3 Членове"
+    ],
+    "cards": 0,
+    "interactive": 21,
+    "smallTargets": 3,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "name@email.com",
+      "w": 634,
+      "h": 40
+     },
+     {
+      "name": "Премахни",
+      "w": 95,
+      "h": 38
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": []
+   }
+  },
+  "/household/sharing": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/household/sharing",
+    "file": "mobile_household_sharing.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Споделяне и прозрачност",
+     "H2 Шаблон за прозрачност"
+    ],
+    "cards": 0,
+    "interactive": 9,
+    "smallTargets": 1,
+    "smallExamples": [
+     {
+      "name": "Към категориите",
+      "w": 107,
+      "h": 17
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/household/sharing",
+    "file": "desktop_household_sharing.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Споделяне и прозрачност",
+     "H2 Шаблон за прозрачност"
+    ],
+    "cards": 0,
+    "interactive": 20,
+    "smallTargets": 3,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "Шаблон за прозрачност",
+      "w": 694,
+      "h": 40
+     },
+     {
+      "name": "Към категориите",
+      "w": 107,
+      "h": 17
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": []
+   }
+  },
+  "/household/money": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/household/money",
+    "file": "mobile_household_money.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Джобни и вноски",
+     "H3 Лични джобни",
+     "H3 Разпределение на вноските"
+    ],
+    "cards": 0,
+    "interactive": 9,
+    "smallTargets": 0,
+    "smallExamples": [],
+    "tabJumpsUp": 0,
+    "axe": [
+     {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 3,
+      "help": "ARIA progressbar nodes must have an accessible name",
+      "sample": [
+       ".css-wpcv6r > .css-1vk7qer > .css-18oae3p[aria-valuemax=\"100\"][aria-valuemin=\"0\"]",
+       ".css-0:nth-child(1) > .css-1vk7qer > .css-18oae3p[aria-valuemax=\"100\"][aria-valuemin=\"0\"]"
+      ]
+     }
+    ]
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/household/money",
+    "file": "desktop_household_money.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Джобни и вноски",
+     "H3 Лични джобни",
+     "H3 Разпределение на вноските"
+    ],
+    "cards": 0,
+    "interactive": 20,
+    "smallTargets": 3,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "Редактиране",
+      "w": 113,
+      "h": 38
+     },
+     {
+      "name": "Задайте вашия процент",
+      "w": 184,
+      "h": 38
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": [
+     {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 3,
+      "help": "ARIA progressbar nodes must have an accessible name",
+      "sample": [
+       ".css-wpcv6r > .css-1vk7qer > .css-18oae3p[aria-valuemax=\"100\"][aria-valuemin=\"0\"]",
+       ".css-0:nth-child(1) > .css-1vk7qer > .css-18oae3p[aria-valuemax=\"100\"][aria-valuemin=\"0\"]"
+      ]
+     }
+    ]
+   }
+  },
+  "/household/goals": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/household/goals",
+    "file": "mobile_household_goals.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Общи цели",
+     "H2 Общи цели"
+    ],
+    "cards": 0,
+    "interactive": 9,
+    "smallTargets": 0,
+    "smallExamples": [],
+    "tabJumpsUp": 0,
+    "axe": [
+     {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "ARIA progressbar nodes must have an accessible name",
+      "sample": [
+       ".css-18oae3p"
+      ]
+     }
+    ]
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/household/goals",
+    "file": "desktop_household_goals.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Общи цели",
+     "H2 Общи цели"
+    ],
+    "cards": 0,
+    "interactive": 20,
+    "smallTargets": 3,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "Нова цел",
+      "w": 89,
+      "h": 38
+     },
+     {
+      "name": "Внеси",
+      "w": 72,
+      "h": 38
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": [
+     {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "ARIA progressbar nodes must have an accessible name",
+      "sample": [
+       ".css-18oae3p"
+      ]
+     }
+    ]
+   }
+  },
+  "/settings": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/settings",
+    "file": "mobile_settings.jpg",
+    "screens": 1,
+    "height": 938,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Настройки"
+    ],
+    "cards": 0,
+    "interactive": 15,
+    "smallTargets": 0,
+    "smallExamples": [],
+    "tabJumpsUp": 0,
+    "axe": []
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/settings",
+    "file": "desktop_settings.jpg",
+    "screens": 1,
+    "height": 907,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Настройки"
+    ],
+    "cards": 0,
+    "interactive": 26,
+    "smallTargets": 1,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": []
+   }
+  },
+  "/settings/account": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/settings/account",
+    "file": "mobile_settings_account.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Информация за акаунта"
+    ],
+    "cards": 0,
+    "interactive": 11,
+    "smallTargets": 3,
+    "smallExamples": [
+     {
+      "name": "Качи снимка",
+      "w": 111,
+      "h": 38
+     },
+     {
+      "name": "Въведете показваното си име",
+      "w": 324,
+      "h": 40
+     },
+     {
+      "name": "INPUT",
+      "w": 324,
+      "h": 40
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/settings/account",
+    "file": "desktop_settings_account.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Информация за акаунта"
+    ],
+    "cards": 0,
+    "interactive": 22,
+    "smallTargets": 4,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "Качи снимка",
+      "w": 111,
+      "h": 38
+     },
+     {
+      "name": "Въведете показваното си име",
+      "w": 694,
+      "h": 40
+     },
+     {
+      "name": "INPUT",
+      "w": 694,
+      "h": 40
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": []
+   }
+  },
+  "/settings/appearance": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/settings/appearance",
+    "file": "mobile_settings_appearance.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Външен вид"
+    ],
+    "cards": 0,
+    "interactive": 10,
+    "smallTargets": 3,
+    "smallExamples": [
+     {
+      "name": "Светла",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Тъмна",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Системна",
+      "w": 1,
+      "h": 1
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/settings/appearance",
+    "file": "desktop_settings_appearance.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Външен вид"
+    ],
+    "cards": 0,
+    "interactive": 21,
+    "smallTargets": 4,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "Светла",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Тъмна",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Системна",
+      "w": 1,
+      "h": 1
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": []
+   }
+  },
+  "/settings/preferences": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/settings/preferences",
+    "file": "mobile_settings_preferences.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Предпочитания"
+    ],
+    "cards": 0,
+    "interactive": 10,
+    "smallTargets": 3,
+    "smallExamples": [
+     {
+      "name": "EUR (€)USD ($)GBP (£) - Очаквайте скоро",
+      "w": 324,
+      "h": 40
+     },
+     {
+      "name": "ММ/ДД/ГГГГ (САЩ)ДД/ММ/ГГГГ (европейски)Г",
+      "w": 324,
+      "h": 40
+     },
+     {
+      "name": "EnglishБългарски",
+      "w": 324,
+      "h": 40
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/settings/preferences",
+    "file": "desktop_settings_preferences.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Предпочитания"
+    ],
+    "cards": 0,
+    "interactive": 21,
+    "smallTargets": 4,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "EUR (€)USD ($)GBP (£) - Очаквайте скоро",
+      "w": 694,
+      "h": 40
+     },
+     {
+      "name": "ММ/ДД/ГГГГ (САЩ)ДД/ММ/ГГГГ (европейски)Г",
+      "w": 694,
+      "h": 40
+     },
+     {
+      "name": "EnglishБългарски",
+      "w": 694,
+      "h": 40
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": []
+   }
+  },
+  "/settings/notifications": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/settings/notifications",
+    "file": "mobile_settings_notifications.jpg",
+    "screens": 1.4,
+    "height": 1327,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Известия",
+     "H2 Push известия"
+    ],
+    "cards": 0,
+    "interactive": 16,
+    "smallTargets": 9,
+    "smallExamples": [
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Активирай известия в браузъра",
+      "w": 234,
+      "h": 38
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "00:0001:0002:0003:0004:0005:0006:0007:00",
+      "w": 120,
+      "h": 32
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": []
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/settings/notifications",
+    "file": "desktop_settings_notifications.jpg",
+    "screens": 1.3,
+    "height": 1166,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Известия",
+     "H2 Push известия"
+    ],
+    "cards": 0,
+    "interactive": 27,
+    "smallTargets": 10,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Активирай известия в браузъра",
+      "w": 234,
+      "h": 38
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     }
+    ],
+    "tabJumpsUp": 2,
+    "axe": []
+   }
+  },
+  "/settings/personalization": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/settings/personalization",
+    "file": "mobile_settings_personalization.jpg",
+    "screens": 2.3,
+    "height": 2158,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Персонализация",
+     "H2 План за харчене според ценностите",
+     "H2 Постижения"
+    ],
+    "cards": 0,
+    "interactive": 25,
+    "smallTargets": 16,
+    "smallExamples": [
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "напр. Здраве, Семейство, Развитие, Забав",
+      "w": 136,
+      "h": 40
+     },
+     {
+      "name": "Нагоре",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Надолу",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Преименувай",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Изтрий",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Премахни „Здраве“",
+      "w": 20,
+      "h": 20
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": []
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/settings/personalization",
+    "file": "desktop_settings_personalization.jpg",
+    "screens": 1.8,
+    "height": 1579,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Персонализация",
+     "H2 План за харчене според ценностите",
+     "H2 Постижения"
+    ],
+    "cards": 0,
+    "interactive": 36,
+    "smallTargets": 17,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "INPUT",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "напр. Здраве, Семейство, Развитие, Забав",
+      "w": 506,
+      "h": 40
+     },
+     {
+      "name": "Нагоре",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Надолу",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Преименувай",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Изтрий",
+      "w": 38,
+      "h": 38
+     }
+    ],
+    "tabJumpsUp": 2,
+    "axe": []
+   }
+  },
+  "/settings/data": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/settings/data",
+    "file": "mobile_settings_data.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Експорт на данни",
+     "H2 Статус на синхронизация"
+    ],
+    "cards": 0,
+    "interactive": 10,
+    "smallTargets": 2,
+    "smallExamples": [
+     {
+      "name": "декември 2026ноември 2026октомври 2026се",
+      "w": 324,
+      "h": 40
+     },
+     {
+      "name": "Експорт на месечен отчет (PDF)",
+      "w": 324,
+      "h": 34
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/settings/data",
+    "file": "desktop_settings_data.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Експорт на данни",
+     "H2 Статус на синхронизация"
+    ],
+    "cards": 0,
+    "interactive": 21,
+    "smallTargets": 4,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "декември 2026ноември 2026октомври 2026се",
+      "w": 694,
+      "h": 40
+     },
+     {
+      "name": "Експорт на месечен отчет (PDF)",
+      "w": 338,
+      "h": 34
+     },
+     {
+      "name": "Експорт на всички транзакции (CSV)",
+      "w": 340,
+      "h": 36
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": []
+   }
+  },
+  "/settings/security": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/settings/security",
+    "file": "mobile_settings_security.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Поверителност и сигурност",
+     "H2 Активни устройства"
+    ],
+    "cards": 0,
+    "interactive": 9,
+    "smallTargets": 2,
+    "smallExamples": [
+     {
+      "name": "Редактирай име",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "Отнеми достъп",
+      "w": 38,
+      "h": 38
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/settings/security",
+    "file": "desktop_settings_security.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Поверителност и сигурност",
+     "H2 Активни устройства"
+    ],
+    "cards": 0,
+    "interactive": 18,
+    "smallTargets": 1,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": []
+   }
+  },
+  "/settings/about": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/settings/about",
+    "file": "mobile_settings_about.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Относно",
+     "H2 Относно AI анализите"
+    ],
+    "cards": 0,
+    "interactive": 7,
+    "smallTargets": 0,
+    "smallExamples": [],
+    "tabJumpsUp": 0,
+    "axe": []
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/settings/about",
+    "file": "desktop_settings_about.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Относно",
+     "H2 Относно AI анализите"
+    ],
+    "cards": 0,
+    "interactive": 18,
+    "smallTargets": 1,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": []
+   }
+  },
+  "/analytics": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/analytics",
+    "file": "mobile_analytics.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Анализ на ангажираността"
+    ],
+    "cards": 0,
+    "interactive": 6,
+    "smallTargets": 0,
+    "smallExamples": [],
+    "tabJumpsUp": 0,
+    "axe": []
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/analytics",
+    "file": "desktop_analytics.jpg",
+    "screens": 1,
+    "height": 900,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Анализ на ангажираността"
+    ],
+    "cards": 0,
+    "interactive": 17,
+    "smallTargets": 1,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   }
+  },
+  "/dashboard (more)": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/dashboard",
+    "file": "mobile_dashboard-more.jpg",
+    "screens": 4.5,
+    "height": 4170,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Табло",
+     "H2 Състояние на бюджета",
+     "H2 AI бюджетен съветник",
+     "H2 Продължавайте да следите!",
+     "H2 Къде отиват парите",
+     "H3 Разходи по категория",
+     "H3 Тенденции на разходите",
+     "H2 Последни транзакции",
+     "H3 Този месец спрямо миналия",
+     "H2 Поглед напред",
+     "H2 Термична карта на разходите"
+    ],
+    "cards": 0,
+    "interactive": 28,
+    "smallTargets": 14,
+    "smallExamples": [
+     {
+      "name": "Седмица",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Месец",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "3 месеца",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Година",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Управление на бюджети",
+      "w": 154,
+      "h": 20
+     },
+     {
+      "name": "Диаграма на разходите по категории. Избе",
+      "w": 53,
+      "h": 34
+     },
+     {
+      "name": "Диаграма на разходите по категории. Избе",
+      "w": 40,
+      "h": 40
+     },
+     {
+      "name": "Диаграма на разходите по категории. Избе",
+      "w": 32,
+      "h": 19
+     }
+    ],
+    "tabJumpsUp": 1,
+    "axe": [
+     {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "ARIA progressbar nodes must have an accessible name",
+      "sample": [
+       ".chakra-progress"
+      ]
+     },
+     {
+      "id": "aria-prohibited-attr",
+      "impact": "serious",
+      "nodes": 6,
+      "help": "Elements must only use permitted ARIA attributes",
+      "sample": [
+       ".css-154odmw:nth-child(1) > .css-1l0644q.chakra-stack > .css-1uodvt1.chakra-stack > .css-pbs2cl[aria-label=\"Цвят на категорията „Храна“\"]",
+       ".css-154odmw:nth-child(3) > .css-1l0644q.chakra-stack > .css-1uodvt1.chakra-stack > .css-pbs2cl[aria-label=\"Цвят на категорията „Храна“\"]"
+      ]
+     },
+     {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "nodes": 1,
+      "help": "Elements must have their visible text as part of their accessible name",
+      "sample": [
+       "svg[viewBox=\"0 0 398 300\"]"
+      ]
+     }
+    ]
+   },
+   "desktop": {
+    "status": 200,
+    "finalUrl": "/dashboard",
+    "file": "desktop_dashboard-more.jpg",
+    "screens": 6,
+    "height": 5431,
+    "headings": [
+     "H1 Smart Budget",
+     "H1 Табло",
+     "H2 Състояние на бюджета",
+     "H2 AI бюджетен съветник",
+     "H2 Продължавайте да следите!",
+     "H2 Къде отиват парите",
+     "H3 Разходи по категория",
+     "H3 Тенденции на разходите",
+     "H2 Последни транзакции",
+     "H3 Този месец спрямо миналия",
+     "H2 Поглед напред",
+     "H2 Харчене по ценности",
+     "H2 Термична карта на разходите",
+     "H2 Прогноза за разходите",
+     "H2 Прогноза за края на месеца",
+     "H2 Разходите бяха високи в няколко категории",
+     "H2 Сезонна прогноза за разходите",
+     "H2 Седмичен обзор"
+    ],
+    "cards": 0,
+    "interactive": 71,
+    "smallTargets": 48,
+    "smallExamples": [
+     {
+      "name": "Свий странично меню",
+      "w": 24,
+      "h": 24
+     },
+     {
+      "name": "Седмица",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Месец",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "3 месеца",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Година",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "name": "Серия на записване: 6 дни; 3 последовате",
+      "w": 220,
+      "h": 36
+     },
+     {
+      "name": "Управление на бюджети",
+      "w": 178,
+      "h": 23
+     },
+     {
+      "name": "Диаграма на разходите по категории. Избе",
+      "w": 53,
+      "h": 34
+     }
+    ],
+    "tabJumpsUp": 3,
+    "axe": [
+     {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 4,
+      "help": "ARIA progressbar nodes must have an accessible name",
+      "sample": [
+       ".chakra-progress",
+       ".css-nf2ztb.chakra-stack:nth-child(2) > .css-1uodvt1.chakra-stack > .css-1l5qs8f > .css-tw6h10[aria-valuemax=\"100\"][aria-valuemin=\"0\"]"
+      ]
+     },
+     {
+      "id": "aria-prohibited-attr",
+      "impact": "serious",
+      "nodes": 5,
+      "help": "Elements must only use permitted ARIA attributes",
+      "sample": [
+       ".css-154odmw:nth-child(1) > .css-1l0644q.chakra-stack > .css-1uodvt1.chakra-stack > .css-pbs2cl[aria-label=\"Цвят на категорията „Храна“\"]",
+       ".css-154odmw:nth-child(3) > .css-1l0644q.chakra-stack > .css-1uodvt1.chakra-stack > .css-pbs2cl[aria-label=\"Цвят на категорията „Храна“\"]"
+      ]
+     }
+    ]
+   }
+  },
+  "/": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/",
+    "file": "mobile_.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Smart Budget"
+    ],
+    "cards": 0,
+    "interactive": 2,
+    "smallTargets": 0,
+    "smallExamples": [],
+    "tabJumpsUp": 0,
+    "axe": []
+   }
+  },
+  "/login": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/login",
+    "file": "mobile_login.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Добре дошли отново"
+    ],
+    "cards": 0,
+    "interactive": 8,
+    "smallTargets": 3,
+    "smallExamples": [
+     {
+      "name": "Покажи паролата",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Забравена парола?",
+      "w": 134,
+      "h": 22
+     },
+     {
+      "name": "Регистрирайте се",
+      "w": 114,
+      "h": 17
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   }
+  },
+  "/signup": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/signup",
+    "file": "mobile_signup.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Създайте акаунт"
+    ],
+    "cards": 0,
+    "interactive": 9,
+    "smallTargets": 3,
+    "smallExamples": [
+     {
+      "name": "Покажи паролата",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Покажи паролата",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Влезте",
+      "w": 44,
+      "h": 17
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   }
+  },
+  "/forgot-password": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/forgot-password",
+    "file": "mobile_forgot-password.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Забравена парола?"
+    ],
+    "cards": 0,
+    "interactive": 3,
+    "smallTargets": 1,
+    "smallExamples": [
+     {
+      "name": "Назад към входа",
+      "w": 107,
+      "h": 17
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   }
+  },
+  "/reset-password": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/reset-password",
+    "file": "mobile_reset-password.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Задайте нова парола"
+    ],
+    "cards": 0,
+    "interactive": 6,
+    "smallTargets": 3,
+    "smallExamples": [
+     {
+      "name": "Покажи паролата",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Покажи паролата",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Назад към входа",
+      "w": 107,
+      "h": 17
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   }
+  },
+  "/verify-email": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/verify-email",
+    "file": "mobile_verify-email.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Проверете имейла си"
+    ],
+    "cards": 0,
+    "interactive": 2,
+    "smallTargets": 1,
+    "smallExamples": [
+     {
+      "name": "Регистрирайте се отново",
+      "w": 162,
+      "h": 17
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   }
+  },
+  "/join": {
+   "mobile": {
+    "status": 200,
+    "finalUrl": "/login",
+    "file": "mobile_join.jpg",
+    "screens": 1,
+    "height": 932,
+    "headings": [
+     "H1 Добре дошли отново"
+    ],
+    "cards": 0,
+    "interactive": 8,
+    "smallTargets": 3,
+    "smallExamples": [
+     {
+      "name": "Покажи паролата",
+      "w": 38,
+      "h": 38
+     },
+     {
+      "name": "Забравена парола?",
+      "w": 134,
+      "h": 22
+     },
+     {
+      "name": "Регистрирайте се",
+      "w": 114,
+      "h": 17
+     }
+    ],
+    "tabJumpsUp": 0,
+    "axe": []
+   }
+  }
+ },
+ "baseline": {
+  "mobile": {
+   "requests": 46,
+   "apiRequests": 29,
+   "uniqueApi": [
+    "/api/allowance",
+    "/api/budgets",
+    "/api/comeback",
+    "/api/dashboard/month-over-month",
+    "/api/dashboard/spending-by-category",
+    "/api/dashboard/stats",
+    "/api/dashboard/trends",
+    "/api/feature-disclosure",
+    "/api/gamification/score",
+    "/api/insights",
+    "/api/notices",
+    "/api/reengagement",
+    "/api/streaks",
+    "/api/transactions",
+    "/api/user/profile"
+   ],
+   "directSupabase": 1,
+   "msToNetworkIdleDev": 3556
+  },
+  "desktop": {
+   "requests": 47,
+   "apiRequests": 30,
+   "uniqueApi": [
+    "/api/allowance",
+    "/api/budgets",
+    "/api/comeback",
+    "/api/dashboard/month-over-month",
+    "/api/dashboard/spending-by-category",
+    "/api/dashboard/stats",
+    "/api/dashboard/trends",
+    "/api/feature-disclosure",
+    "/api/gamification/score",
+    "/api/insights",
+    "/api/notices",
+    "/api/reengagement",
+    "/api/streaks",
+    "/api/transactions",
+    "/api/user/profile"
+   ],
+   "directSupabase": 1,
+   "msToNetworkIdleDev": 3010
+  }
+ }
+}
