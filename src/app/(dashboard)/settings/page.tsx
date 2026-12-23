@@ -13,9 +13,8 @@
  * duplicate path into the same screens.
  */
 
-import { Card, CardBody, Container, Flex, Heading, Icon, Text, VStack } from '@chakra-ui/react';
+import { Container, Heading, VStack } from '@chakra-ui/react';
 import {
-  ChevronRightIcon,
   AtSignIcon,
   BellIcon,
   DownloadIcon,
@@ -25,10 +24,10 @@ import {
   SettingsIcon,
   StarIcon,
 } from '@chakra-ui/icons';
-import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ComponentType } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { HubRow, HubRowGroup } from '@/components/layout/HubRow';
 import { DangerZoneSection } from '@/components/settings/sections/DangerZoneSection';
 
 interface SettingsGroup {
@@ -106,43 +105,17 @@ export default function SettingsPage() {
             {t('title')}
           </Heading>
 
-          <Card>
-            <CardBody p={0}>
-              <VStack align="stretch" spacing={0}>
-                {GROUPS.map((group, index) => (
-                  <Flex
-                    key={group.href}
-                    as={NextLink}
-                    href={group.href}
-                    align="center"
-                    gap={4}
-                    px={4}
-                    py={3}
-                    minH="64px"
-                    borderTopWidth={index === 0 ? 0 : '1px'}
-                    borderColor="border"
-                    _hover={{ bg: 'surface.hover' }}
-                    _focusVisible={{
-                      outline: '2px solid',
-                      outlineColor: 'accent',
-                      outlineOffset: '-2px',
-                    }}
-                  >
-                    <Icon as={group.icon} boxSize={5} color="accent" flexShrink={0} />
-                    <VStack align="start" spacing={0} flex={1} minW={0}>
-                      <Text fontWeight="semibold" color="fg" noOfLines={1}>
-                        {t(group.labelKey)}
-                      </Text>
-                      <Text fontSize="sm" color="fg.muted" noOfLines={1}>
-                        {t(group.descriptionKey)}
-                      </Text>
-                    </VStack>
-                    <Icon as={ChevronRightIcon} boxSize={5} color="fg.subtle" flexShrink={0} />
-                  </Flex>
-                ))}
-              </VStack>
-            </CardBody>
-          </Card>
+          <HubRowGroup>
+            {GROUPS.map((group) => (
+              <HubRow
+                key={group.href}
+                href={group.href}
+                icon={group.icon}
+                title={t(group.labelKey)}
+                description={t(group.descriptionKey)}
+              />
+            ))}
+          </HubRowGroup>
 
           <DangerZoneSection />
         </VStack>
