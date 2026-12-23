@@ -65,23 +65,28 @@ jobs:
           dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
           dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Start the app on the local stack
+      # A production build on the local stack's environment (app.mjs --production): a page
+      # loads in a second instead of compiling on its first visit. On the dev server the gate
+      # took 18 minutes (#190); the target is under 10 (Niki, 2026-12-24).
+      - name: Build and start the app on the local stack
         run: |
-          nohup node scripts/local-only/app.mjs --port 3013 > app.log 2>&1 &
+          nohup node scripts/local-only/app.mjs --port 3013 --production > app.log 2>&1 &
           for i in $(seq 1 120); do
             if curl -fsS http://localhost:3013/api/health/backend > /dev/null 2>&1; then
-              echo "the app answers after ${i} tries"; exit 0
+              echo "the app answers after $((i * 5)) s"; exit 0
             fi
-            sleep 2
+            sleep 5
           done
-          echo "the app did not answer in 240 s"; cat app.log; exit 1
+          echo "the app did not answer in 600 s"; tail -n 100 app.log; exit 1
 
       - name: Run the audit with the gate
         env:
           AUDIT_GATE: '1'
           AUDIT_OUT: a11y-out
-          # Pages measured at once, phone and desktop side by side (the runner has 4 cores).
-          AUDIT_CONCURRENCY: '3'
+          # Two pages at a time, and no compile warm-up: a production build has nothing to
+          # compile. (Three at a time on the dev server overloaded it: pages landed elsewhere.)
+          AUDIT_CONCURRENCY: '2'
+          AUDIT_WARMUP: '0'
         run: node scripts/local-only/look.mjs scripts/local-only/ui-audit-look.mjs
 
       - name: Keep the screenshots and audit.json

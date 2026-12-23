@@ -14,9 +14,10 @@
  *   - counts the requests the dashboard makes on load (the baseline for the redesign).
  *
  * AUDIT_ONLY=goals: one signed-in route (without its slash), a quick re-shoot.
- * AUDIT_CONCURRENCY (default 3): how many pages are measured at once. Every page is compiled
- * first, several at a time (the dev server builds requested pages together), so each page is
- * then visited once; phone and desktop run side by side. 18 minutes in CI before (#190).
+ * AUDIT_CONCURRENCY (default 1): how many pages are measured at once.
+ * AUDIT_WARMUP (default 1): visit every page once first, so the dev server has compiled it
+ * before it is measured; 0 against a production build (`app.mjs --production`, as CI runs it),
+ * which has nothing to compile. CI took 18 minutes on the dev server (#190).
  * Output: AUDIT_OUT (a folder; default ./ui-audit-out) with the screenshots and audit.json.
  *
  * AUDIT_GATE=1 makes it the accessibility gate (17-2, run in CI by a11y.yml). It fails when:
@@ -643,29 +644,30 @@ export default async function uiAudit({ page, context, base, signIn }) {
     // re-shoot. The dashboard also opened. The gate is not for a partial run.
     const only = process.env.AUDIT_ONLY;
     if (only && !SIGNED_IN.includes(`/${only}`)) throw new Error(`AUDIT_ONLY: no route /${only}`);
-    const limit = Math.max(1, Number(process.env.AUDIT_CONCURRENCY) || 3);
+    const limit = Math.max(1, Number(process.env.AUDIT_CONCURRENCY) || 1);
     const signedIn = only ? [`/${only}`] : SIGNED_IN;
     const signedOut = only ? [] : SIGNED_OUT;
     const started = Date.now();
     const lap = (what) => console.log(`-- ${what}: ${Math.round((Date.now() - started) / 1000)} s`);
 
-    // 1. Compile every page first, several at a time: the dev server builds pages requested
-    //    together in one go, and a page measured later is then visited once.
-    await pool(
-      [
-        ...signedIn.map((route) => [fresh.desktop, route]),
-        ...signedOut.map((route) => [() => outDesktop.context.newPage(), route]),
-      ].map(([open, route]) => async () => {
-        const p = await open();
-        try {
-          await p.goto(new URL(route, base).href, { waitUntil: 'load', timeout: 180_000 });
-          await settle(p);
-        } finally {
-          await p.close();
-        }
-      }),
-      limit
-    );
+    // 1. On the dev server, compile every page first: a page measured later is then visited
+    //    once. A production build has nothing to compile (AUDIT_WARMUP=0).
+    if (process.env.AUDIT_WARMUP !== '0')
+      await pool(
+        [
+          ...signedIn.map((route) => [fresh.desktop, route]),
+          ...signedOut.map((route) => [() => outDesktop.context.newPage(), route]),
+        ].map(([open, route]) => async () => {
+          const p = await open();
+          try {
+            await p.goto(new URL(route, base).href, { waitUntil: 'load', timeout: 180_000 });
+            await settle(p);
+          } finally {
+            await p.close();
+          }
+        }),
+        limit
+      );
     lap('compiled');
     // 2. The pages as they load, phone and desktop side by side.
     await pool(
