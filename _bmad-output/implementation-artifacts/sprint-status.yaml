@@ -132,8 +132,8 @@ development_status:
   # for Household what 16.8 did for Settings.
   epic-17: in-progress
   17-1-household-information-architecture: done
-  # 17-2 onwards: spec-epic-17-one-topic-per-page.md (2026-12-23), waiting for Niki's checkpoint.
-  17-2-accessibility-first: backlog
+  # 17-2 onwards: spec-epic-17-one-topic-per-page.md, approved by Niki 2026-12-23. 17-2 done (#190).
+  17-2-accessibility-first: done
   17-3-hub-tile-and-hub-row: backlog
   17-4-insights-hub-and-pages: backlog
   17-5-budgets-page: backlog
