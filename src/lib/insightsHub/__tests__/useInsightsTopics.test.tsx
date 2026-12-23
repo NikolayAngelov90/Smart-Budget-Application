@@ -182,7 +182,8 @@ describe('amounts still waiting for conversion: no value, never a partial figure
     };
     expect(value(useForecastTopic)).toBeUndefined();
     state.forecast = { ...(state.forecast as object), pendingCount: 0 };
-    expect(value(useForecastTopic)).toMatch(/^hub\.tile\.forecastValue\(.*150\.00/);
+    // An estimate in whole units: "~150 €", never "~150.00 €".
+    expect(value(useForecastTopic)).toMatch(/^hub\.tile\.forecastValue\(.*"amount":"€150"/);
   });
 
   it('month over month', () => {
@@ -247,6 +248,38 @@ describe('the topics', () => {
     const { result } = renderHook(() => useForecastTopic());
     expect(result.current.notYet).toBe('hub.condition.firstSpending');
     expect(result.current.href).toBe('/insights/forecast');
+  });
+
+  it('the yearly forecast is an estimate in whole units', () => {
+    state.projections = {
+      projections: [{ annual_projection: 15699.96 }],
+      hasEnoughData: true,
+      pendingCount: 0,
+      baseCurrency: 'EUR',
+      isLoading: false,
+    };
+    expect(value(useProjectionsTopic)).toMatch(/"amount":"€15,700"/);
+  });
+
+  it('trends: a value from 6 complete months; too little history says when it appears', () => {
+    const now = new Date();
+    const key = (back: number) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - back, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    };
+    const months = [6, 5, 4, 3, 2, 1, 0].map((back) => ({
+      month: key(back),
+      expenses: back > 3 ? 100 : 110,
+    }));
+    state.trends = { data: { months, pendingCount: 0 }, isLoading: false };
+    const full = renderHook(useTrendsTopic).result.current;
+    expect(full.value).toBe('insightsHub.tile.trendsValue({"change":"+10%"})');
+    expect(full.valueNotYet).toBeUndefined();
+    state.trends = { data: { months: months.slice(-3), pendingCount: 0 }, isLoading: false };
+    const short = renderHook(useTrendsTopic).result.current;
+    expect(short.value).toBeUndefined();
+    expect(short.valueNotYet).toBe('hub.condition.months({"count":6})');
+    expect(short.notYet).toBeUndefined(); // the page still shows its chart
   });
 
   it('a figure in an unknown currency is no figure (never the default currency)', () => {

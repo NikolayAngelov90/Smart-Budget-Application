@@ -65,6 +65,12 @@ export interface InsightsTopic {
   notYet?: string;
   /** No data and nothing to wait for: what the page says instead of its component. */
   emptyText?: string;
+  /**
+   * The VALUE needs more history than the page does (trends: the chart works with a month or
+   * two, its 3-month change needs 6 complete months): the hub says when the value appears, the
+   * page still shows its component.
+   */
+  valueNotYet?: string;
 }
 
 /** The sections of the hub and their topics, in order (spec section 3, the Анализи hub). */
@@ -152,6 +158,19 @@ function useTopicTools() {
   /** A figure in an unknown currency is no figure (never the default currency). */
   const money = (amount: number, currency?: string): string | undefined =>
     currency ? formatCurrency(amount, locale, currency) : undefined;
+  /**
+   * An estimate ("~"), in whole units: "~1759 €", not "~1758,92 €", which would claim a
+   * precision an estimate lacks (Niki, 2026-12-24; the approved wireframe).
+   */
+  const estimate = (amount: number, currency?: string): string | undefined =>
+    currency
+      ? new Intl.NumberFormat(intlLocale(locale), {
+          style: 'currency',
+          currency,
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        }).format(Math.round(amount))
+      : undefined;
   const make = (
     id: InsightsTopicId,
     title: string,
@@ -180,7 +199,7 @@ function useTopicTools() {
       ? t('hub.condition.days', { count: value })
       : t('hub.condition.transactions', { count: value });
   };
-  return { t, locale, money, make, lockedUntil };
+  return { t, locale, money, estimate, make, lockedUntil };
 }
 
 export function useCategoriesTopic(): InsightsTopic {
@@ -204,7 +223,7 @@ export function useCategoriesTopic(): InsightsTopic {
 }
 
 export function useForecastTopic(): InsightsTopic {
-  const { t, money, make } = useTopicTools();
+  const { t, estimate, make } = useTopicTools();
   const f = useBudgetForecast();
   const title = t('hub.tile.forecast');
   if (!f.isLoading && !f.error && !f.hasCurrentMonthData) {
@@ -213,7 +232,7 @@ export function useForecastTopic(): InsightsTopic {
   const amount =
     f.pendingCount > 0 || f.forecasts.length === 0
       ? undefined
-      : money(
+      : estimate(
           f.forecasts.reduce((s, c) => s + c.projected_eom, 0),
           f.baseCurrency
         );
@@ -253,7 +272,9 @@ export function useHeatmapTopic(): InsightsTopic {
 
 export function useTrendsTopic(): InsightsTopic {
   const { t, locale, make } = useTopicTools();
-  const { data, isLoading } = useTrends(6);
+  // 7 months: the current, unfinished one is left out of the change, which needs 6 complete
+  // months (6 had made the value impossible: it was always blank).
+  const { data, isLoading } = useTrends(7);
   const change =
     data && !data.pendingCount ? threeMonthChange(data.months, monthKey(new Date())) : null;
   const value =
@@ -262,11 +283,16 @@ export function useTrendsTopic(): InsightsTopic {
       : t('insightsHub.tile.trendsValue', {
           change: formatPercent(change, locale, { digits: 0, sign: true }),
         });
-  return make('trends', t('insightsHub.tile.trends'), isLoading, value);
+  // Not enough history for the change (not a pending conversion): the hub says when it appears.
+  const valueNotYet =
+    data && !data.pendingCount && change === null
+      ? t('hub.condition.months', { count: 6 })
+      : undefined;
+  return { ...make('trends', t('insightsHub.tile.trends'), isLoading, value), valueNotYet };
 }
 
 export function useProjectionsTopic(): InsightsTopic {
-  const { t, money, make, lockedUntil } = useTopicTools();
+  const { t, estimate, make, lockedUntil } = useTopicTools();
   const p = useAnnualizedProjections();
   const { isUnlocked } = useFeatureDisclosure();
   const title = t('insightsHub.tile.projections');
@@ -278,7 +304,7 @@ export function useProjectionsTopic(): InsightsTopic {
   const amount =
     p.pendingCount > 0 || p.projections.length === 0
       ? undefined
-      : money(
+      : estimate(
           p.projections.reduce((s, c) => s + c.annual_projection, 0),
           p.baseCurrency
         );

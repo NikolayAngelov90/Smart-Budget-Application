@@ -35,6 +35,7 @@ import {
 import { getLocalizedInsightText } from '@/lib/utils/insightText';
 import { formatDay } from '@/lib/utils/dateFormatter';
 import type { Insight } from '@/types/database.types';
+import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
 
 const SECTION_KEY: Record<InsightsSection, string> = {
   thisMonth: 'insightsHub.sectionThisMonth',
@@ -114,6 +115,10 @@ function LatestInsights() {
           ))}
         </HubRowGroup>
       )}
+      {/* FR39: the hub shows AI insights, so the financial-advice disclaimer is here too. */}
+      <Box mt={3}>
+        <FinancialDisclaimer />
+      </Box>
     </Box>
   );
 }
@@ -157,7 +162,7 @@ export default function InsightsHubPage() {
                       title={topic.title}
                       value={topic.value ?? topic.emptyText}
                       isLoading={topic.isLoading}
-                      notYet={topic.notYet}
+                      notYet={topic.notYet ?? topic.valueNotYet}
                       valuePosition="below"
                     />
                   ))}
@@ -175,7 +180,7 @@ export default function InsightsHubPage() {
                     title={topic.title}
                     value={topic.value ?? topic.emptyText}
                     isLoading={topic.isLoading}
-                    notYet={topic.notYet}
+                    notYet={topic.notYet ?? topic.valueNotYet}
                   />
                 ))}
               </SimpleGrid>
