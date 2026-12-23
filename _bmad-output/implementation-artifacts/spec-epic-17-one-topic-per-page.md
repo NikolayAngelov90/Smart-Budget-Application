@@ -1,6 +1,6 @@
 # Epic 17 (continued): one topic per page
 
-**Status: APPROVED by Niki (2026-12-24): the structure, the wireframes and the 55 texts, with
+**Status: APPROVED by Niki (2026-12-23): the structure, the wireframes and the 55 texts, with
 the changes in section 8.** D1–D4 and section 2's departures were accepted on 2026-12-23.
 17-2 is done (#190). Build in the order of section 6, from 17-3; 17-6 waits for the production
 baseline.
@@ -118,7 +118,7 @@ A small summary (name, your role, members, this month's shared total), then five
 on the hub; each row says what is inside with one live value ("2 члена", "Джобни: 150 €").
 **Разходи и анализи has no value** (the summary above already shows the month's shared total).
 **On a phone the rows have no description** (they would not fit on one line); on desktop they
-keep it (Niki, 2026-12-24).
+keep it (Niki, 2026-12-23).
 The not-in-a-household state is unchanged (create, accept an invitation).
 
 ### Цели (/goals): three tabs
@@ -134,7 +134,7 @@ The not-in-a-household state is unchanged (create, accept an invitation).
 - **Primary actions: search (always visible) and add** (the + on mobile, a button on desktop).
 - Filters: one button opens the panel (as now); active filters as chips.
 - **Export CSV moves into an overflow menu** ("Още действия").
-- **One continuous list** (Niki, 2026-12-24), not a card per day: a **slim sticky day header**
+- **One continuous list** (Niki, 2026-12-23), not a card per day: a **slim sticky day header**
   (24 px) and one row per transaction (48 px: dot, category, note under it, amount; still a
   44 px target). **The day's total shows only when the day has 2 or more transactions.**
   Target: 25 transactions in at most 2 screens on a phone (3.8 today). Measured on the
@@ -257,7 +257,7 @@ here.
   attention order, /budgets, the full insights list on its own page, the values editor on
   the values page.
 
-### Approved 2026-12-24, with these changes
+### Approved 2026-12-23, with these changes
 
 - **The structure, the wireframes and the 55 texts are approved.** Changes:
   1. Transactions: one continuous list with slim day headers, a day total only with 2 or more
@@ -274,7 +274,7 @@ here.
   Until then, a red gate still means the PR is not ready.
 - **Before/after screenshots go in the shared `epic-17` folder**, and the PR body names them.
 
-## 9. New texts (APPROVED by Niki 2026-12-24, with the changes in section 8)
+## 9. New texts (APPROVED by Niki 2026-12-23, with the changes in section 8)
 
 All under the glossary (анализ, общ, желание, салдо, обзор; formal вие; names in „…“ in
 sentences). Keys are proposals; numbers and money are formatted by code.

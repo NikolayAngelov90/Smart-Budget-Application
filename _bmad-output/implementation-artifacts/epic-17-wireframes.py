@@ -4,7 +4,7 @@ on the phone. Bulgarian, as the app shows it.
 
   python epic-17-wireframes.py epic-17-wireframes.html
 
-Revised 2026-12-24 with Niki's approved changes (spec section 8)."""
+Revised 2026-12-23 with Niki's approved changes (spec section 8)."""
 import sys
 
 OUT = sys.argv[1]
