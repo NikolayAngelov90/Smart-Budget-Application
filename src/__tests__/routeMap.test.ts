@@ -442,12 +442,16 @@ describe('every page can be reached from its hub or the navigation', () => {
     ],
   };
   const TOPICS = path.join(SRC, 'lib', 'insightsHub', 'useInsightsTopics.ts');
+  /** The SECTIONS literal alone: the ids the hub lists, not every id the file mentions. */
+  const sectionsLiteral = () => {
+    const code = read(TOPICS);
+    const start = code.indexOf('export const SECTIONS');
+    return code.slice(start, code.indexOf('];', start));
+  };
   const topicLinked = (route: string) =>
     route.startsWith('/insights/') &&
     read(TOPICS).includes('`/insights/${id}`') &&
-    new RegExp(`'${route.slice('/insights/'.length)}'`).test(
-      read(TOPICS).slice(read(TOPICS).indexOf('export const SECTIONS'))
-    );
+    new RegExp(`'${route.slice('/insights/'.length)}'`).test(sectionsLiteral());
 
   it.each(Object.keys(PAGES).filter((r) => !(r in REACHED_FROM_OUTSIDE)))('%s', (route) => {
     const hub = Object.entries(HUBS).find(([prefix]) => route.startsWith(prefix))?.[1];

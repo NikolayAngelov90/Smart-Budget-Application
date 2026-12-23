@@ -1120,3 +1120,15 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
 - source_spec: `_bmad-output/implementation-artifacts/17-2-accessibility-first.md` (review findings)
   summary: Focus order is measured by the audit (`tabJumpsUp`) but not gated; it needs a baseline before it can fail anything.
   status: OPEN, with 17-3 (shared components and their focus ring).
+
+## Deferred from: code review of 17-4-insights-hub-and-pages (2026-12-23)
+
+- source_spec: `_bmad-output/implementation-artifacts/17-4-insights-hub-and-pages.md`
+  summary: The installed app's "add a transaction" shortcut (`/dashboard?action=add-transaction`) lands on the dashboard without opening the form: no code has ever read `action` (since story 8.5). Found by deepLinks.test.ts, recorded there as a known exception.
+  status: OPEN, for Niki to schedule (a small change on the home page: open the form when `action=add-transaction`).
+- source_spec: `_bmad-output/implementation-artifacts/17-4-insights-hub-and-pages.md`
+  summary: Subscriptions and the what-if simulator do not link to each other yet (spec section 5).
+  status: OPEN, with 17-8 (the simulator gets its tab).
+- source_spec: `_bmad-output/implementation-artifacts/17-4-insights-hub-and-pages.md`
+  summary: Insight analytics count views of the feed (/insights/all) only, not of the hub.
+  status: OPEN, an analytics decision.

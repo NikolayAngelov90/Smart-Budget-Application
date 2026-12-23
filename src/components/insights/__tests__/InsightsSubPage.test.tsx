@@ -46,3 +46,9 @@ it('a topic with no data yet says when it will appear, instead of an empty compo
   expect(screen.getByTestId('topic-not-yet')).toHaveTextContent('Appears after 7 days of data');
   expect(screen.queryByText('the heatmap itself')).not.toBeInTheDocument();
 });
+
+it('a topic with no data and nothing to wait for shows its state message, never a blank page', () => {
+  wrap(topic({ id: 'digest', title: 'Digest', emptyText: 'The digest appears after a week' }));
+  expect(screen.getByTestId('topic-empty')).toHaveTextContent('The digest appears after a week');
+  expect(screen.queryByText('the heatmap itself')).not.toBeInTheDocument();
+});

@@ -115,9 +115,7 @@ describe('AIBudgetCoach', () => {
     render(<AIBudgetCoach />, { wrapper: AllProviders });
 
     expect(screen.getByText(/Keep tracking!/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/We'll have insights after a few weeks of data/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/We'll have insights after a few weeks of data/i)).toBeInTheDocument();
   });
 
   it('should render insights when data is available', () => {
@@ -151,7 +149,7 @@ describe('AIBudgetCoach', () => {
 
     expect(screen.getByText(/See all 10 insights/i)).toBeInTheDocument();
     const link = screen.getByText(/See all 10 insights/i).closest('a');
-    expect(link).toHaveAttribute('href', '/insights');
+    expect(link).toHaveAttribute('href', '/insights/all');
   });
 
   it('should not show "View all" link when total insights <= 3', () => {

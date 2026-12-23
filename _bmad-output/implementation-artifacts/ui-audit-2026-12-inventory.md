@@ -47,9 +47,9 @@ In render order. The last seven sit behind **Покажи още**.
 | 19 | RecoveryPlan | the active 30-day plan with progress, or a call to make one; T10, T11 | create / end the plan | `/api/recovery-plan` | behind "show more"; overspent or a plan active |
 | 20 | SeasonalAwareness | the next 6 months, seasonal highs | — | `/api/dashboard/seasonal` | behind "show more"; 6+ months of data |
 | 21 | WeeklyDigestCard | last week's summary, top categories | — | `/api/user/digest` | behind "show more"; a digest exists |
-| 22 | TransactionEntryModal (+ SmartNudge inside) | the add/edit form; a nudge after saving | add a transaction | `/api/transactions` | from the + button, `?action=add-transaction` |
+| 22 | TransactionEntryModal (+ SmartNudge inside) | the add/edit form; a nudge after saving | add a transaction | `/api/transactions` | from the + button (`?action=add-transaction` does NOT open it: see the links table) |
 
-Also on the page: pull to refresh (mobile), a refresh spinner, the `?action=add-transaction` PWA shortcut.
+Also on the page: pull to refresh (mobile), a refresh spinner. (The `?action=add-transaction` PWA shortcut lands here but opens nothing: found 2026-12-23.)
 
 ## /transactions (1231 lines)
 
@@ -83,12 +83,12 @@ Also on the page: pull to refresh (mobile), a refresh spinner, the `?action=add-
 | WishlistSection | items with budget impact, history | add, mark bought, remove, restore | `/api/wishlist` | always |
 | WhatIfSimulator | per-category reduction sliders, cancel-subscription toggles, goal-earlier badge | simulate (nothing saved) | `/api/what-if` | spending history exists |
 
-## /insights (22 lines)
+## /insights (22 lines): since 17-4 the Анализи hub; this feed is /insights/all
 
 | Block | Shows | Lets you do | Data | Appears |
 |---|---|---|---|---|
 | Обнови анализите | — | regenerate the insights now | `/api/insights` | always |
-| SubscriptionGraveyard („Гробище на абонаменти“), nested in InsightsPageContent | recurring payments found in the history, amount, frequency, state | expand, keep, dismiss | `/api/subscriptions` | a subscription detected |
+| SubscriptionGraveyard („Гробище на абонаменти“), nested in InsightsPageContent (**17-4: its own page, /insights/subscriptions**) | recurring payments found in the history, amount, frequency, state | expand, keep, dismiss | `/api/subscriptions` | a subscription detected |
 | InsightsPageContent (AIInsightCard each) | the AI insight feed, newest first | filter by type, show hidden, search, page, dismiss, restore, expand a detail | `/api/insights` | always |
 
 ## /household (171 lines) and its four sub-pages
@@ -116,7 +116,7 @@ The model for the epic: a hub of rows, each to one sub-page inside SubPageShell.
 | /settings/appearance | theme: light, dark, system |
 | /settings/preferences | base currency (with the conversion confirmation and the ECB rates line), date format, language |
 | /settings/notifications | push on/off; per kind (nudges, milestones, digest, household, welcome back); quiet hours; test push; iOS and blocked help |
-| /settings/personalization | gamification on/off; **ValuesPlanSection: create, order and map values to categories** (the values card on the dashboard only shows them); AchievementsSection; feature disclosure (show all) |
+| /settings/personalization | gamification on/off; ~~ValuesPlanSection~~ (**17-4: moved to /insights/values**, next to what it shapes); AchievementsSection; feature disclosure (show all) |
 | /settings/data | CSV and PDF export |
 | /settings/security | active devices (sign one out), the privacy notice |
 | /settings/about | version and links |
@@ -135,14 +135,14 @@ The model for the epic: a hub of rows, each to one sub-page inside SubPageShell.
 | From | Link |
 |---|---|
 | Push: spending nudge, welcome back, account notice | `/dashboard` |
-| Push: weekly digest | `/insights` |
+| Push: weekly digest | `/insights/digest` (17-4; was `/insights`) |
 | Push: achievement | `/settings/personalization` |
 | Push: removed from a household | `/settings` |
 | Push: invitation, shared-goal milestone | `/household` |
 | Push: test | `/settings/notifications` |
-| Feature disclosure catalog | `/dashboard` (heatmap, projections), `/insights` |
-| PWA shortcuts (manifest) | `/dashboard?action=add-transaction`, `/dashboard` |
+| Feature disclosure catalog | `/insights/heatmap`, `/insights/projections`, `/insights/subscriptions` (17-4; were `/dashboard`, `/insights`) |
+| PWA shortcuts (manifest) | `/dashboard?action=add-transaction` (**does NOT open the form: nothing has read `action` since story 8.5; found 2026-12-23**), `/dashboard` |
 | MoreSheet quick add | `/categories?new=1`, `/goals?new=1` |
 | Chart drill-down | `/transactions?category=…&month=…` / `startDate`/`endDate` |
-| Insights filters | `/insights?type=…&page=…` |
+| Insights filters | `/insights/all?type=…&page=…` (17-4); old `/insights?type=` / `page=` / `search=` / `dismissed=` redirect there |
 | Emails (Supabase Auth) | `{{ .ConfirmationURL }}` → the auth routes |

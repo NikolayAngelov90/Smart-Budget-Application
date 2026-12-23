@@ -5,8 +5,9 @@
  * topic's own component, moved as it is.
  *
  * A topic with no data yet (D4) says when it will appear, the same sentence as its row on the
- * hub, instead of the component (most of them render nothing without data: on the dashboard
- * that was progressive disclosure; on a page of their own it would be an empty page).
+ * hub, instead of the component (most of them render nothing without data or while locked: on
+ * the dashboard that was progressive disclosure; on a page of their own it would be blank). A
+ * topic with no data and nothing to wait for shows its state message (`emptyText`) instead.
  *
  * `AppLayout` comes from `src/app/insights/layout.tsx`.
  */
@@ -33,6 +34,14 @@ export function InsightsSubPage({ topic, children }: InsightsSubPageProps) {
           <CardBody>
             <Text color="fg.muted" data-testid="topic-not-yet">
               {t('hub.tile.notYet', { condition: topic.notYet })}
+            </Text>
+          </CardBody>
+        </Card>
+      ) : topic.emptyText ? (
+        <Card>
+          <CardBody>
+            <Text color="fg.muted" data-testid="topic-empty">
+              {topic.emptyText}
             </Text>
           </CardBody>
         </Card>

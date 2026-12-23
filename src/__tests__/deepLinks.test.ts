@@ -48,8 +48,8 @@ const SOURCES = files(SRC).map((f) => ({
 const LINKS = [
   ...new Set(
     SOURCES.flatMap(({ text }) => [
-      ...[...text.matchAll(/\burl:\s*'(\/[^']*)'/g)].map((m) => m[1]!),
-      ...[...text.matchAll(/\bhref:\s*'(\/[^'?]+\?[^']*)'/g)].map((m) => m[1]!),
+      ...[...text.matchAll(/\burl:\s*['"](\/[^'"]*)['"]/g)].map((m) => m[1]!),
+      ...[...text.matchAll(/\bhref:\s*['"](\/[^'"?]+\?[^'"]*)['"]/g)].map((m) => m[1]!),
     ])
   ),
 ].sort();
@@ -118,9 +118,10 @@ describe('links into the app keep working', () => {
     }
   });
 
-  it('the chart drill-down: /transactions reads category and month', () => {
-    expect(pageTree('/transactions')).toMatch(/get\('category'\)/);
-    expect(pageTree('/transactions')).toMatch(/get\('month'\)/);
+  it('the chart drill-down: /transactions reads category, month, startDate and endDate', () => {
+    for (const key of ['category', 'month', 'startDate', 'endDate']) {
+      expect(pageTree('/transactions')).toMatch(new RegExp(`get\\(['"]${key}['"]\\)`));
+    }
   });
 
   it('old insight feed links (?type=, ?page=) redirect to /insights/all, which reads them', () => {
@@ -144,6 +145,7 @@ describe('links into the app keep working', () => {
   it('every known exception is still broken (a fixed one must leave this list)', () => {
     for (const exception of Object.keys(KNOWN_BROKEN)) {
       const [key, route] = exception.split('@') as [string, string];
+      expect(pageTree(route)).not.toBe(''); // the page still exists, so "not read" means something
       expect(pageTree(route)).not.toMatch(new RegExp(`get\\('${key}'\\)`));
     }
   });

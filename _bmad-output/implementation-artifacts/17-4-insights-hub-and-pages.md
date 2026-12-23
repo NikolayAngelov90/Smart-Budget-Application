@@ -62,3 +62,79 @@ editor moved here, and the achievements move in 17-5, so the summary needs a new
 - Screenshots: `AI-First-Development\epic-17\17-4-screens\` (the hub before/after, mobile and
   desktop; Personalization before/after; seven topic pages new).
 - Local audit of the hub and seven topic pages: 0 axe findings; no phone target under 44.
+
+## Review Findings (2026-12-23; blind hunter, edge case hunter, verification gap, acceptance auditor)
+
+Triage written before any fix. Severity is mine, after reading the code.
+
+### Decision needed (Niki)
+
+- [ ] [Review][Decision] **Locked features on the hub.** Heatmap (30 transactions), yearly forecast
+  (14 active days) and subscriptions (50 transactions) are hidden by progressive disclosure
+  (15-7) until they unlock. The hub showed them with values, and their pages were blank (the
+  components return nothing while locked). Built now: a locked topic is greyed with when it
+  unlocks (D4), using a drafted condition "{count} transactions"; the alternative is to keep
+  locked topics off the hub entirely, as the dashboard did. HIGH.
+- [ ] [Review][Decision] **The drafted texts** (the PR stays a draft until they are approved or
+  changed): the transactions condition; values with a plan; recovery with nothing overspent;
+  no subscriptions found; no digest yet; the Personalization summary without "ценности".
+- [ ] [Review][Decision] **The topic blocks on two routes until 17-6** (the contract's "exactly
+  one route" relaxed for 10 blocks, because D3 keeps 17-4 off the home page). MEDIUM.
+
+### Patch
+
+- [ ] [Review][Patch] Topic hooks read the feature gate (`isUnlocked`) and give a locked topic a
+  not-yet state (all four layers). HIGH.
+- [ ] [Review][Patch] No blank page: recovery with nothing overspent, no subscriptions, no digest
+  get a state message on the hub and the page (drafted texts). HIGH.
+- [ ] [Review][Patch] Values: a plan shows its top value and share (drafted text).
+- [ ] [Review][Patch] The policy rule (amounts waiting → no value) also for month-over-month and
+  categories' not-yet (all its expenses waiting is not "no expenses"); tests for every hook that
+  applies it, not only the forecast (verification, edge).
+- [ ] [Review][Patch] Money without a known currency is no value, not the default currency (blind).
+- [ ] [Review][Patch] Trends: the current, unfinished month left out; an earlier window with an
+  empty month gives no value (blind, edge).
+- [ ] [Review][Patch] Heatmap: the costliest WEEKDAY of the month (totals by weekday), which is
+  what "Най-скъп ден: сряда" says, not the weekday of one date (blind).
+- [ ] [Review][Patch] Seasonal: only a month with a prediction above 0 (edge, verification).
+- [ ] [Review][Patch] Digest: no value when the change is not a number (blind).
+- [ ] [Review][Patch] The latest insights: a failed fetch says so (insights.failedToLoad), never
+  "no insights yet"; 3 skeleton rows for 3 rows (blind, edge, acceptance).
+- [ ] [Review][Patch] Old feed links with ?search= or ?dismissed= redirect to /insights/all too
+  (blind, edge).
+- [ ] [Review][Patch] routeMap's topic reachability reads only the SECTIONS literal (blind, edge,
+  verification).
+- [ ] [Review][Patch] deepLinks: double quotes too; the drill-down's startDate/endDate; a known
+  exception's page must exist (blind, edge, acceptance).
+- [ ] [Review][Patch] Tests: the hub page renders every section as rows and tiles, the latest
+  insights and their link; InsightsPageContent embedded has one H1 and no subscriptions block;
+  weekly and 'kept' subscriptions; the AIBudgetCoach test expects /insights/all (verify caught
+  it).
+- [ ] [Review][Patch] The inventory updated for 17-4 (insights, values editor, links, the broken
+  shortcut) (acceptance).
+- [ ] [Review][Patch] Screenshots of the five topic pages not shot; the hub's API calls measured
+  (acceptance).
+- [ ] [Review][Patch] The broken install shortcut on the board (deferred-work.md) (blind).
+
+### Defer
+
+- [x] [Review][Defer] The installed app's "add a transaction" shortcut never opened the form
+  (since story 8.5): a small fix on the home page; for Niki to schedule.
+- [x] [Review][Defer] Subscriptions and the simulator linking to each other (section 5): with 17-8,
+  which gives the simulator its tab.
+- [x] [Review][Defer] Insight analytics now count views of the feed (/insights/all) only, not of
+  the hub: whether the hub should count as an insights view is an analytics decision.
+
+### Dismissed (with reasons)
+
+- "0 категории се промениха": a known zero, not an unknowable one; the API already keeps only
+  changes above 20%.
+- The latest-insight rows all open the feed: the feed has no per-insight address to open.
+- Recovery "Ден 30 от 30" and the 30: a plan is 30 days by design, and the text was approved so.
+- Topic titles in two namespaces, "Seasons" vs „Сезонност“, „Създай план“ next to the formal
+  register, two decimals in the forecast: approved texts and the app's currency format.
+- The coach's link target changed on the dashboard: a link, not what the home page loads.
+- The 17-3 components' value font and two-line tile titles: no value is shown on the Settings or
+  Household hubs and no tile is used there yet, so nothing there changes on screen.
+- The redirect regex depends on next.config.ts's layout: it tolerates whitespace; a reformat
+  that broke it would fail loudly, not pass.

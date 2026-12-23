@@ -54,7 +54,7 @@ function LatestInsights() {
   const t = useTranslations();
   const tInsights = useTranslations('insights');
   const locale = useAppLocale();
-  const { data, isLoading } = useSWR(
+  const { data, error, isLoading } = useSWR(
     '/api/insights?limit=3&dismissed=false&orderBy=created_at%20DESC',
     fetchRecent
   );
@@ -85,7 +85,17 @@ function LatestInsights() {
         <VStack align="stretch" spacing={2} aria-busy="true" data-testid="latest-insights-loading">
           <Skeleton height="56px" borderRadius="md" />
           <Skeleton height="56px" borderRadius="md" />
+          <Skeleton height="56px" borderRadius="md" />
         </VStack>
+      ) : error && !data ? (
+        // A failed fetch is not "no insights yet" (unknowable is not zero).
+        <Card>
+          <CardBody>
+            <Text color="fg.muted" data-testid="latest-insights-error">
+              {tInsights('failedToLoad')}
+            </Text>
+          </CardBody>
+        </Card>
       ) : insights.length === 0 ? (
         <Card>
           <CardBody>
@@ -145,7 +155,7 @@ export default function InsightsHubPage() {
                       key={topic.id}
                       href={topic.href}
                       title={topic.title}
-                      value={topic.value}
+                      value={topic.value ?? topic.emptyText}
                       isLoading={topic.isLoading}
                       notYet={topic.notYet}
                       valuePosition="below"
@@ -163,7 +173,7 @@ export default function InsightsHubPage() {
                     key={topic.id}
                     href={topic.href}
                     title={topic.title}
-                    value={topic.value}
+                    value={topic.value ?? topic.emptyText}
                     isLoading={topic.isLoading}
                     notYet={topic.notYet}
                   />

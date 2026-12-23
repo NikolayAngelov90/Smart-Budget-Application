@@ -10,7 +10,8 @@
     "condition": {
       "firstSpending": "първите разходи",
       "days": "{count} дни с данни",
-      "months": "{count, plural, one {един пълен месец} other {# пълни месеца}}"
+      "months": "{count, plural, one {един пълен месец} other {# пълни месеца}}",
+      "transactions": "{count, plural, one {# транзакция} other {# транзакции}}"
     }
   },
   "values": {
@@ -765,7 +766,7 @@
     "appearanceSummary": "Светла, тъмна или системна",
     "preferencesSummary": "Валута, формат на датата и език",
     "notificationsSummary": "Седмичен обзор и push известия",
-    "personalizationSummary": "Функции, ценности и постижения",
+    "personalizationSummary": "Функции и постижения",
     "dataSummary": "Експорт на данни и синхронизация",
     "securitySummary": "Устройства, сесии и поверителност",
     "aboutSummary": "Отказ от отговорност и правни",
@@ -1495,7 +1496,11 @@
       "subscriptions": "Абонаменти",
       "subscriptionsValue": "{count, plural, one {# активен} other {# активни}} · {amount}/месец",
       "digest": "Седмичен обзор",
-      "digestValue": "{amount} миналата седмица, {change}"
+      "digestValue": "{amount} миналата седмица, {change}",
+      "valuesValue": "„{value}“: {percent} от разходите",
+      "recoveryNone": "Не е нужен: няма категория над обичайното",
+      "subscriptionsNone": "Още не са открити повтарящи се плащания",
+      "digestNone": "Обзорът се появява след първата ви пълна седмица"
     }
   }
 }

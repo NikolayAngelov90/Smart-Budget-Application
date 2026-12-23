@@ -82,6 +82,18 @@ const nextConfig: NextConfig = {
         destination: '/insights/all',
         permanent: false,
       },
+      {
+        source: '/insights',
+        has: [{ type: 'query', key: 'search' }],
+        destination: '/insights/all',
+        permanent: false,
+      },
+      {
+        source: '/insights',
+        has: [{ type: 'query', key: 'dismissed' }],
+        destination: '/insights/all',
+        permanent: false,
+      },
     ];
   },
   experimental: {

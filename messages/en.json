@@ -10,7 +10,8 @@
     "condition": {
       "firstSpending": "your first expenses",
       "days": "{count} days of data",
-      "months": "{count, plural, one {a full month} other {# full months}}"
+      "months": "{count, plural, one {a full month} other {# full months}}",
+      "transactions": "{count, plural, one {# transaction} other {# transactions}}"
     }
   },
   "values": {
@@ -765,7 +766,7 @@
     "appearanceSummary": "Light, dark or system",
     "preferencesSummary": "Currency, date format and language",
     "notificationsSummary": "Weekly digest and push alerts",
-    "personalizationSummary": "Goals-style features, values and achievements",
+    "personalizationSummary": "Features and achievements",
     "dataSummary": "Export your data and check sync",
     "securitySummary": "Devices, sessions and privacy",
     "aboutSummary": "Disclaimer and legal",
@@ -1495,7 +1496,11 @@
       "subscriptions": "Subscriptions",
       "subscriptionsValue": "{count, plural, one {# active} other {# active}} · {amount}/month",
       "digest": "Weekly digest",
-      "digestValue": "{amount} last week, {change}"
+      "digestValue": "{amount} last week, {change}",
+      "valuesValue": "{value}: {percent} of expenses",
+      "recoveryNone": "Not needed: no category is over its usual",
+      "subscriptionsNone": "No recurring payments found yet",
+      "digestNone": "The digest appears after your first full week"
     }
   }
 }
