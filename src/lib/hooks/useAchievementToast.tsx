@@ -27,6 +27,11 @@ import { useGamification } from '@/lib/hooks/useGamification';
 import type { AchievementKey } from '@/types/database.types';
 
 const ACHIEVEMENT_GOLD = '#D69E2E';
+// The toast is white in both themes. Gold text on white is 2.4:1; this darker gold is 6.3:1,
+// and the name is ink, never the theme's text colour, which is light in dark mode (found by
+// the accessibility gate on the dashboard, 2026-12-24).
+const ACHIEVEMENT_TEXT = '#85561A';
+const INK = '#1A1C1A';
 const MAX_INDIVIDUAL_TOASTS = 3;
 
 export function useAchievementToast(): (keys: AchievementKey[] | undefined) => void {
@@ -63,10 +68,10 @@ export function useAchievementToast(): (keys: AchievementKey[] | undefined) => v
                   🏅
                 </Text>
                 <Box>
-                  <Text fontWeight={700} color={ACHIEVEMENT_GOLD} fontSize="sm">
+                  <Text fontWeight={700} color={ACHIEVEMENT_TEXT} fontSize="sm">
                     {t('toastTitle')}
                   </Text>
-                  <Text fontWeight={600} fontSize="sm">
+                  <Text fontWeight={600} fontSize="sm" color={INK}>
                     {t('toastBatch', { count: keys.length })}
                   </Text>
                 </Box>
@@ -99,10 +104,10 @@ export function useAchievementToast(): (keys: AchievementKey[] | undefined) => v
                   🏅
                 </Text>
                 <Box>
-                  <Text fontWeight={700} color={ACHIEVEMENT_GOLD} fontSize="sm">
+                  <Text fontWeight={700} color={ACHIEVEMENT_TEXT} fontSize="sm">
                     {t('toastTitle')}
                   </Text>
-                  <Text fontWeight={600} fontSize="sm">
+                  <Text fontWeight={600} fontSize="sm" color={INK}>
                     {t(`names.${key}`)}
                   </Text>
                   <Text fontSize="xs" color="gray.600">
