@@ -34,7 +34,8 @@ jobs:
   a11y:
     name: Accessibility gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # Under 10 minutes is the target (Niki, 2026-12-24): it took 18 on #190.
+    timeout-minutes: 20
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -79,6 +80,8 @@ jobs:
         env:
           AUDIT_GATE: '1'
           AUDIT_OUT: a11y-out
+          # Pages measured at once, phone and desktop side by side (the runner has 4 cores).
+          AUDIT_CONCURRENCY: '3'
         run: node scripts/local-only/look.mjs scripts/local-only/ui-audit-look.mjs
 
       - name: Keep the screenshots and audit.json
