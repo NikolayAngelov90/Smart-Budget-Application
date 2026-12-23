@@ -17,7 +17,7 @@ Read from `main` at db4c898 (2026-12-23). "Data" names the API route the block's
 | Sidebar (desktop) | Табло, Транзакции, Анализи, Категории, Цели, Домакинство; Настройки at the foot | open each; collapse/expand | — | from `lg` |
 | Header | the brand, the account menu | open AccountSheet (→ Настройки, sign out) | profile | always |
 | SubPageShell | a title and a back link | back to the hub | — | settings and household sub-pages |
-| ~~Inactivity logout~~ | **not in the app (corrected 2026-12-23, 17-3):** `useInactivityLogout` and `InactivityWarningModal` exist, but nothing renders them | — | — | never |
+| ~~Inactivity logout~~ | **deleted (2026-12-23, Niki's decision):** found by the route-map contract in 17-3, not rendered anywhere since story 5-1 (2025-11-24); its dialog, timer, landing-page message and texts were removed rather than brought back. A shared or lost device is signed out from Settings → Security (revoke device access) | — | — | — |
 | PWAInstallPrompt | install the app | install / dismiss | — | an installable browser, not yet installed |
 
 ## /dashboard (433 lines, 22 blocks)

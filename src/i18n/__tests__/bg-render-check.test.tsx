@@ -48,7 +48,6 @@ import ForgotPasswordPage from '@/app/(auth)/forgot-password/page';
 import ResetPasswordPage from '@/app/(auth)/reset-password/page';
 import VerifyEmailPage from '@/app/(auth)/verify-email/page';
 import Home from '@/app/page';
-import { InactivityWarningModal } from '@/components/common/InactivityWarningModal';
 import { ConfirmRevokeSessionModal } from '@/components/settings/ConfirmRevokeSessionModal';
 import { ActiveDevicesSection } from '@/components/settings/ActiveDevicesSection';
 import { SwipeableRow } from '@/components/transactions/SwipeableRow';
@@ -281,7 +280,7 @@ describe('Bulgarian render check: the sign-in pages show no English', () => {
     expect(latinWords(expired.container)).toEqual([]);
   });
 
-  it('verify email, the landing page and the inactivity warning', async () => {
+  it('verify email and the landing page', async () => {
     const verify = renderBg(<VerifyEmailPage />);
     expect(latinWords(verify.container)).toEqual([]);
     verify.unmount();
@@ -290,12 +289,6 @@ describe('Bulgarian render check: the sign-in pages show no English', () => {
     await screen.findByText(bg.auth.landingLogin);
     expect(latinWords(home.container)).toEqual([]);
     home.unmount();
-
-    renderBg(<InactivityWarningModal isOpen timeRemaining={65} onExtendSession={() => {}} />);
-    // The modal renders into a portal, so read the whole body.
-    await screen.findByText(bg.auth.inactivityTitle);
-    expect(document.body.textContent).toContain('1:05');
-    expect(latinWords(document.body)).toEqual([]);
   });
 });
 

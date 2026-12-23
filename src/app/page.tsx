@@ -2,12 +2,15 @@
 
 /**
  * Home Page
- * Story 2.5: Session Management and Auto-Logout
  * Story 2.6: First-Time User Onboarding
  * Story 11.1: Streamlined Onboarding Flow (Phase 2)
  *
  * Main landing page that serves both authenticated and unauthenticated users.
- * Implements inactivity detection, auto-logout, and first-time user onboarding.
+ * Implements first-time user onboarding.
+ *
+ * There is no inactivity logout: its dialog and timer were not mounted anywhere after story 5-1
+ * (2025-11-24), and Niki decided on 2026-12-23 to delete them rather than bring them back. A
+ * shared or lost device is signed out from Settings → Security (revoke device access).
  */
 
 import { useEffect, useState } from 'react';
@@ -66,27 +69,6 @@ export default function Home() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase.auth]);
-
-  // Show inactivity message if redirected from logout
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const message = params.get('message');
-
-      if (message === 'inactivity') {
-        toast({
-          title: t('loggedOutTitle'),
-          description: t('loggedOutInactivity'),
-          status: 'info',
-          duration: 5000,
-          isClosable: true,
-        });
-
-        // Clear the message param from URL
-        window.history.replaceState({}, '', '/login');
-      }
-    }
-  }, [toast, t]);
 
   // Story 11.1: Handle onboarding completion with profile data
   const handleOnboardingComplete = async (data: {
