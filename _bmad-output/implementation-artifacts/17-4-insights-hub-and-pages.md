@@ -1,6 +1,6 @@
 # Story 17-4: The Анализи hub and its pages
 
-Status: review (draft PR: four texts wait for Niki's approval)
+Status: review (draft PR: the drafted texts and three decisions wait for Niki)
 
 Epic 17, one topic per page. Spec: `spec-epic-17-one-topic-per-page.md` (section 3, the Анализи
 hub; the 17-4 row; section 7; D4). Niki: "move the components, don't rewrite them".
@@ -57,11 +57,20 @@ editor moved here, and the achievements move in 17-5, so the summary needs a new
   inventory said the opposite. Recorded in deepLinks.test.ts as a known exception with its
   reason; a small fix for Niki to schedule (it touches the home page, so with 17-6 or on its own).
 
-## Evidence
+## Evidence (after the review)
 
-- Screenshots: `AI-First-Development\epic-17\17-4-screens\` (the hub before/after, mobile and
-  desktop; Personalization before/after; seven topic pages new).
-- Local audit of the hub and seven topic pages: 0 axe findings; no phone target under 44.
+- Screenshots: `AI-First-Development\epic-17\17-4-screens\` (28): the hub before/after and
+  Personalization before/after, mobile and desktop; all 12 new pages (the feed and the eleven
+  topics), mobile and desktop.
+- Local audit of the hub and all 12 pages: 0 axe findings; no phone target under 44 px; the hub
+  1.4 screens on a phone (the seeded audit person: a year of data).
+- What the hub loads (a cold load, local dev server, which doubles requests in Strict Mode):
+  `/insights` 31 API calls to 15 routes; `/insights/all` (the old /insights) 7 calls to 4. The hub
+  is heavier than the old insights page: it reads the eleven topics' data, the same endpoints
+  the dashboard reads today (the home page loses them in 17-6).
+- Mutants after the review: the gate ignored, month-over-month counting waiting amounts, money in
+  the default currency, recovery saying nothing, the page ignoring the state message, heatmap
+  dropped from the hub: each red on its own test; control `Tests:       146 passed, 146 total`.
 
 ## Review Findings (2026-12-23; blind hunter, edge case hunter, verification gap, acceptance auditor)
 
@@ -83,38 +92,38 @@ Triage written before any fix. Severity is mine, after reading the code.
 
 ### Patch
 
-- [ ] [Review][Patch] Topic hooks read the feature gate (`isUnlocked`) and give a locked topic a
+- [x] [Review][Patch] Topic hooks read the feature gate (`isUnlocked`) and give a locked topic a
   not-yet state (all four layers). HIGH.
-- [ ] [Review][Patch] No blank page: recovery with nothing overspent, no subscriptions, no digest
+- [x] [Review][Patch] No blank page: recovery with nothing overspent, no subscriptions, no digest
   get a state message on the hub and the page (drafted texts). HIGH.
-- [ ] [Review][Patch] Values: a plan shows its top value and share (drafted text).
-- [ ] [Review][Patch] The policy rule (amounts waiting → no value) also for month-over-month and
+- [x] [Review][Patch] Values: a plan shows its top value and share (drafted text).
+- [x] [Review][Patch] The policy rule (amounts waiting → no value) also for month-over-month and
   categories' not-yet (all its expenses waiting is not "no expenses"); tests for every hook that
   applies it, not only the forecast (verification, edge).
-- [ ] [Review][Patch] Money without a known currency is no value, not the default currency (blind).
-- [ ] [Review][Patch] Trends: the current, unfinished month left out; an earlier window with an
+- [x] [Review][Patch] Money without a known currency is no value, not the default currency (blind).
+- [x] [Review][Patch] Trends: the current, unfinished month left out; an earlier window with an
   empty month gives no value (blind, edge).
-- [ ] [Review][Patch] Heatmap: the costliest WEEKDAY of the month (totals by weekday), which is
+- [x] [Review][Patch] Heatmap: the costliest WEEKDAY of the month (totals by weekday), which is
   what "Най-скъп ден: сряда" says, not the weekday of one date (blind).
-- [ ] [Review][Patch] Seasonal: only a month with a prediction above 0 (edge, verification).
-- [ ] [Review][Patch] Digest: no value when the change is not a number (blind).
-- [ ] [Review][Patch] The latest insights: a failed fetch says so (insights.failedToLoad), never
+- [x] [Review][Patch] Seasonal: only a month with a prediction above 0 (edge, verification).
+- [x] [Review][Patch] Digest: no value when the change is not a number (blind).
+- [x] [Review][Patch] The latest insights: a failed fetch says so (insights.failedToLoad), never
   "no insights yet"; 3 skeleton rows for 3 rows (blind, edge, acceptance).
-- [ ] [Review][Patch] Old feed links with ?search= or ?dismissed= redirect to /insights/all too
+- [x] [Review][Patch] Old feed links with ?search= or ?dismissed= redirect to /insights/all too
   (blind, edge).
-- [ ] [Review][Patch] routeMap's topic reachability reads only the SECTIONS literal (blind, edge,
+- [x] [Review][Patch] routeMap's topic reachability reads only the SECTIONS literal (blind, edge,
   verification).
-- [ ] [Review][Patch] deepLinks: double quotes too; the drill-down's startDate/endDate; a known
+- [x] [Review][Patch] deepLinks: double quotes too; the drill-down's startDate/endDate; a known
   exception's page must exist (blind, edge, acceptance).
-- [ ] [Review][Patch] Tests: the hub page renders every section as rows and tiles, the latest
+- [x] [Review][Patch] Tests: the hub page renders every section as rows and tiles, the latest
   insights and their link; InsightsPageContent embedded has one H1 and no subscriptions block;
   weekly and 'kept' subscriptions; the AIBudgetCoach test expects /insights/all (verify caught
   it).
-- [ ] [Review][Patch] The inventory updated for 17-4 (insights, values editor, links, the broken
+- [x] [Review][Patch] The inventory updated for 17-4 (insights, values editor, links, the broken
   shortcut) (acceptance).
-- [ ] [Review][Patch] Screenshots of the five topic pages not shot; the hub's API calls measured
+- [x] [Review][Patch] Screenshots of the five topic pages not shot; the hub's API calls measured
   (acceptance).
-- [ ] [Review][Patch] The broken install shortcut on the board (deferred-work.md) (blind).
+- [x] [Review][Patch] The broken install shortcut on the board (deferred-work.md) (blind).
 
 ### Defer
 
