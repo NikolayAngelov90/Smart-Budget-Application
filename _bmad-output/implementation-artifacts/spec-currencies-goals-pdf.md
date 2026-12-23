@@ -450,7 +450,10 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
   - Since #171 the line shows the date inside the ECB's answer, and the built-in rates no longer exist. The source itself published 2026-12-18 as its latest date, checked the same day.
   - **The control the first check lacked:** a request time would have read 19.12. Yesterday's cached answer would have read 17.12 on the new page, its ECB date.
   - Not known: whether that request asked the ECB or used the server's cache of at most one hour. The cache only ever holds ECB answers.
-- **A stored conversion: NOT confirmed yet.** It uses a different call, for the entry day. The newest stored foreign rate in production is from 2026-08-27, before this code. Missing: one transaction saved in USD, then its `entry_rate_date`.
+- **A stored conversion: CONFIRMED on 2026-12-23.** Niki saved 1.00 USD at 08:15:40 UTC. Read-only:
+  - **The row:** `pending` at the save, converted 2 seconds later. Rate 0.93545 into EUR, rate date 2026-12-22, base amount 0.94 EUR. Its household amount is the same, because the owner is on EUR.
+  - **The ECB's own data service:** EUR/USD on 2026-12-22 is 1.069, and 1 / 1.069 = 0.935454. Frankfurter's ECB provider gives 0.93545, dated 2026-12-22, for both the 22nd and the 23rd: the ECB had not published the 23rd's rate before 16:00 CET.
+  - **Supabase's logs:** the POST at 08:15:40.765, then `PATCH transactions?id=eq.c6c5f411…&conversion_status=eq.pending` at 08:15:42.402. That filter is the server's conversion; a signed-in user cannot store a rate.
 
 ## 17. The guard: only the change function may change the currency setting (2026-12-19)
 
