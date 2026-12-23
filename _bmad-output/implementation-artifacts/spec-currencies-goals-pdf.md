@@ -290,6 +290,7 @@ Each migration declares `migration-order`. App-first changes ship as two PRs, pe
 |---|---|---|
 | T5 (replaces the refusal; shown after saving) | Saved. Today's exchange rate for {currency} is not available yet, so this amount will be recalculated into {base} as soon as it is. | Запазено. Обменният курс за {currency} все още не е наличен, затова сумата ще бъде преизчислена в {base}, щом курсът стане наличен. |
 | T10 the pending note, next to any total | {count, plural, one {# amount not yet converted} other {# amounts not yet converted}} | {count, plural, one {# сума все още не е преизчислена} other {# суми все още не са преизчислени}} |
+| T11 a recovery plan's left-out categories (approved by Niki 2026-12-23) | {count, plural, one {# category left out until its amounts are converted} other {# categories left out until their amounts are converted}} | {count, plural, one {# категория остава извън плана, докато сумите в нея не бъдат преизчислени} other {# категории остават извън плана, докато сумите в тях не бъдат преизчислени}} |
 
 ### 10.3 The rate source: it cannot give historical rates (question for Niki)
 - **Today the app uses `api.exchangerate-api.com/v4/latest`.** It returns **only the latest rates**. Fetched 2026-12-17, it answered `"date":"2026-12-17"` with a `WARNING_UPGRADE_TO_V6`. Its documentation says historical rates are "only available to users on our Pro, Business or Volume plans". **So with the current source, a pending row can only get the rate of the day it is converted**, and its `entry_rate_date` will say so.
