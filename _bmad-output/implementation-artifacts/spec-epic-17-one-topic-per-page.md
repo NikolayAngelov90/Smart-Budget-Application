@@ -218,6 +218,11 @@ here.
 - **Nothing lost, as a mechanism:** `routeMap.test.ts` lists every feature block from the
   inventory, renders each route, and asserts each block is rendered by exactly one route and
   that each route is reachable from its hub. A block that disappears fails it.
+  **It earned its place before the first page moved** (Niki, 2026-12-23): building it in 17-3
+  found that the inactivity logout had not been rendered anywhere since story 5-1
+  (2025-11-24), over a year, while the inventory and everyone still counted it as a feature.
+  Niki decided to delete the unused code rather than bring it back; a shared or lost device is
+  signed out from Settings → Security (revoke device access, whose click path now has a test).
 - **Links into the app keep working** (push, account notices, the feature-disclosure
   catalog, the PWA shortcuts, MoreSheet quick adds, chart drill-downs, insight filters, old
   URLs). `deepLinks.test.ts` lists them all from the inventory; each still lands, or
@@ -286,6 +291,9 @@ here.
   on #190), then pass 5 PRs in a row with no flaky failure; then Niki makes it required.
   Until then, a red gate still means the PR is not ready.
 - **Before/after screenshots go in the shared `epic-17` folder**, and the PR body names them.
+- **The inactivity logout is deleted** (its dialog, timer, landing-page message and texts), not
+  restored: the route-map contract found it unmounted since story 5-1. Revoke device access in
+  Settings is what remains for a shared or lost device.
 
 ## 9. New texts (APPROVED by Niki 2026-12-23, with the changes in section 8)
 

@@ -185,8 +185,6 @@ const CONTRACT: Block[] = [
  * it names must be in CONTRACT.
  */
 const NOT_A_BLOCK: Record<string, string> = {
-  InactivityWarningModal:
-    "not rendered anywhere since story 5-1 (2025-11-24); mounting or deleting it is Niki's decision (17-3)",
   AIInsightCard: 'the card inside AIBudgetCoach and InsightsPageContent',
   AppLayout: 'the shell itself',
 };
