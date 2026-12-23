@@ -518,7 +518,6 @@
     "updateFailedConnection": "Failed to update category. Please check your connection.",
     "selectedColorPreview": "Selected color preview",
     "selectColor": "Select {color} color",
-    "colorIndicator": "{name} color indicator",
     "colorBlue": "Blue",
     "colorRed": "Red",
     "colorPurple": "Purple",

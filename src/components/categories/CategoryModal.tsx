@@ -44,6 +44,7 @@ import {
   useToast,
 } from '@chakra-ui/react';
 import { useState } from 'react';
+import { PRESET_COLORS } from '@/lib/categories/presetColors';
 import { useTranslations } from 'next-intl';
 import { nameSchema } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
@@ -67,22 +68,7 @@ const buildCategorySchema = (t: (key: string) => string) =>
 
 type FormData = z.infer<ReturnType<typeof buildCategorySchema>>;
 
-// 12 predefined theme colors from Chakra UI palette
-const PRESET_COLORS = [
-  { key: 'colorBlue', value: '#4299e1' }, // Trust Blue
-  { key: 'colorRed', value: '#f56565' }, // Coral Red
-  { key: 'colorPurple', value: '#9f7aea' }, // Purple
-  { key: 'colorTeal', value: '#38b2ac' }, // Teal
-  { key: 'colorOrange', value: '#ed8936' }, // Orange
-  { key: 'colorGreen', value: '#48bb78' }, // Green
-  { key: 'colorPink', value: '#ed64a6' }, // Pink
-  { key: 'colorCyan', value: '#0bc5ea' }, // Cyan
-  { key: 'colorYellow', value: '#ecc94b' }, // Yellow
-  { key: 'colorIndigo', value: '#667eea' }, // Indigo
-  { key: 'colorGray', value: '#718096' }, // Gray
-  { key: 'colorEmerald', value: '#38a169' }, // Emerald (Salary green from defaults)
-];
-
+// The first of the 12 preset colours (presetColors.ts).
 const DEFAULT_COLOR = PRESET_COLORS[0]?.value ?? '#4299e1';
 
 interface CategoryModalProps {
@@ -101,6 +87,8 @@ export function CategoryModal({
   category = null,
 }: CategoryModalProps) {
   const [selectedColor, setSelectedColor] = useState<string>(DEFAULT_COLOR);
+  // A stored colour may differ in case from the preset (#4299E1 is #4299e1).
+  const isSelected = (value: string) => selectedColor.toLowerCase() === value.toLowerCase();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [shared, setShared] = useState(false); // Story 13.5: create as a shared household category
@@ -290,6 +278,8 @@ export function CategoryModal({
                     borderRadius="full"
                     bg={selectedColor}
                     flexShrink={0}
+                    // A plain div may not carry a name (axe aria-prohibited-attr): an image may.
+                    role="img"
                     aria-label={t('selectedColorPreview')}
                   />
                   <Input
@@ -371,24 +361,31 @@ export function CategoryModal({
               {/* Color Picker */}
               <FormControl isInvalid={!!errors.color}>
                 <FormLabel>{t('color')}</FormLabel>
-                <Grid templateColumns="repeat(6, 1fr)" gap={2}>
+                {/* 44 px swatches that wrap on a narrow phone instead of overflowing. */}
+                <Grid
+                  templateColumns="repeat(auto-fill, 44px)"
+                  justifyContent="space-between"
+                  gap={2}
+                >
                   {PRESET_COLORS.map((color) => (
                     <Box
                       key={color.value}
-                      w={10}
-                      h={10}
+                      // 44 px: the touch-target minimum (17-2); six fit the modal on a phone.
+                      w="44px"
+                      h="44px"
                       borderRadius="md"
                       bg={color.value}
                       cursor="pointer"
                       border="3px solid"
-                      borderColor={selectedColor === color.value ? 'accent' : 'transparent'}
+                      borderColor={isSelected(color.value) ? 'accent' : 'transparent'}
                       transition="all 0.2s"
                       _hover={{
                         transform: 'scale(1.1)',
-                        borderColor: selectedColor === color.value ? 'accent' : 'border.strong',
+                        borderColor: isSelected(color.value) ? 'accent' : 'border.strong',
                       }}
                       onClick={() => handleColorSelect(color.value)}
                       aria-label={t('selectColor', { color: t(color.key) })}
+                      aria-pressed={isSelected(color.value)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {

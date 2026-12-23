@@ -105,6 +105,7 @@ export function ValuesSpendingCard() {
                   borderRadius="full"
                   colorScheme={row.misaligned ? 'orange' : 'blue'}
                   flex={1}
+                  aria-label={row.name}
                 />
                 <Text fontSize="xs" color="fg.subtle" w="36px" textAlign="right">
                   {row.percentage}%
@@ -130,6 +131,7 @@ export function ValuesSpendingCard() {
                   borderRadius="full"
                   colorScheme="gray"
                   flex={1}
+                  aria-label={t('unassigned')}
                 />
                 <Text fontSize="xs" color="fg.subtle" w="36px" textAlign="right">
                   {view.unassigned.percentage}%

@@ -124,7 +124,13 @@ export function ContributionSplitCard() {
                     {t('fairShare')}: {formatAmount(s.fairShare, currency, locale)}
                   </Text>
                 </HStack>
-                <Progress value={pctDisplay} size="sm" borderRadius="full" colorScheme="brand" />
+                <Progress
+                  value={pctDisplay}
+                  size="sm"
+                  borderRadius="full"
+                  colorScheme="brand"
+                  aria-label={s.isSelf ? t('you') : s.email}
+                />
                 <Text fontSize="xs" color="fg.subtle" mt={1}>
                   {/* The badge above is the member's TARGET share, not their
                       progress. With one flat bar colour this percentage is the

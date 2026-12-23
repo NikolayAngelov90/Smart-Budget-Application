@@ -66,7 +66,13 @@ export function WeeklyDigestCard() {
   // Skeleton while loading
   if (isLoading) {
     return (
-      <Card data-testid="weekly-digest-card" aria-label={t('loading')}>
+      // A section may carry a name; a plain div may not (axe aria-prohibited-attr, 17-2).
+      <Card
+        as="section"
+        data-testid="weekly-digest-card"
+        aria-busy="true"
+        aria-label={t('loading')}
+      >
         <CardHeader pb={2}>
           <Skeleton height="20px" width="200px" />
         </CardHeader>
@@ -98,6 +104,7 @@ export function WeeklyDigestCard() {
 
   return (
     <Card
+      as="section"
       data-testid="weekly-digest-card"
       aria-label={`${t('title')}: ${t('weekOf', { start: weekStartFormatted, end: weekEndFormatted })}`}
     >

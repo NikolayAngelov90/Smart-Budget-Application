@@ -235,3 +235,43 @@ describe('editing a category whose name is shown translated', () => {
     expect(JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body)).toEqual(expected);
   });
 });
+
+describe('the colour picker says which colour is chosen (17-2)', () => {
+  const swatches = () =>
+    screen.getAllByRole('button').filter((b) => b.hasAttribute('aria-pressed'));
+
+  it('one swatch of the 12 is pressed, and the press follows a click', () => {
+    renderModal();
+    expect(swatches()).toHaveLength(12);
+    expect(swatches().filter((b) => b.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+    expect(swatches()[0]).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(swatches()[3]!);
+    expect(swatches()[3]).toHaveAttribute('aria-pressed', 'true');
+    expect(swatches()[0]).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a stored colour in capitals still marks its swatch', () => {
+    renderModal({
+      editMode: true,
+      category: {
+        id: 'cat-1',
+        user_id: 'user-1',
+        name: asStoredName('Dining'),
+        color: '#F56565',
+        icon: null,
+        is_default: false,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      } as never,
+    });
+    const pressed = swatches().filter((b) => b.getAttribute('aria-pressed') === 'true');
+    expect(pressed).toHaveLength(1);
+    expect(swatches().indexOf(pressed[0]!)).toBe(1); // #f56565, the second preset
+  });
+
+  it('the preview of the chosen colour is an image with a name (a div may not carry one)', () => {
+    renderModal();
+    expect(screen.getByRole('img', { name: 'selectedColorPreview' })).toBeInTheDocument();
+  });
+});

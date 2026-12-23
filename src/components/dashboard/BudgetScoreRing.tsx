@@ -28,6 +28,7 @@ import {
   PopoverTrigger,
   Tag,
   Text,
+  VisuallyHidden,
   VStack,
   usePrefersReducedMotion,
 } from '@chakra-ui/react';
@@ -155,15 +156,19 @@ export function BudgetScoreRing() {
           <Box
             as="button"
             type="button"
-            aria-label={ariaLabel}
             borderRadius="full"
             _focusVisible={{ boxShadow: 'outline' }}
             animation={
               justLeveledUp && !prefersReducedMotion ? `${pulse} 0.6s ease-in-out 2` : undefined
             }
           >
-            <VStack spacing={1}>
+            {/* The name is this hidden sentence, from the content. As an aria-label it did not
+                contain the visible "72 Good" in that order (axe label-content-name-mismatch);
+                the ring and the badge are what it looks like, hidden from screen readers. */}
+            <VisuallyHidden>{ariaLabel}</VisuallyHidden>
+            <VStack spacing={1} aria-hidden>
               <CircularProgress
+                aria-hidden
                 value={budgetScore.score}
                 size="120px"
                 thickness="8px"
@@ -180,7 +185,12 @@ export function BudgetScoreRing() {
                   {budgetScore.score}
                 </CircularProgressLabel>
               </CircularProgress>
-              <Badge colorScheme={LEVEL_BADGE[budgetScore.level]} borderRadius="full" px={2}>
+              <Badge
+                aria-hidden
+                colorScheme={LEVEL_BADGE[budgetScore.level]}
+                borderRadius="full"
+                px={2}
+              >
                 {t(`levels.${budgetScore.level}`)}
               </Badge>
             </VStack>

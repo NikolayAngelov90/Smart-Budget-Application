@@ -347,7 +347,7 @@ export default function CategoriesPage() {
         <VStack align="stretch" spacing={6}>
           {/* Header */}
           <HStack justify="space-between">
-            <Heading size="lg" color="fg" fontFamily="heading" letterSpacing="tight">
+            <Heading as="h1" size="lg" color="fg" fontFamily="heading" letterSpacing="tight">
               {t('manageCategories')}
             </Heading>
             <Button leftIcon={<AddIcon />} onClick={onOpen} aria-label={t('addCategory')}>

@@ -74,6 +74,7 @@ export function CombinedSpendingCard() {
                   size="xs"
                   borderRadius="full"
                   colorScheme="brand"
+                  aria-label={shownName(c, totals)}
                 />
               </VStack>
             ))

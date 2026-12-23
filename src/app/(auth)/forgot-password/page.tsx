@@ -152,7 +152,19 @@ export default function ForgotPasswordPage() {
           {/* Back to Login Link */}
           <Text textAlign="center" fontSize="sm" color="fg.muted">
             {t('rememberPassword')}{' '}
-            <Link href="/login" style={{ color: 'var(--chakra-colors-accent)', fontWeight: '600' }}>
+            <Link
+              href="/login"
+              style={{
+                color: 'var(--chakra-colors-accent)',
+                fontWeight: '600',
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: '44px',
+                // 44 px wide too: a short word „Влезте“ renders 43 px with Linux fonts.
+                minWidth: '44px',
+                justifyContent: 'center',
+              }}
+            >
               {t('backToLogin')}
             </Link>
           </Text>
@@ -242,7 +254,19 @@ export default function ForgotPasswordPage() {
         {/* Back to Login Link */}
         <Text textAlign="center" fontSize="sm" color="fg.muted">
           {t('rememberPassword')}{' '}
-          <Link href="/login" style={{ color: 'var(--chakra-colors-accent)', fontWeight: '600' }}>
+          <Link
+            href="/login"
+            style={{
+              color: 'var(--chakra-colors-accent)',
+              fontWeight: '600',
+              display: 'inline-flex',
+              alignItems: 'center',
+              minHeight: '44px',
+              // 44 px wide too: a short word „Влезте“ renders 43 px with Linux fonts.
+              minWidth: '44px',
+              justifyContent: 'center',
+            }}
+          >
             {t('backToLogin')}
           </Link>
         </Text>

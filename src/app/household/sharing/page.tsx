@@ -27,6 +27,9 @@ export default function HouseholdSharingPage() {
                 color="accent"
                 fontWeight="medium"
                 textDecoration="underline"
+                display="inline-flex"
+                alignItems="center"
+                minH="44px"
                 _focusVisible={{ boxShadow: 'focus', outline: 'none', borderRadius: 'sm' }}
               >
                 {t('perCategoryLink')}

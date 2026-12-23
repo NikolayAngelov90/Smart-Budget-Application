@@ -263,7 +263,10 @@ export function CategorySpendingChart({
         {pendingNote}
 
         <ResponsiveContainer width="100%" height={height}>
-          <PieChart>
+          {/* recharts' own keyboard layer names and focuses the chart (role="application",
+              arrow keys move the tooltip). It is not a button: Enter does not drill down, and
+              role="button" on every slice made each a nameless-looking button (17-2). */}
+          <PieChart aria-label={t('categoryChartAria')}>
             <Pie
               data={chartData}
               cx="50%"
@@ -275,9 +278,6 @@ export function CategorySpendingChart({
               dataKey="value"
               onClick={(data) => handlePieClick(data)}
               cursor="pointer"
-              role="button"
-              tabIndex={0}
-              aria-label={t('categoryChartAria')}
             >
               {chartData.map((entry, index) => (
                 <Cell key={`cell-${index}`} fill={entry.color} />

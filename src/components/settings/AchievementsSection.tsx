@@ -60,7 +60,10 @@ export function AchievementsSection() {
               borderRadius="lg"
               borderColor={unlock ? ACHIEVEMENT_GOLD : 'surface.sunken'}
               bg={unlock ? 'achievement.surface' : 'surface.sunken'}
-              opacity={unlock ? 1 : 0.75}
+              // No faded opacity on a locked tile: at 0.75 its muted text fell below 4.5:1
+              // (17-2). The grey emoji, the muted name and the badge say it is locked.
+              // A group may carry a name; a plain div may not.
+              role="group"
               aria-label={unlockedLabel ? `${name}, ${unlockedLabel}` : `${name}, ${t('locked')}`}
             >
               <Text

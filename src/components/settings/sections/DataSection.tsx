@@ -183,6 +183,7 @@ export function DataSection() {
                   minW={{ base: 0, sm: '200px' }}
                   whiteSpace="normal"
                   h="auto"
+                  minH="44px"
                   py={2}
                 >
                   {t('exportMonthlyReport')}
@@ -203,6 +204,7 @@ export function DataSection() {
                   minW={{ base: 0, sm: '200px' }}
                   whiteSpace="normal"
                   h="auto"
+                  minH="44px"
                   py={2}
                 >
                   {t('exportAllTransactions')}

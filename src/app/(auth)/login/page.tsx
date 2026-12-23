@@ -324,6 +324,12 @@ export default function LoginPage() {
                   color: 'var(--chakra-colors-accent)',
                   fontSize: '14px',
                   fontWeight: '600',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: '44px',
+                  // 44 px wide too: a short word „Влезте“ renders 43 px with Linux fonts.
+                  minWidth: '44px',
+                  justifyContent: 'center',
                 }}
               >
                 {t('forgotPasswordLink')}
@@ -356,7 +362,19 @@ export default function LoginPage() {
         {/* Signup Link */}
         <Text textAlign="center" fontSize="sm" color="fg.muted">
           {t('noAccount')}{' '}
-          <Link href="/signup" style={{ color: 'var(--chakra-colors-accent)', fontWeight: '600' }}>
+          <Link
+            href="/signup"
+            style={{
+              color: 'var(--chakra-colors-accent)',
+              fontWeight: '600',
+              display: 'inline-flex',
+              alignItems: 'center',
+              minHeight: '44px',
+              // 44 px wide too: a short word „Влезте“ renders 43 px with Linux fonts.
+              minWidth: '44px',
+              justifyContent: 'center',
+            }}
+          >
             {t('signUpLink')}
           </Link>
         </Text>

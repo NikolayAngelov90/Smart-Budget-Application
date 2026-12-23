@@ -1108,3 +1108,15 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   summary: `/api/dashboard/stats`, and `/api/dashboard/trends` with its window of up to 24 months, read a period's transactions in one request, and the database API returns at most 1000 rows without saying there are more. A period with over 1000 transactions would show totals that are too small, while the CSV and the PDF (which read every page) are right.
   evidence: The same cap was measured for the export in `transactions-all.rls.test.ts`. Not reachable today: production holds 395 transactions in all (read 2026-12-18).
   status: OPEN, low. Fix: read in pages as the export does, or sum in the database.
+
+## Deferred from: code review of 17-2-accessibility-first (2026-12-23)
+
+- source_spec: `_bmad-output/implementation-artifacts/17-2-accessibility-first.md` (review findings)
+  summary: The dashboard charts have no keyboard drill-down, and never had one: a click or a tap on a slice or a point opens its transactions, Enter does not. Keyboard and screen-reader users have the hidden data tables.
+  status: OPEN, with the analysis-page stories (17-4).
+- source_spec: `_bmad-output/implementation-artifacts/17-2-accessibility-first.md` (review findings)
+  summary: Heatmap days are about 40 px on a 375 px phone: seven 44 px columns do not fit the card's 303 px. The gate measures 430 px, where they are 44.
+  status: OPEN, low. With the analysis pages.
+- source_spec: `_bmad-output/implementation-artifacts/17-2-accessibility-first.md` (review findings)
+  summary: Focus order is measured by the audit (`tabJumpsUp`) but not gated; it needs a baseline before it can fail anything.
+  status: OPEN, with 17-3 (shared components and their focus ring).
