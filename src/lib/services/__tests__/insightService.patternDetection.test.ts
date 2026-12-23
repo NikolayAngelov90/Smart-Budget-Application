@@ -129,7 +129,7 @@ describe('generateInsights — pattern detection wiring (Story 12.1)', () => {
     await generateInsights('user-abc', true);
     expect(mockDetectAnomalies.mock.calls[0]![0]).toMatchObject({
       currency: 'USD',
-      transactions: [{ id: 'tx-1', amount: 107.04 }],
+      transactions: [{ id: 'tx-1', base_amount: 107.04 }],
     });
     expect(mockDetectAnomalies.mock.calls[0]![0].transactions).toHaveLength(1);
   });

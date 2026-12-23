@@ -1,15 +1,13 @@
 /**
- * The currency a response should be denominated in — DW-1.
+ * The person's base currency: the one their stored amounts are in, and the one an
+ * answer names (DW-1, then the currencies story).
  *
- * Read from the profile SERVER-side rather than taken from a query parameter.
- * The bug this story fixes is a label asserting something the numbers do not
- * support, so the value used to CONVERT and the value used to LABEL have to be
- * the same one. A client-supplied parameter can be stale by exactly one
- * preference change, which is the skew that produced the original mismatch.
+ * Read from the profile SERVER-side rather than taken from a query parameter, so the
+ * amounts and their label always come from the same value. A client's parameter can be
+ * stale by exactly one currency change.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { logger } from '@/lib/utils/logger';
 
 /**
  * Matches the app-wide default in `UserPreferences`. This IS the constant the
@@ -18,30 +16,6 @@ import { logger } from '@/lib/utils/logger';
  */
 // eslint-disable-next-line no-restricted-syntax
 export const DEFAULT_CURRENCY = 'EUR';
-
-export async function resolvePreferredCurrency(
-  // The routes hold differently-typed clients; only `.from()` is needed here.
-  supabase: Pick<SupabaseClient, 'from'>,
-  userId: string
-): Promise<string> {
-  try {
-    const { data, error } = await supabase
-      .from('user_profiles')
-      .select('preferences')
-      .eq('id', userId)
-      .single();
-
-    if (error) throw error;
-
-    const preferences = (data?.preferences ?? {}) as { currency_format?: string };
-    return (preferences.currency_format ?? DEFAULT_CURRENCY).toUpperCase();
-  } catch (e) {
-    // Enrichment, not a core input: falling back to the default is the same
-    // behaviour these routes had before they converted at all.
-    logger.warn('PreferredCurrency', 'Falling back to the default currency:', e);
-    return DEFAULT_CURRENCY;
-  }
-}
 
 /**
  * The base currency, where a wrong answer would be a wrong total: a failed read

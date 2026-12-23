@@ -454,17 +454,17 @@ describe('Settings Page - PDF Export Integration Tests', () => {
           categories: expect.arrayContaining([
             expect.objectContaining({
               name: 'Food',
-              amount: 300.0,
+              total: 300.0,
             }),
             expect.objectContaining({
               name: 'Transport',
-              amount: 200.0,
+              total: 200.0,
             }),
           ]),
           topTransactions: expect.arrayContaining([
             expect.objectContaining({
               category: 'Food',
-              amount: 300.0,
+              base_amount: 300.0,
               notes: 'Groceries',
             }),
           ]),
@@ -757,17 +757,17 @@ describe('Settings Page - PDF Export Integration Tests', () => {
           categories: expect.arrayContaining([
             expect.objectContaining({
               name: 'Food',
-              amount: 600.0,
+              total: 600.0,
               percentage: 60.0,
             }),
             expect.objectContaining({
               name: 'Transport',
-              amount: 300.0,
+              total: 300.0,
               percentage: 30.0,
             }),
             expect.objectContaining({
               name: 'Entertainment',
-              amount: 100.0,
+              total: 100.0,
               percentage: 10.0,
             }),
           ]),
@@ -844,9 +844,9 @@ describe('Settings Page - PDF Export Integration Tests', () => {
         expect.objectContaining({
           baseCurrency: 'USD', // the profile's currency, not the hook's EUR default
           topTransactions: [
-            expect.objectContaining({ amount: 500.0, notes: 'Large' }),
-            expect.objectContaining({ amount: 300.0, notes: 'Medium' }),
-            expect.objectContaining({ amount: 100.0, notes: 'Small' }),
+            expect.objectContaining({ base_amount: 500.0, notes: 'Large' }),
+            expect.objectContaining({ base_amount: 300.0, notes: 'Medium' }),
+            expect.objectContaining({ base_amount: 100.0, notes: 'Small' }),
           ],
         }),
         'en', // the app language (Phase B): amounts and dates in the export follow it

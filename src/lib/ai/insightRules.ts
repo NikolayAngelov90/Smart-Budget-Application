@@ -21,6 +21,7 @@ import {
 } from './spendingAnalysis';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import type { Transaction, InsightInsert, InsightMetadata, Json } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 import { categoryName as shownName, type StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
@@ -34,7 +35,7 @@ export interface RuleInput {
   categoryId: string;
   categoryName: StoredCategoryName;
   categoryKey?: SystemCategoryKey | null;
-  transactions: Transaction[];
+  transactions: Converted<Transaction>[];
   currentMonth?: Date;
   /** ISO 4217 currency code from the user's preferences (used to format amounts). */
   currency: string;
@@ -93,8 +94,8 @@ export function detectSpendingIncrease(input: RuleInput): InsightInsert | null {
   }
 
   // Calculate totals
-  const currentAmount = currentMonthTransactions.reduce((sum, t) => sum + t.amount, 0);
-  const previousAmount = previousMonthTransactions.reduce((sum, t) => sum + t.amount, 0);
+  const currentAmount = currentMonthTransactions.reduce((sum, t) => sum + t.base_amount, 0);
+  const previousAmount = previousMonthTransactions.reduce((sum, t) => sum + t.base_amount, 0);
 
   // Calculate percentage change
   const percentChange = calculateMonthOverMonth(currentAmount, previousAmount);
@@ -194,7 +195,7 @@ export function recommendBudgetLimit(input: BudgetRuleInput): InsightInsert | nu
     });
 
     if (monthTransactions.length > 0) {
-      const total = monthTransactions.reduce((sum, t) => sum + t.amount, 0);
+      const total = monthTransactions.reduce((sum, t) => sum + t.base_amount, 0);
       monthlyTotals.push(total);
       monthsAnalyzed.push(format(month, 'yyyy-MM'));
     }
@@ -294,7 +295,7 @@ export function flagUnusualExpense(input: RuleInput): InsightInsert[] {
   }
 
   // Calculate mean and standard deviation for all transactions
-  const amounts = transactions.map((t) => t.amount);
+  const amounts = transactions.map((t) => t.base_amount);
   const mean = calculateMean(amounts);
   const stdDev = calculateStdDev(amounts, mean);
 
@@ -312,7 +313,7 @@ export function flagUnusualExpense(input: RuleInput): InsightInsert[] {
   // surfacing it belongs in positive_reinforcement with its own copy, not here
   // — this rule's voice is the most urgent one the product has.
   const outliers = transactions.filter(
-    (t) => t.amount > mean && isOutlier(t.amount, mean, stdDev, 2)
+    (t) => t.base_amount > mean && isOutlier(t.base_amount, mean, stdDev, 2)
   );
 
   if (outliers.length === 0) {
@@ -341,7 +342,7 @@ export function flagUnusualExpense(input: RuleInput): InsightInsert[] {
   // Ordered by DEVIATION, not amount: "most unusual" is the claim being made.
   // The old code ordered by amount because it only ever emitted one.
   const ordered = [...outliers].sort(
-    (a, b) => Math.abs(b.amount - mean) - Math.abs(a.amount - mean)
+    (a, b) => Math.abs(b.base_amount - mean) - Math.abs(a.base_amount - mean)
   );
 
   return ordered.map((outlier) => buildUnusualExpenseInsight(outlier, input, mean, stdDev));
@@ -349,7 +350,7 @@ export function flagUnusualExpense(input: RuleInput): InsightInsert[] {
 
 /** One `unusual_expense` insight for one outlying transaction. */
 function buildUnusualExpenseInsight(
-  mostSignificantOutlier: Transaction,
+  mostSignificantOutlier: Converted<Transaction>,
   input: RuleInput,
   mean: number,
   stdDev: number
@@ -360,10 +361,11 @@ function buildUnusualExpenseInsight(
     category_id: categoryId,
     category_name: categoryName,
     category_key: categoryKey,
-    transaction_amount: mostSignificantOutlier.amount,
+    transaction_amount: mostSignificantOutlier.base_amount,
     category_average: Math.round(mean),
     standard_deviation: Math.round(stdDev),
-    std_devs_from_mean: Math.round(((mostSignificantOutlier.amount - mean) / stdDev) * 10) / 10,
+    std_devs_from_mean:
+      Math.round(((mostSignificantOutlier.base_amount - mean) / stdDev) * 10) / 10,
     transaction_id: mostSignificantOutlier.id,
     transaction_date: mostSignificantOutlier.date,
   };
@@ -377,8 +379,8 @@ function buildUnusualExpenseInsight(
     user_id: userId,
     type: 'unusual_expense',
     priority: 5, // Critical priority
-    title: `Unusual ${name} expense: ${formatAmount(mostSignificantOutlier.amount, currency, ENGLISH_SERVER_COPY)}`,
-    description: `We noticed an unusual ${name} expense of ${formatAmount(mostSignificantOutlier.amount, currency, ENGLISH_SERVER_COPY)} - much higher than your typical ${formatAmount(typicalAmount, currency, ENGLISH_SERVER_COPY)}. You might want to review this transaction to make sure everything looks right.`,
+    title: `Unusual ${name} expense: ${formatAmount(mostSignificantOutlier.base_amount, currency, ENGLISH_SERVER_COPY)}`,
+    description: `We noticed an unusual ${name} expense of ${formatAmount(mostSignificantOutlier.base_amount, currency, ENGLISH_SERVER_COPY)} - much higher than your typical ${formatAmount(typicalAmount, currency, ENGLISH_SERVER_COPY)}. You might want to review this transaction to make sure everything looks right.`,
     metadata: metadata as Json,
     is_dismissed: false,
   };
@@ -430,7 +432,7 @@ export function generatePositiveReinforcement(input: BudgetRuleInput): InsightIn
   }
 
   // Calculate current spending
-  const currentSpending = currentMonthTransactions.reduce((sum, t) => sum + t.amount, 0);
+  const currentSpending = currentMonthTransactions.reduce((sum, t) => sum + t.base_amount, 0);
 
   // Calculate percentage of budget used
   const percentUsed = (currentSpending / currentBudget) * 100;

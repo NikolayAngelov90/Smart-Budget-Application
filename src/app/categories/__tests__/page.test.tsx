@@ -49,7 +49,7 @@ jest.mock('@/lib/hooks/useUserPreferences', () => ({
 }));
 
 let mockCategories: Category[];
-let mockSpendRows: Array<{ category_id: string; amount: number }>;
+let mockSpendRows: Array<{ category_id: string; total: number }>;
 /** What else the spending answer carries (currencies step 6). */
 let mockSpendExtra: { baseCurrency?: string; pendingCount?: number };
 
@@ -92,7 +92,7 @@ const renderPage = () =>
 describe('Categories page — Story 16-3 spend caption', () => {
   it('shows the current-month spend caption for an expense category with recorded spend', async () => {
     mockCategories = [cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' })];
-    mockSpendRows = [{ category_id: 'c1', amount: 42.5 }];
+    mockSpendRows = [{ category_id: 'c1', total: 42.5 }];
 
     renderPage();
 
@@ -102,7 +102,7 @@ describe('Categories page — Story 16-3 spend caption', () => {
 
   it('shows it in the currency the SERVER says it is in, not the setting', async () => {
     mockCategories = [cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' })];
-    mockSpendRows = [{ category_id: 'c1', amount: 42.5 }];
+    mockSpendRows = [{ category_id: 'c1', total: 42.5 }];
     mockSpendExtra = { baseCurrency: 'USD', pendingCount: 0 };
     renderPage();
     expect((await screen.findAllByText('$42.50')).length).toBeGreaterThan(0);
@@ -123,7 +123,7 @@ describe('Categories page — Story 16-3 spend caption', () => {
       cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' }),
       cat({ id: 'c2', name: asStoredName('Rent'), type: 'expense' }),
     ];
-    mockSpendRows = [{ category_id: 'c1', amount: 42.5 }];
+    mockSpendRows = [{ category_id: 'c1', total: 42.5 }];
 
     renderPage();
 
@@ -148,8 +148,8 @@ describe('Categories page — Story 16-3 spend caption', () => {
     // Spend endpoint only ever returns the current user's own transactions, but
     // guard against a stray row for the shared category regardless.
     mockSpendRows = [
-      { category_id: 'c1', amount: 42.5 },
-      { category_id: 'c4', amount: 99.99 },
+      { category_id: 'c1', total: 42.5 },
+      { category_id: 'c4', total: 99.99 },
     ];
 
     renderPage();
@@ -178,7 +178,7 @@ describe('Categories page — Story 16-3 spend caption', () => {
       },
       mutate: jest.fn(),
     };
-    mockSpendRows = [{ category_id: 'c5', amount: 120 }];
+    mockSpendRows = [{ category_id: 'c5', total: 120 }];
 
     renderPage();
 

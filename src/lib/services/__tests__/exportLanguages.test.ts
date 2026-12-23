@@ -58,12 +58,12 @@ const REPORT = {
   pendingCount: 0,
   summary: { totalIncome: 2500, totalExpenses: 1300.4, netBalance: 1199.6 },
   categories: [
-    { name: 'Храна', amount: 975.3, percentage: 75, color: '#f00' },
-    { name: 'Транспорт', amount: 325.1, percentage: 25, color: '#0f0' },
+    { name: 'Храна', total: 975.3, percentage: 75, color: '#f00' },
+    { name: 'Транспорт', total: 325.1, percentage: 25, color: '#0f0' },
   ],
   topTransactions: [
-    { date: '2026-12-01', category: 'Храна', amount: 120.5, notes: 'Пазар за празниците' },
-    { date: '2026-12-11', category: 'Транспорт', amount: 60, notes: '' },
+    { date: '2026-12-01', category: 'Храна', base_amount: 120.5, notes: 'Пазар за празниците' },
+    { date: '2026-12-11', category: 'Транспорт', base_amount: 60, notes: '' },
   ],
 };
 const TRANSACTIONS = [

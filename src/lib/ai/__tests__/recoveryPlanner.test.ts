@@ -5,6 +5,7 @@
 
 import { buildRecoveryPlanTargets } from '../recoveryPlanner';
 import type { Category, Transaction } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 import { asStoredName } from '@/lib/categories/categoryName';
 import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
@@ -29,12 +30,12 @@ function makeTx(
   amount: number,
   date: string,
   type: 'expense' | 'income' = 'expense'
-): Transaction {
+): Converted<Transaction> {
   return {
     id,
     user_id: 'u1',
     category_id: categoryId,
-    amount,
+    amount: amount * 7, // as entered, in another currency: only base_amount counts
     date,
     type,
     notes: null,

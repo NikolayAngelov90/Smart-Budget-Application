@@ -75,7 +75,7 @@ export async function GET() {
     const byCategory = (month: string): Record<string, number> => {
       const rows = transactions.filter((tx) => tx.date.slice(0, 7) === month);
       const totals = storedTotalsBy(rows, baseCurrency, (tx) => tx.category_id);
-      return Object.fromEntries([...totals].map(([id, { amount }]) => [id, amount]));
+      return Object.fromEntries([...totals].map(([id, { total }]) => [id, total]));
     };
     const currentByCategory = byCategory(currentKey);
     const previousByCategory = byCategory(prevKey);

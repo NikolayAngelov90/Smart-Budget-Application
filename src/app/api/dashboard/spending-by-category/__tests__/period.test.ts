@@ -214,8 +214,8 @@ describe('stored amounts (currencies step 6)', () => {
     ]);
     expect(body).toMatchObject({ baseCurrency: 'EUR', pendingCount: 0, total: 45.3 });
     expect(body.categories).toMatchObject([
-      { category_id: 'travel', amount: 45, transaction_count: 1, isOwn: true },
-      { category_id: 'food', amount: 0.3, transaction_count: 2 },
+      { category_id: 'travel', total: 45, transaction_count: 1, isOwn: true },
+      { category_id: 'food', total: 0.3, transaction_count: 2 },
     ]);
     expect(body.categories[0].percentage).toBeCloseTo((45 / 45.3) * 100, 10);
   });
@@ -224,7 +224,7 @@ describe('stored amounts (currencies step 6)', () => {
     const body = await month([row('food', 10), row('food', null), row('travel', null)]);
     expect(body).toMatchObject({ total: 10, pendingCount: 2 });
     expect(body.categories).toMatchObject([
-      { category_id: 'food', amount: 10, transaction_count: 1, percentage: 100 },
+      { category_id: 'food', total: 10, transaction_count: 1, percentage: 100 },
     ]);
   });
 

@@ -11,8 +11,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildRecoveryPlanTargets } from '@/lib/ai/recoveryPlanner';
 import { AVERAGE_WINDOW_MONTHS } from '@/lib/ai/spendingAnalysis';
 import {
-  inBaseCurrency,
+  convertedRows,
   storedTotalsBy,
+  type Converted,
   STORED_AMOUNT_COLUMNS,
   type StoredAmountRow,
 } from '@/lib/money/periodTotals';
@@ -33,8 +34,8 @@ import { logger } from '@/lib/utils/logger';
 const PLAN_DAYS = 30;
 
 interface PlanDataset {
-  currentMonthTransactions: Transaction[];
-  historicalTransactions: Transaction[];
+  currentMonthTransactions: Converted<Transaction>[];
+  historicalTransactions: Converted<Transaction>[];
   categories: Category[];
   /** Categories with an amount still waiting for its rate in the prior months. */
   unknownHistory: Set<string>;
@@ -101,8 +102,8 @@ async function fetchPlanDataset(
   const spentIn = new Set(current.map((tx) => tx.category_id));
 
   return {
-    currentMonthTransactions: inBaseCurrency(current),
-    historicalTransactions: inBaseCurrency(historical).filter(
+    currentMonthTransactions: convertedRows(current),
+    historicalTransactions: convertedRows(historical).filter(
       (tx) => !unknownHistory.has(tx.category_id)
     ),
     categories: (categoriesResult.data ?? []) as Category[],
@@ -195,7 +196,7 @@ async function computeProgress(
   );
   const categories: RecoveryTargetProgress[] = plan.targets.map((target: RecoveryTarget) => {
     const category = current.get(target.category_id);
-    const currentSpend = spendByCategory.get(target.category_id)?.amount ?? 0;
+    const currentSpend = spendByCategory.get(target.category_id)?.total ?? 0;
     const proratedTarget = target.monthly_target * (daysElapsed / PLAN_DAYS);
     const onTrack = currentSpend <= proratedTarget;
     const pctOfTarget =

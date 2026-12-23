@@ -132,7 +132,7 @@ rlsDescribe('Currencies: every surface agrees', () => {
     ).json();
     expect({
       baseCurrency,
-      expenses: [total, ...categories.map((c: { amount: number }) => c.amount)],
+      expenses: [total, ...categories.map((c: { total: number }) => c.total)],
       pending: pendingCount,
     }).toEqual({
       baseCurrency: 'EUR',

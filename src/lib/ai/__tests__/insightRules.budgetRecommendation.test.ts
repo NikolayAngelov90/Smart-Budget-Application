@@ -32,6 +32,7 @@ import {
   fixedWindowMonthlyAverage,
 } from '../spendingAnalysis';
 import type { InsightInsert, InsightMetadata, Transaction } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 import { asStoredName } from '@/lib/categories/categoryName';
 import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
@@ -47,8 +48,8 @@ const NOW = new Date('2026-07-15T12:00:00');
 let nextId = 0;
 
 /** `spend[0]` is the current month, `spend[1]` the one before, and so on. */
-function transactionsFor(spend: number[]): Transaction[] {
-  const txs: Transaction[] = [];
+function transactionsFor(spend: number[]): Converted<Transaction>[] {
+  const txs: Converted<Transaction>[] = [];
   spend.forEach((total, monthsAgo) => {
     if (total <= 0) return;
     // Split across 3 days so the rule's "at least 5 transactions" floor is met
@@ -60,7 +61,7 @@ function transactionsFor(spend: number[]): Transaction[] {
         id: `tx-${nextId++}`,
         user_id: USER,
         category_id: CATEGORY,
-        amount: per,
+        amount: per * 7, // as entered, in another currency: only base_amount counts
         type: 'expense',
         date: `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}-${String(
           month.getDate()

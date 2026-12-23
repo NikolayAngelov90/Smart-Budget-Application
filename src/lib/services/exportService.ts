@@ -432,7 +432,7 @@ export async function exportMonthlyReportToPDF(
         head: [[t('category'), t('amount'), t('percentage')]],
         body: reportData.categories.map((cat) => [
           cat.name,
-          formatCurrency(cat.amount, locale, currencyCode),
+          formatCurrency(cat.total, locale, currencyCode),
           percent.format(cat.percentage / 100),
         ]),
         theme: 'grid',
@@ -483,7 +483,7 @@ export async function exportMonthlyReportToPDF(
         body: reportData.topTransactions.map((tx) => [
           day.format(localDay(tx.date)),
           tx.category,
-          formatCurrency(tx.amount, locale, currencyCode),
+          formatCurrency(tx.base_amount, locale, currencyCode),
           tx.notes || '-',
         ]),
         theme: 'grid',

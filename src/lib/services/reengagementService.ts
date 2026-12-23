@@ -7,7 +7,7 @@
  * as a parameter (service-layer pattern). DB errors throw.
  */
 
-import { inBaseCurrency } from '@/lib/money/periodTotals';
+import { convertedRows } from '@/lib/money/periodTotals';
 import { newestStoredRates, subscriptionsInBase } from '@/lib/money/storedRates';
 import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -80,7 +80,7 @@ export async function getReengagementSummary(
 
   const baseCurrency = await readBaseCurrency(supabase, userId);
   const history = historyResult.data as Transaction[];
-  const historicalTransactions = inBaseCurrency(history);
+  const historicalTransactions = convertedRows(history);
   const charged = subsResult.data as DetectedSubscription[];
   const rates = await newestStoredRates(
     supabase,

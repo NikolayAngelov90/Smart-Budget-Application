@@ -156,8 +156,8 @@ export async function GET(request: NextRequest) {
       const current = currentMap.get(category.id);
       const previous = previousMap.get(category.id);
       if (current?.pending || previous?.pending) continue; // counted, not compared
-      const currentAmount = current?.amount ?? 0;
-      const previousAmount = previous?.amount ?? 0;
+      const currentAmount = current?.total ?? 0;
+      const previousAmount = previous?.total ?? 0;
 
       // Skip if both months have zero spending (an amount can be stored as 0.00)
       if (currentAmount === 0 && previousAmount === 0) {

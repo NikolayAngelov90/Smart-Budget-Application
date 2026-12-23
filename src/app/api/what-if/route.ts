@@ -132,7 +132,7 @@ export async function GET(request: NextRequest) {
     const monthlyTotals = (categoryId: string) =>
       [...perMonth]
         .filter(([key, { count }]) => count > 0 && key.startsWith(`${categoryId} `))
-        .map(([, { amount }]) => amount);
+        .map(([, { total }]) => total);
 
     const categories = (categoriesResult.data ?? [])
       .map((c) => {

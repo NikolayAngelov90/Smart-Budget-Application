@@ -10,7 +10,7 @@ const CACHE_SIZE_LIMIT = 50 * 1024 * 1024; // 50MB in bytes
 const CACHE_KEY_PREFIX = 'smart-budget-swr-cache';
 const CACHE_METADATA_KEY = 'smart-budget-cache-metadata';
 // Increment to invalidate stale cache when data shapes change
-const CACHE_VERSION = 4;
+const CACHE_VERSION = 5;
 const CACHE_VERSION_KEY = 'smart-budget-cache-version';
 
 interface CacheMetadata {

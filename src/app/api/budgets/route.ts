@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
       .filter((b) => categoryMap.has(b.category_id))
       .map((b) => {
         const category = categoryMap.get(b.category_id)!;
-        const spent = spend.get(b.category_id)?.amount ?? 0;
+        const spent = spend.get(b.category_id)?.total ?? 0;
         const remaining = Math.round((b.limit_amount - spent) * 100) / 100;
         // Floor (not round) so the displayed percent never claims a threshold
         // that budgetStatusFor hasn't crossed (79.95 must not read as 80%).

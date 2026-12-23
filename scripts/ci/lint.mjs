@@ -82,6 +82,9 @@ if (args.includes('--print-scope')) process.exit(0);
 // .eslintrc.json, so `next build` does not need to find it. Its docs, including
 // what it cannot see (code inside strings), are in the rule file.
 const PRODUCT_FILES = ['src/**/*.ts', 'src/**/*.tsx'];
+// no-original-amount-arithmetic (currencies, 2026-12-20) is the second one, wired the
+// same way and for the same files.
+const CUSTOM_RULES = { 'no-silent-catch': 'error', 'no-original-amount-arithmetic': 'error' };
 const NOT_PRODUCT = ['**/__tests__/**', '**/*.test.ts', '**/*.test.tsx', '**/test-utils/**', '**/__mocks__/**'];
 const eslint = new ESLint({
   cwd: ROOT,
@@ -89,7 +92,7 @@ const eslint = new ESLint({
   ignore: false,
   rulePaths: [path.join(ROOT, 'scripts', 'ci', 'eslint-rules')],
   overrideConfig: {
-    overrides: [{ files: PRODUCT_FILES, excludedFiles: NOT_PRODUCT, rules: { 'no-silent-catch': 'error' } }],
+    overrides: [{ files: PRODUCT_FILES, excludedFiles: NOT_PRODUCT, rules: CUSTOM_RULES }],
   },
   cache: args.includes('--cache'),
   cacheLocation: path.join(ROOT, '.eslintcache'),
@@ -202,6 +205,9 @@ console.log(`literal-text rule self-test: 14/14 shapes + parseFloat + library En
 // throw only in a nested function); the must-not-find gives none. A config
 // change that stops the rule reaching some directory exits NOT MEASURED.
 const SC = (res) => res.flatMap((r) => r.messages).filter((m) => m.ruleId === 'no-silent-catch').length;
+const OA = (res) => res.flatMap((r) => r.messages).filter((m) => m.ruleId === 'no-original-amount-arithmetic').length;
+const oaMustFind = readFileSync(path.join(FIX, 'original-amount.must-find.ts'), 'utf8');
+const oaMustNot = readFileSync(path.join(FIX, 'original-amount.must-not-find.ts'), 'utf8');
 const scMustFind = readFileSync(path.join(FIX, 'silent-catch.must-find.ts'), 'utf8');
 const scMustNot = readFileSync(path.join(FIX, 'silent-catch.must-not-find.ts'), 'utf8');
 const allProductDirs = new Set();
@@ -226,7 +232,7 @@ const scEslint = new ESLint({
   rulePaths: [path.join(ROOT, 'scripts', 'ci', 'eslint-rules')],
   overrideConfig: {
     overrides: [
-      { files: PRODUCT_FILES, excludedFiles: NOT_PRODUCT, rules: { 'no-silent-catch': 'error' } },
+      { files: PRODUCT_FILES, excludedFiles: NOT_PRODUCT, rules: CUSTOM_RULES },
       {
         files: PRODUCT_FILES,
         parserOptions: { project: null },
@@ -248,18 +254,24 @@ for (const dir of [...allProductDirs].sort()) {
     const found = SC(mf);
     const falsePos = SC(await scEslint.lintText(scMustNot, { filePath }));
     if (found !== 8 || falsePos !== 0) scBlind.push(`${dir} (${ext}): must-find ${found}/8, must-not-find ${falsePos}/0`);
+    const oa = OA(await scEslint.lintText(oaMustFind, { filePath }));
+    const oaFalse = OA(await scEslint.lintText(oaMustNot, { filePath }));
+    if (oa !== 12 || oaFalse !== 0) scBlind.push(`${dir} (${ext}): original amount ${oa}/12, must-not-find ${oaFalse}/0`);
   }
 }
 if (scBlind.length || allProductDirs.size === 0) {
-  console.error('::error::NOT MEASURED - the no-silent-catch rule does not fire as defined in:');
+  console.error('::error::NOT MEASURED - no-silent-catch or no-original-amount-arithmetic does not fire as defined in:');
   scBlind.forEach((b) => console.error('  ' + b));
   process.exit(2);
 }
 console.log(`no-silent-catch self-test: 8/8 shapes caught and 0 look-alikes flagged in all ${allProductDirs.size} product directories (.ts and .tsx)`);
+console.log(`no-original-amount-arithmetic self-test: 12/12 shapes caught and 0 look-alikes flagged in all ${allProductDirs.size} product directories (.ts and .tsx)`);
 
 const results = await eslint.lintFiles(scope);
 const silent = results.reduce((n, r) => n + r.messages.filter((m) => m.ruleId === 'no-silent-catch').length, 0);
 console.log(`no-silent-catch: ${silent} silent catch(es) in product code (blocking; the meter is this number)`);
+const original = results.reduce((n, r) => n + r.messages.filter((m) => m.ruleId === 'no-original-amount-arithmetic').length, 0);
+console.log(`no-original-amount-arithmetic: ${original} in product code (blocking; the meter is this number)`);
 const formatter = await eslint.loadFormatter('stylish');
 const out = await formatter.format(results);
 if (out) console.log(out);

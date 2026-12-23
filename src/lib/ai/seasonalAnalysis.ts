@@ -11,10 +11,11 @@
 
 import { calculateMean } from './spendingAnalysis';
 import type { SeasonalMonth, Transaction } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 
 export interface SeasonalAnalysisInput {
   /** Expense-only transactions, up to ~13 months of history */
-  transactions: Transaction[];
+  transactions: Converted<Transaction>[];
   today: Date;
 }
 
@@ -42,7 +43,7 @@ export function analyzeSeasonalPatterns(input: SeasonalAnalysisInput): SeasonalA
   for (const tx of transactions) {
     if (tx.type !== 'expense') continue;
     const key = tx.date.substring(0, 7);
-    monthlyTotals.set(key, (monthlyTotals.get(key) ?? 0) + tx.amount);
+    monthlyTotals.set(key, (monthlyTotals.get(key) ?? 0) + tx.base_amount);
   }
 
   const monthsAnalyzed = monthlyTotals.size;

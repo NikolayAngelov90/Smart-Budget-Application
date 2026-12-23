@@ -97,7 +97,7 @@ describe('GET /api/dashboard/seasonal', () => {
     );
     const body = await (await GET()).json();
     expect(mockAnalyze.mock.calls[0]![0].transactions).toEqual([
-      { ...entered, amount: 107.04, base_amount: 107.04 },
+      { ...entered, base_amount: 107.04 },
     ]);
     expect(body).toMatchObject({ baseCurrency: 'USD', pendingCount: 1 });
   });

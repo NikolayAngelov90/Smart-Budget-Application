@@ -162,7 +162,7 @@ describe('GET /api/dashboard/budget-forecast', () => {
     expect(body.forecasts[0].category_id).toBe('cat-1');
     expect(mockComputeForecasts).toHaveBeenCalledWith(
       // The stored base amount: the limits it is compared with are in that currency.
-      expect.objectContaining({ currentMonthTransactions: [{ ...fakeTx, amount: 93 }] })
+      expect.objectContaining({ currentMonthTransactions: [fakeTx] })
     );
   });
 

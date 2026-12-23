@@ -31,6 +31,7 @@
 import { flagUnusualExpense } from '../insightRules';
 import { calculateMean, calculateStdDev } from '../spendingAnalysis';
 import type { InsightInsert, InsightMetadata, Transaction } from '@/types/database.types';
+import type { Converted } from '@/lib/money/periodTotals';
 import { asStoredName } from '@/lib/categories/categoryName';
 import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 
@@ -44,12 +45,12 @@ const metaOf = (insight: InsightInsert | null): InsightMetadata =>
 let nextId = 0;
 
 /** One transaction per amount; dates are irrelevant to this rule's statistics. */
-function txs(amounts: number[]): Transaction[] {
+function txs(amounts: number[]): Converted<Transaction>[] {
   return amounts.map((amount) => ({
     id: `tx-${nextId++}`,
     user_id: USER,
     category_id: CATEGORY,
-    amount,
+    amount: amount * 7, // as entered, in another currency: only base_amount counts
     type: 'expense' as const,
     date: '2026-07-10',
     notes: null,

@@ -142,9 +142,9 @@ export default function CategoriesPage() {
     spendingData?.baseCurrency ?? preferences?.currency_format ?? DEFAULT_CURRENCY;
   const spentByCategory = new Map<string, number>(
     (Array.isArray(spendingData?.categories)
-      ? (spendingData.categories as Array<{ category_id: string; amount: number }>)
+      ? (spendingData.categories as Array<{ category_id: string; total: number }>)
       : []
-    ).map((c) => [c.category_id, c.amount])
+    ).map((c) => [c.category_id, c.total])
   );
   // Until budgets load, hide the editor: a "Set budget" affordance over an unseen
   // existing limit invites a silent overwrite.

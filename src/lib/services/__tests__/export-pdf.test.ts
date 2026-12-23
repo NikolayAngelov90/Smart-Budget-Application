@@ -90,16 +90,16 @@ describe('exportMonthlyReportToPDF', () => {
       netBalance: 2000.0,
     },
     categories: [
-      { name: 'Food', amount: 1000.0, percentage: 33.3, color: '#FF0000' },
-      { name: 'Transport', amount: 800.0, percentage: 26.7, color: '#00FF00' },
-      { name: 'Entertainment', amount: 500.0, percentage: 16.7, color: '#0000FF' },
+      { name: 'Food', total: 1000.0, percentage: 33.3, color: '#FF0000' },
+      { name: 'Transport', total: 800.0, percentage: 26.7, color: '#00FF00' },
+      { name: 'Entertainment', total: 500.0, percentage: 16.7, color: '#0000FF' },
     ],
     topTransactions: [
-      { date: '2025-01-15', category: 'Food', amount: 250.0, notes: 'Groceries' },
-      { date: '2025-01-10', category: 'Transport', amount: 200.0, notes: 'Gas' },
-      { date: '2025-01-20', category: 'Food', amount: 150.0, notes: 'Restaurant' },
-      { date: '2025-01-05', category: 'Entertainment', amount: 100.0, notes: 'Movies' },
-      { date: '2025-01-12', category: 'Food', amount: 80.0, notes: 'Coffee' },
+      { date: '2025-01-15', category: 'Food', base_amount: 250.0, notes: 'Groceries' },
+      { date: '2025-01-10', category: 'Transport', base_amount: 200.0, notes: 'Gas' },
+      { date: '2025-01-20', category: 'Food', base_amount: 150.0, notes: 'Restaurant' },
+      { date: '2025-01-05', category: 'Entertainment', base_amount: 100.0, notes: 'Movies' },
+      { date: '2025-01-12', category: 'Food', base_amount: 80.0, notes: 'Coffee' },
     ],
   });
 
@@ -243,9 +243,9 @@ describe('exportMonthlyReportToPDF', () => {
       currencies: ['EUR'],
       pendingCount: 0,
       summary: { totalIncome: 0.0, totalExpenses: 50.0, netBalance: -50.0 },
-      categories: [{ name: 'Храна', amount: 50.0, percentage: 100.0, color: '#FF0000' }],
+      categories: [{ name: 'Храна', total: 50.0, percentage: 100.0, color: '#FF0000' }],
       topTransactions: [
-        { date: '2025-01-15', category: 'Храна', amount: 50.0, notes: 'Хранителен магазин' },
+        { date: '2025-01-15', category: 'Храна', base_amount: 50.0, notes: 'Хранителен магазин' },
       ],
     };
 
@@ -333,8 +333,8 @@ describe('exportMonthlyReportToPDF', () => {
       currencies: ['EUR'],
       pendingCount: 0,
       summary: { totalIncome: 100.0, totalExpenses: 50.0, netBalance: 50.0 },
-      categories: [{ name: 'Food', amount: 50.0, percentage: 100.0, color: '#FF0000' }],
-      topTransactions: [{ date: '2025-01-15', category: 'Food', amount: 50.0, notes: '' }],
+      categories: [{ name: 'Food', total: 50.0, percentage: 100.0, color: '#FF0000' }],
+      topTransactions: [{ date: '2025-01-15', category: 'Food', base_amount: 50.0, notes: '' }],
     };
 
     await exportMonthlyReportToPDF(reportData, 'en', t, t);
@@ -385,8 +385,10 @@ describe('exportMonthlyReportToPDF', () => {
       currencies: ['EUR'],
       pendingCount: 0,
       summary: { totalIncome: 1234.567, totalExpenses: 987.654, netBalance: 246.913 },
-      categories: [{ name: 'Food', amount: 123.456, percentage: 50.5, color: '#FF0000' }],
-      topTransactions: [{ date: '2025-01-15', category: 'Food', amount: 67.89, notes: 'Test' }],
+      categories: [{ name: 'Food', total: 123.456, percentage: 50.5, color: '#FF0000' }],
+      topTransactions: [
+        { date: '2025-01-15', category: 'Food', base_amount: 67.89, notes: 'Test' },
+      ],
     };
 
     await exportMonthlyReportToPDF(reportData, 'en', t, t);
@@ -431,8 +433,8 @@ describe('exportMonthlyReportToPDF', () => {
       pendingCount: 0,
       summary: { totalIncome: 1000.0, totalExpenses: 300.0, netBalance: 700.0 },
       categories: [
-        { name: 'Food', amount: 100.0, percentage: 33.333, color: '#FF0000' },
-        { name: 'Transport', amount: 200.0, percentage: 66.666, color: '#00FF00' },
+        { name: 'Food', total: 100.0, percentage: 33.333, color: '#FF0000' },
+        { name: 'Transport', total: 200.0, percentage: 66.666, color: '#00FF00' },
       ],
       topTransactions: [],
     };

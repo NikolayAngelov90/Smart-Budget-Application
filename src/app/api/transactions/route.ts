@@ -53,7 +53,7 @@ import { categoryName, storedName } from '@/lib/categories/categoryName';
 import { localeFromCookieHeader } from '@/lib/auth/emailLocale';
 import { DEFAULT_LOCALE, ENGLISH_SERVER_COPY } from '@/i18n/config';
 import type { Category } from '@/types/database.types';
-import { inBaseCurrency, knownHistory } from '@/lib/money/periodTotals';
+import { convertedRows, knownHistory } from '@/lib/money/periodTotals';
 import { logger } from '@/lib/utils/logger';
 
 /** Rows per request when everything is read. At most the API's own limit (max_rows). */
@@ -777,7 +777,7 @@ async function evaluateNudgeForTransaction(
   const [currentResult, historicalResult, goalResult, budgetResult] = await Promise.all([
     supabase
       .from('transactions')
-      .select('category_id, amount, base_amount')
+      .select('category_id, base_amount')
       .eq('user_id', userId)
       .eq('category_id', categoryId)
       .eq('type', 'expense')
@@ -785,7 +785,7 @@ async function evaluateNudgeForTransaction(
 
     supabase
       .from('transactions')
-      .select('category_id, amount, base_amount, date')
+      .select('category_id, base_amount, date')
       .eq('user_id', userId)
       .eq('category_id', categoryId)
       .eq('type', 'expense')
@@ -815,8 +815,8 @@ async function evaluateNudgeForTransaction(
 
   // Current month total (the new transaction is already inserted)
   // In the base currency, like the limit it is compared with.
-  const currentMonthTotal = inBaseCurrency(currentResult.data ?? []).reduce(
-    (sum, t) => sum + t.amount,
+  const currentMonthTotal = convertedRows(currentResult.data ?? []).reduce(
+    (sum, t) => sum + t.base_amount,
     0
   );
 
@@ -824,7 +824,7 @@ async function evaluateNudgeForTransaction(
   const monthMap = new Map<string, number>();
   for (const tx of knownHistory(historicalResult.data ?? [])) {
     const key = tx.date.substring(0, 7);
-    monthMap.set(key, (monthMap.get(key) ?? 0) + tx.amount);
+    monthMap.set(key, (monthMap.get(key) ?? 0) + tx.base_amount);
   }
   const historicalAvg = fixedWindowMonthlyAverage(Array.from(monthMap.values()));
 

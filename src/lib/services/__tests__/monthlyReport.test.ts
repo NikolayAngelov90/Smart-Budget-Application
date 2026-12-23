@@ -39,11 +39,11 @@ test('categories and the top 5 from stored amounts; a pending row is in neither'
     expense(food, 2),
   ]);
   expect(data.categories).toEqual([
-    { name: 'Food', amount: 37.3, percentage: (37.3 / 56.78) * 100, color: '#f00' },
-    { name: 'Travel', amount: 18.48, percentage: (18.48 / 56.78) * 100, color: '#00f' },
-    { name: 'Unknown', amount: 1, percentage: (1 / 56.78) * 100, color: '#gray' },
+    { name: 'Food', total: 37.3, percentage: (37.3 / 56.78) * 100, color: '#f00' },
+    { name: 'Travel', total: 18.48, percentage: (18.48 / 56.78) * 100, color: '#00f' },
+    { name: 'Unknown', total: 1, percentage: (1 / 56.78) * 100, color: '#gray' },
   ]);
-  expect(data.topTransactions.map((tx) => [tx.category, tx.amount])).toEqual([
+  expect(data.topTransactions.map((tx) => [tx.category, tx.base_amount])).toEqual([
     ['Food', 20.2],
     ['Travel', 18.48],
     ['Food', 10.1],
@@ -64,6 +64,6 @@ test('categories and the top 5 from stored amounts; a pending row is in neither'
 test('expenses that total 0.00: a share of 0, not a division by 0', () => {
   // Not dead: 0.01 USD at 0.4 is stored as round(0.004, 2) = 0.00 EUR.
   const data = report([expense(food, 0, 'USD')]);
-  expect(data.categories).toEqual([{ name: 'Food', amount: 0, percentage: 0, color: '#f00' }]);
+  expect(data.categories).toEqual([{ name: 'Food', total: 0, percentage: 0, color: '#f00' }]);
   expect(data.summary).toEqual({ totalIncome: 0, totalExpenses: 0, netBalance: 0 });
 });
