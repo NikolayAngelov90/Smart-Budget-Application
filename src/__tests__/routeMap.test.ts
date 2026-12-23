@@ -3,19 +3,20 @@
  *
  * NOTHING LOST (Epic 17, spec section 7). Every feature block of the inventory
  * (`_bmad-output/implementation-artifacts/ui-audit-2026-12-inventory.md`, the contract of the
- * "one topic per page" epic) is listed below with the routes that show it. A story that moves
+ * "one topic per page" epic) is listed below with the route that shows it. A story that moves
  * a block moves its line here; a block that disappears fails this test, and so does a block
- * that turns up on a second route without the list saying so.
+ * that turns up on a second route. Every component the inventory names must be in this list
+ * (checked below, from the inventory itself).
  *
  * HOW A ROUTE "SHOWS" A BLOCK. Rendering every page in jsdom would mean mocking every data
- * hook of the app, and the accessibility gate (a11y.yml) already renders every route in a real
- * browser. So this reads the component tree instead: from each route's page.tsx and the
- * layouts above it, it follows the imports through the app's own files, and a route shows a
- * block when one of those files renders it (`<BlockName`, or for a block with no component of
- * its own, the text key only it uses).
+ * hook of the app, and the accessibility gate (a11y.yml) renders every route in a real browser.
+ * So this reads the component tree instead: from each route's page and the layouts above it, it
+ * follows the app's own imports (type-only imports not), and a route shows a block when one of
+ * those files renders it (`<BlockName`, or for a block with no component of its own, the text
+ * key only it uses). Comments are removed first: a block commented out is a block lost.
  *
  * It also checks that every page can be reached: a settings or household sub-page from its
- * hub's rows, a top-level page from the navigation.
+ * hub's rows, a top-level page from the navigation, and the rest say how they are reached.
  */
 export {};
 
@@ -25,13 +26,31 @@ const path = jest.requireActual('path') as typeof import('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const SRC = path.join(ROOT, 'src');
 const APP = path.join(SRC, 'app');
+const INVENTORY = path.join(
+  ROOT,
+  '_bmad-output',
+  'implementation-artifacts',
+  'ui-audit-2026-12-inventory.md'
+);
 
 // ---------------------------------------------------------------------------------------------
-// The contract. `routes`: where the block is shown. 'shell': in the app shell (AppLayout),
-// so on every signed-in page that uses it.
+// The contract. `routes`: where the block is shown (exactly one route, or the shell).
+// 'shell': in the app shell (AppLayout), so on every signed-in page.
 // ---------------------------------------------------------------------------------------------
 type Block = { block: string; marker?: RegExp; routes: string[] | 'shell' };
 const jsx = (name: string) => new RegExp(`<${name}[\\s/>]`);
+const key = (k: string) => new RegExp(`\\bt\\('${k}'`);
+const SETTINGS_SUB = [
+  'account',
+  'appearance',
+  'preferences',
+  'notifications',
+  'personalization',
+  'data',
+  'security',
+  'about',
+];
+const HOUSEHOLD_SUB = ['members', 'sharing', 'money', 'goals'];
 
 const CONTRACT: Block[] = [
   // Navigation, on every signed-in page
@@ -43,6 +62,14 @@ const CONTRACT: Block[] = [
   { block: 'PWAInstallPrompt', routes: 'shell' },
   { block: 'TransactionEntryModal', routes: 'shell' }, // the + button, everywhere
   { block: 'SmartNudge', routes: 'shell' }, // inside the transaction form
+  // SubPageShell: the title and back link of every settings and household sub-page.
+  {
+    block: 'SubPageShell',
+    routes: [
+      ...SETTINGS_SUB.map((s) => `/settings/${s}`),
+      ...HOUSEHOLD_SUB.map((s) => `/household/${s}`),
+    ],
+  },
   // /dashboard, in render order
   { block: 'BalanceFlowHero', routes: ['/dashboard'] },
   { block: 'StreakBadge', routes: ['/dashboard'] },
@@ -66,14 +93,42 @@ const CONTRACT: Block[] = [
   { block: 'SeasonalAwareness', routes: ['/dashboard'] },
   { block: 'WeeklyDigestCard', routes: ['/dashboard'] },
   // /transactions
-  { block: 'FilterBreadcrumbs', routes: ['/transactions'] },
-  { block: 'PaginationControls', routes: ['/transactions'] },
   {
     block: 'Transactions: CSV export of the (filtered) list',
-    marker: /t\('exportTransactionsCSV'\)/,
+    marker: key('exportTransactionsCSV'),
     routes: ['/transactions'],
   },
+  {
+    block: 'Transactions: offline banner',
+    marker: key('offlineBanner'),
+    routes: ['/transactions'],
+  },
+  { block: 'Transactions: filters panel', marker: key('filters'), routes: ['/transactions'] },
+  { block: 'Transactions: search', marker: /\bdebouncedSearch\b/, routes: ['/transactions'] },
+  {
+    block: 'Transactions: the list, grouped by day',
+    marker: /groupTransactionsByDate\(/,
+    routes: ['/transactions'],
+  },
+  {
+    block: 'Transactions: delete confirmation',
+    marker: /isOpen=\{isDeleteAlertOpen\}/,
+    routes: ['/transactions'],
+  },
+  { block: 'FilterBreadcrumbs', routes: ['/transactions'] },
+  { block: 'PaginationControls', routes: ['/transactions'] },
   // /categories
+  {
+    block: 'Categories: tabs (all, expenses, income)',
+    marker: jsx('TabList'),
+    routes: ['/categories'],
+  },
+  { block: 'CategoryCard', routes: ['/categories'] },
+  {
+    block: 'Categories: share with the household',
+    marker: key('shareWithHousehold'),
+    routes: ['/categories'],
+  },
   { block: 'CategoryModal', routes: ['/categories'] },
   { block: 'BudgetEditor', routes: ['/categories'] },
   // /goals
@@ -81,9 +136,9 @@ const CONTRACT: Block[] = [
   { block: 'GoalForm', routes: ['/goals'] },
   { block: 'WishlistSection', routes: ['/goals'] },
   { block: 'WhatIfSimulator', routes: ['/goals'] },
-  // /insights
+  // /insights (AIInsightCard is the card inside AIBudgetCoach and InsightsPageContent, not a block)
   { block: 'InsightsPageContent', routes: ['/insights'] },
-  { block: 'AIInsightCard', routes: ['/insights', '/dashboard'] },
+  { block: 'RefreshInsightsButton', routes: ['/insights'] },
   { block: 'SubscriptionGraveyard', routes: ['/insights'] },
   // /household and its four sub-pages
   { block: 'HouseholdSummaryCard', routes: ['/household'] },
@@ -100,23 +155,47 @@ const CONTRACT: Block[] = [
   // /settings and its eight sub-pages
   { block: 'DangerZoneSection', routes: ['/settings'] },
   { block: 'ConfirmDeleteModal', routes: ['/settings'] },
+  { block: 'AccountSection', routes: ['/settings/account'] },
   { block: 'ProfilePictureUpload', routes: ['/settings/account'] },
+  { block: 'AppearanceSection', routes: ['/settings/appearance'] },
+  { block: 'PreferencesSection', routes: ['/settings/preferences'] },
+  { block: 'NotificationsSection', routes: ['/settings/notifications'] },
   {
-    block: 'DataSection (CSV and PDF export)',
-    marker: /<DataSection[\s/>]/,
-    routes: ['/settings/data'],
+    block: 'Personalization: the gamification switch',
+    marker: key('gamificationToggle'),
+    routes: ['/settings/personalization'],
+  },
+  {
+    block: 'Personalization: show every feature',
+    marker: key('showAllFeatures'),
+    routes: ['/settings/personalization'],
   },
   { block: 'ValuesPlanSection', routes: ['/settings/personalization'] },
   { block: 'AchievementsSection', routes: ['/settings/personalization'] },
+  { block: 'DataSection', routes: ['/settings/data'] },
+  { block: 'SecuritySection', routes: ['/settings/security'] },
+  { block: 'PrivacyCard', routes: ['/settings/security'] },
+  { block: 'AboutSection', routes: ['/settings/about'] },
   // Signed out and others
   { block: 'OnboardingModal', routes: ['/'] },
 ];
+
+/**
+ * Components the inventory names that are not blocks of their own, and why. Everything else
+ * it names must be in CONTRACT.
+ */
+const NOT_A_BLOCK: Record<string, string> = {
+  InactivityWarningModal:
+    "not rendered anywhere since story 5-1 (2025-11-24); mounting or deleting it is Niki's decision (17-3)",
+  AIInsightCard: 'the card inside AIBudgetCoach and InsightsPageContent',
+  AppLayout: 'the shell itself',
+};
 
 /** Pages reached by a link from outside the app, never from inside it. */
 const REACHED_FROM_OUTSIDE: Record<string, string> = {
   '/': 'the start: sign-in redirects and the PWA',
   '/join': 'the invitation link in an email',
-  '/analytics': 'typed by hand: not linked from anywhere in the app (found by 17-3)',
+  '/analytics': 'typed by hand: linked from nowhere in the app; its data is role-checked (17-3)',
   '/login': 'the auth flow',
   '/signup': 'the auth flow',
   '/forgot-password': 'the auth flow',
@@ -125,32 +204,62 @@ const REACHED_FROM_OUTSIDE: Record<string, string> = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// The component tree
+// Reading the source
 // ---------------------------------------------------------------------------------------------
 
-/** Every page route: a folder with page.tsx, route groups dropped. Route -> its page file. */
-function pages(dir = APP, at = ''): Record<string, string> {
-  const out: Record<string, string> = {};
+/** The source without comments (block, JSX and line comments; not `//` inside a URL). */
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+}
+
+/** The modules a source imports at run time: not `import type`, not `export type`. */
+function importsOf(source: string): string[] {
+  const code = stripComments(source);
+  const out: string[] = [];
+  const patterns = [
+    /^\s*(?:import|export)\s+(?!type\s)[^;]*?\sfrom\s*['"]([^'"]+)['"]/gm,
+    /^\s*import\s*['"]([^'"]+)['"]/gm,
+    /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g,
+  ];
+  for (const pattern of patterns) for (const m of code.matchAll(pattern)) out.push(m[1]!);
+  return out;
+}
+
+const PAGE_FILE = /^page\.(tsx|ts|jsx|js)$/;
+const WRAPPERS = ['layout', 'template'].flatMap((n) =>
+  ['tsx', 'ts', 'jsx', 'js'].map((e) => `${n}.${e}`)
+);
+
+/** Every page route: a folder with a page file, route groups dropped. Route -> its page file. */
+function pages(dir = APP, at = '', out: Record<string, string> = {}): Record<string, string> {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
-    if (entry.isFile() && entry.name === 'page.tsx') out[at || '/'] = full;
+    if (entry.isFile() && PAGE_FILE.test(entry.name)) {
+      const route = at || '/';
+      if (out[route]) throw new Error(`two pages for ${route}: ${out[route]} and ${full}`);
+      out[route] = full;
+    }
     if (!entry.isDirectory() || entry.name === '__tests__' || entry.name === 'api') continue;
-    Object.assign(out, pages(full, at + (/^\(.*\)$/.test(entry.name) ? '' : `/${entry.name}`)));
+    pages(full, at + (/^\(.*\)$/.test(entry.name) ? '' : `/${entry.name}`), out);
   }
   return out;
 }
 
-/** The layouts above a page, from the root down. */
-function layoutsOf(pageFile: string): string[] {
+/** The layouts and templates above a page, from the root down. */
+function wrappersOf(pageFile: string): string[] {
   const out: string[] = [];
   for (let dir = path.dirname(pageFile); dir.startsWith(APP); dir = path.dirname(dir)) {
-    const layout = path.join(dir, 'layout.tsx');
-    if (fs.existsSync(layout)) out.unshift(layout);
+    for (const name of WRAPPERS) {
+      const file = path.join(dir, name);
+      if (fs.existsSync(file)) out.unshift(file);
+    }
   }
   return out;
 }
 
-const EXTENSIONS = ['', '.tsx', '.ts', '/index.tsx', '/index.ts'];
+const EXTENSIONS = ['', '.tsx', '.ts', '.jsx', '.js'].concat(
+  ['tsx', 'ts', 'jsx', 'js'].map((e) => `/index.${e}`)
+);
 function resolve(from: string, spec: string): string | null {
   const base = spec.startsWith('@/')
     ? path.join(SRC, spec.slice(2))
@@ -165,25 +274,25 @@ function resolve(from: string, spec: string): string | null {
   return null;
 }
 
-const sources = new Map<string, string>();
+const code = new Map<string, string>();
+/** A file's source, comments removed. */
 const read = (file: string) => {
-  if (!sources.has(file)) sources.set(file, fs.readFileSync(file, 'utf8'));
-  return sources.get(file)!;
+  if (!code.has(file)) code.set(file, stripComments(fs.readFileSync(file, 'utf8')));
+  return code.get(file)!;
 };
-const IMPORT =
-  /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+const NOT_PRODUCT = /__tests__|\.(test|spec|stories)\.[jt]sx?$/;
 
-/** Every app file reachable from `entries` by imports, tests excluded. */
+/** Every app file reachable from `entries` by run-time imports. */
 function reachable(entries: string[]): Set<string> {
   const seen = new Set<string>();
   const todo = [...entries];
   while (todo.length) {
     const file = todo.pop()!;
-    if (seen.has(file) || /__tests__|\.test\.tsx?$/.test(file)) continue;
+    if (seen.has(file) || NOT_PRODUCT.test(file)) continue;
     seen.add(file);
-    for (const m of read(file).matchAll(IMPORT)) {
-      const target = resolve(file, (m[1] ?? m[2])!);
-      if (target && /\.(tsx?|jsx?)$/.test(target)) todo.push(target);
+    for (const spec of importsOf(fs.readFileSync(file, 'utf8'))) {
+      const target = resolve(file, spec);
+      if (target && /\.[jt]sx?$/.test(target)) todo.push(target);
     }
   }
   return seen;
@@ -191,22 +300,51 @@ function reachable(entries: string[]): Set<string> {
 
 const PAGES = pages();
 const TREES = Object.fromEntries(
-  Object.entries(PAGES).map(([route, file]) => [route, reachable([...layoutsOf(file), file])])
+  Object.entries(PAGES).map(([route, file]) => [route, reachable([...wrappersOf(file), file])])
 );
 const SHELL = reachable([path.join(SRC, 'components', 'layout', 'AppLayout.tsx')]);
 const markerOf = (b: Block) => b.marker ?? jsx(b.block);
-const showsIn = (files: Set<string>, marker: RegExp) =>
+const showsIn = (files: Iterable<string>, marker: RegExp) =>
   [...files].some((file) => marker.test(read(file)));
-/** The routes whose tree renders the block outside the shell. */
+const pageOnly = (route: string) => [...TREES[route]!].filter((f) => !SHELL.has(f));
+/** The routes whose own tree (the shell left out) renders the block. */
 const routesShowing = (b: Block) =>
-  Object.entries(TREES)
-    .filter(([, files]) => showsIn(new Set([...files].filter((f) => !SHELL.has(f))), markerOf(b)))
-    .map(([route]) => route)
+  Object.keys(TREES)
+    .filter((route) => showsIn(pageOnly(route), markerOf(b)))
     .sort();
 
-describe('nothing lost: every block of the inventory, where it is shown', () => {
+describe('the detector itself', () => {
+  it('MUST-FIND: a render inside a comment is not a render', () => {
+    const source = `
+      /* <Gone /> */
+      export function A() {
+        // <AlsoGone />
+        return <div>{/* <StillGone /> */}<Here /> https://example.test/x </div>;
+      }`;
+    const stripped = stripComments(source);
+    for (const name of ['Gone', 'AlsoGone', 'StillGone']) {
+      expect(jsx(name).test(stripped)).toBe(false);
+    }
+    expect(jsx('Here').test(stripped)).toBe(true);
+    expect(stripped).toContain('https://example.test/x');
+  });
+
+  it('MUST-FIND: type imports are not followed; others are, on one line or several', () => {
+    const source = `
+      import type { A } from './typesOnly';
+      export type { B } from './moreTypes';
+      import { C,
+        D } from '@/components/c';
+      import './sideEffect';
+      export * from './reExported';
+      // import { E } from './commentedOut';
+      const F = dynamic(() => import('./lazy'));`;
+    expect(importsOf(source).sort()).toEqual(
+      ['./lazy', './reExported', './sideEffect', '@/components/c'].sort()
+    );
+  });
+
   it('MUST-FIND: the tree reaches a component through layouts, @/ imports and index files', () => {
-    expect(PAGES['/dashboard']).toBeDefined();
     // /dashboard's layout renders AppLayout, AppLayout renders BottomNav, BottomNav MoreSheet.
     expect(
       [...TREES['/dashboard']!].some((f) => f.endsWith(path.join('layout', 'MoreSheet.tsx')))
@@ -214,13 +352,12 @@ describe('nothing lost: every block of the inventory, where it is shown', () => 
     expect(Object.keys(PAGES).length).toBeGreaterThanOrEqual(27);
   });
 
-  it('MUST-FIND: a block that is not rendered anywhere is found missing', () => {
+  it('MUST-FIND: a block that nothing renders is found missing', () => {
     expect(routesShowing({ block: 'ThisBlockDoesNotExist', routes: ['/dashboard'] })).toEqual([]);
-    // InactivityWarningModal exists as a file but nothing renders it (found by 17-3).
-    expect(routesShowing({ block: 'InactivityWarningModal', routes: 'shell' })).toEqual([]);
-    expect(showsIn(SHELL, jsx('InactivityWarningModal'))).toBe(false);
   });
+});
 
+describe('nothing lost: every block of the inventory, where it is shown', () => {
   it.each(CONTRACT.filter((b) => b.routes !== 'shell').map((b) => [b.block, b]))(
     '%s is shown exactly where the contract says',
     (_name, b) => {
@@ -235,18 +372,38 @@ describe('nothing lost: every block of the inventory, where it is shown', () => 
     }
   );
 
-  it('every signed-in page has the shell (and so the navigation and the + button)', () => {
-    const shellLayout = path.join(SRC, 'components', 'layout', 'AppLayout.tsx');
+  it('every signed-in page renders the shell (and so the navigation and the + button)', () => {
     const signedIn = Object.keys(PAGES).filter(
       (r) => !(r in REACHED_FROM_OUTSIDE) || r === '/analytics'
     );
-    const without = signedIn.filter((r) => !TREES[r]!.has(shellLayout));
+    const without = signedIn.filter((r) => !showsIn(pageOnly(r), jsx('AppLayout')));
     expect(without).toEqual([]);
+  });
+
+  it('every component the inventory names is in the contract, or says why it is not a block', () => {
+    const inventory = fs.readFileSync(INVENTORY, 'utf8');
+    // The first two cells of each table row: the block, or a route or number and then the block.
+    const named = new Set<string>();
+    for (const line of inventory.split('\n')) {
+      if (!line.startsWith('|')) continue;
+      const cells = line.split('|').slice(1, 3).join(' ');
+      for (const m of cells.matchAll(/\b([A-Z][a-z]+(?:[A-Z][a-z0-9]+)+)\b/g)) named.add(m[1]!);
+    }
+    const everyFile = new Set([...Object.values(TREES).flatMap((t) => [...t]), ...SHELL]);
+    const components = [...named].filter((name) =>
+      [...everyFile].some((f) => new RegExp(`(function|const|class) ${name}\\b`).test(read(f)))
+    );
+    const listed = new Set(CONTRACT.map((b) => b.block));
+    const missing = components.filter((n) => !listed.has(n) && !(n in NOT_A_BLOCK));
+    // 49 when this was written (2026-12-23): fewer than 45 means the parse broke, not the list.
+    expect(components.length).toBeGreaterThanOrEqual(45);
+    expect(missing).toEqual([]);
   });
 });
 
 describe('every page can be reached from its hub or the navigation', () => {
-  const linked = (file: string, route: string) => read(file).includes(`'${route}'`);
+  const linked = (file: string, route: string) =>
+    new RegExp(`['"\`]${route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`).test(read(file));
   const NAV = ['Sidebar.tsx', 'MoreSheet.tsx', 'BottomNav.tsx'].map((f) =>
     path.join(SRC, 'components', 'layout', f)
   );
@@ -263,11 +420,14 @@ describe('every page can be reached from its hub or the navigation', () => {
     ).not.toEqual([]);
   });
 
-  it('MUST-FIND: a sub-page missing from its hub is caught', () => {
+  it('MUST-FIND: a sub-page missing from its hub is caught, and a link in a comment is no link', () => {
     expect(linked(HUBS['/settings/']!, '/settings/no-such-page')).toBe(false);
+    expect(stripComments("// href: '/settings/commented'\nconst a = 1;")).not.toContain(
+      '/settings/'
+    );
   });
 
-  it('every page reached only from outside says how', () => {
+  it('every page reached only from outside exists, and says how', () => {
     for (const route of Object.keys(REACHED_FROM_OUTSIDE)) expect(PAGES[route]).toBeDefined();
   });
 });

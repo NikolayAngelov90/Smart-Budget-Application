@@ -17,7 +17,7 @@ Read from `main` at db4c898 (2026-12-23). "Data" names the API route the block's
 | Sidebar (desktop) | Табло, Транзакции, Анализи, Категории, Цели, Домакинство; Настройки at the foot | open each; collapse/expand | — | from `lg` |
 | Header | the brand, the account menu | open AccountSheet (→ Настройки, sign out) | profile | always |
 | SubPageShell | a title and a back link | back to the hub | — | settings and household sub-pages |
-| ~~Inactivity logout~~ | **not in the app (corrected 2026-12-24, 17-3):** `useInactivityLogout` and `InactivityWarningModal` exist, but nothing renders them | — | — | never |
+| ~~Inactivity logout~~ | **not in the app (corrected 2026-12-23, 17-3):** `useInactivityLogout` and `InactivityWarningModal` exist, but nothing renders them | — | — | never |
 | PWAInstallPrompt | install the app | install / dismiss | — | an installable browser, not yet installed |
 
 ## /dashboard (433 lines, 22 blocks)
@@ -128,7 +128,7 @@ The model for the epic: a hub of rows, each to one sub-page inside SubPageShell.
 | / | landing / redirect; OnboardingModal for a new account |
 | /login, /signup, /forgot-password, /reset-password, /verify-email | the auth flow |
 | /join | accept a household invitation from its link |
-| /analytics | the product analytics dashboard (insight engagement, exports, PWA installs, weekly active users); **not linked from anywhere in the app** (found 2026-12-24, 17-3): reached by typing the address |
+| /analytics | the product analytics dashboard (insight engagement, exports, PWA installs, weekly active users); **not linked from anywhere in the app** (found 2026-12-23, 17-3): reached by typing the address |
 
 ## Links into the app (must keep landing correctly)
 

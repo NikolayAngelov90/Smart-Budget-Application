@@ -1,12 +1,11 @@
 /**
- * HubRow, HubRowGroup and HubTile (17-3): a hub's topic is a real link whose name is what
- * it shows, with a loading state and a not-yet state (D4).
+ * HubRow and HubRowGroup (17-3): a hub's topic is a real link whose name is what it shows,
+ * with a loading state and a not-yet state (D4).
  */
 import { render, screen, within } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import { StarIcon } from '@chakra-ui/icons';
 import { HubRow, HubRowGroup } from '../HubRow';
-import { HubTile } from '../HubTile';
 
 jest.mock('next-intl', () => ({
   useTranslations: () => (key: string, params?: Record<string, unknown>) =>
@@ -14,6 +13,14 @@ jest.mock('next-intl', () => ({
 }));
 
 const wrap = (ui: React.ReactElement) => render(<ChakraProvider>{ui}</ChakraProvider>);
+
+/** No element of `root`, itself included, is faded: a faded row fails 4.5:1 (17-2). */
+const noOpacity = (root: HTMLElement) => {
+  for (const el of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
+    const opacity = getComputedStyle(el).opacity;
+    expect(opacity === '' || Number(opacity) >= 1).toBe(true);
+  }
+};
 
 describe('HubRow', () => {
   it('is a link to its page, named by its title, description and value', () => {
@@ -30,6 +37,27 @@ describe('HubRow', () => {
     expect(link).toHaveAttribute('href', '/household/members');
   });
 
+  it('the description stays on one line: the clamp needs -webkit-box, not block', () => {
+    wrap(
+      <HubRow href="/x" icon={StarIcon} title="Account" description="Picture, name and email" />
+    );
+    expect(screen.getByText('Picture, name and email')).toHaveStyle({ display: '-webkit-box' });
+  });
+
+  it('descriptionOnPhone={false}: no description on a phone (Niki, 2026-12-23), one line above', () => {
+    wrap(
+      <HubRow
+        href="/household/members"
+        icon={StarIcon}
+        title="Members"
+        description="Who is in the household"
+        descriptionOnPhone={false}
+      />
+    );
+    // jsdom applies no media query, so this is the phone (base) value.
+    expect(screen.getByText('Who is in the household')).toHaveStyle({ display: 'none' });
+  });
+
   it('while its value loads, shows a skeleton line instead of the value', () => {
     wrap(<HubRow href="/x" icon={StarIcon} title="Forecast" value="~1240 €" isLoading />);
     const link = screen.getByRole('link', { name: /Forecast/ });
@@ -37,7 +65,7 @@ describe('HubRow', () => {
     expect(link.querySelector('.chakra-skeleton')).not.toBeNull();
   });
 
-  it('not yet (D4): says when it will appear, instead of a value or a description', () => {
+  it('not yet (D4): says when it will appear, instead of a value or a description, never faded', () => {
     wrap(
       <HubRow
         href="/insights/heatmap"
@@ -45,6 +73,7 @@ describe('HubRow', () => {
         title="Heatmap"
         description="Daily spending"
         value="Wednesday"
+        isLoading
         notYet="7 days of data"
       />
     );
@@ -52,13 +81,20 @@ describe('HubRow', () => {
     expect(within(link).getByText('Appears after 7 days of data')).toBeInTheDocument();
     expect(within(link).queryByText('Wednesday')).not.toBeInTheDocument();
     expect(within(link).queryByText('Daily spending')).not.toBeInTheDocument();
-    // Still a link: the page explains itself; greyed with colours, never opacity (17-2).
+    expect(link.querySelector('.chakra-skeleton')).toBeNull();
+    // Still a link: the page explains itself.
     expect(link).toHaveAttribute('href', '/insights/heatmap');
-    expect(link).not.toHaveStyle({ opacity: '0.55' });
+    noOpacity(link);
   });
 
-  it('a row with no value and no description is the title alone', () => {
-    wrap(<HubRow href="/x" icon={StarIcon} title="Spending" />);
+  it('an empty condition is not "not yet" (it would read "Appears after ")', () => {
+    wrap(<HubRow href="/x" icon={StarIcon} title="Seasons" value="January" notYet="  " />);
+    expect(screen.getByText('January')).toBeInTheDocument();
+    expect(screen.queryByText(/Appears after/)).not.toBeInTheDocument();
+  });
+
+  it('a row may be its title alone (the household spending row: no value, on a phone no description)', () => {
+    wrap(<HubRow href="/household/spending" icon={StarIcon} title="Spending" />);
     expect(screen.getByRole('link', { name: 'Spending' })).toBeInTheDocument();
   });
 
@@ -73,44 +109,9 @@ describe('HubRow', () => {
     expect(links.map((l) => l.getAttribute('href'))).toEqual(['/a', '/b']);
     expect(links[0]!.closest('.chakra-card')).toBe(links[1]!.closest('.chakra-card'));
   });
-});
 
-describe('HubTile', () => {
-  it('is a link named by its title, value and caption', () => {
-    wrap(
-      <HubTile
-        href="/insights/categories"
-        title="Categories"
-        value="Food · 240 €"
-        caption="the most this month"
-      />
-    );
-    const link = screen.getByRole('link', {
-      name: /Categories.*Food · 240 €.*the most this month/,
-    });
-    expect(link).toHaveAttribute('href', '/insights/categories');
-  });
-
-  it('while its value loads, shows a skeleton line; the caption stays', () => {
-    wrap(<HubTile href="/x" title="Budgets" value="1 over" caption="score 55" isLoading />);
-    const link = screen.getByRole('link', { name: /Budgets/ });
-    expect(within(link).queryByText('1 over')).not.toBeInTheDocument();
-    expect(within(link).getByText('score 55')).toBeInTheDocument();
-    expect(link.querySelector('.chakra-skeleton')).not.toBeNull();
-  });
-
-  it('not yet (D4): says when it will appear, and no value', () => {
-    wrap(
-      <HubTile
-        href="/insights/seasonal"
-        title="Seasons"
-        value="January"
-        caption="costliest month"
-        notYet="6 months of data"
-      />
-    );
-    const link = screen.getByRole('link', { name: /Seasons/ });
-    expect(within(link).getByText('Appears after 6 months of data')).toBeInTheDocument();
-    expect(within(link).queryByText('January')).not.toBeInTheDocument();
+  it('an empty HubRowGroup renders nothing, not an empty card', () => {
+    const { container } = wrap(<HubRowGroup>{[]}</HubRowGroup>);
+    expect(container.querySelector('.chakra-card')).toBeNull();
   });
 });

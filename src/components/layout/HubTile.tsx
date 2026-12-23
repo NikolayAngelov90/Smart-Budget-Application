@@ -5,8 +5,8 @@
  *
  * The same data as a HubRow, in another layout (spec-epic-17-one-topic-per-page.md: on a
  * phone the Анализи topics are rows, on desktop tiles). A tile is never an empty link
- * (principle 4): it shows one live value, and under it a short caption ("Храна · 240 €",
- * "най-много този месец").
+ * (principle 4): it shows one live value, and under it a short description ("Храна · 240 €",
+ * "най-много този месец"). The value is required by its type.
  *
  * States:
  * - loading: the value is a skeleton line; the tile itself is there at once;
@@ -20,20 +20,12 @@ import { Box, Flex, Icon, Skeleton, Text, VStack } from '@chakra-ui/react';
 import { ChevronRightIcon } from '@chakra-ui/icons';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { isNotYet, type HubTopic } from './hubTopic';
 
-export interface HubTileProps {
-  href: string;
-  title: string;
-  icon?: ComponentType;
-  /** The live value ("Храна · 240 €"). */
-  value?: ReactNode;
-  /** A short caption under the value ("най-много този месец"). */
-  caption?: string;
-  /** The value is still loading: a skeleton line in its place. */
-  isLoading?: boolean;
-  /** No data yet (D4): the condition, already translated ("първите разходи"). */
-  notYet?: string;
+/** A tile always has a value (principle 4: never an empty link); while it loads, isLoading. */
+export interface HubTileProps extends HubTopic {
+  value: ReactNode;
 }
 
 export function HubTile({
@@ -41,12 +33,12 @@ export function HubTile({
   title,
   icon,
   value,
-  caption,
+  description,
   isLoading = false,
   notYet,
 }: HubTileProps) {
   const t = useTranslations('hub');
-  const dim = notYet !== undefined;
+  const dim = isNotYet(notYet);
 
   return (
     <Flex
@@ -87,9 +79,9 @@ export function HubTile({
               {value}
             </Box>
           ) : null}
-          {caption ? (
+          {description ? (
             <Text fontSize="xs" color="fg.muted" noOfLines={1}>
-              {caption}
+              {description}
             </Text>
           ) : null}
         </VStack>

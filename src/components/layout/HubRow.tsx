@@ -15,29 +15,21 @@
  *   Greyed with muted colours, not opacity: a faded row fails 4.5:1 (17-2).
  *
  * On a phone a description stays on one line or is not shown (`descriptionOnPhone`); Niki's
- * rule for the household hub (2026-12-24).
+ * rule for the household hub (2026-12-23). A row may be its title alone: the household's
+ * spending row has no value (the total is in the card above) and, on a phone, no description.
  */
 
 import { Box, Card, CardBody, Flex, Icon, Skeleton, Text, VStack } from '@chakra-ui/react';
+import { Children } from 'react';
 import { ChevronRightIcon } from '@chakra-ui/icons';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { isNotYet, type HubTopic } from './hubTopic';
 
-export interface HubRowProps {
-  href: string;
-  icon: ComponentType;
-  title: string;
-  /** One line under the title. */
-  description?: string;
+export interface HubRowProps extends HubTopic {
   /** False: no description on a phone (it would not fit on one line). Default true. */
   descriptionOnPhone?: boolean;
-  /** The live value at the right ("2 члена"). */
-  value?: ReactNode;
-  /** The value is still loading: a skeleton line in its place. */
-  isLoading?: boolean;
-  /** No data yet (D4): the condition, already translated ("първите разходи"). */
-  notYet?: string;
 }
 
 export function HubRow({
@@ -51,7 +43,7 @@ export function HubRow({
   notYet,
 }: HubRowProps) {
   const t = useTranslations('hub');
-  const dim = notYet !== undefined;
+  const dim = isNotYet(notYet);
 
   return (
     <Flex
@@ -66,7 +58,9 @@ export function HubRow({
       _focusVisible={{ outline: '2px solid', outlineColor: 'accent', outlineOffset: '-2px' }}
       data-hub-row={href}
     >
-      <Icon as={icon} boxSize={5} color={dim ? 'fg.subtle' : 'accent'} flexShrink={0} />
+      {icon ? (
+        <Icon as={icon} boxSize={5} color={dim ? 'fg.subtle' : 'accent'} flexShrink={0} />
+      ) : null}
       <VStack align="start" spacing={0} flex={1} minW={0}>
         <Text fontWeight="semibold" color={dim ? 'fg.muted' : 'fg'} noOfLines={1}>
           {title}
@@ -80,7 +74,8 @@ export function HubRow({
             fontSize="sm"
             color="fg.muted"
             noOfLines={1}
-            display={descriptionOnPhone ? 'block' : { base: 'none', md: 'block' }}
+            // -webkit-box, not block: the one-line clamp (noOfLines) needs it.
+            display={descriptionOnPhone ? '-webkit-box' : { base: 'none', md: '-webkit-box' }}
           >
             {description}
           </Text>
@@ -107,6 +102,7 @@ export function HubRow({
 
 /** The card that holds a hub's rows, with a line between them. */
 export function HubRowGroup({ children }: { children: ReactNode }) {
+  if (Children.toArray(children).length === 0) return null;
   return (
     <Card>
       <CardBody p={0}>

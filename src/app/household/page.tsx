@@ -112,7 +112,7 @@ export default function HouseholdPage() {
 
             {/* …and what you came to do. */}
             {/* On a phone the rows carry no description: it would not fit on one line
-                (Niki, 2026-12-24). */}
+                (Niki, 2026-12-23). */}
             <HubRowGroup>
               {GROUPS.map((group) => (
                 <HubRow

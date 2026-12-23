@@ -29,7 +29,12 @@ export function HouseholdInsightsCard() {
           {isLoading ? (
             // Skeleton lines, not nothing: an empty card read as "no data" for a moment, and
             // the accessibility gate (which waits for skeletons) measured it unloaded (17-3).
-            <VStack align="stretch" spacing={2} data-testid="household-card-loading">
+            <VStack
+              align="stretch"
+              spacing={2}
+              data-testid="household-insights-loading"
+              aria-busy="true"
+            >
               <Skeleton height="16px" />
               <Skeleton height="16px" width="70%" />
             </VStack>
