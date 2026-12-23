@@ -942,3 +942,28 @@ so that I can see my balance and flow for the period I care about.
 As a person using shared and goal features,
 I want Goals and Household brought onto the restructured layouts and design
 system, so that the whole app feels consistent.
+
+## Epic 17: Information Architecture (one topic per page)
+
+**Started** 2026-08-26 by Story 17.1 (the household became a hub with four sub-pages, as
+16.8 did for Settings). **Carried through the whole app** from 2026-12-23 (Niki's pick):
+a slim home, each topic on its own page, hubs of tiles with one live value each.
+
+**Spec:** `_bmad-output/implementation-artifacts/spec-epic-17-one-topic-per-page.md`
+(principles, departures, routes, the attention slot, texts). **Contract:**
+`ui-audit-2026-12-inventory.md`: nothing in it may be lost (a route-map test enforces it).
+
+**Stories:**
+
+### Story 17.1: Household Information Architecture (done)
+### Story 17.2: Accessibility First
+### Story 17.3: HubTile and HubRow
+### Story 17.4: The Анализи Hub and Its Pages
+### Story 17.5: Budgets Page
+### Story 17.6: The Slim Home
+### Story 17.7: Household Hub and Spending Page
+### Story 17.8: Goals in Three Tabs
+### Story 17.9: Transactions: Search, Add, a Dense List
+### Story 17.10: Categories: One Share Action, Visible Add
+
+Each story's scope, dependencies and rules are in the spec (sections 3, 6 and 7).
