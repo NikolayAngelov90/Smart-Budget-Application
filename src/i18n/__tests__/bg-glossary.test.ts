@@ -142,9 +142,12 @@ test('MUST-NOT-FIND: the right forms, and words that only look similar', () => {
  */
 describe('names are in quotes', () => {
   const NAMES = 'category categoryName from goal goalName household name to value'.split(' ');
-  /** Not a name; or, for `categories`, a list that gets its quotes in noticeMessage.ts. */
+  /**
+   * Not a name; or, for `categories`, a list that gets its quotes in noticeMessage.ts.
+   * `condition`: when a hub topic will appear ("първите разходи"), a phrase, not a name (17-3).
+   */
   const NOT_NAMES = (
-    'amount average base baseline budget button categories color count currencies currency current currentAmount date ' +
+    'amount average base baseline budget button categories color condition count currencies currency current currentAmount date ' +
     'day days daysInMonth daysRemaining device email end level limit ' +
     'longest max maxMb minutes month months newOwner owner page ' +
     'pct percent percentage preset previous previousAmount progress savings score ' +
