@@ -1,6 +1,6 @@
 # Story 17-2: Accessibility first
 
-Status: in-progress (review patches being applied; three decisions are with Niki)
+Status: review patches applied (bb0121c); three decisions are with Niki
 
 Epic 17, one topic per page. Spec: `spec-epic-17-one-topic-per-page.md` (the 17-2 row, section 7,
 decision D3). PR #190.
@@ -25,6 +25,21 @@ decision D3). PR #190.
   route, and the gate fails a phone run without a touch pointer.
 - `npm run verify` at 085cc92: `Tests:       261 skipped, 4080 passed, 4341 total`, lint 0/0.
 - Masked-failure detector: `"problems":0`. 14 mutants plus a control, each red on the right test.
+
+## Evidence after the review (bb0121c)
+
+- Gate on the branch: `accessibility gate: 29 routes, 0 failure(s)`. 58 measurements (27 pages
+  and 2 opened states at both sizes); every phone measurement with a touch pointer; none still
+  loading; both opened states opened; 0 axe findings of any impact. Home load: 43 requests and
+  26 API calls on mobile, 47 and 30 on desktop (the audit's baseline: 46/29 and 47/30).
+- `npm run verify`: `Tests:       261 skipped, 4095 passed, 4356 total`,
+  `files linted: 816   errors: 0   warnings: 0 (max 0)`.
+- Masked-failure detector: `"problems":0`, none unexplained.
+- Review mutants: 14 plus a control (58/58), each red on its own test (redirect, error status,
+  loading, not opened, missing route, public H1, public pages left out, modal state dropped,
+  empty names, unclosed tag, strings, case-sensitive swatch, preview role, digest region).
+- Non-EUR browser check (`currency-look.mjs`): 19 areas `ok`, exit 0 (1 EUR = 1.0678 USD, ECB
+  2026-12-23).
 
 ## Review Findings (2026-12-23; blind hunter, edge case hunter, verification gap, acceptance auditor)
 
@@ -52,52 +67,52 @@ severities were set aside.
 
 ### Patch
 
-- [ ] [Review][Patch] Gate: a measurement that landed elsewhere (redirect, error page) or answered
+- [x] [Review][Patch] Gate: a measurement that landed elsewhere (redirect, error page) or answered
   >= 400 fails; `/join` needs an invite and redirects signed-out visitors, so it moves to the
   signed-in list (all four layers) [scripts/local-only/ui-audit-look.mjs gate(), shootOn]
-- [ ] [Review][Patch] Gate: blocks still loading after 45 s fail instead of a log line
+- [x] [Review][Patch] Gate: blocks still loading after 45 s fail instead of a log line
   (blind, edge, acceptance) [ui-audit-look.mjs shootOn]
-- [ ] [Review][Patch] Gate: "/dashboard (more)" fails when the show-more button was not found and
+- [x] [Review][Patch] Gate: "/dashboard (more)" fails when the show-more button was not found and
   clicked (edge, verification) [ui-audit-look.mjs shootOn]
-- [ ] [Review][Patch] Gate: the run is complete: every expected route at every expected size is
+- [x] [Review][Patch] Gate: the run is complete: every expected route at every expected size is
   present (blind) [ui-audit-look.mjs gate()]
-- [ ] [Review][Patch] The route lists are checked against the page.tsx files on disk, so a new page
+- [x] [Review][Patch] The route lists are checked against the page.tsx files on disk, so a new page
   cannot go unaudited (verification) [scripts/__tests__/a11y-gate.test.ts]
-- [ ] [Review][Patch] Public pages: shot at both sizes and held to one H1 (all seven have exactly
+- [x] [Review][Patch] Public pages: shot at both sizes and held to one H1 (all seven have exactly
   one today) (blind, acceptance) [ui-audit-look.mjs]
-- [ ] [Review][Patch] Opened states: the category modal is shot opened (`/categories?new=1`, its own
+- [x] [Review][Patch] Opened states: the category modal is shot opened (`/categories?new=1`, its own
   deep link), so the swatches, `aria-pressed` and the preview are in the gate (all four)
-- [ ] [Review][Patch] Measurement blind spots: `[role=slider]`, `[role=radio]`, `[role=menuitem]`,
+- [x] [Review][Patch] Measurement blind spots: `[role=slider]`, `[role=radio]`, `[role=menuitem]`,
   `[role=option]` measured; a visually hidden 1 x 1 input is measured by its label instead of
   skipped (acceptance, edge) [ui-audit-look.mjs measure()]
-- [ ] [Review][Patch] Touch sizes for what the theme missed: CloseButton, Checkbox and Radio
+- [x] [Review][Patch] Touch sizes for what the theme missed: CloseButton, Checkbox and Radio
   labels, Menu items, the input's left/right elements (edge, blind) [src/theme/index.ts]
-- [ ] [Review][Patch] Coarse pointer at tablet widths: heatmap days and the slider thumb sized by
+- [x] [Review][Patch] Coarse pointer at tablet widths: heatmap days and the slider thumb sized by
   the pointer, not the breakpoint (edge) [HeatmapGrid.tsx, WhatIfSimulator.tsx]
-- [ ] [Review][Patch] Colour swatches wrap instead of overflowing below about 400 px (edge)
+- [x] [Review][Patch] Colour swatches wrap instead of overflowing below about 400 px (edge)
   [CategoryModal.tsx]
-- [ ] [Review][Patch] Swatch selection compares hex case-insensitively (edge, verification)
+- [x] [Review][Patch] Swatch selection compares hex case-insensitively (edge, verification)
   [CategoryModal.tsx]
-- [ ] [Review][Patch] Seeding and cleanup: seed inside the try, each person removed on its own,
+- [x] [Review][Patch] Seeding and cleanup: seed inside the try, each person removed on its own,
   a cleanup error never hides the audit's own error; the AUDIT_ONLY + AUDIT_GATE refusal moves
   before the seed (blind, edge) [ui-audit-look.mjs]
-- [ ] [Review][Patch] `axe-core` becomes a direct devDependency at the locked 4.14.0 (blind, edge,
+- [x] [Review][Patch] `axe-core` becomes a direct devDependency at the locked 4.14.0 (blind, edge,
   verification, acceptance) [package.json]
-- [ ] [Review][Patch] progress-names guard: `aria-hidden={false}` and empty labels do not count;
+- [x] [Review][Patch] progress-names guard: `aria-hidden={false}` and empty labels do not count;
   an unbalanced tag (a brace in a string) fails loudly; no aliased Progress import (blind, edge)
-- [ ] [Review][Patch] Component tests for what only the browser saw: filter labels tied to their
+- [x] [Review][Patch] Component tests for what only the browser saw: filter labels tied to their
   inputs, swatch `aria-pressed` and the preview image, the digest card as a named region
   (blind, verification)
-- [ ] [Review][Patch] Seed the real system colours on two seeded categories (`#e53e3e`, `#718096`)
+- [x] [Review][Patch] Seed the real system colours on two seeded categories (`#e53e3e`, `#718096`)
   so the shading path is in the browser gate too (acceptance) [ui-audit-look.mjs seed]
-- [ ] [Review][Patch] a11y.yml: `permissions: contents: read`, a concurrency group, the header
+- [x] [Review][Patch] a11y.yml: `permissions: contents: read`, a concurrency group, the header
   lists all four failure conditions (blind, acceptance) [.github/workflows/a11y.yml]
-- [ ] [Review][Patch] Tab-order metric sorted as browsers do (positive tabindex first) (blind)
+- [x] [Review][Patch] Tab-order metric sorted as browsers do (positive tabindex first) (blind)
   [ui-audit-look.mjs measure()]
-- [ ] [Review][Patch] Baseline: direct-Supabase count from the stack's API_URL, pages closed
+- [x] [Review][Patch] Baseline: direct-Supabase count from the stack's API_URL, pages closed
   (blind) [ui-audit-look.mjs]
-- [ ] [Review][Patch] Stale comment above DEFAULT_COLOR (blind) [CategoryModal.tsx]
-- [ ] [Review][Patch] The non-EUR browser check from the currency story is run on this branch
+- [x] [Review][Patch] Stale comment above DEFAULT_COLOR (blind) [CategoryModal.tsx]
+- [x] [Review][Patch] The non-EUR browser check from the currency story is run on this branch
   (acceptance)
 
 ### Found while applying the patches (2026-12-23)
