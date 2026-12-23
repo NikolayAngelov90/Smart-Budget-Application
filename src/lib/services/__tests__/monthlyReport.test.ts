@@ -8,6 +8,11 @@ const food = { id: 'food', color: '#f00', label: 'Food' };
 const travel = { id: 'travel', color: '#00f', label: 'Travel' };
 type Cat = typeof food;
 let seq = 0;
+// Each test numbers its own rows from 1: the dates and notes it expects depend on that
+// number, so a counter carried over from the other test broke them in a random order (#111).
+beforeEach(() => {
+  seq = 0;
+});
 const expense = (category: Cat | null, base_amount: number | null, currency = 'EUR') => ({
   type: 'expense' as const,
   date: `2026-12-${String(++seq).padStart(2, '0')}`,
