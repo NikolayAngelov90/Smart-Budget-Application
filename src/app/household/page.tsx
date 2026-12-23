@@ -19,25 +19,15 @@
  */
 
 import type { ComponentType } from 'react';
-import {
-  Card,
-  CardBody,
-  Container,
-  Flex,
-  Heading,
-  Icon,
-  Skeleton,
-  Text,
-  VStack,
-} from '@chakra-ui/react';
-import { ChevronRightIcon, LockIcon, StarIcon, AtSignIcon, CalendarIcon } from '@chakra-ui/icons';
-import NextLink from 'next/link';
+import { Container, Heading, Skeleton, Text, VStack } from '@chakra-ui/react';
+import { LockIcon, StarIcon, AtSignIcon, CalendarIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import { useHousehold } from '@/lib/hooks/useHousehold';
 import { CombinedSpendingCard } from '@/components/household/CombinedSpendingCard';
 import { HouseholdInsightsCard } from '@/components/household/HouseholdInsightsCard';
 import { HouseholdSummaryCard } from '@/components/household/HouseholdSummaryCard';
 import { HouseholdCreateCard } from '@/components/household/HouseholdCreateCard';
+import { HubRow, HubRowGroup } from '@/components/layout/HubRow';
 
 interface HouseholdGroup {
   href: string;
@@ -121,43 +111,20 @@ export default function HouseholdPage() {
             <CombinedSpendingCard />
 
             {/* …and what you came to do. */}
-            <Card>
-              <CardBody p={0}>
-                <VStack align="stretch" spacing={0}>
-                  {GROUPS.map((group, index) => (
-                    <Flex
-                      key={group.href}
-                      as={NextLink}
-                      href={group.href}
-                      align="center"
-                      gap={4}
-                      px={4}
-                      py={3}
-                      minH="64px"
-                      borderTopWidth={index === 0 ? 0 : '1px'}
-                      borderColor="border"
-                      _hover={{ bg: 'surface.hover' }}
-                      _focusVisible={{
-                        outline: '2px solid',
-                        outlineColor: 'accent',
-                        outlineOffset: '-2px',
-                      }}
-                    >
-                      <Icon as={group.icon} boxSize={5} color="accent" flexShrink={0} />
-                      <VStack align="start" spacing={0} flex={1} minW={0}>
-                        <Text fontWeight="semibold" color="fg" noOfLines={1}>
-                          {t(group.labelKey)}
-                        </Text>
-                        <Text fontSize="sm" color="fg.muted" noOfLines={1}>
-                          {t(group.descriptionKey)}
-                        </Text>
-                      </VStack>
-                      <Icon as={ChevronRightIcon} boxSize={5} color="fg.subtle" flexShrink={0} />
-                    </Flex>
-                  ))}
-                </VStack>
-              </CardBody>
-            </Card>
+            {/* On a phone the rows carry no description: it would not fit on one line
+                (Niki, 2026-12-23). */}
+            <HubRowGroup>
+              {GROUPS.map((group) => (
+                <HubRow
+                  key={group.href}
+                  href={group.href}
+                  icon={group.icon}
+                  title={t(group.labelKey)}
+                  description={t(group.descriptionKey)}
+                  descriptionOnPhone={false}
+                />
+              ))}
+            </HubRowGroup>
           </>
         ) : (
           /* Not in a household: the create form and any pending invite, and

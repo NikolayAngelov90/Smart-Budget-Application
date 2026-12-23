@@ -1,4 +1,9 @@
 {
+  "hub": {
+    "tile": {
+      "notYet": "Appears after {condition}"
+    }
+  },
   "values": {
     "heading": "Values-Based Spending Plan",
     "subtitle": "Define what matters most to you and link budget categories to each value, so your money flows toward your priorities.",

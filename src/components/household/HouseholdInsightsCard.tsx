@@ -7,7 +7,7 @@
  * facts (aggregates only, private excluded); the sentences are in the reader's language.
  */
 
-import { Card, CardBody, VStack, Box, Heading, Text } from '@chakra-ui/react';
+import { Box, Card, CardBody, Heading, Skeleton, Text, VStack } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { useHouseholdInsights } from '@/lib/hooks/useHouseholdInsights';
 import { useAppLocale } from '@/i18n/useAppLocale';
@@ -26,7 +26,19 @@ export function HouseholdInsightsCard() {
             {t('heading')}
           </Heading>
 
-          {isLoading ? null : insights.length === 0 ? (
+          {isLoading ? (
+            // Skeleton lines, not nothing: an empty card read as "no data" for a moment, and
+            // the accessibility gate (which waits for skeletons) measured it unloaded (17-3).
+            <VStack
+              align="stretch"
+              spacing={2}
+              data-testid="household-insights-loading"
+              aria-busy="true"
+            >
+              <Skeleton height="16px" />
+              <Skeleton height="16px" width="70%" />
+            </VStack>
+          ) : insights.length === 0 ? (
             <Text fontSize="sm" color="fg.muted">
               {t('none')}
             </Text>

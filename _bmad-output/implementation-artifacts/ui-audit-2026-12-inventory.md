@@ -2,8 +2,8 @@
 
 **The contract for the "one topic per page" epic.** Every block on every page, with what it
 shows, what it lets you do, where its data comes from, and when it appears. The redesign
-may move any of these, and it may lose none: the route-map test (Phase 2) is generated from
-this list, and a block missing from it fails.
+may move any of these, and it may lose none: the route-map test (`src/__tests__/routeMap.test.ts`,
+from 17-3) is generated from this list, and a block missing from it fails.
 
 Read from `main` at db4c898 (2026-12-23). "Data" names the API route the block's hook calls.
 "Appears" is the block's own condition; a block with none is always rendered.
@@ -17,7 +17,7 @@ Read from `main` at db4c898 (2026-12-23). "Data" names the API route the block's
 | Sidebar (desktop) | Табло, Транзакции, Анализи, Категории, Цели, Домакинство; Настройки at the foot | open each; collapse/expand | — | from `lg` |
 | Header | the brand, the account menu | open AccountSheet (→ Настройки, sign out) | profile | always |
 | SubPageShell | a title and a back link | back to the hub | — | settings and household sub-pages |
-| Inactivity logout | a countdown dialog | stay signed in | — | after inactivity |
+| ~~Inactivity logout~~ | **not in the app (corrected 2026-12-23, 17-3):** `useInactivityLogout` and `InactivityWarningModal` exist, but nothing renders them | — | — | never |
 | PWAInstallPrompt | install the app | install / dismiss | — | an installable browser, not yet installed |
 
 ## /dashboard (433 lines, 22 blocks)
@@ -128,7 +128,7 @@ The model for the epic: a hub of rows, each to one sub-page inside SubPageShell.
 | / | landing / redirect; OnboardingModal for a new account |
 | /login, /signup, /forgot-password, /reset-password, /verify-email | the auth flow |
 | /join | accept a household invitation from its link |
-| /analytics | the product analytics dashboard (insight engagement, exports, PWA installs, weekly active users) |
+| /analytics | the product analytics dashboard (insight engagement, exports, PWA installs, weekly active users); **not linked from anywhere in the app** (found 2026-12-23, 17-3): reached by typing the address |
 
 ## Links into the app (must keep landing correctly)
 

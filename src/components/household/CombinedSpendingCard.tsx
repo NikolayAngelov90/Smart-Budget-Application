@@ -9,15 +9,16 @@
  */
 
 import {
+  Badge,
   Box,
   Card,
   CardBody,
-  VStack,
   HStack,
   Heading,
-  Text,
   Progress,
-  Badge,
+  Skeleton,
+  Text,
+  VStack,
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { NotYetConverted } from '@/components/common/NotYetConverted';
@@ -47,7 +48,19 @@ export function CombinedSpendingCard() {
             </Text>
           </Box>
 
-          {isLoading ? null : totals.length === 0 ? (
+          {isLoading ? (
+            // Skeleton lines, not nothing: an empty card read as "no data" for a moment, and
+            // the accessibility gate (which waits for skeletons) measured it unloaded (17-3).
+            <VStack
+              align="stretch"
+              spacing={2}
+              data-testid="combined-spending-loading"
+              aria-busy="true"
+            >
+              <Skeleton height="16px" />
+              <Skeleton height="16px" width="70%" />
+            </VStack>
+          ) : totals.length === 0 ? (
             <Text fontSize="sm" color="fg.muted">
               {t('noSharedCategories')}
             </Text>
