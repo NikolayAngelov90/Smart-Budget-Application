@@ -14,6 +14,10 @@
  *   - counts the requests the dashboard makes on load (the baseline for the redesign).
  *
  * AUDIT_ONLY=goals: one signed-in route (without its slash), a quick re-shoot.
+ * AUDIT_CONCURRENCY (default 1): how many pages are measured at once.
+ * AUDIT_WARMUP (default 1): visit every page once first, so the dev server has compiled it
+ * before it is measured; 0 against a production build (`app.mjs --production`, as CI runs it),
+ * which has nothing to compile. CI took 18 minutes on the dev server (#190).
  * Output: AUDIT_OUT (a folder; default ./ui-audit-out) with the screenshots and audit.json.
  *
  * AUDIT_GATE=1 makes it the accessibility gate (17-2, run in CI by a11y.yml). It fails when:
@@ -83,6 +87,20 @@ export function expectedRuns() {
   for (const route of [...SIGNED_IN, ...SIGNED_OUT]) runs[route] = ['mobile', 'desktop'];
   for (const [route, extra] of OPENED) runs[`${route} (${extra})`] = ['mobile', 'desktop'];
   return runs;
+}
+
+/** Runs the tasks (functions returning promises), at most `limit` at a time, in order. */
+export async function pool(tasks, limit) {
+  const results = new Array(tasks.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < tasks.length) {
+      const i = next++;
+      results[i] = await tasks[i]();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
+  return results;
 }
 
 const SYSTEM_NAMES = {
@@ -564,12 +582,10 @@ export default async function uiAudit({ page, context, base, signIn }) {
     const shootOn = async (p, size, route, extra) => {
       // 'new' is the page's own deep link to its creation modal (?new=1).
       const href = new URL(extra === 'new' ? `${route}?new=1` : route, base).href;
-      await p.goto(href, { waitUntil: 'load', timeout: 120_000 });
-      await settle(p);
-      // First visits compile in dev: visit twice before judging.
+      // Compiled already (the warm-up below): one visit is enough.
       const res = await p.goto(href, { waitUntil: 'load', timeout: 120_000 });
       await settle(p);
-      await p.waitForTimeout(2500);
+      await p.waitForTimeout(800);
       let opened;
       if (extra === 'more') {
         const more = p.getByRole('button', { name: 'Покажи още' });
@@ -577,7 +593,7 @@ export default async function uiAudit({ page, context, base, signIn }) {
         if (opened) {
           await more.first().click();
           await settle(p);
-          await p.waitForTimeout(2500);
+          await p.waitForTimeout(1000);
         }
       }
       if (extra === 'new') {
@@ -603,7 +619,7 @@ export default async function uiAudit({ page, context, base, signIn }) {
         );
       const m = await measure(p);
       await unfold(p);
-      await p.waitForTimeout(500);
+      await p.waitForTimeout(300);
       await p.screenshot({
         path: path.join(OUT, `${name}.jpg`),
         fullPage: true,
@@ -628,20 +644,55 @@ export default async function uiAudit({ page, context, base, signIn }) {
     // re-shoot. The dashboard also opened. The gate is not for a partial run.
     const only = process.env.AUDIT_ONLY;
     if (only && !SIGNED_IN.includes(`/${only}`)) throw new Error(`AUDIT_ONLY: no route /${only}`);
-    for (const route of only ? [`/${only}`] : SIGNED_IN) {
-      await shoot('mobile', route);
-      await shoot('desktop', route);
-    }
-    for (const [route, extra] of OPENED) {
-      if (only && route !== `/${only}`) continue;
-      await shoot('mobile', route, extra);
-      await shoot('desktop', route, extra);
-    }
-    if (!only)
-      for (const route of SIGNED_OUT) {
-        await shoot('mobile', route, '', () => out.context.newPage());
-        await shoot('desktop', route, '', () => outDesktop.context.newPage());
-      }
+    const limit = Math.max(1, Number(process.env.AUDIT_CONCURRENCY) || 1);
+    const signedIn = only ? [`/${only}`] : SIGNED_IN;
+    const signedOut = only ? [] : SIGNED_OUT;
+    const started = Date.now();
+    const lap = (what) => console.log(`-- ${what}: ${Math.round((Date.now() - started) / 1000)} s`);
+
+    // 1. On the dev server, compile every page first: a page measured later is then visited
+    //    once. A production build has nothing to compile (AUDIT_WARMUP=0).
+    if (process.env.AUDIT_WARMUP !== '0')
+      await pool(
+        [
+          ...signedIn.map((route) => [fresh.desktop, route]),
+          ...signedOut.map((route) => [() => outDesktop.context.newPage(), route]),
+        ].map(([open, route]) => async () => {
+          const p = await open();
+          try {
+            await p.goto(new URL(route, base).href, { waitUntil: 'load', timeout: 180_000 });
+            await settle(p);
+          } finally {
+            await p.close();
+          }
+        }),
+        limit
+      );
+    lap('compiled');
+    // 2. The pages as they load, phone and desktop side by side.
+    await pool(
+      signedIn.flatMap((route) => [() => shoot('mobile', route), () => shoot('desktop', route)]),
+      limit
+    );
+    lap('signed-in pages');
+    // 3. The opened states, after every page as it loads ("Покажи още" is remembered).
+    await pool(
+      OPENED.filter(([route]) => !only || route === `/${only}`).flatMap(([route, extra]) => [
+        () => shoot('mobile', route, extra),
+        () => shoot('desktop', route, extra),
+      ]),
+      limit
+    );
+    lap('opened states');
+    // 4. The public pages, signed out.
+    await pool(
+      signedOut.flatMap((route) => [
+        () => shoot('mobile', route, '', () => out.context.newPage()),
+        () => shoot('desktop', route, '', () => outDesktop.context.newPage()),
+      ]),
+      limit
+    );
+    lap('public pages');
 
     // The dashboard's cost on load: every request after one cold navigation.
     for (const [size, p] of [

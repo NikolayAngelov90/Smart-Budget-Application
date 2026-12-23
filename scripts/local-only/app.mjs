@@ -4,8 +4,14 @@
  *
  * Needs the stack: npx supabase@2.105.0 start
  *
- * `next dev` only, on purpose: it compiles with the environment it is given. A BUILT
+ * `next dev` by default, on purpose: it compiles with the environment it is given. A BUILT
  * app keeps the addresses it was built with (see guard.mjs).
+ *
+ * `--production` (CI's accessibility gate, a11y.yml): `next build` then `next start`, both
+ * with the SAME local environment below, so the build holds the local stack's addresses and
+ * guard.mjs's check of the running app still passes. A page then loads in a second instead
+ * of compiling on its first visit (the gate took 18 minutes on the dev server). Run it in a
+ * clean checkout or a worktree: the build lands in .next.
  *
  * Every variable of .env.local that is not set here is EMPTIED, by name, so a new
  * production credential added to that file later cannot leak in. (Next.js does not
@@ -70,7 +76,11 @@ async function main() {
   const env = { ...process.env, ...localEnvironment(status, envFiles, port) };
 
   const next = path.join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next');
-  const app = spawn(process.execPath, [next, 'dev', '-p', String(port)], {
+  const production = process.argv.includes('--production');
+  if (production) {
+    execFileSync(process.execPath, [next, 'build'], { cwd: ROOT, env, stdio: 'inherit' });
+  }
+  const app = spawn(process.execPath, [next, production ? 'start' : 'dev', '-p', String(port)], {
     cwd: ROOT,
     env,
     stdio: 'inherit',

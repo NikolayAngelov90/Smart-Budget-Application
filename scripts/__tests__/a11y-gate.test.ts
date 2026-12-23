@@ -259,3 +259,23 @@ describe('what a full run covers', () => {
     expect(runs['/categories (new)']).toEqual(['mobile', 'desktop']);
   });
 });
+
+describe('the pool that runs pages side by side', () => {
+  it('runs at most `limit` at a time, all of them, and keeps the results in order', () => {
+    const out = call<{ results: number[]; peak: number }>(
+      `await (async () => {
+        let running = 0, peak = 0;
+        const task = (i) => async () => {
+          running++; peak = Math.max(peak, running);
+          await new Promise((r) => setTimeout(r, 20 + (i % 3) * 10));
+          running--;
+          return i;
+        };
+        const results = await audit.pool(Array.from({ length: 10 }, (_, i) => task(i)), 3);
+        return { results, peak };
+      })()`
+    );
+    expect(out.results).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(out.peak).toBe(3);
+  });
+});
