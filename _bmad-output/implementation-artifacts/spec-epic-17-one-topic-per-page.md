@@ -1,8 +1,9 @@
 # Epic 17 (continued): one topic per page
 
-**Status: decisions D1–D4 and the departures in section 2 ACCEPTED by Niki (2026-12-23).
-Waiting for his approval of the wireframes and the new texts** before 17-3 onwards. 17-2
-(accessibility) is independent and starts now.
+**Status: APPROVED by Niki (2026-12-24): the structure, the wireframes and the 55 texts, with
+the changes in section 8.** D1–D4 and section 2's departures were accepted on 2026-12-23.
+17-2 is done (#190). Build in the order of section 6, from 17-3; 17-6 waits for the production
+baseline.
 
 **Epic 17 — Information Architecture** started in August with 17-1 (the household became a
 hub with four sub-pages, the way 16.8 did it for Settings). This spec carries it through the
@@ -13,7 +14,8 @@ Inputs:
 - The contract: `ui-audit-2026-12-inventory.md`. Every block on every page, what it does,
   where its data comes from. Nothing in it may be lost.
 - The screenshots: `AI-First-Development\epic-17\ui-audit-2026-12-screens.zip` (49 images, not in git).
-- The wireframes: `epic-17-wireframes.html`, also as PNGs in `AI-First-Development\epic-17\wireframes\`. The new texts alone: `epic-17\epic-17-new-texts.md` (and `.csv`).
+- The wireframes: `epic-17-wireframes.html` (built by `epic-17-wireframes.py`, rendered by
+  `epic-17-wireframes-render.cjs`), also as PNGs in `AI-First-Development\epic-17\wireframes\`. The new texts alone: `epic-17\epic-17-new-texts.md` (and `.csv`).
 
 ## 1. Principles (cite them in every story)
 
@@ -83,13 +85,13 @@ most 10 distinct routes on load, and no more requests than the production baseli
 | | Прогноза → /insights/forecast (BudgetForecast) | "~1240 € до края на месеца" | spending this month |
 | | Месец спрямо месец → /insights/month-over-month | "2 категории се промениха" | changes exist |
 | | Топлинна карта → /insights/heatmap | "Най-скъп ден: сряда" | 7+ days of data |
-| Тенденции | Тенденции → /insights/trends (SpendingTrendsChart) | "Разходи: −3 % за 3 месеца" | always |
+| Във времето | Тенденции → /insights/trends (SpendingTrendsChart) | "Разходи: −3% за 3 месеца" | always |
 | | Годишна прогноза → /insights/projections | "~15 700 € за година" | 1+ full month |
-| | Сезонност → /insights/seasonal | "Най-висок: януари" | 6+ months |
-| Планове | Ценности → /insights/values (ValuesSpendingCard + the plan editor) | "Здраве: 0 % от разходите" | always (empty: "Подредете ценностите си") |
-| | План за възстановяване → /insights/recovery | "Ден 4 от 30" or "Може да се създаде" | a plan or overspending |
+| | Сезонност → /insights/seasonal | "Най-скъп месец: януари" | 6+ months |
+| Планове | Ценности → /insights/values (ValuesSpendingCard + the plan editor) | "Здраве: 0% от разходите" | always (empty: "Подредете ценностите си") |
+| | План за възстановяване → /insights/recovery | "Ден 4 от 30" or "Създай план" | a plan or overspending |
 | | Абонаменти → /insights/subscriptions (SubscriptionGraveyard) | "1 активен · 15 €/месец" | a subscription detected |
-| Обзор | Седмичен обзор → /insights/digest | "312 € миналата седмица, +16 %" | a digest exists |
+| Обзор | Седмичен обзор → /insights/digest | "312 € миналата седмица, +16%" | a digest exists |
 
 **On a phone the eleven topics are HubRows** (title, a short description, the live value at the right): about 1.5 screens with the latest analyses above them (measured on the wireframe). Two-column tiles made the hub itself 2.8 screens in the wireframe, the very problem this epic removes. **On desktop they are a grid of HubTiles.** Same component data, two layouts.
 
@@ -114,6 +116,9 @@ A small summary (name, your role, members, this month's shared total), then five
 **Разходи и анализи** (new /household/spending: CombinedSpendingCard + HouseholdInsightsCard),
 Членове и покани, Споделяне и прозрачност, Джобни и вноски, Общи цели. Primary action: none
 on the hub; each row says what is inside with one live value ("2 члена", "Джобни: 150 €").
+**Разходи и анализи has no value** (the summary above already shows the month's shared total).
+**On a phone the rows have no description** (they would not fit on one line); on desktop they
+keep it (Niki, 2026-12-24).
 The not-in-a-household state is unchanged (create, accept an invitation).
 
 ### Цели (/goals): three tabs
@@ -129,9 +134,19 @@ The not-in-a-household state is unchanged (create, accept an invitation).
 - **Primary actions: search (always visible) and add** (the + on mobile, a button on desktop).
 - Filters: one button opens the panel (as now); active filters as chips.
 - **Export CSV moves into an overflow menu** ("Още действия").
-- **A dense list:** one row per transaction (56 px: dot, category, note under it, amount),
-  grouped by day under a **sticky date header with the day's total**. Target: 25 transactions
-  in at most 2 screens on a phone (3.8 today).
+- **One continuous list** (Niki, 2026-12-24), not a card per day: a **slim sticky day header**
+  (24 px) and one row per transaction (48 px: dot, category, note under it, amount; still a
+  44 px target). **The day's total shows only when the day has 2 or more transactions.**
+  Target: 25 transactions in at most 2 screens on a phone (3.8 today). Measured on the
+  wireframe (430 x 932), the list alone:
+
+  | Month | Day headers | List | Screens of 932 pt | Screens of the visible area (743 pt between the top bar and the navigation) |
+  |---|---|---|---|---|
+  | Sparse: 25 transactions in 25 days | 25 | 1802 px | **1.93** | 2.43 (20 transactions in 2 screens) |
+  | Dense: 25 transactions in 8 days | 8 | 1394 px | **1.50** | 1.88 |
+
+  So the target holds by the 932 pt yardstick of Niki's estimate (a card per day was about 2.8).
+  By the stricter yardstick, the visible area, a sparse month shows 20 transactions in 2 screens.
 - Swipe to edit or delete, undo, pagination: unchanged.
 
 ### Категории
@@ -195,7 +210,7 @@ here.
 | 17-6 The slim home | Hero (streak in its row), the attention slot with `/api/attention`, four tiles, last 3 transactions. Re-measured against the production baseline | 17-4, 17-5 |
 | 17-7 The household hub and /household/spending | | 17-3 |
 | 17-8 Goals in three tabs | Wishlist form closed by default | 17-3 |
-| 17-9 Transactions | Search + add primary, export in a menu, the dense list with sticky day headers and day totals | 17-2 |
+| 17-9 Transactions | Search + add primary, export in a menu, one continuous list with slim sticky day headers (a total only for days with 2 or more) | 17-2 |
 | 17-10 Categories | The menu with Сподели, compact cards, the add button visible | 17-5 (the budget line links to /budgets) |
 
 ## 7. Rules for every PR
@@ -222,7 +237,8 @@ here.
   the RLS job already starts it), seeds the audit person (`ui-audit-look.mjs`'s seeding), and
   runs axe on every route at both sizes. 0 critical, 0 serious, or the PR fails. jsdom cannot
   compute contrast, so this needs a real browser.
-- **Before/after screenshots** in each PR body, Bulgarian, mobile and desktop. The non-EUR
+- **Before/after screenshots**, Bulgarian, mobile and desktop, in the shared `epic-17` folder
+  (`epic-17\<story>-screens\`); the PR body names them. The non-EUR
   browser check from the currency story keeps passing (its readers move with their blocks).
 - **New texts only after Niki approves them**; the glossary test stays green.
 - `npm run verify`, the RLS suite where touched, and the masked-failure detector, tally lines
@@ -241,7 +257,24 @@ here.
   attention order, /budgets, the full insights list on its own page, the values editor on
   the values page.
 
-## 9. New texts, for Niki's approval
+### Approved 2026-12-24, with these changes
+
+- **The structure, the wireframes and the 55 texts are approved.** Changes:
+  1. Transactions: one continuous list with slim day headers, a day total only with 2 or more
+     transactions; both months measured (section 3, Транзакции).
+  2. The household hub: "Разходи и анализи" shows no value; no descriptions on a phone.
+  3. Percentages without a space: „45%“, as already approved, never „45 %“.
+  4. Counts use the plural forms ("1 транзакция", never "1 транзакции").
+  5. Texts: #12 „{count} дни с данни“; the section "Over time" / „Във времето“ (its row keeps
+     "Trends" / „Тенденции“); #30 "Costliest month: {month}" / „Най-скъп месец: {month}“, like
+     the heatmap's; #35 "Create a plan" / „Създай план“; #49 "Simulator" / „Симулатор“.
+- **Badges: keep the shading** (17-2). No data migration, and no exemption in the gate.
+- **The accessibility gate is not required yet.** It must run in under 10 minutes (it took 18
+  on #190), then pass 5 PRs in a row with no flaky failure; then Niki makes it required.
+  Until then, a red gate still means the PR is not ready.
+- **Before/after screenshots go in the shared `epic-17` folder**, and the PR body names them.
+
+## 9. New texts (APPROVED by Niki 2026-12-24, with the changes in section 8)
 
 All under the glossary (анализ, общ, желание, салдо, обзор; formal вие; names in „…“ in
 sentences). Keys are proposals; numbers and money are formatted by code.
@@ -259,13 +292,13 @@ sentences). Keys are proposals; numbers and money are formatted by code.
 | hub.tile.insightsNew | {count, plural, one {# new} other {# new}} | {count, plural, one {# нов} other {# нови}} |
 | hub.tile.notYet | Appears after {condition} | Ще се появи след {condition} |
 | hub.condition.firstSpending | your first expenses | първите разходи |
-| hub.condition.days | {count} days of data | {count} дни данни |
+| hub.condition.days | {count} days of data | {count} дни с данни |
 | hub.condition.months | {count, plural, one {a full month} other {# full months}} | {count, plural, one {един пълен месец} other {# пълни месеца}} |
 | home.recent.all | All | Всички |
 | insightsHub.recent | Latest insights | Последни анализи |
 | insightsHub.all | All insights | Всички анализи |
 | insightsHub.sectionThisMonth | This month | Този месец |
-| insightsHub.sectionTrends | Trends | Тенденции |
+| insightsHub.sectionOverTime | Over time | Във времето |
 | insightsHub.sectionPlans | Plans | Планове |
 | insightsHub.sectionDigest | Digest | Обзор |
 | insightsHub.tile.monthOverMonth | Month over month | Месец спрямо месец |
@@ -277,12 +310,12 @@ sentences). Keys are proposals; numbers and money are formatted by code.
 | insightsHub.tile.projections | Yearly forecast | Годишна прогноза |
 | insightsHub.tile.projectionsValue | ~{amount} a year | ~{amount} за година |
 | insightsHub.tile.seasonal | Seasons | Сезонност |
-| insightsHub.tile.seasonalValue | Highest: {month} | Най-висок: {month} |
+| insightsHub.tile.seasonalValue | Costliest month: {month} | Най-скъп месец: {month} |
 | insightsHub.tile.values | Values | Ценности |
 | insightsHub.tile.valuesEmpty | Put your values in order | Подредете ценностите си |
 | insightsHub.tile.recovery | Recovery plan | План за възстановяване |
 | insightsHub.tile.recoveryDay | Day {day} of 30 | Ден {day} от 30 |
-| insightsHub.tile.recoveryAvailable | One can be made | Може да се създаде |
+| insightsHub.tile.recoveryAvailable | Create a plan | Създай план |
 | insightsHub.tile.subscriptions | Subscriptions | Абонаменти |
 | insightsHub.tile.subscriptionsValue | {count, plural, one {# active} other {# active}} · {amount}/month | {count, plural, one {# активен} other {# активни}} · {amount}/месец |
 | insightsHub.tile.digest | Weekly digest | Седмичен обзор |
@@ -290,13 +323,12 @@ sentences). Keys are proposals; numbers and money are formatted by code.
 | budgets.title | Budgets | Бюджети |
 | budgets.setBudget | Set a budget | Задай бюджет |
 | household.row.spending | Spending and insights | Разходи и анализи |
-| household.row.spendingValue | {amount} this month | {amount} този месец |
 | household.row.membersValue | {count, plural, one {# member} other {# members}} | {count, plural, one {# член} other {# члена}} |
 | household.summary.admin | You are the admin of this household | Вие сте администратор на това домакинство |
 | household.summary.member | You are a member of this household | Вие сте член на това домакинство |
 | goals.tab.goals | Goals | Цели |
 | goals.tab.wishlist | Wishes | Желания |
-| goals.tab.whatIf | What if | Какво ако |
+| goals.tab.whatIf | Simulator | Симулатор |
 | goals.addWish | Add a wish | Добави желание |
 | transactions.moreActions | More actions | Още действия |
 | transactions.dayTotal | {count, plural, one {# transaction} other {# transactions}} · {amount} | {count, plural, one {# транзакция} other {# транзакции}} · {amount} |
@@ -305,3 +337,5 @@ sentences). Keys are proposals; numbers and money are formatted by code.
 | nav.budgets | Budgets | Бюджети |
 
 Existing texts that move with their blocks keep their wording (nothing re-approved).
+`household.row.spendingValue` ("{amount} this month") was dropped with change 2: the row shows
+no value. 54 texts remain.
