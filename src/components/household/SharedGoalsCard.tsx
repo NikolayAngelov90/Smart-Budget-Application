@@ -244,7 +244,14 @@ export function SharedGoalsCard() {
                       {formatAmount(goal.target_amount, goal.currency, locale)}
                     </Text>
                   </HStack>
-                  <Progress value={pct} size="sm" borderRadius="full" colorScheme="brand" mb={2} />
+                  <Progress
+                    value={pct}
+                    size="sm"
+                    borderRadius="full"
+                    colorScheme="brand"
+                    mb={2}
+                    aria-label={goal.name}
+                  />
 
                   {breakdown.length > 0 && (
                     <VStack align="stretch" spacing={0} mb={2}>

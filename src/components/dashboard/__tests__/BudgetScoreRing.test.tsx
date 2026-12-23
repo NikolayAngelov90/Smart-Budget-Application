@@ -146,7 +146,7 @@ describe('BudgetScoreRing', () => {
     expect(screen.queryByText(/Budget Score/)).not.toBeInTheDocument();
   });
 
-  it('shows the score, level badge, and UX-mandated aria-label', () => {
+  it('shows the score, level badge, and the UX-mandated accessible name', () => {
     mockUseBudgetScore.mockReturnValue(
       hookResult({ data: { hasData: true, pendingCount: 0, budgetScore: makeScore() } })
     );
@@ -154,7 +154,9 @@ describe('BudgetScoreRing', () => {
 
     expect(screen.getByText('72')).toBeInTheDocument();
     expect(screen.getAllByText('Steady').length).toBeGreaterThan(0);
-    expect(screen.getByLabelText('Budget Score: 72 out of 100, level Steady')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Budget Score: 72 out of 100, level Steady' })
+    ).toBeInTheDocument();
   });
 
   it('opens the factor breakdown with statuses on click', () => {
@@ -163,7 +165,9 @@ describe('BudgetScoreRing', () => {
     );
     renderWithChakra(<BudgetScoreRing />);
 
-    fireEvent.click(screen.getByLabelText('Budget Score: 72 out of 100, level Steady'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Budget Score: 72 out of 100, level Steady' })
+    );
 
     expect(screen.getByText('What shapes your score')).toBeInTheDocument();
     expect(screen.getByText('Budget adherence')).toBeInTheDocument();
@@ -178,7 +182,9 @@ describe('BudgetScoreRing', () => {
       hookResult({ data: { hasData: true, pendingCount: 2, budgetScore: makeScore() } })
     );
     renderWithChakra(<BudgetScoreRing />);
-    fireEvent.click(screen.getByLabelText('Budget Score: 72 out of 100, level Steady'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Budget Score: 72 out of 100, level Steady' })
+    );
     expect(screen.getByTestId('not-yet-converted').parentElement).toHaveTextContent(
       'Budget adherence'
     );
@@ -190,7 +196,9 @@ describe('BudgetScoreRing', () => {
     );
     renderWithChakra(<BudgetScoreRing />);
 
-    fireEvent.click(screen.getByLabelText('Budget Score: 72 out of 100, level Steady'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Budget Score: 72 out of 100, level Steady' })
+    );
 
     expect(screen.getByText('Not scored yet')).toBeInTheDocument();
     expect(screen.getByText('Create a savings goal to score this.')).toBeInTheDocument();

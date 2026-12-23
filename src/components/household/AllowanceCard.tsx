@@ -184,6 +184,7 @@ export function AllowanceCard() {
             size="sm"
             borderRadius="full"
             colorScheme={remaining < 0 ? 'expense' : 'brand'}
+            aria-label={t('spentLabel')}
           />
           <HStack justify="space-between">
             <Text fontSize="xs" color="fg.subtle">

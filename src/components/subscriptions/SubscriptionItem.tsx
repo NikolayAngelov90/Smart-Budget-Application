@@ -83,12 +83,7 @@ export function SubscriptionItem({
 
   return (
     <AccordionItem border="1px" borderColor="border" borderRadius="md" mb={2}>
-      <AccordionButton
-        py={3}
-        px={4}
-        _hover={{ bg: 'surface.sunken' }}
-        aria-label={`${subscription.merchant_pattern} - ${formattedAmount} ${frequencyLabel}`}
-      >
+      <AccordionButton py={3} px={4} _hover={{ bg: 'surface.sunken' }}>
         <HStack flex="1" spacing={3} align="center">
           <VStack align="start" spacing={0} flex="1">
             <Text fontWeight="semibold" fontSize="sm" textTransform="capitalize">

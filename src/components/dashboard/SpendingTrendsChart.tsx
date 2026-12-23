@@ -300,8 +300,9 @@ export function SpendingTrendsChart({ months = 6, height = 300 }: SpendingTrends
               if (point) handleLineClick(point);
             }
           }}
-          role="button"
-          tabIndex={0}
+          // Not role="button": recharts' own keyboard layer (role="application", arrow keys move
+          // the tooltip) focuses it, and Enter does not drill down. As a button its name had to
+          // repeat its visible axis labels (axe label-content-name-mismatch, 17-2).
           aria-label={t('trendsChartAria')}
         >
           <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />

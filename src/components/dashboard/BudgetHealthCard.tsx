@@ -65,6 +65,9 @@ export function BudgetHealthCard() {
           color="accent"
           fontWeight="medium"
           fontSize={{ base: 'sm', md: 'md' }}
+          display="inline-flex"
+          alignItems="center"
+          minH="44px"
           _hover={{ color: 'accent', textDecoration: 'underline' }}
         >
           {t('manageBudgets')}

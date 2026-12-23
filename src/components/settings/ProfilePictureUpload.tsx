@@ -284,7 +284,13 @@ export function ProfilePictureUpload({
       {/* Upload Progress */}
       {isUploading && (
         <Box width="100%">
-          <Progress value={uploadProgress} size="sm" colorScheme="brand" borderRadius="md" />
+          <Progress
+            value={uploadProgress}
+            size="sm"
+            colorScheme="brand"
+            borderRadius="md"
+            aria-label={t('uploadingProgress', { progress: uploadProgress })}
+          />
           <Text fontSize="sm" color="fg.muted" mt={2} textAlign="center">
             {t('uploadingProgress', { progress: uploadProgress })}
           </Text>

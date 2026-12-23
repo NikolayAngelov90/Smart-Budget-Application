@@ -19,6 +19,10 @@ const config: ThemeConfig = {
 const SANS = `var(--font-onest), -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif`;
 const DISPLAY = `var(--font-space-grotesk), var(--font-onest), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
 
+/** A touch screen: a coarse pointer. Targets there are at least 44 x 44 px (17-2). */
+const TOUCH = '@media (pointer: coarse)';
+const TOUCH_TARGET = { h: '44px', minW: '44px' };
+
 const theme = extendTheme({
   config,
 
@@ -245,7 +249,9 @@ const theme = extendTheme({
       sizes: {
         lg: { h: '52px', minW: '52px', fontSize: 'md', px: 6 },
         md: { h: '44px', minW: '44px', fontSize: 'md', px: 5 },
-        sm: { h: '38px', minW: '38px', fontSize: 'sm', px: 4 },
+        // Smaller where a mouse points; 44 px on a touch screen (17-2: touch targets).
+        sm: { h: '38px', minW: '38px', fontSize: 'sm', px: 4, [TOUCH]: TOUCH_TARGET },
+        xs: { [TOUCH]: TOUCH_TARGET },
       },
       variants: {
         // Primary evergreen action.
@@ -287,12 +293,38 @@ const theme = extendTheme({
 
     Input: {
       defaultProps: { focusBorderColor: 'accent' },
+      sizes: {
+        md: { field: { [TOUCH]: { h: '44px' } }, addon: { [TOUCH]: { h: '44px' } } },
+        sm: { field: { [TOUCH]: { h: '44px' } }, addon: { [TOUCH]: { h: '44px' } } },
+      },
     },
     Textarea: {
       defaultProps: { focusBorderColor: 'accent' },
     },
     Select: {
       defaultProps: { focusBorderColor: 'accent' },
+      sizes: {
+        md: { field: { [TOUCH]: { h: '44px' } } },
+        sm: { field: { [TOUCH]: { h: '44px' } } },
+      },
+    },
+    NumberInput: {
+      sizes: {
+        md: { field: { [TOUCH]: { h: '44px' } } },
+        sm: { field: { [TOUCH]: { h: '44px' } } },
+      },
+    },
+    Tabs: {
+      baseStyle: { tab: { [TOUCH]: { minH: '44px' } } },
+    },
+    // A tag's remove button: 20 px by default, 44 px on a touch screen (the tag grows with it).
+    Tag: {
+      baseStyle: { closeButton: { [TOUCH]: { boxSize: '44px', me: '-8px' } } },
+    },
+    Switch: {
+      baseStyle: {
+        container: { [TOUCH]: { minH: '44px', display: 'inline-flex', alignItems: 'center' } },
+      },
     },
 
     Link: {

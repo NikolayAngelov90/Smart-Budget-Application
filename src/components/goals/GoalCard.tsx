@@ -193,6 +193,7 @@ export function GoalCard({ goal, currency, onMutate }: GoalCardProps) {
             currentAmount={Number(goal.current_amount)}
             targetAmount={Number(goal.target_amount)}
             currency={goalCurrency}
+            label={goal.name}
           />
 
           {highestMilestone !== null && (

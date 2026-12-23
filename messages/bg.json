@@ -518,7 +518,6 @@
     "updateFailedConnection": "Неуспешно обновяване на категорията. Проверете връзката си.",
     "selectedColorPreview": "Избраният цвят",
     "selectColor": "Избери цвят: {color}",
-    "colorIndicator": "Цвят на категорията „{name}“",
     "colorBlue": "синьо",
     "colorRed": "червено",
     "colorPurple": "лилаво",

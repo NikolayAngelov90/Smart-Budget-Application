@@ -51,6 +51,8 @@ import {
   ModalBody,
   Progress,
   Divider,
+  FormControl,
+  FormLabel,
 } from '@chakra-ui/react';
 import {
   CloseIcon,
@@ -843,10 +845,10 @@ function TransactionsContent() {
                 {/* Mobile: Vertical Stack, Desktop: Horizontal Grid */}
                 <SimpleGrid columns={{ base: 1, md: 2, lg: 5 }} spacing={4}>
                   {/* Date Range Filters */}
-                  <Box>
-                    <Text fontSize="sm" fontWeight="medium" mb={2} color="fg.muted">
+                  <FormControl>
+                    <FormLabel fontSize="sm" fontWeight="medium" mb={2} color="fg.muted">
                       {t('startDate')}
-                    </Text>
+                    </FormLabel>
                     <Input
                       type="date"
                       value={startDate}
@@ -854,12 +856,12 @@ function TransactionsContent() {
                       max={format(new Date(), 'yyyy-MM-dd')}
                       size="md"
                     />
-                  </Box>
+                  </FormControl>
 
-                  <Box>
-                    <Text fontSize="sm" fontWeight="medium" mb={2} color="fg.muted">
+                  <FormControl>
+                    <FormLabel fontSize="sm" fontWeight="medium" mb={2} color="fg.muted">
                       {t('endDate')}
-                    </Text>
+                    </FormLabel>
                     <Input
                       type="date"
                       value={endDate}
@@ -867,13 +869,13 @@ function TransactionsContent() {
                       max={format(new Date(), 'yyyy-MM-dd')}
                       size="md"
                     />
-                  </Box>
+                  </FormControl>
 
                   {/* Category Filter */}
-                  <Box>
-                    <Text fontSize="sm" fontWeight="medium" mb={2} color="fg.muted">
+                  <FormControl>
+                    <FormLabel fontSize="sm" fontWeight="medium" mb={2} color="fg.muted">
                       {t('category')}
-                    </Text>
+                    </FormLabel>
                     <Select
                       value={categoryFilter}
                       onChange={(e) => setCategoryFilter(e.target.value)}
@@ -886,13 +888,13 @@ function TransactionsContent() {
                         </option>
                       ))}
                     </Select>
-                  </Box>
+                  </FormControl>
 
                   {/* Type Filter */}
-                  <Box>
-                    <Text fontSize="sm" fontWeight="medium" mb={2} color="fg.muted">
+                  <FormControl>
+                    <FormLabel fontSize="sm" fontWeight="medium" mb={2} color="fg.muted">
                       {t('type')}
-                    </Text>
+                    </FormLabel>
                     <Select
                       value={typeFilter}
                       onChange={(e) =>
@@ -904,13 +906,13 @@ function TransactionsContent() {
                       <option value="income">{t('income')}</option>
                       <option value="expense">{t('expense')}</option>
                     </Select>
-                  </Box>
+                  </FormControl>
 
                   {/* Story 10-6: Currency Filter (AC-10.6.7) */}
-                  <Box>
-                    <Text fontSize="sm" fontWeight="medium" mb={2} color="fg.muted">
+                  <FormControl>
+                    <FormLabel fontSize="sm" fontWeight="medium" mb={2} color="fg.muted">
                       {t('currency')}
-                    </Text>
+                    </FormLabel>
                     <Select
                       value={currencyFilter}
                       onChange={(e) => setCurrencyFilter(e.target.value)}
@@ -923,15 +925,15 @@ function TransactionsContent() {
                         </option>
                       ))}
                     </Select>
-                  </Box>
+                  </FormControl>
                 </SimpleGrid>
               </Box>
 
               {/* Search Input — always visible */}
-              <Box>
-                <Text fontSize="sm" fontWeight="medium" mb={2} color="fg.muted">
+              <FormControl>
+                <FormLabel fontSize="sm" fontWeight="medium" mb={2} color="fg.muted">
                   {tCommon('search')}
-                </Text>
+                </FormLabel>
                 <HStack>
                   <InputGroup>
                     <InputLeftElement pointerEvents="none">
@@ -954,7 +956,7 @@ function TransactionsContent() {
                     />
                   )}
                 </HStack>
-              </Box>
+              </FormControl>
 
               {/* Clear Filters Button — desktop only (mobile clear lives in the toggle row) */}
               {hasActiveFilters && (
@@ -1171,7 +1173,14 @@ function TransactionsContent() {
           <ModalBody pb={6}>
             <VStack spacing={4} align="stretch">
               <Text>{t('processingLargeDataset')}</Text>
-              <Progress value={exportProgress} size="lg" colorScheme="brand" hasStripe isAnimated />
+              <Progress
+                value={exportProgress}
+                size="lg"
+                colorScheme="brand"
+                hasStripe
+                isAnimated
+                aria-label={t('exportingTransactions')}
+              />
               <Text fontSize="sm" color="fg.muted" textAlign="center">
                 {t('percentComplete', { percent: exportProgress })}
               </Text>

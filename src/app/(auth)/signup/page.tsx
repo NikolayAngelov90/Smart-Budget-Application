@@ -484,7 +484,16 @@ export default function SignupPage() {
         {/* Login Link */}
         <Text textAlign="center" fontSize="sm" color="fg.muted">
           {t('haveAccount')}{' '}
-          <Link href="/login" style={{ color: 'var(--chakra-colors-accent)', fontWeight: '600' }}>
+          <Link
+            href="/login"
+            style={{
+              color: 'var(--chakra-colors-accent)',
+              fontWeight: '600',
+              display: 'inline-flex',
+              alignItems: 'center',
+              minHeight: '44px',
+            }}
+          >
             {t('signInLink')}
           </Link>
         </Text>

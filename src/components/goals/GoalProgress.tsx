@@ -16,9 +16,11 @@ interface GoalProgressProps {
   currentAmount: number;
   targetAmount: number;
   currency: string;
+  /** What the bar is the progress of: the goal's name. */
+  label: string;
 }
 
-export function GoalProgress({ currentAmount, targetAmount, currency }: GoalProgressProps) {
+export function GoalProgress({ currentAmount, targetAmount, currency, label }: GoalProgressProps) {
   const locale = useAppLocale();
   const t = useTranslations('goals');
   const percentage =
@@ -27,7 +29,14 @@ export function GoalProgress({ currentAmount, targetAmount, currency }: GoalProg
 
   return (
     <Box>
-      <Progress value={percentage} colorScheme="brand" borderRadius="full" size="sm" mb={1} />
+      <Progress
+        value={percentage}
+        colorScheme="brand"
+        borderRadius="full"
+        size="sm"
+        mb={1}
+        aria-label={label}
+      />
       <Text fontSize="xs" color="fg.muted">
         {formatAmount(currentAmount, currency, locale)} /{' '}
         {formatAmount(targetAmount, currency, locale)}

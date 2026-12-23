@@ -99,7 +99,8 @@ export function Header() {
     >
       <Flex align="center" maxW="container.xl" mx="auto" justify="space-between">
         {/* Left: brand mark (no hamburger — bottom tab bar is the sole mobile nav) */}
-        <Heading as="h1" size="md" fontWeight="semibold" m={0}>
+        {/* The brand, not a heading: each page has its own H1 (17-2). */}
+        <Heading as="span" size="md" fontWeight="semibold" m={0}>
           <BrandMark />
         </Heading>
 

@@ -21,7 +21,7 @@
  */
 
 import { Box, HStack, Text, Badge } from '@chakra-ui/react';
-import { useTranslations } from 'next-intl';
+import { readableBadge } from '@/lib/utils/contrast';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
@@ -45,26 +45,6 @@ interface CategoryBadgeProps {
   showType?: boolean; // Optional: display category type
   /** The categories it is shown next to, where the person chooses or compares. */
   among?: readonly Category[];
-}
-
-/**
- * Calculate text color for badge variant based on background color
- * Ensures WCAG AA contrast compliance (3:1 minimum)
- */
-function getContrastTextColor(hexColor: string): string {
-  // Remove # if present
-  const hex = hexColor.replace('#', '');
-
-  // Convert to RGB
-  const r = parseInt(hex.substring(0, 2), 16);
-  const g = parseInt(hex.substring(2, 4), 16);
-  const b = parseInt(hex.substring(4, 6), 16);
-
-  // Calculate relative luminance (simplified formula)
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-
-  // Return white for dark backgrounds, dark gray for light backgrounds
-  return luminance > 0.5 ? '#2D3748' : '#FFFFFF';
 }
 
 /**
@@ -104,7 +84,6 @@ export function CategoryBadge({
   showType = false,
   among,
 }: CategoryBadgeProps) {
-  const t = useTranslations('categories');
   const name = useCategoryName()(category, among);
   // Variant: Dot (color circle + name)
   if (variant === 'dot') {
@@ -122,7 +101,7 @@ export function CategoryBadge({
           // inverts with the mode (a fixed light ring vanished on dark cards).
           border="1px solid"
           borderColor="border.onColor"
-          aria-label={t('colorIndicator', { name })}
+          aria-hidden
         />
         <Text fontSize={dimensions.fontSize} fontWeight="normal" lineHeight="short">
           {name}
@@ -139,12 +118,12 @@ export function CategoryBadge({
   // Variant: Badge (colored background)
   if (variant === 'badge') {
     const dimensions = getBadgeDimensions(size);
-    const textColor = getContrastTextColor(category.color);
+    const readable = readableBadge(category.color);
 
     return (
       <Badge
-        bg={category.color}
-        color={textColor}
+        bg={readable.background}
+        color={readable.color}
         fontSize={dimensions.fontSize}
         px={dimensions.px}
         py={dimensions.py}

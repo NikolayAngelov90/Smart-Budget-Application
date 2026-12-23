@@ -1,0 +1,87 @@
+name: Accessibility gate
+
+# Story 17-2. The app on the LOCAL Supabase stack, a seeded Bulgarian person with a
+# year of data, every signed-in route at 430x932 (touch) and 1440x900, the public
+# pages at 430x932, and axe-core (WCAG 2.1 A/AA) on each. It fails on:
+#   - any axe finding of impact critical or serious;
+#   - a signed-in page without exactly one H1;
+#   - a touch target under 44 x 44 on the phone run.
+# The audit and its gate are scripts/local-only/ui-audit-look.mjs (AUDIT_GATE=1).
+# Nothing here reaches production: the browser is blocked from every host but
+# localhost (scripts/local-only/guard.mjs proves it before the audit runs), and the
+# only keys are the ones the local stack prints for itself.
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  a11y:
+    name: Accessibility gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22.x
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install the pinned npm (package.json packageManager)
+        uses: ./.github/actions/pinned-npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      # The shared stack definition (read that file): the same one rls.yml and
+      # schema-drift.yml raise.
+      - name: Local Supabase stack (shared definition)
+        id: stack
+        uses: ./.github/actions/local-supabase
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Start the app on the local stack
+        run: |
+          nohup node scripts/local-only/app.mjs --port 3013 > app.log 2>&1 &
+          for i in $(seq 1 120); do
+            if curl -fsS http://localhost:3013/api/health/backend > /dev/null 2>&1; then
+              echo "the app answers after ${i} tries"; exit 0
+            fi
+            sleep 2
+          done
+          echo "the app did not answer in 240 s"; cat app.log; exit 1
+
+      - name: Run the audit with the gate
+        env:
+          AUDIT_GATE: '1'
+          AUDIT_OUT: a11y-out
+        run: node scripts/local-only/look.mjs scripts/local-only/ui-audit-look.mjs
+
+      - name: Keep the screenshots and audit.json
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a11y-audit
+          path: a11y-out
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: The app's log, on failure
+        if: failure()
+        run: tail -n 200 app.log || true
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop

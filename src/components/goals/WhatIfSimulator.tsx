@@ -176,8 +176,21 @@ export function WhatIfSimulator() {
                         <SliderTrack>
                           <SliderFilledTrack />
                         </SliderTrack>
-                        {/* Larger thumb on touch devices (44px-target guidance) */}
-                        <SliderThumb boxSize={{ base: 7, md: 5 }} />
+                        {/* On a phone a 44 px target (17-2) that still looks 28 px: a transparent
+                            thumb around a visible circle. */}
+                        <SliderThumb
+                          boxSize={{ base: '44px', md: 5 }}
+                          bg={{ base: 'transparent', md: 'white' }}
+                          boxShadow={{ base: 'none', md: 'base' }}
+                        >
+                          <Box
+                            display={{ base: 'block', md: 'none' }}
+                            boxSize={7}
+                            borderRadius="full"
+                            bg="white"
+                            boxShadow="base"
+                          />
+                        </SliderThumb>
                       </Slider>
                     </Box>
                   );

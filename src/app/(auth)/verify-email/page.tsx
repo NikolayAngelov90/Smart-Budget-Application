@@ -56,7 +56,16 @@ export default function VerifyEmailPage() {
 
         <Text fontSize="sm" color="fg.subtle">
           {t('verifyNotReceived')}{' '}
-          <Link href="/signup" style={{ color: 'var(--chakra-colors-accent)', fontWeight: '600' }}>
+          <Link
+            href="/signup"
+            style={{
+              color: 'var(--chakra-colors-accent)',
+              fontWeight: '600',
+              display: 'inline-flex',
+              alignItems: 'center',
+              minHeight: '44px',
+            }}
+          >
             {t('signUpAgain')}
           </Link>
         </Text>
