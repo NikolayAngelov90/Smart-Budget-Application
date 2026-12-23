@@ -12,7 +12,12 @@ jest.mock('@/lib/utils/date', () => ({
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
 }));
 
+jest.mock('@/lib/utils/logger', () => ({
+  logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
+
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
+import { logger } from '@/lib/utils/logger';
 import { getActivePlanWithProgress, generatePlan, updatePlanStatus } from '../recoveryPlanService';
 import type { RecoveryTarget } from '@/types/database.types';
 import { asStoredName } from '@/lib/categories/categoryName';
@@ -117,6 +122,7 @@ describe('recoveryPlanService', () => {
         end_date: '2026-05-01', // before today 2026-06-15
         status: 'active',
         targets: [SAMPLE_TARGET],
+        left_out_category_ids: [],
         created_at: '2026-04-01T00:00:00Z',
         updated_at: '2026-04-01T00:00:00Z',
       };
@@ -135,6 +141,7 @@ describe('recoveryPlanService', () => {
         end_date: '2026-07-05',
         status: 'active',
         targets: [SAMPLE_TARGET],
+        left_out_category_ids: [],
         created_at: '2026-06-05T00:00:00Z',
         updated_at: '2026-06-05T00:00:00Z',
       };
@@ -159,7 +166,69 @@ describe('recoveryPlanService', () => {
       // prorated target = 200 * (10/30) = 66.7; 150 > 66.7 → not on track
       expect(cat.on_track).toBe(false);
       expect(cat.pct_of_target).toBe(75); // 150/200
-      expect(result.plan).toMatchObject({ baseCurrency: 'USD', pendingCount: 1 });
+      expect(result.plan).toMatchObject({
+        baseCurrency: 'USD',
+        pendingCount: 1,
+        leftOutCount: 0,
+      });
+    });
+  });
+
+  describe('a plan that left categories out', () => {
+    const plan = {
+      id: 'plan-1',
+      user_id: 'u1',
+      start_date: '2026-05-20', // last month, seen from TODAY
+      end_date: '2026-06-19',
+      status: 'active',
+      targets: [SAMPLE_TARGET],
+      left_out_category_ids: ['cat-waits', 'cat-known'],
+      created_at: '2026-06-05T00:00:00Z',
+      updated_at: '2026-06-05T00:00:01Z',
+    };
+    const waiting = {
+      type: 'expense',
+      currency: 'EUR',
+      date: '2026-05-10',
+      category_id: 'cat-waits',
+      amount: 5,
+      base_amount: null,
+      base_currency: null,
+    };
+    const db = (update: object) =>
+      createSupabaseMock({
+        tables: {
+          recovery_plans: [{ data: plan, error: null }, update] as never,
+          transactions: { data: [waiting], error: null },
+          categories: { data: [], error: null },
+          user_profiles: { data: { preferences: { currency_format: 'USD' } }, error: null },
+        },
+      });
+
+    it('writes only over the plan it read: a currency change in between wins', async () => {
+      const supabase = db({ data: null, error: null }); // somebody else wrote first
+      const { plan: shown } = await getActivePlanWithProgress(supabase.client, 'u1', TODAY);
+      expect(supabase.callsTo('recovery_plans', 'update', 1)).toEqual([
+        [{ targets: [SAMPLE_TARGET], left_out_category_ids: ['cat-waits'] }],
+      ]);
+      expect(supabase.callsTo('recovery_plans', 'eq', 1)).toContainEqual([
+        'updated_at',
+        plan.updated_at,
+      ]);
+      expect(shown!.leftOutCount).toBe(2); // what was read; the next read settles it
+      // Settled from the three months before the PLAN's month, not before today's.
+      expect(supabase.allCallsTo('transactions', 'gte')).toContainEqual(['date', '2026-02-01']);
+    });
+
+    it('a failed write is logged, and the plan is shown as it was', async () => {
+      const supabase = db({ data: null, error: { message: 'down' } });
+      const { plan: shown } = await getActivePlanWithProgress(supabase.client, 'u1', TODAY);
+      expect(shown!.leftOutCount).toBe(2);
+      expect(logger.warn).toHaveBeenCalledWith(
+        'RecoveryPlanService',
+        '[PLAN_LEFT_OUT_NOT_SETTLED] plan-1',
+        { message: 'down' }
+      );
     });
   });
 
@@ -181,6 +250,7 @@ describe('recoveryPlanService', () => {
         end_date: '2026-07-15',
         status: 'active',
         targets: [SAMPLE_TARGET],
+        left_out_category_ids: [],
         created_at: '2026-06-15T00:00:00Z',
         updated_at: '2026-06-15T00:00:00Z',
       };

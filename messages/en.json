@@ -1040,6 +1040,7 @@
     "spentSoFar": "Spent",
     "onTrack": "On track",
     "overTarget": "Over target",
+    "leftOut": "{count, plural, one {# category left out until its amounts are converted} other {# categories left out until their amounts are converted}}",
     "dismiss": "I'm done with this plan",
     "actionFailed": "Something went wrong. Please try again."
   },

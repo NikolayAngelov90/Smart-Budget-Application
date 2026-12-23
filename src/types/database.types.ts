@@ -1769,6 +1769,8 @@ export interface RecoveryPlan {
   end_date: string; // YYYY-MM-DD (start + 30 days)
   status: RecoveryPlanStatus;
   targets: RecoveryTarget[];
+  /** Left out because an amount in their last three months was not converted yet. */
+  left_out_category_ids: string[];
   created_at: string;
   updated_at: string;
 }
@@ -1791,6 +1793,8 @@ export interface RecoveryPlanProgress {
   baseCurrency: string;
   /** Amounts in the plan's categories with no stored value yet, not in the spending (T10). */
   pendingCount: number;
+  /** Categories with no target until their amounts are converted. */
+  leftOutCount: number;
 }
 
 /** API response shape from GET /api/recovery-plan */

@@ -28,6 +28,7 @@ import type {
   Transaction,
 } from '@/types/database.types';
 import { currentCategories } from '@/lib/categories/currentCategories';
+import { logger } from '@/lib/utils/logger';
 
 const PLAN_DAYS = 30;
 
@@ -35,6 +36,10 @@ interface PlanDataset {
   currentMonthTransactions: Transaction[];
   historicalTransactions: Transaction[];
   categories: Category[];
+  /** Categories with an amount still waiting for its rate in the prior months. */
+  unknownHistory: Set<string>;
+  /** Those of them with spending this month: the ones a plan leaves out. */
+  leftOut: string[];
 }
 
 /**
@@ -46,6 +51,8 @@ interface PlanDataset {
  * 30 days: it would keep a month that was only half counted. One waiting THIS month
  * is simply not in the spending: what is known can only be too low, so a category over
  * its average is over it for certain.
+ *
+ * The plan says how many it left out, and keeps which ones (see settleLeftOut).
  */
 async function fetchPlanDataset(
   supabase: SupabaseClient,
@@ -90,13 +97,62 @@ async function fetchPlanDataset(
     historical.filter((tx) => tx.base_amount === null).map((tx) => tx.category_id)
   );
 
+  const current = (currentResult.data ?? []) as Transaction[];
+  const spentIn = new Set(current.map((tx) => tx.category_id));
+
   return {
-    currentMonthTransactions: inBaseCurrency((currentResult.data ?? []) as Transaction[]),
+    currentMonthTransactions: inBaseCurrency(current),
     historicalTransactions: inBaseCurrency(historical).filter(
       (tx) => !unknownHistory.has(tx.category_id)
     ),
     categories: (categoriesResult.data ?? []) as Category[],
+    unknownHistory,
+    leftOut: [...unknownHistory].filter((id) => spentIn.has(id)),
   };
+}
+
+/**
+ * "Left out until their amounts are converted": once they are, the category gets the
+ * target it would have had when the plan was made, if it was over its usual spending,
+ * and it stops being counted as left out either way.
+ */
+async function settleLeftOut(
+  supabase: SupabaseClient,
+  userId: string,
+  plan: RecoveryPlan
+): Promise<RecoveryPlan> {
+  if (plan.left_out_category_ids.length === 0) return plan;
+
+  // The month the plan was made in, not today's.
+  const dataset = await fetchPlanDataset(supabase, userId, new Date(`${plan.start_date}T00:00:00`));
+  const stillOut = plan.left_out_category_ids.filter((id) => dataset.unknownHistory.has(id));
+  if (stillOut.length === plan.left_out_category_ids.length) return plan;
+
+  const settled = plan.left_out_category_ids.filter((id) => !dataset.unknownHistory.has(id));
+  const changes = {
+    targets: [
+      ...plan.targets,
+      ...buildRecoveryPlanTargets(dataset).filter((t) => settled.includes(t.category_id)),
+    ],
+    left_out_category_ids: stillOut,
+  };
+  const { data, error } = await supabase
+    .from('recovery_plans')
+    .update(changes)
+    .eq('id', plan.id)
+    .eq('user_id', userId)
+    // Only the plan that was read: a currency change converts its targets, and must not
+    // be overwritten with the ones from before it.
+    .eq('updated_at', plan.updated_at)
+    .select('*')
+    .maybeSingle();
+  if (error) {
+    // The plan on the screen is still right: it says what it leaves out. The next read
+    // tries again.
+    logger.warn('RecoveryPlanService', `[PLAN_LEFT_OUT_NOT_SETTLED] ${plan.id}`, error);
+    return plan;
+  }
+  return (data as RecoveryPlan | null) ?? plan;
 }
 
 /** Computes progress for an active plan: actual spend per target since plan start. */
@@ -168,6 +224,7 @@ async function computeProgress(
       (count, target) => count + (spendByCategory.get(target.category_id)?.pending ?? 0),
       0
     ),
+    leftOutCount: plan.left_out_category_ids.length,
   };
 }
 
@@ -210,7 +267,12 @@ export async function getActivePlanWithProgress(
     return { plan: null, canGenerate };
   }
 
-  const progress = await computeProgress(supabase, userId, plan, today);
+  const progress = await computeProgress(
+    supabase,
+    userId,
+    await settleLeftOut(supabase, userId, plan),
+    today
+  );
   return { plan: progress, canGenerate };
 }
 
@@ -249,6 +311,7 @@ export async function generatePlan(
       end_date: endDate,
       status: 'active',
       targets,
+      left_out_category_ids: dataset.leftOut,
     })
     .select('*')
     .single();

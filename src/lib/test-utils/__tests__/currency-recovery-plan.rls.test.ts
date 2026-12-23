@@ -79,7 +79,7 @@ rlsDescribe('Currencies: the recovery plan', () => {
     svc = createServiceClient();
     userId = await createTestUser(email, PWD);
     caller = await signInAsTestUser(email, PWD);
-    for (const name of ['known', 'half known']) {
+    for (const name of ['known', 'half known', 'calm', 'idle']) {
       const row = { user_id: userId, name, color: '#48bb78', type: 'expense' };
       ids[name] = (
         await seedSingle<{ id: string }>(
@@ -87,19 +87,23 @@ rlsDescribe('Currencies: the recovery plan', () => {
           name
         )
       ).id;
+      if (name === 'idle') continue; // nothing this month: a plan has nothing to leave out
       await save([
-        [name, 300, TODAY],
+        // 'calm' is under its usual spending this month.
+        [name, name === 'calm' ? 10 : 300, TODAY],
         [name, 120, past(1)],
         [name, 100, past(2)],
       ]);
     }
     const { converted } = await convertPendingTransactions(svc, { userId });
-    if (converted !== 6) throw new Error(`expected 6 converted rows, got ${converted}`);
+    if (converted !== 9) throw new Error(`expected 9 converted rows, got ${converted}`);
     // Saved after the conversion: still waiting. In one category it is this month, in the
-    // other a month the target would be made of.
+    // other two a month the target would be made of.
     await save([
       ['known', 15, TODAY],
       ['half known', 15, past(2)],
+      ['calm', 15, past(2)],
+      ['idle', 15, past(2)],
     ]);
   });
 
@@ -123,11 +127,12 @@ rlsDescribe('Currencies: the recovery plan', () => {
         monthly_target: 92.42,
       }),
     ]);
+    expect([...plan.left_out_category_ids].sort()).toEqual([ids['half known'], ids.calm].sort());
   });
 
   it('its progress is stored amounts, in the currency it names, and counts what is waiting', async () => {
     const { plan } = await (await GET()).json();
-    expect(plan).toMatchObject({ baseCurrency: 'EUR', pendingCount: 1 });
+    expect(plan).toMatchObject({ baseCurrency: 'EUR', pendingCount: 1, leftOutCount: 2 });
     expect(plan.categories).toEqual([
       expect.objectContaining({
         category_id: ids.known,
@@ -136,5 +141,29 @@ rlsDescribe('Currencies: the recovery plan', () => {
         pct_of_target: 300,
       }),
     ]);
+  });
+
+  it('once their amounts are converted, a category over its usual gets its target', async () => {
+    await convertPendingTransactions(svc, { userId });
+    const { plan } = await (await GET()).json();
+    // 'calm' is known now too, and is not over its usual: nothing is left out any more.
+    expect(plan).toMatchObject({ pendingCount: 0, leftOutCount: 0 });
+    expect(plan.categories.map((c: { category_id: string }) => c.category_id)).toEqual([
+      ids.known,
+      ids['half known'],
+    ]);
+    expect(plan.categories[1]).toMatchObject({
+      current_spend: 277.26,
+      // 100 and 15 USD two months ago: 92.42 + 13.86 = 106.28, under last month's 110.91.
+      monthly_target: 106.28,
+    });
+    // Saved in the plan, not worked out again on every read.
+    const { data } = await svc
+      .from('recovery_plans')
+      .select('targets, left_out_category_ids')
+      .eq('user_id', userId)
+      .single();
+    expect(data!.left_out_category_ids).toEqual([]);
+    expect(data!.targets).toHaveLength(2);
   });
 });

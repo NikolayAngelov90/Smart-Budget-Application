@@ -200,6 +200,11 @@ export function RecoveryPlan() {
           ))}
         </Box>
         <NotYetConverted count={plan.pendingCount} mt={0} />
+        {plan.leftOutCount > 0 && (
+          <Text fontSize="xs" color="fg.muted" data-testid="plan-left-out">
+            {t('leftOut', { count: plan.leftOutCount })}
+          </Text>
+        )}
 
         <FinancialDisclaimer />
       </VStack>

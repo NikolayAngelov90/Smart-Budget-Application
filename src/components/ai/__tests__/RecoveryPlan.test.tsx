@@ -26,6 +26,7 @@ jest.mock('next-intl', () => ({
       onTrack: 'On track',
       overTarget: 'Over target',
       dismiss: "I'm done with this plan",
+      leftOut: `left out ${params?.count}`,
       notYetConverted: `notYetConverted ${params?.count}`,
       compact: 'For educational purposes only — not licensed financial advice.',
     };
@@ -53,7 +54,7 @@ function hookResult(overrides: Partial<ReturnType<typeof useRecoveryPlan>>) {
   };
 }
 
-function makeActivePlan(pendingCount = 0): RecoveryPlanProgress {
+function makeActivePlan(pendingCount = 0, leftOutCount = 0): RecoveryPlanProgress {
   return {
     plan: {
       id: 'plan-1',
@@ -62,6 +63,7 @@ function makeActivePlan(pendingCount = 0): RecoveryPlanProgress {
       end_date: '2026-07-05',
       status: 'active',
       targets: [],
+      left_out_category_ids: [],
       created_at: '2026-06-05T00:00:00Z',
       updated_at: '2026-06-05T00:00:00Z',
     },
@@ -69,6 +71,7 @@ function makeActivePlan(pendingCount = 0): RecoveryPlanProgress {
     days_remaining: 20,
     baseCurrency: 'CHF',
     pendingCount,
+    leftOutCount,
     categories: [
       {
         category_id: 'cat-d',
@@ -125,6 +128,13 @@ describe('RecoveryPlan', () => {
     // In the currency the server names, and nothing said about waiting amounts.
     expect(screen.getByText(/CHF.150\.00 \/ CHF.200\.00/)).toBeInTheDocument();
     expect(screen.queryByTestId('not-yet-converted')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('plan-left-out')).not.toBeInTheDocument();
+  });
+
+  it('says how many categories it leaves out', () => {
+    mockUseRecoveryPlan.mockReturnValue(hookResult({ plan: makeActivePlan(0, 3) }));
+    renderWithChakra(<RecoveryPlan />);
+    expect(screen.getByTestId('plan-left-out')).toHaveTextContent('left out 3');
   });
 
   it('says when amounts are missing from the spending (T10)', () => {
