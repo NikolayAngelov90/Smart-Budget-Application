@@ -8,7 +8,9 @@ import {
   CACHE_METADATA_KEY,
   localStorageProvider,
   loadPersistedEntries,
+  clearSWRCache,
 } from '@/lib/swr/localStorageProvider';
+import { readOwnerCookie, SAVED_OWNER_KEY } from '@/lib/auth/cacheOwner';
 import { createClient } from '@/lib/supabase/client';
 import { clearOfflineCache } from '@/lib/services/offlineService';
 import { usePWAAnalytics } from '@/hooks/usePWAAnalytics';
@@ -72,6 +74,25 @@ const SWR_OPTIONS = {
  *    matches the server's HTML. When a hook for it mounts, it shows the data (not loading) and
  *    revalidates.
  */
+function savedCacheBelongsToThisPerson(): boolean {
+  const owner = readOwnerCookie(document.cookie);
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(SAVED_OWNER_KEY);
+  } catch {
+    // swallow-ok: storage is blocked, so nothing was saved here to show either way.
+    return false;
+  }
+  if (owner && owner === saved) return true;
+  clearSWRCache(); // the saved figures, their owner, and the service worker's answer caches
+  try {
+    if (owner) localStorage.setItem(SAVED_OWNER_KEY, owner);
+  } catch {
+    // swallow-ok: as above; the next save records the owner instead.
+  }
+  return false;
+}
+
 function CacheSeeder() {
   const { cache, mutate } = useSWRConfig();
   const seeded = useRef(false);
@@ -79,6 +100,10 @@ function CacheSeeder() {
   useEffect(() => {
     if (seeded.current) return;
     seeded.current = true;
+
+    // Whose figures are saved here? Only the signed-in person's may show (the middleware's
+    // owner cookie; src/lib/auth/cacheOwner.ts). Missing or different: forget them, seed nothing.
+    if (!savedCacheBelongsToThisPerson()) return;
 
     for (const [key, state] of loadPersistedEntries()) {
       if (!state || state.data === undefined) continue;

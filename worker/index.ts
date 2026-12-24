@@ -11,6 +11,13 @@
 
 declare let self: ServiceWorkerGlobalScope;
 
+// The caches that held a person's answers before 2026-12-24 (/api answers, and the auth service's
+// answers in the catch-all): gone on activation, so an installed app updated from an older worker
+// cannot serve them to the next person (src/lib/pwa/runtimeCaching.ts).
+self.addEventListener('activate', (event: ExtendableEvent) => {
+  event.waitUntil(Promise.all(['api-cache', 'others'].map((name) => caches.delete(name))));
+});
+
 self.addEventListener('push', (event: PushEvent) => {
   if (!event.data) return;
 
@@ -38,12 +45,10 @@ self.addEventListener('notificationclick', (event: NotificationEvent) => {
   const url = ((event.notification.data as { url?: string }) ?? {}).url ?? '/dashboard';
 
   event.waitUntil(
-    self.clients
-      .matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clients) => {
-        const existing = clients.find((c) => c.url.includes(url));
-        if (existing) return existing.focus();
-        return self.clients.openWindow(url);
-      })
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      const existing = clients.find((c) => c.url.includes(url));
+      if (existing) return existing.focus();
+      return self.clients.openWindow(url);
+    })
   );
 });

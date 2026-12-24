@@ -120,6 +120,41 @@ describe('GET /auth/callback', () => {
     expect(fromCalls).not.toContain('user_profiles');
   });
 
+  describe('back where the person was going (2026-12-24)', () => {
+    const signIn = async (cookie?: string) => {
+      mockSupabase.auth.exchangeCodeForSession.mockResolvedValue({
+        data: { user: { id: mockUserId, user_metadata: {} } },
+        error: null,
+      });
+      const { GET } = await import('@/app/auth/callback/route');
+      const request = new Request('http://localhost:3000/auth/callback?code=c', {
+        headers: cookie ? { cookie } : {},
+      });
+      return (await GET(request as never)) as unknown as { headers: Headers };
+    };
+
+    it('returns to the remembered same-site path, query included, and forgets it', async () => {
+      const response = await signIn(`a=1; sb-return-path=${encodeURIComponent('/join?token=t1')}`);
+      expect(response.headers.get('Location')).toBe('http://localhost:3000/join?token=t1');
+      expect(response.headers.get('Set-Cookie')).toContain('sb-return-path=; Path=/; Max-Age=0');
+    });
+
+    it.each([
+      encodeURIComponent('https://evil.example/'),
+      encodeURIComponent('//evil.example'),
+      encodeURIComponent('/\\evil.example'),
+      '%E0%A4%A', // malformed: never a 500
+    ])('an unsafe or malformed remembered path (%s): the start page', async (value) => {
+      const response = await signIn(`sb-return-path=${value}`);
+      expect(response.headers.get('Location')).toBe('http://localhost:3000/');
+    });
+
+    it('nothing remembered: the start page', async () => {
+      const response = await signIn();
+      expect(response.headers.get('Location')).toBe('http://localhost:3000/');
+    });
+  });
+
   it('redirects to login when no code is present', async () => {
     const { GET } = await import('@/app/auth/callback/route');
 

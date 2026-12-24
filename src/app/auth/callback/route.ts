@@ -21,6 +21,7 @@ import type { NextRequest } from 'next/server';
 import { logger } from '@/lib/utils/logger';
 import { checkName } from '@/lib/validation/names';
 import { emailLocaleData, localeFromCookieHeader, storedEmailLocale } from '@/lib/auth/emailLocale';
+import { RETURN_PATH_COOKIE, safeRedirectTarget } from '@/lib/auth/routeAccess';
 
 /**
  * GET handler for OAuth callback
@@ -134,11 +135,33 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Success! Redirect to dashboard (root route)
-    // The middleware will handle session validation
-    return NextResponse.redirect(`${origin}/`);
+    // Success: back where the person was going (a same-site path remembered in a cookie by the
+    // sign-in page), else the start page. The middleware then validates the session.
+    const target = safeRedirectTarget(readReturnPath(request.headers.get('cookie')), origin, '/');
+    const response = NextResponse.redirect(`${origin}${target}`);
+    response.headers.append(
+      'Set-Cookie',
+      `${RETURN_PATH_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`
+    );
+    return response;
   }
 
   // No code present, redirect to login
   return NextResponse.redirect(`${origin}/login?error=missing_code`);
+}
+
+/** The remembered return path from the Cookie header, decoded once; malformed is none (never a 500). */
+function readReturnPath(cookieHeader: string | null): string {
+  const value = (cookieHeader ?? '')
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${RETURN_PATH_COOKIE}=`))
+    ?.slice(RETURN_PATH_COOKIE.length + 1);
+  if (!value) return '';
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    // swallow-ok: a value that does not decode is no return path; the start page is the answer.
+    return '';
+  }
 }

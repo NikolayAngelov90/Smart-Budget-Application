@@ -7,6 +7,8 @@
 import { toLocalISODate } from '@/lib/utils/date';
 
 const CACHE_SIZE_LIMIT = 50 * 1024 * 1024; // 50MB in bytes
+import { readOwnerCookie, SAVED_OWNER_KEY } from '@/lib/auth/cacheOwner';
+
 const CACHE_KEY_PREFIX = 'smart-budget-swr-cache';
 /** Removed when the saved cache is cleared (another tab listens for that, see Providers). */
 export const CACHE_METADATA_KEY = 'smart-budget-cache-metadata';
@@ -110,6 +112,23 @@ export function getCacheSizeMB(): number {
 }
 
 /**
+ * The service worker's caches that can hold a person's answers or signed-in pages (next.config.ts
+ * and src/lib/pwa/runtimeCaching.ts). Cleared with the saved cache: on sign-out, on /login, and
+ * when the saved cache belongs to someone else. Static assets (scripts, fonts, images) stay.
+ */
+export const PERSONAL_SW_CACHES = ['api-cache', 'others', 'next-data', 'start-url'];
+
+export async function clearServiceWorkerCaches(): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  try {
+    await Promise.all(PERSONAL_SW_CACHES.map((name) => caches.delete(name)));
+  } catch (error) {
+    // The Cache API refused (private mode, a storage error): nothing more can be done here.
+    console.error('Failed to clear service worker caches:', error);
+  }
+}
+
+/**
  * Clear all SWR cache from localStorage
  * Called on logout to prevent data leakage
  */
@@ -118,6 +137,7 @@ export function clearSWRCache(): void {
   if (typeof window === 'undefined') {
     return;
   }
+  void clearServiceWorkerCaches();
 
   try {
     // Scan ALL localStorage keys and remove any with our prefix.
@@ -131,8 +151,9 @@ export function clearSWRCache(): void {
     }
     keysToRemove.forEach((key) => localStorage.removeItem(key));
 
-    // Remove metadata
+    // Remove metadata, and whose cache it was
     localStorage.removeItem(CACHE_METADATA_KEY);
+    localStorage.removeItem(SAVED_OWNER_KEY);
   } catch (error) {
     console.error('Failed to clear SWR cache:', error);
   }
@@ -316,8 +337,13 @@ export function localStorageProvider(): Map<string, any> {
         }
       }
 
-      // Save to localStorage
+      // Save to localStorage, and whose figures these are when that is not recorded yet (a cache
+      // started on /login, where nobody was signed in, belongs to whoever signed in since).
       localStorage.setItem(`${CACHE_KEY_PREFIX}-${key}`, serialized);
+      if (localStorage.getItem(SAVED_OWNER_KEY) === null) {
+        const owner = readOwnerCookie(document.cookie);
+        if (owner) localStorage.setItem(SAVED_OWNER_KEY, owner);
+      }
 
       // Update metadata
       if (!metadata.keys.includes(key)) {

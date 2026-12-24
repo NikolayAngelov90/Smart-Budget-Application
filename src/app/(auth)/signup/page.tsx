@@ -45,6 +45,7 @@ import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons';
 import { FaGithub } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
 import { useForgetCachedData } from '@/lib/swr/useForgetCachedData';
+import { currentReturnPath, rememberReturnPath } from '@/lib/auth/routeAccess';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { createClient } from '@/lib/supabase/client';
 import { emailLocaleData, isSupportedLocale } from '@/lib/auth/emailLocale';
@@ -161,6 +162,9 @@ export default function SignupPage() {
     setIsLoading(true);
 
     try {
+      // The confirm-email link comes back through /auth/callback: it reads the return path
+      // from a cookie (in this browser; opened elsewhere, the link lands on the start page).
+      rememberReturnPath(currentReturnPath(''));
       const { error } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
@@ -238,6 +242,7 @@ export default function SignupPage() {
   // Handle social login (Google and GitHub)
   const handleSocialLogin = async (provider: 'google' | 'github') => {
     try {
+      rememberReturnPath(currentReturnPath(''));
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {

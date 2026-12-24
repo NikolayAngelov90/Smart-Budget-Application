@@ -1,0 +1,96 @@
+/**
+ * Which pages need a session, and where a sign-in may send the person afterwards.
+ *
+ * The rule is inverted (Niki, 2026-12-24): the PUBLIC pages are listed, and every other page needs
+ * a session, so a new page is protected by default. A test walks every page and route under
+ * src/app and fails on one that is in neither group (src/lib/auth/__tests__/routeAccess.test.ts).
+ *
+ * Used by the middleware (Edge runtime) and by the sign-in pages (browser): no Node APIs here.
+ */
+
+/** Pages and routes anyone may open, signed in or not. */
+export const PUBLIC_PATHS: readonly string[] = [
+  '/', // the landing page; after a sign-in it sends the person on (or shows the welcome)
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/reset-password', // its session comes from the email link, in the browser
+  '/verify-email',
+  '/auth/callback', // where Google and the confirm-email link land with their code
+];
+
+/** Prefixes of public routes with a variable part. */
+export const PUBLIC_PREFIXES: readonly string[] = [
+  '/manifest/', // the installed app's manifest, per language
+];
+
+/**
+ * True when the path may be opened without a session. A path with a file extension in its last
+ * segment is a file from public/ (the service worker, offline.html, icons), never a page.
+ */
+export function isPublicPath(pathname: string): boolean {
+  if (PUBLIC_PATHS.includes(pathname)) return true;
+  if (PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return true;
+  const last = pathname.slice(pathname.lastIndexOf('/') + 1);
+  return /\.[a-z0-9]+$/i.test(last);
+}
+
+/** The pages a signed-in person is sent away from (to the page they were going to). */
+export const SIGN_IN_PAGES: readonly string[] = ['/login', '/signup'];
+
+/**
+ * Where a sign-in may send the person: the given path, only when it stays on this site; else
+ * `fallback`. Rejects outside addresses in every spelling that browsers resolve elsewhere:
+ * "https://…", "//evil.com", "/\evil.com" (a backslash counts as a slash), "javascript:", and
+ * the same with encoded or leading/trailing whitespace. Returns path + query + hash.
+ */
+export function safeRedirectTarget(
+  raw: string | null | undefined,
+  origin: string,
+  fallback = '/'
+): string {
+  if (!raw) return fallback;
+  const candidate = raw.trim();
+  // Must be a path on this site: one leading slash, then not a second slash or a backslash.
+  if (!candidate.startsWith('/') || /^\/[/\\]/.test(candidate)) return fallback;
+  // Control characters (tab, newline) are dropped by URL parsers and can hide "//".
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/.test(candidate)) return fallback;
+  let url: URL;
+  try {
+    url = new URL(candidate, origin);
+  } catch {
+    // swallow-ok: an unparsable target is no target; the fallback is the safe answer.
+    return fallback;
+  }
+  if (url.origin !== new URL(origin).origin) return fallback;
+  // Never back to a sign-in page: that would loop.
+  if (SIGN_IN_PAGES.includes(url.pathname)) return fallback;
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/**
+ * The return path across a sign-in that leaves the site (Google, the confirm-email link): kept
+ * in a short-lived cookie, read by /auth/callback. A cookie, not a `?next=` on the callback URL:
+ * Supabase sends people only to redirect URLs on its allow-list, and a query could fail that match.
+ */
+export const RETURN_PATH_COOKIE = 'sb-return-path';
+
+/** Remember where to return after a sign-in that leaves the site (browser only). */
+export function rememberReturnPath(path: string): void {
+  if (typeof document === 'undefined') return;
+  const safe = safeRedirectTarget(path, window.location.origin, '');
+  document.cookie = safe
+    ? `${RETURN_PATH_COOKIE}=${encodeURIComponent(safe)}; Path=/; Max-Age=3600; SameSite=Lax`
+    : `${RETURN_PATH_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
+
+/** The ?redirect= of the current page, checked (browser only). */
+export function currentReturnPath(fallback = '/'): string {
+  if (typeof window === 'undefined') return fallback;
+  return safeRedirectTarget(
+    new URLSearchParams(window.location.search).get('redirect'),
+    window.location.origin,
+    fallback
+  );
+}

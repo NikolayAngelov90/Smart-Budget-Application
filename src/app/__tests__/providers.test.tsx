@@ -52,9 +52,21 @@ function DataProbe() {
   return <div>data:{data?.value ?? 'none'}</div>;
 }
 
+// The signed-in person's owner tag (the middleware's cookie) and the saved cache's owner: the same,
+// so saved figures may show. The owner tests below change one or the other.
+const OWNER_A = 'a'.repeat(64);
+const OWNER_B = 'b'.repeat(64);
+const setOwnerCookie = (tag: string | null) => {
+  document.cookie = tag
+    ? `sb-cache-owner=${tag}; path=/`
+    : 'sb-cache-owner=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+};
+
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(VERSION_KEY, '5');
+  setOwnerCookie(OWNER_A);
+  localStorage.setItem('smart-budget-cache-owner', OWNER_A);
 });
 
 describe('Providers — stable SWR provider', () => {
@@ -381,5 +393,48 @@ describe('Providers — stable SWR provider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'open' }));
     // Synchronously after the click's render: before SWR's deferred revalidation (rAF) runs.
     expect(screen.getByText('later:CACHED-LATER')).toBeInTheDocument();
+  });
+
+  describe('whose saved figures (the owner tag, 2026-12-24)', () => {
+    const seededProbe = async () => {
+      persist('/api/test', { value: 'CACHED-OF-A' });
+      global.fetch = jest.fn().mockReturnValue(new Promise(() => undefined)) as jest.Mock;
+      render(
+        <Providers>
+          <DataProbe />
+        </Providers>
+      );
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 30));
+      });
+    };
+
+    it("control: the saved cache is the signed-in person's: shown", async () => {
+      await seededProbe();
+      expect(screen.getByText('data:CACHED-OF-A')).toBeInTheDocument();
+    });
+
+    it('another person signed in (the cookie names someone else): forgotten, never shown', async () => {
+      setOwnerCookie(OWNER_B);
+      await seededProbe();
+      expect(screen.queryByText('data:CACHED-OF-A')).toBeNull();
+      expect(localStorage.getItem(`${PREFIX}-/api/test`)).toBeNull();
+      // ...and the saved cache now belongs to the person signed in
+      expect(localStorage.getItem('smart-budget-cache-owner')).toBe(OWNER_B);
+    });
+
+    it('nobody signed in (no cookie): forgotten, never shown', async () => {
+      setOwnerCookie(null);
+      await seededProbe();
+      expect(screen.queryByText('data:CACHED-OF-A')).toBeNull();
+      expect(localStorage.getItem(`${PREFIX}-/api/test`)).toBeNull();
+      expect(localStorage.getItem('smart-budget-cache-owner')).toBeNull();
+    });
+
+    it('a saved cache with no recorded owner (from before this check): forgotten', async () => {
+      localStorage.removeItem('smart-budget-cache-owner');
+      await seededProbe();
+      expect(screen.queryByText('data:CACHED-OF-A')).toBeNull();
+    });
   });
 });
