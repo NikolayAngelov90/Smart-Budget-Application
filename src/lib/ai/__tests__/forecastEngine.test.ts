@@ -98,6 +98,20 @@ const rentHistory = (day: number) => [3, 4, 5].map((m) => tx(CAT_RENT, 650, m, d
 
 describe('the forecast (method C2)', () => {
   describe("Niki's cases", () => {
+    it('rent usually on the 1st, not paid by the 5th: listed as expected, "usually paid by now" (Niki, 2026-12-25)', () => {
+      const other = [tx(CAT_FOOD, 20, 6, 3)]; // the month has an expense: the card shows
+      const row = forecastOf(CAT_RENT, on(6, 5), other, rentHistory(1))!;
+      expect(row).toMatchObject({
+        spent_so_far: 0,
+        projected_eom: 650,
+        usually_later: false,
+        usually_paid_by_now: true,
+      });
+      // Before its usual day it is "usually later" instead.
+      const early = forecastOf(CAT_RENT, on(6, 5), other, rentHistory(28))!;
+      expect(early).toMatchObject({ usually_later: true, usually_paid_by_now: false });
+    });
+
     it('rent paid on day 1: on day 2 and on day 23 the forecast is 650 (the old method: 9750 and 847.83 in June)', () => {
       const paid = [tx(CAT_RENT, 650, 6, 1)];
       expect(forecastOf(CAT_RENT, on(6, 2), paid, rentHistory(1))!.projected_eom).toBe(650);

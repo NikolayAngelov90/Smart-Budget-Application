@@ -306,3 +306,39 @@ Run with `$TEMP/mutmulti.py`, which restores files from copies, on the forecast 
   - R20, waiting history not counted;
   - R21, waiting-history categories not named.
 - **R2 survived and the guard was removed.** `!isExceeded` in the budget-line condition could never change the output: the over-by line already takes that place on an exceeded row with a forecast, and a waiting row has no forecast.
+
+## Niki's answers to D1 and D2 (2026-12-25), and the build
+
+- **D1: keep the card hidden on the 1st until the first expense.** No code change: the gate stays
+  (`computeEndOfMonthForecasts` returns `[]` for a month with no expense, pinned by "returns []
+  when the month has no expenses at all").
+- **D2: the line, slightly reworded:** EN "Usually paid by now" / BG „Обикновено вече е платено
+  по това време“. Built on branch `feat/forecast-late-bill`:
+  - the engine's estimate gains `usuallyPaidByNow`: rule 2 (a bill), nothing paid in the category
+    this month, its latest usual day is BEFORE today (on the day itself neither line: the day is
+    not over), and it is still expected (within the week of grace). Everything else: false;
+  - the API row carries `usually_paid_by_now` (optional: a response cached by an older build has
+    none, and then no line);
+  - the card shows the line when nothing is spent and there is a forecast, under the figures,
+    like F5. Writing the card's test found that the box holding these lines only rendered when
+    one of the other lines did: the new line was never visible. Fixed (the box now includes it).
+
+### Evidence
+
+- Engine and card suites: `Tests:       75 passed, 75 total` (engine: the day before / on / after
+  the usual day, the last day of grace, past grace, partly or fully paid, a bill paid twice a
+  month, not a bill; through `computeEndOfMonthForecasts`; card: shown, and not when something
+  is spent, there is no forecast, or an older cached response has no field).
+- Mutants, restored from copies, each red on the test named for it (control
+  `Tests:       75 passed, 75 total`): F1 the line on the usual day itself
+  `Tests:       1 failed, 74 passed, 75 total`; F2 although something is paid (1); F3 the flag not
+  passed to the card (1); F4 the card line although something is spent (1); F5 the line box
+  without the new line, the bug above (1); F6 the line without a forecast (1).
+- Screenshots, `epic-17/forecast-late-bill-screens/` (`scripts/local-only/forecast-late-bill-look.mjs`,
+  local stack, Bulgarian; rent 650 € paid on the 22nd of each of the last three months, not yet
+  this month; today the 25th): before (main at 2f9a848) `"Наем В РАМКИТЕ Изразходвано 0,00 €
+  Прогноза ~650 €"`; after `"… Прогноза ~650 € Обикновено вече е платено по това време"`.
+
+### Review triage
+
+(written before any fix, below)
