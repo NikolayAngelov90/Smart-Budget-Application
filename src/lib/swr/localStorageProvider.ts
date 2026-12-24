@@ -344,6 +344,13 @@ export function localStorageProvider(): Map<string, any> {
         const owner = readOwnerCookie(document.cookie);
         if (owner) localStorage.setItem(SAVED_OWNER_KEY, owner);
       }
+      // ...and which shape they have. Without it the next load reads a missing version as an
+      // old one and wipes everything: a cache started on /login (cleared there, version never
+      // written) was forgotten on the first reload after every sign-in (found by the browser
+      // check of 2026-12-24).
+      if (localStorage.getItem(CACHE_VERSION_KEY) !== String(CACHE_VERSION)) {
+        localStorage.setItem(CACHE_VERSION_KEY, String(CACHE_VERSION));
+      }
 
       // Update metadata
       if (!metadata.keys.includes(key)) {

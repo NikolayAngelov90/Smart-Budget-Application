@@ -431,6 +431,42 @@ describe('Providers — stable SWR provider', () => {
       expect(localStorage.getItem('smart-budget-cache-owner')).toBeNull();
     });
 
+    it('a session that began on /login keeps its saved figures on the next load', async () => {
+      // /login: nobody signed in, the seeder clears (and returns early)
+      localStorage.clear();
+      setOwnerCookie(null);
+      global.fetch = jest
+        .fn()
+        .mockResolvedValue({
+          ok: true,
+          json: async () => ({ value: 'SAVED-AFTER-SIGN-IN' }),
+        }) as jest.Mock;
+      const first = render(<Providers>{null}</Providers>);
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      // signed in (the middleware set the cookie); the dashboard saves its answer
+      setOwnerCookie(OWNER_A);
+      first.rerender(
+        <Providers>
+          <DataProbe />
+        </Providers>
+      );
+      expect(await screen.findByText('data:SAVED-AFTER-SIGN-IN')).toBeInTheDocument();
+      first.unmount();
+      // the next full load, the request still in flight: the saved figure shows
+      global.fetch = jest.fn().mockReturnValue(new Promise(() => undefined)) as jest.Mock;
+      render(
+        <Providers>
+          <DataProbe />
+        </Providers>
+      );
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 30));
+      });
+      expect(screen.getByText('data:SAVED-AFTER-SIGN-IN')).toBeInTheDocument();
+    });
+
     it('a saved cache with no recorded owner (from before this check): forgotten', async () => {
       localStorage.removeItem('smart-budget-cache-owner');
       await seededProbe();
