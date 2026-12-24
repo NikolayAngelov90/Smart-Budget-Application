@@ -64,7 +64,8 @@ export interface ForecastEngineInput {
   pendingHistoryCategoryIds?: ReadonlySet<string>;
 }
 
-type Payment = { day: number; amount: number };
+/** A payment: its day of the month and its stored base amount (`base_amount`). */
+type Payment = { day: number; base: number };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const daysIn = (year: number, month: number) => new Date(year, month, 0).getDate(); // month 1-12
@@ -92,7 +93,7 @@ export function forecastCategory(input: {
   daysInMonth: number;
 }): CategoryEstimate {
   const { current, history, day, daysInMonth } = input;
-  const sum = (ps: Payment[]) => ps.reduce((s, p) => s + p.amount, 0);
+  const sum = (ps: Payment[]) => ps.reduce((s, p) => s + p.base, 0);
   const spent = sum(current);
   const spentToDate = sum(current.filter((p) => p.day <= day));
   const enteredAhead = spent - spentToDate;
@@ -156,7 +157,7 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
       const months = map.get(tx.category_id) ?? new Map<string, Payment[]>();
       const key = tx.date.substring(0, 7);
       const list = months.get(key) ?? [];
-      list.push({ day: Number(tx.date.substring(8, 10)), amount: tx.base_amount });
+      list.push({ day: Number(tx.date.substring(8, 10)), base: tx.base_amount });
       months.set(key, list);
       map.set(tx.category_id, months);
     }
@@ -171,7 +172,7 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
   for (const category of categories) {
     // Every expense dated this month, as before (one entered ahead for a later day included).
     const payments = current.get(category.id)?.get(thisMonth) ?? [];
-    const spentSoFar = payments.reduce((s, p) => s + p.amount, 0);
+    const spentSoFar = payments.reduce((s, p) => s + p.base, 0);
     const months = historical.get(category.id);
     const history = historyKeys.map((key) => ({ payments: months?.get(key) ?? [] }));
 
@@ -187,7 +188,7 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
 
     // Historical monthly totals — fixed window, see fixedWindowMonthlyAverage
     const monthlyTotals = history
-      .map((h) => h.payments.reduce((s, p) => s + p.amount, 0))
+      .map((h) => h.payments.reduce((s, p) => s + p.base, 0))
       .filter((t) => t > 0);
     const historicalAvg = round2(fixedWindowMonthlyAverage(monthlyTotals));
     const resolved = resolveBudget({

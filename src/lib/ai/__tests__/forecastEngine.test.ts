@@ -216,9 +216,9 @@ describe('the forecast (method C2)', () => {
 
   describe('what counts as a bill', () => {
     const one = (
-      payments: { day: number; amount: number }[][],
+      payments: { day: number; base: number }[][],
       day: number,
-      current: { day: number; amount: number }[] = []
+      current: { day: number; base: number }[] = []
     ) =>
       forecastCategory({
         current,
@@ -229,22 +229,22 @@ describe('the forecast (method C2)', () => {
 
     it('a total exactly on the ±20% line counts (33, 44, 33: 44 is 1.2 × 36.67)', () => {
       expect(
-        one([[{ day: 14, amount: 33 }], [{ day: 16, amount: 44 }], [{ day: 16, amount: 33 }]], 20)
+        one([[{ day: 14, base: 33 }], [{ day: 16, base: 44 }], [{ day: 16, base: 33 }]], 20)
       ).toBeCloseTo(36.67, 2);
     });
 
     it('a total past ±20% is not a bill', () => {
       // 30, 45, 30: average 35, 45 is 1.29 × → rule 3, after day 20: nothing
       expect(
-        one([[{ day: 14, amount: 30 }], [{ day: 16, amount: 45 }], [{ day: 16, amount: 30 }]], 20)
+        one([[{ day: 14, base: 30 }], [{ day: 16, base: 45 }], [{ day: 16, base: 30 }]], 20)
       ).toBe(0);
     });
 
     it('three payments in a month is spending, not a bill', () => {
       const month = [
-        { day: 2, amount: 10 },
-        { day: 3, amount: 10 },
-        { day: 4, amount: 10 },
+        { day: 2, base: 10 },
+        { day: 3, base: 10 },
+        { day: 4, base: 10 },
       ];
       // Day 6, inside a bill's week of grace (latest day 4 + 7): a bill would expect its 30;
       // as spending, rule 3 expects what usually comes after day 6, which is nothing.
@@ -252,19 +252,19 @@ describe('the forecast (method C2)', () => {
     });
 
     it('a bill skipped in one of the 3 months is not a bill (rule 3: two thirds of it)', () => {
-      expect(one([[{ day: 28, amount: 60 }], [], [{ day: 28, amount: 60 }]], 20)).toBe(40);
+      expect(one([[{ day: 28, base: 60 }], [], [{ day: 28, base: 60 }]], 20)).toBe(40);
     });
 
     it('a category seen in only 1 of the 3 months is not expected again', () => {
-      expect(one([[], [], [{ day: 28, amount: 300 }]], 20)).toBe(0);
+      expect(one([[], [], [{ day: 28, base: 300 }]], 20)).toBe(0);
     });
   });
 
   describe('the review of 2026-12-24', () => {
     const one = (
-      history: { day: number; amount: number }[][],
+      history: { day: number; base: number }[][],
       day: number,
-      current: { day: number; amount: number }[] = []
+      current: { day: number; base: number }[] = []
     ) =>
       forecastCategory({
         current,
@@ -272,7 +272,7 @@ describe('the forecast (method C2)', () => {
         day,
         daysInMonth: 30,
       });
-    const pay = (day: number, amount: number) => ({ day, amount });
+    const pay = (day: number, base: number) => ({ day, base });
 
     it('F5 only when the spending usually comes later: rent due on the 28th, unpaid on day 15', () => {
       expect(one([[pay(28, 650)], [pay(28, 650)], [pay(28, 650)]], 15)).toEqual({
