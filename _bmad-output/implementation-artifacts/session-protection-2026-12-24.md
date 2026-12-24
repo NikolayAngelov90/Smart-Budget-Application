@@ -240,7 +240,7 @@ After the fixes: full unit suite `Tests: 261 skipped, 4508 passed, 4769 total`; 
 | A13 | low      | edge                          | **A future dynamic page whose id ends in a listed extension** (`/x/[id]` opened as `/x/report.json`) would skip the session check.                                                                                                                 | The route walk fails on a protected dynamic segment unless it is listed with that risk checked (none exists today).                                      |
 | A14 | low      | auditor                       | **The worker's activate cleanup had no test.**                                                                                                                                                                                                     | A test loads worker/index.ts with a stand-in `self` and runs the activate handler.                                                                       |
 
-**Decision needed (unchanged): D1 and D2 above.** The edge case hunter and the auditor both point at D1, the outage with a stale session; the edge case hunter adds a time-box on the access token's expiry as an option. The open token-refresh case (deferred above) belongs with D1 (b).
+**Decision needed (unchanged): D1 and D2 above.** *(Decided by Niki 2026-12-25: see "Decisions after the merge" at the end.)* The edge case hunter and the auditor both point at D1, the outage with a stale session; the edge case hunter adds a time-box on the access token's expiry as an option. The open token-refresh case (deferred above) belongs with D1 (b).
 
 **Defer:**
 
@@ -295,9 +295,15 @@ A production build of 2027b1e, the same local setup as above (the temporary conf
 - **D1: accepted limit, no extra expiry check.** The device only knows when the short-lived access
   token runs out (about an hour), not whether the session is still valid. A check on that would
   hide a legitimate person's own figures during an outage or offline, which the installed app
-  exists for. The owner tag already keeps OTHER people's figures out. So: during an outage, the
-  figures of the person last signed in on that browser can show until the auth service answers.
-  Option (b) above is not built.
-- **D2: no new secret.** The tag hashes a random user id, which cannot be guessed back from it,
-  and nothing trusts the tag for access (it only decides whether saved figures may be shown on
-  this device). `OWNER_TAG_SECRET` is not introduced.
+  exists for. The owner tag already keeps OTHER people's figures out of a signed-in session.
+  **Who the limit affects:** someone who opens a shared browser during an auth outage, after the
+  previous person's session ended WITHOUT a sign-out (a sign-out clears and reloads, so it is not
+  affected). They can see the previous person's saved figures until the auth service answers;
+  then the middleware sends them to sign in and the figures go. Option (b) above is not built.
+  The deferred "token refresh abandoned at the 3 s limit" item stays deferred on its own (it was
+  noted as belonging with (b)): it only costs a sign-in when the auth service takes over 3 s.
+- **D2: no new secret.** The tag is SHA-256 of a fixed label and the user id. It cannot be turned
+  back into the id. It CAN be computed by anyone who already knows the id (a household member sees
+  ids), so they could recognise the cookie as that person's: accepted, because the tag grants
+  nothing. It only decides whether figures already saved on that device are shown there, and every
+  request for data still goes through the session and RLS. `OWNER_TAG_SECRET` is not introduced.

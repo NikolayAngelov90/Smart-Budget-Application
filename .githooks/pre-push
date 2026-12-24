@@ -1,4 +1,9 @@
 #!/bin/sh
 # The pre-push check: CI's type check, linter and format check (scripts/ci/pre-push.mjs).
 # Installed by `npm install` (core.hooksPath = .githooks). Skip deliberately: git push --no-verify.
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-push: STOP. node is not on this git client's PATH, so the checks cannot run." >&2
+  echo "pre-push: push from a terminal where node works, or skip deliberately with --no-verify." >&2
+  exit 1
+fi
 exec node scripts/ci/pre-push.mjs "$@"

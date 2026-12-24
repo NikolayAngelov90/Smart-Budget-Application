@@ -179,6 +179,7 @@ When contributing to this codebase:
    npm run verify
    ```
    It runs every `run:` step of the CI test job, in CI's order: `npm ci`, type-check, lint, format:check, tests with coverage, the coverage scope and threshold checks, and the critical-severity audit. It skips only the env-var check, which needs CI's secrets. The step list is `scripts/ci/verify-steps.json`, and a test fails whenever `.github/workflows/test.yml` gains a step that `verify` does not run. The RLS suite (`npm run test:rls`) is a separate CI job.
+5. **The pre-push check** runs on every `git push`: CI's type check, linter and format check (about a minute; not the tests, so `npm run verify` above is still the rule). `npm install` / `npm ci` turns it on (`git config --local core.hooksPath` then says `.githooks`); a clone or worktree gets it on its next install. It refuses a push when the working tree is not what is pushed (uncommitted changes, or a branch other than the checked-out one). Skipping it takes `git push --no-verify`: a deliberate act, not a habit. Script: `scripts/ci/pre-push.mjs`.
 
 ## Project Structure
 
