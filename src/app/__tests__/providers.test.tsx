@@ -91,4 +91,85 @@ describe('Providers — stable SWR provider', () => {
     resolveFetch({ ok: true, json: async () => ({ value: 'FRESH' }) });
     expect(await screen.findByText('data:FRESH')).toBeInTheDocument();
   });
+
+  // 2026-12-24: saved figures at once AND one request per route. The old seeder called mutate()
+  // for a key whose hook already had its request in flight, which discards that request, so
+  // every route was fetched twice on every repeat visit.
+  const persist = (key: string, value: unknown) => {
+    localStorage.setItem(`${PREFIX}-${key}`, JSON.stringify({ data: value }));
+    const meta = JSON.parse(
+      localStorage.getItem(META_KEY) ?? '{"totalSize":0,"keys":[],"cacheTimestamp":0}'
+    );
+    meta.keys.push(key);
+    localStorage.setItem(META_KEY, JSON.stringify(meta));
+  };
+  const deferred = () => {
+    let resolve: (v: unknown) => void = () => {};
+    let reject: (e: unknown) => void = () => {};
+    const promise = new Promise((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  it('a repeat visit: the saved figure at once, and ONE request for the route', async () => {
+    persist('/api/test', { value: 'CACHED' });
+    const answer = deferred();
+    global.fetch = jest.fn().mockReturnValue(answer.promise) as jest.Mock;
+
+    render(
+      <Providers>
+        <DataProbe />
+      </Providers>
+    );
+
+    expect(await screen.findByText('data:CACHED')).toBeInTheDocument();
+    answer.resolve({ ok: true, json: async () => ({ value: 'FRESH' }) });
+    // The saved figure is replaced when the request returns (stale data does not stay).
+    expect(await screen.findByText('data:FRESH')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a key no hook uses yet: seeded, shown when its hook mounts, and requested once then', async () => {
+    persist('/api/later', { value: 'CACHED-LATER' });
+    const answer = deferred();
+    global.fetch = jest.fn().mockReturnValue(answer.promise) as jest.Mock;
+    function Later() {
+      const { data } = useSWR('/api/later', fetcher);
+      return <div>later:{data?.value ?? 'none'}</div>;
+    }
+    function Page() {
+      const [open, setOpen] = React.useState(false);
+      return open ? <Later /> : <button onClick={() => setOpen(true)}>open</button>;
+    }
+
+    render(
+      <Providers>
+        <Page />
+      </Providers>
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+    screen.getByRole('button', { name: 'open' }).click();
+    expect(await screen.findByText('later:CACHED-LATER')).toBeInTheDocument();
+    answer.resolve({ ok: true, json: async () => ({ value: 'FRESH-LATER' }) });
+    expect(await screen.findByText('later:FRESH-LATER')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('offline: the request fails and the saved figure stays', async () => {
+    persist('/api/test', { value: 'CACHED' });
+    const answer = deferred();
+    global.fetch = jest.fn().mockReturnValue(answer.promise) as jest.Mock;
+
+    render(
+      <Providers>
+        <DataProbe />
+      </Providers>
+    );
+    expect(await screen.findByText('data:CACHED')).toBeInTheDocument();
+    answer.reject(new TypeError('Failed to fetch'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByText('data:CACHED')).toBeInTheDocument();
+  });
 });
