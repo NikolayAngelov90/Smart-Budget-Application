@@ -4,9 +4,11 @@
  * BudgetForecast Component
  * Story 12.2: End-of-Month Budget Projections
  *
- * Displays projected end-of-month spending per category based on the current
- * daily spending rate. Categories projected to exceed their 3-month historical
- * average are flagged as "at risk" with a text badge (not color alone).
+ * The end-of-month forecast per category (method C2, see forecastEngine.ts), in whole units
+ * with "~". Each row is labelled with text, not colour alone: „Над бюджета“ when an explicit
+ * budget is already exceeded, „Риск“ when the forecast passes the budget, „В рамките“ otherwise.
+ * A row with nothing spent yet and a forecast says why („Обикновено се харчи по-късно…“); a row
+ * with no forecast yet shows what was spent, and the card says from when (F3).
  *
  * Progressive disclosure: renders null when user has no current-month data.
  */
@@ -15,7 +17,7 @@ import { Badge, Box, Flex, Heading, Skeleton, Text, VStack } from '@chakra-ui/re
 import { useTranslations } from 'next-intl';
 import { useBudgetForecast } from '@/lib/hooks/useBudgetForecast';
 import { NotYetConverted } from '@/components/common/NotYetConverted';
-import { formatAmount } from '@/lib/utils/formatAmount';
+import { formatAmount, formatEstimate } from '@/lib/utils/formatAmount';
 import type { CategoryForecast } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
@@ -33,9 +35,15 @@ interface ForecastRowProps {
 function ForecastRow({ forecast, among, currency }: ForecastRowProps) {
   const locale = useAppLocale();
   const t = useTranslations('budgetForecast');
+  const tBudgets = useTranslations('budgets');
   const shownName = useCategoryName();
   const { category_color, spent_so_far, projected_eom, is_at_risk, budget_amount, budget_source } =
     forecast;
+  // Optional in the type: a response cached by an older build has no such field.
+  const isExceeded = forecast.is_exceeded === true;
+  const estimate =
+    projected_eom === null ? undefined : formatEstimate(projected_eom, currency, locale);
+  const shownForecast = estimate ? t('estimate', { amount: estimate }) : undefined;
 
   // ADR-025 honesty: name the comparison target when it's a user-set budget.
   // Average-baseline rows keep today's exact copy (zero-config must stay unchanged),
@@ -44,73 +52,95 @@ function ForecastRow({ forecast, among, currency }: ForecastRowProps) {
   const showBudgetLine = budget_source === 'explicit' && hasBaseline;
 
   return (
-    <Flex
-      direction={{ base: 'column', md: 'row' }}
-      align={{ base: 'stretch', md: 'center' }}
-      justify="space-between"
-      px={4}
-      py={3}
-      borderBottom="1px solid"
-      borderColor="border"
-      gap={2}
-    >
-      {/* Left: color swatch + name + risk badge (own full-width line on mobile) */}
-      <Flex align="center" gap={2} flex={{ md: 1 }} minW={0}>
-        <Box
-          w={3}
-          h={3}
-          borderRadius="full"
-          bg={category_color}
-          flexShrink={0}
-          aria-hidden="true"
-        />
-        <Text fontWeight="medium" noOfLines={1}>
-          {shownName(forecast, among)}
-        </Text>
-        {is_at_risk ? (
-          <Badge colorScheme="orange" flexShrink={0}>
-            {t('atRisk')}
-          </Badge>
-        ) : hasBaseline ? (
-          <Badge colorScheme="green" flexShrink={0}>
-            {t('onTrack')}
-          </Badge>
-        ) : null}
-      </Flex>
-
-      {/* Right: spent so far + projected EOM (spread on mobile) */}
+    <Box px={4} py={3} borderBottom="1px solid" borderColor="border">
       <Flex
-        align="center"
-        gap={4}
-        flexShrink={0}
-        w={{ base: 'full', md: 'auto' }}
-        justify={{ base: 'space-between', md: 'flex-end' }}
+        direction={{ base: 'column', md: 'row' }}
+        align={{ base: 'stretch', md: 'center' }}
+        justify="space-between"
+        gap={2}
       >
-        <Box textAlign="right">
-          <Text fontSize="xs" color="fg.subtle">
-            {t('spentSoFar')}
+        {/* Left: color swatch + name + risk badge (own full-width line on mobile) */}
+        <Flex align="center" gap={2} flex={{ md: 1 }} minW={0}>
+          <Box
+            w={3}
+            h={3}
+            borderRadius="full"
+            bg={category_color}
+            flexShrink={0}
+            aria-hidden="true"
+          />
+          <Text fontWeight="medium" noOfLines={1}>
+            {shownName(forecast, among)}
           </Text>
-          <Text fontWeight="medium">{formatAmount(spent_so_far, currency, locale)}</Text>
-        </Box>
-        <Box textAlign="right" minW="90px">
-          <Text fontSize="xs" color="fg.subtle">
-            {t('projectedEOM')}
-          </Text>
-          <Text
-            fontWeight="semibold"
-            color={is_at_risk ? 'warning.fg' : 'fg'}
-            aria-label={`${t('projectedEOM')}: ${formatAmount(projected_eom, currency, locale)}`}
-          >
-            {formatAmount(projected_eom, currency, locale)}
-          </Text>
-          {showBudgetLine && (
-            <Text fontSize="xs" color="accent">
-              {t('vsYourBudget', { amount: formatAmount(budget_amount, currency, locale) })}
+          {isExceeded ? (
+            <Badge colorScheme="red" flexShrink={0}>
+              {t('overBudget')}
+            </Badge>
+          ) : is_at_risk ? (
+            <Badge colorScheme="orange" flexShrink={0}>
+              {t('atRisk')}
+            </Badge>
+          ) : hasBaseline ? (
+            <Badge colorScheme="green" flexShrink={0}>
+              {t('onTrack')}
+            </Badge>
+          ) : null}
+        </Flex>
+
+        {/* Right: spent so far + projected EOM (spread on mobile) */}
+        <Flex
+          align="center"
+          gap={4}
+          flexShrink={0}
+          w={{ base: 'full', md: 'auto' }}
+          justify={{ base: 'space-between', md: 'flex-end' }}
+        >
+          <Box textAlign="right">
+            <Text fontSize="xs" color="fg.subtle">
+              {t('spentSoFar')}
+            </Text>
+            <Text fontWeight="medium">{formatAmount(spent_so_far, currency, locale)}</Text>
+          </Box>
+          {shownForecast && (
+            <Box textAlign="right" minW="90px">
+              <Text fontSize="xs" color="fg.subtle">
+                {t('projectedEOM')}
+              </Text>
+              <Text
+                fontWeight="semibold"
+                color={is_at_risk || isExceeded ? 'warning.fg' : 'fg'}
+                aria-label={`${t('projectedEOM')}: ${shownForecast}`}
+              >
+                {shownForecast}
+              </Text>
+            </Box>
+          )}
+        </Flex>
+      </Flex>
+      {/* Under the figures: the budget line, and why a row with nothing spent has a forecast */}
+      {(showBudgetLine || (spent_so_far === 0 && shownForecast)) && (
+        <Box textAlign="right" mt={1}>
+          {isExceeded ? (
+            <Text fontSize="xs" color="warning.fg" data-testid="forecast-over-by">
+              {tBudgets('overBy', {
+                amount: formatAmount(spent_so_far - budget_amount, currency, locale),
+              })}
+            </Text>
+          ) : (
+            showBudgetLine && (
+              <Text fontSize="xs" color="accent">
+                {t('vsYourBudget', { amount: formatAmount(budget_amount, currency, locale) })}
+              </Text>
+            )
+          )}
+          {spent_so_far === 0 && shownForecast && (
+            <Text fontSize="xs" color="fg.subtle" data-testid="forecast-usually-later">
+              {t('usuallyLater')}
             </Text>
           )}
         </Box>
-      </Flex>
-    </Flex>
+      )}
+    </Box>
   );
 }
 
@@ -158,6 +188,11 @@ export function BudgetForecast() {
             />
           ))}
         </Box>
+        {forecasts.some((f) => f.no_forecast_reason === 'too_early') && (
+          <Text fontSize="sm" color="fg.muted" data-testid="forecast-from-fifth">
+            {t('fromTheFifth')}
+          </Text>
+        )}
         <NotYetConverted count={pendingCount} mt={0} />
       </VStack>
     </Box>

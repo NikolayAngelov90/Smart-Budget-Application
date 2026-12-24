@@ -1066,7 +1066,11 @@
     "atRisk": "At risk",
     "onTrack": "On track",
     "vsYourBudget": "vs your budget of {amount}",
-    "noData": "No spending data for this month yet"
+    "noData": "No spending data for this month yet",
+    "overBudget": "Over budget",
+    "estimate": "~{amount}",
+    "usuallyLater": "Usually spent later in the month",
+    "fromTheFifth": "Categories with little earlier spending get a forecast from the 5th of the month."
   },
   "budgets": {
     "healthTitle": "Budget Health",
@@ -1494,7 +1498,8 @@
       "valuesValue": "{value}: {percent} of expenses",
       "recoveryNone": "Not needed: no category is over its usual",
       "subscriptionsNone": "No recurring payments found yet",
-      "digestNone": "The digest appears after your first full week"
+      "digestNone": "The digest appears after your first full week",
+      "forecastFromFifth": "From the 5th"
     },
     "categoriesSubtitle": "{period} · {amount}",
     "categoryTransactions": "{count, plural, one {# transaction} other {# transactions}}"

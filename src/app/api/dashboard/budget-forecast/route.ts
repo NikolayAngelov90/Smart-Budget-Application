@@ -3,8 +3,8 @@
  * Story 12.2: End-of-Month Budget Projections
  *
  * GET /api/dashboard/budget-forecast
- * Returns per-category end-of-month spending forecasts based on the current
- * daily spending rate extrapolated against a 3-month historical average.
+ * Returns per-category end-of-month spending forecasts (method C2, forecastEngine.ts),
+ * each against its resolved budget (ADR-025).
  *
  * Security:
  * - Authentication required (Supabase session)
@@ -128,12 +128,17 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // A category with an amount this month still waiting gets no forecast (partial: suppress).
+    const pendingCategoryIds = new Set(
+      (currentResult.data ?? []).filter((r) => r.base_amount === null).map((r) => r.category_id)
+    );
     const forecasts = computeEndOfMonthForecasts({
       currentMonthTransactions,
       historicalTransactions,
       categories,
       today,
       budgets,
+      pendingCategoryIds,
     });
 
     const ownCategories = new Set(categories.filter((c) => c.user_id === user.id).map((c) => c.id));

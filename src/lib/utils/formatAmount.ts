@@ -40,3 +40,27 @@ export function formatPercent(
 ): string {
   return `${sign && value > 0 ? '+' : ''}${formatNumber(value, locale, digits)}%`;
 }
+
+/**
+ * An estimate ("~" comes from the text around it), in whole units: "1759 €", not "1758,92 €",
+ * which would claim a precision an estimate lacks (Niki, 2026-12-24). Undefined without a
+ * currency: a figure in an unknown currency is no figure.
+ */
+export function formatEstimate(
+  amount: number,
+  currency: string | undefined,
+  locale: SupportedLocale
+): string | undefined {
+  if (!currency) return undefined;
+  try {
+    return new Intl.NumberFormat(intlLocale(locale), {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(Math.round(amount));
+  } catch {
+    // swallow-ok: as formatAmount, an unknown code is shown as given, the amount unchanged.
+    return `${currency} ${Math.round(amount)}`;
+  }
+}

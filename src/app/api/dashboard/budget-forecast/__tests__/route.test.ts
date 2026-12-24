@@ -166,6 +166,29 @@ describe('GET /api/dashboard/budget-forecast', () => {
     );
   });
 
+  it('tells the engine which categories have an amount this month waiting for conversion', async () => {
+    const row = (id: string, category_id: string, base_amount: number | null) => ({
+      id,
+      user_id: 'user-1',
+      category_id,
+      amount: 10,
+      type: 'expense',
+      date: '2026-06-05',
+      currency: 'USD',
+      base_amount,
+    });
+    mockCreateClient.mockResolvedValue(
+      makeSupabaseMock({
+        currentTx: [row('t1', 'cat-1', 9), row('t2', 'cat-2', null), row('t3', 'cat-3', 4)],
+      }) as never
+    );
+    await GET(getRequest());
+    const input = mockComputeForecasts.mock.calls[0]![0];
+    expect([...(input.pendingCategoryIds ?? [])]).toEqual(['cat-2']);
+    // The waiting row is in no figure: only converted rows reach the engine.
+    expect(input.currentMonthTransactions.map((t) => t.id)).toEqual(['t1', 't3']);
+  });
+
   it('returns 500 on database error', async () => {
     // Auth succeeds, the reads fail. The route throws the current-month error
     // into its catch, which answers 500 - the same catch the old rejecting
