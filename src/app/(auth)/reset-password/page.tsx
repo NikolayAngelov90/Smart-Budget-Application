@@ -15,7 +15,7 @@
  */
 
 import { useState, useEffect, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   Box,
@@ -48,7 +48,6 @@ import {
 } from '@/lib/validation/password';
 
 function ResetPasswordForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();
   const supabase = createClient();
@@ -166,9 +165,9 @@ function ResetPasswordForm() {
       // Sign out to clear session and redirect to login
       await supabase.auth.signOut();
 
-      // Redirect to login page
+      // Redirect to login page, reloading: no request or cached figure survives (as the header).
       setTimeout(() => {
-        router.push('/login');
+        window.location.assign('/login');
       }, 1000);
     } catch {
       toast({

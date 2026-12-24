@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   Box,
   Flex,
@@ -14,6 +13,7 @@ import {
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { createClient } from '@/lib/supabase/client';
+import { signOut } from '@/lib/auth/client';
 import { SyncStatusIndicator } from '@/components/shared/SyncStatusIndicator';
 import { AccountSheet } from './AccountSheet';
 import { BrandMark } from './BrandMark';
@@ -22,7 +22,6 @@ import { useUserProfile } from '@/hooks/useUserProfile';
 import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function Header() {
-  const router = useRouter();
   const toast = useToast();
   const errorText = useErrorText();
   const t = useTranslations('header');
@@ -55,8 +54,10 @@ export function Header() {
   }, [supabase.auth]);
 
   const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) {
+    try {
+      // The app's sign-out: it clears the saved cache before ending the session.
+      await signOut();
+    } catch (error) {
       toast({
         title: t('logoutError'),
         description: errorText(error),
@@ -64,9 +65,11 @@ export function Header() {
         duration: 3000,
         isClosable: true,
       });
-    } else {
-      router.push('/login');
+      return;
     }
+    // A reload, not router.push: it ends every request still in flight and all of SWR's state,
+    // so no answer of the previous person can reach the next person's cache (review P2).
+    window.location.assign('/login');
   };
 
   const displayName = profile?.display_name || user?.email?.split('@')[0] || 'User';

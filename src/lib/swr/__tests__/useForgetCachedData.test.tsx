@@ -60,3 +60,27 @@ it.each(['src/app/(auth)/login/page.tsx', 'src/app/(auth)/signup/page.tsx'])(
     expect(source).toMatch(/^\s*useForgetCachedData\(\);/m);
   }
 );
+
+// Review P2: a sign-out reloads the page, ending every request still in flight and all of SWR's
+// state, so no answer of the previous person reaches the next person's cache.
+it('the header signs out with the app sign-out (which clears the saved cache) and reloads onto /login', () => {
+  const source = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/layout/Header.tsx'),
+    'utf8'
+  );
+  const logout = source
+    .slice(source.indexOf('const handleLogout'), source.indexOf('const displayName'))
+    .replace(/\/\/.*$/gm, ''); // code only: the comments name what it does NOT do
+  expect(logout).toMatch(/await signOut\(\);/);
+  expect(logout).toMatch(/window\.location\.assign\('\/login'\)/);
+  expect(logout).not.toMatch(/router\.push|supabase\.auth\.signOut/);
+});
+
+it('the password reset reloads onto /login after signing out', () => {
+  const source = fs.readFileSync(
+    path.join(process.cwd(), 'src/app/(auth)/reset-password/page.tsx'),
+    'utf8'
+  );
+  expect(source).toMatch(/window\.location\.assign\('\/login'\)/);
+  expect(source).not.toMatch(/router\.push\('\/login'\)/);
+});
