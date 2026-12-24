@@ -468,12 +468,10 @@ describe('Providers — stable SWR provider', () => {
     it("another tab holding someone else's figures cannot save them under this person's name", async () => {
       // The saved cache is recorded as B's (B signed in in another tab); this tab's cookie is A's.
       localStorage.setItem('smart-budget-cache-owner', OWNER_B);
-      global.fetch = jest
-        .fn()
-        .mockResolvedValue({
-          ok: true,
-          json: async () => ({ value: 'FIGURES-OF-A' }),
-        }) as jest.Mock;
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ value: 'FIGURES-OF-A' }),
+      }) as jest.Mock;
       // Skip the seeder's forget (it would re-record): mount only the probe under the provider
       // after the seeder has run, then restore B's record and let A's answer arrive.
       render(
@@ -487,12 +485,10 @@ describe('Providers — stable SWR provider', () => {
     });
 
     it('control: the same person saves', async () => {
-      global.fetch = jest
-        .fn()
-        .mockResolvedValue({
-          ok: true,
-          json: async () => ({ value: 'FIGURES-OF-A' }),
-        }) as jest.Mock;
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ value: 'FIGURES-OF-A' }),
+      }) as jest.Mock;
       render(
         <Providers>
           <DataProbe />
