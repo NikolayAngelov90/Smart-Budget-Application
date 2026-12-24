@@ -58,8 +58,8 @@ const OWNER_A = 'a'.repeat(64);
 const OWNER_B = 'b'.repeat(64);
 const setOwnerCookie = (tag: string | null) => {
   document.cookie = tag
-    ? `sb-cache-owner=${tag}; path=/`
-    : 'sb-cache-owner=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    ? `app-cache-owner=${tag}; path=/`
+    : 'app-cache-owner=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 };
 
 beforeEach(() => {
@@ -435,12 +435,10 @@ describe('Providers — stable SWR provider', () => {
       // /login: nobody signed in, the seeder clears (and returns early)
       localStorage.clear();
       setOwnerCookie(null);
-      global.fetch = jest
-        .fn()
-        .mockResolvedValue({
-          ok: true,
-          json: async () => ({ value: 'SAVED-AFTER-SIGN-IN' }),
-        }) as jest.Mock;
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ value: 'SAVED-AFTER-SIGN-IN' }),
+      }) as jest.Mock;
       const first = render(<Providers>{null}</Providers>);
       await act(async () => {
         await new Promise((r) => setTimeout(r, 20));
@@ -465,6 +463,43 @@ describe('Providers — stable SWR provider', () => {
         await new Promise((r) => setTimeout(r, 30));
       });
       expect(screen.getByText('data:SAVED-AFTER-SIGN-IN')).toBeInTheDocument();
+    });
+
+    it("another tab holding someone else's figures cannot save them under this person's name", async () => {
+      // The saved cache is recorded as B's (B signed in in another tab); this tab's cookie is A's.
+      localStorage.setItem('smart-budget-cache-owner', OWNER_B);
+      global.fetch = jest
+        .fn()
+        .mockResolvedValue({
+          ok: true,
+          json: async () => ({ value: 'FIGURES-OF-A' }),
+        }) as jest.Mock;
+      // Skip the seeder's forget (it would re-record): mount only the probe under the provider
+      // after the seeder has run, then restore B's record and let A's answer arrive.
+      render(
+        <Providers>
+          <DataProbe />
+        </Providers>
+      );
+      localStorage.setItem('smart-budget-cache-owner', OWNER_B);
+      expect(await screen.findByText('data:FIGURES-OF-A')).toBeInTheDocument();
+      expect(localStorage.getItem(`${PREFIX}-/api/test`)).toBeNull();
+    });
+
+    it('control: the same person saves', async () => {
+      global.fetch = jest
+        .fn()
+        .mockResolvedValue({
+          ok: true,
+          json: async () => ({ value: 'FIGURES-OF-A' }),
+        }) as jest.Mock;
+      render(
+        <Providers>
+          <DataProbe />
+        </Providers>
+      );
+      expect(await screen.findByText('data:FIGURES-OF-A')).toBeInTheDocument();
+      expect(localStorage.getItem(`${PREFIX}-/api/test`)).not.toBeNull();
     });
 
     it('a saved cache with no recorded owner (from before this check): forgotten', async () => {

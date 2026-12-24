@@ -18,6 +18,8 @@ const PREFIX = 'smart-budget-swr-cache';
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('smart-budget-cache-version', '5');
+  // Saves happen only for the person signed in (the middleware's owner cookie).
+  document.cookie = `app-cache-owner=${'a'.repeat(64)}; path=/`;
 });
 
 it('forgets the live cache and the saved copy', async () => {
@@ -73,6 +75,11 @@ it('the header signs out with the app sign-out (which clears the saved cache) an
     .replace(/\/\/.*$/gm, ''); // code only: the comments name what it does NOT do
   expect(logout).toMatch(/await signOut\(\);/);
   expect(logout).toMatch(/window\.location\.assign\('\/login'\)/);
+  // the service worker's caches cleared BEFORE the reload, not cut off by it
+  expect(logout.indexOf('await clearServiceWorkerCaches();')).toBeGreaterThan(-1);
+  expect(logout.indexOf('await clearServiceWorkerCaches();')).toBeLessThan(
+    logout.indexOf("window.location.assign('/login')")
+  );
   expect(logout).not.toMatch(/router\.push|supabase\.auth\.signOut/);
 });
 

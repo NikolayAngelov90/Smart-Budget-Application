@@ -48,6 +48,31 @@ const SWR_OPTIONS = {
 };
 
 /**
+ * Whether the saved figures belong to the person signed in now: the saved owner tag equals the
+ * middleware's owner cookie (src/lib/auth/cacheOwner.ts). Missing or different: the saved cache,
+ * its owner tag and the service worker's personal caches are forgotten, and the new owner is
+ * recorded. Nothing is seeded then.
+ */
+function savedCacheBelongsToThisPerson(): boolean {
+  const owner = readOwnerCookie(document.cookie);
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(SAVED_OWNER_KEY);
+  } catch {
+    // swallow-ok: storage is blocked, so nothing was saved here to show either way.
+    return false;
+  }
+  if (owner && owner === saved) return true;
+  clearSWRCache(); // the saved figures, their owner, and the service worker's answer caches
+  try {
+    if (owner) localStorage.setItem(SAVED_OWNER_KEY, owner);
+  } catch {
+    // swallow-ok: as above; the next save records the owner instead.
+  }
+  return false;
+}
+
+/**
  * Seeds the live SWR cache with the localStorage-persisted entries once, after mount, so saved
  * figures show at once AND each route is requested once (2026-12-24: the old seeder used
  * `mutate` for every key, which discards the request a mounted hook already has in flight, so
@@ -74,25 +99,6 @@ const SWR_OPTIONS = {
  *    matches the server's HTML. When a hook for it mounts, it shows the data (not loading) and
  *    revalidates.
  */
-function savedCacheBelongsToThisPerson(): boolean {
-  const owner = readOwnerCookie(document.cookie);
-  let saved: string | null = null;
-  try {
-    saved = localStorage.getItem(SAVED_OWNER_KEY);
-  } catch {
-    // swallow-ok: storage is blocked, so nothing was saved here to show either way.
-    return false;
-  }
-  if (owner && owner === saved) return true;
-  clearSWRCache(); // the saved figures, their owner, and the service worker's answer caches
-  try {
-    if (owner) localStorage.setItem(SAVED_OWNER_KEY, owner);
-  } catch {
-    // swallow-ok: as above; the next save records the owner instead.
-  }
-  return false;
-}
-
 function CacheSeeder() {
   const { cache, mutate } = useSWRConfig();
   const seeded = useRef(false);

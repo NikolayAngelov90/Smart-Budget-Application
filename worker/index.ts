@@ -11,11 +11,11 @@
 
 declare let self: ServiceWorkerGlobalScope;
 
-// The caches that held a person's answers before 2026-12-24 (/api answers, and the auth service's
-// answers in the catch-all): gone on activation, so an installed app updated from an older worker
-// cannot serve them to the next person (src/lib/pwa/runtimeCaching.ts).
+// The /api answers cached before 2026-12-24: no rule uses "api-cache" any more, so they could not
+// be served; deleted on activation anyway (src/lib/pwa/runtimeCaching.ts). Not "others": the new
+// rules still use it for offline pages, and its old cross-site entries match no route now.
 self.addEventListener('activate', (event: ExtendableEvent) => {
-  event.waitUntil(Promise.all(['api-cache', 'others'].map((name) => caches.delete(name))));
+  event.waitUntil(caches.delete('api-cache'));
 });
 
 self.addEventListener('push', (event: PushEvent) => {

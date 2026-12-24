@@ -5,9 +5,9 @@
  */
 
 import { toLocalISODate } from '@/lib/utils/date';
+import { readOwnerCookie, SAVED_OWNER_KEY } from '@/lib/auth/cacheOwner';
 
 const CACHE_SIZE_LIMIT = 50 * 1024 * 1024; // 50MB in bytes
-import { readOwnerCookie, SAVED_OWNER_KEY } from '@/lib/auth/cacheOwner';
 
 const CACHE_KEY_PREFIX = 'smart-budget-swr-cache';
 /** Removed when the saved cache is cleared (another tab listens for that, see Providers). */
@@ -288,6 +288,20 @@ export function localStorageProvider(): Map<string, any> {
       'data' in value &&
       (value as { data?: unknown }).data !== undefined;
     if (!hasData) {
+      return originalSet(key, value);
+    }
+
+    // Saved only for the person signed in now (the owner cookie), and never into a cache recorded
+    // as someone else's: another tab still holding the previous person's figures in memory must
+    // not write them under the next person's name (review P2). In memory it still updates.
+    try {
+      const owner = readOwnerCookie(document.cookie);
+      const recorded = localStorage.getItem(SAVED_OWNER_KEY);
+      if (!owner || (recorded !== null && recorded !== owner)) {
+        return originalSet(key, value);
+      }
+    } catch {
+      // swallow-ok: storage is blocked, so nothing is saved anyway; memory still updates.
       return originalSet(key, value);
     }
 

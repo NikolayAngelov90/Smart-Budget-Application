@@ -20,6 +20,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   AUTH_TIMEOUT_MS,
+  isPublicFile,
   isPublicPath,
   safeRedirectTarget,
   SIGN_IN_PAGES,
@@ -43,6 +44,11 @@ export async function middleware(request: NextRequest) {
   // Auth round-trip from EVERY API request; session cookies are refreshed by
   // page navigations, which still run the full check below.
   if (request.nextUrl.pathname.startsWith('/api')) {
+    return NextResponse.next({ request });
+  }
+
+  // Files (the service worker, workbox chunks, offline.html, icons): never a session check.
+  if (isPublicFile(request.nextUrl.pathname)) {
     return NextResponse.next({ request });
   }
 
@@ -102,15 +108,14 @@ export async function middleware(request: NextRequest) {
 
   if (!user) {
     if (isPublic) {
-      supabaseResponse.cookies.delete(OWNER_COOKIE);
-      return supabaseResponse;
+      return withCookies(supabaseResponse, supabaseResponse, null, request);
     }
     // Rule 1: no valid session on a protected page: to /login, then back to the full path.
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.search = '';
     url.searchParams.set('redirect', `${path}${request.nextUrl.search}`);
-    return withCookies(NextResponse.redirect(url), supabaseResponse, null);
+    return withCookies(NextResponse.redirect(url), supabaseResponse, null, request);
   }
 
   const tag = await ownerTag(user.id);
@@ -125,12 +130,13 @@ export async function middleware(request: NextRequest) {
     return withCookies(
       NextResponse.redirect(new URL(target, request.nextUrl.origin)),
       supabaseResponse,
-      tag
+      tag,
+      request
     );
   }
 
   // Rule 3: allow the request, with refreshed session cookies and the owner cookie.
-  return withCookies(supabaseResponse, supabaseResponse, tag);
+  return withCookies(supabaseResponse, supabaseResponse, tag, request);
 }
 
 type UserAnswer = {
@@ -138,24 +144,35 @@ type UserAnswer = {
   error: { name?: string; status?: number } | null;
 };
 
-/** The answer, or after `ms` an "unavailable" answer (the request is left to finish on its own). */
+const NO_ANSWER: UserAnswer = {
+  data: { user: null },
+  error: { name: 'AuthRetryableFetchError', status: 0 },
+};
+
+/**
+ * The answer, or "unavailable" after `ms` or when the call itself throws (review P3). The request
+ * is left to finish on its own: if it was refreshing the token, cookies it writes afterwards are
+ * lost, and the next request may need a sign-in (only when the service takes over `ms`).
+ */
 function withTimeout(answer: Promise<UserAnswer>, ms: number): Promise<UserAnswer> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<UserAnswer>((resolve) => {
-    timer = setTimeout(
-      () =>
-        resolve({ data: { user: null }, error: { name: 'AuthRetryableFetchError', status: 0 } }),
-      ms
-    );
+    timer = setTimeout(() => resolve(NO_ANSWER), ms);
   });
-  return Promise.race([answer, timeout]).finally(() => clearTimeout(timer));
+  const settled = answer.catch(() => {
+    // swallow-ok: a session check that throws is the auth service not answering (the header);
+    // the page loads with the saved figures instead of a 500.
+    return NO_ANSWER;
+  });
+  return Promise.race([settled, timeout]).finally(() => clearTimeout(timer));
 }
 
 /** The auth service did not answer (network, 5xx, a non-JSON reply): not "no session". */
 function authUnavailable(error: { name?: string; status?: number } | null): boolean {
   if (!error) return false;
   if (error.name === 'AuthRetryableFetchError' || error.name === 'AuthUnknownError') return true;
-  return typeof error.status === 'number' && error.status >= 500;
+  // 429: rate-limited, not signed out (review P3); 5xx: the service failed.
+  return typeof error.status === 'number' && (error.status === 429 || error.status >= 500);
 }
 
 /**
@@ -163,10 +180,18 @@ function authUnavailable(error: { name?: string; status?: number } | null): bool
  * tag, or deleted when there is no session (`tag` null). A redirect built from scratch would
  * otherwise drop the cookies Supabase asked to set.
  */
-function withCookies(response: NextResponse, from: NextResponse, tag: string | null): NextResponse {
+function withCookies(
+  response: NextResponse,
+  from: NextResponse,
+  tag: string | null,
+  request: NextRequest
+): NextResponse {
   if (response !== from) {
     from.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
   }
+  // Only when it changes (review P10): an unchanged cookie needs no Set-Cookie header.
+  const current = request.cookies.get(OWNER_COOKIE)?.value ?? null;
+  if (tag === current) return response;
   if (tag) {
     response.cookies.set(OWNER_COOKIE, tag, {
       path: '/',

@@ -32,6 +32,8 @@ function seedEntry(key: string, value: unknown) {
 
 beforeEach(() => {
   localStorage.clear();
+  // Saves happen only for the person signed in (the middleware's owner cookie).
+  document.cookie = `app-cache-owner=${'a'.repeat(64)}; path=/`;
 });
 
 describe('localStorageProvider', () => {
@@ -55,6 +57,15 @@ describe('localStorageProvider', () => {
 
     const stored = localStorage.getItem(`${PREFIX}-/api/categories`);
     expect(stored).toBe(JSON.stringify({ data: { count: 11 } }));
+  });
+
+  it('saves nothing when nobody is signed in (no owner cookie); memory still holds it', () => {
+    document.cookie = 'app-cache-owner=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    localStorage.setItem(VERSION_KEY, CURRENT_VERSION);
+    const map = localStorageProvider();
+    map.set('/api/categories', { data: { count: 11 } });
+    expect(localStorage.getItem(`${PREFIX}-/api/categories`)).toBeNull();
+    expect(map.get('/api/categories')).toEqual({ data: { count: 11 } });
   });
 });
 

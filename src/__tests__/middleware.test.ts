@@ -111,6 +111,20 @@ describe('middleware', () => {
       }
     );
 
+    it('a file never triggers a session check, even with a session cookie', async () => {
+      for (const file of ['/sw.js', '/workbox-1275fb74.js', '/offline.html', '/icon-192x192.png']) {
+        const response = await middleware(req(file));
+        expect(response.status).toBe(200);
+      }
+      expect(mockGetUser).not.toHaveBeenCalled();
+    });
+
+    it('a dotted segment of a page is still a page (protected), not a file', async () => {
+      noSession();
+      const response = await middleware(req('/goals/a.b'));
+      expect(response.status).toBe(307);
+    });
+
     it('allows a signed-in person through, with ONE auth request', async () => {
       signedIn();
       const response = await middleware(req('/insights'));
@@ -166,6 +180,21 @@ describe('middleware', () => {
       }
     });
 
+    it('a 429 (rate-limited) is not "signed out": the page loads', async () => {
+      mockGetUser.mockResolvedValueOnce({
+        data: { user: null },
+        error: { name: 'AuthApiError', status: 429 },
+      });
+      const response = await middleware(req('/dashboard'));
+      expect(response.status).toBe(200);
+    });
+
+    it('a call that throws is "not answering", not a 500', async () => {
+      mockGetUser.mockRejectedValueOnce(new Error('socket hang up'));
+      const response = await middleware(req('/dashboard'));
+      expect(response.status).toBe(200);
+    });
+
     it('control: an invalid session (401) does redirect', async () => {
       noSession();
       const response = await middleware(req('/dashboard'));
@@ -184,13 +213,37 @@ describe('middleware', () => {
       expect(cookie.sameSite).toBe('lax');
     });
 
+    const withOwner = (path: string, tag: string) =>
+      new NextRequest(`http://localhost:3000${path}`, {
+        headers: { cookie: `${SESSION}; ${OWNER_COOKIE}=${tag}` },
+      });
+
     it('is deleted without a session (on a public page, and on the redirect to /login)', async () => {
       noSession();
-      const onPublic = await middleware(req('/'));
+      const onPublic = await middleware(withOwner('/', 'a'.repeat(64)));
       expect(onPublic.cookies.get(OWNER_COOKIE)?.value).toBe('');
       noSession();
-      const onProtected = await middleware(req('/dashboard'));
+      const onProtected = await middleware(withOwner('/dashboard', 'a'.repeat(64)));
       expect(onProtected.cookies.get(OWNER_COOKIE)?.value).toBe('');
+    });
+
+    it('is not written again when the browser already has it (no Set-Cookie)', async () => {
+      signedIn('user-abc');
+      const response = await middleware(withOwner('/dashboard', await ownerTag('user-abc')));
+      expect(response.cookies.get(OWNER_COOKIE)).toBeUndefined();
+      expect(response.headers.get('set-cookie') ?? '').not.toContain(OWNER_COOKIE);
+    });
+
+    it("is replaced when the browser has someone else's", async () => {
+      signedIn('user-abc');
+      const response = await middleware(withOwner('/dashboard', 'b'.repeat(64)));
+      expect(response.cookies.get(OWNER_COOKIE)?.value).toBe(await ownerTag('user-abc'));
+    });
+
+    it('without a session and without the cookie, nothing to delete (no Set-Cookie)', async () => {
+      noSession();
+      const response = await middleware(req('/'));
+      expect(response.headers.get('set-cookie') ?? '').not.toContain(OWNER_COOKIE);
     });
   });
 
@@ -226,9 +279,9 @@ describe('middleware', () => {
 
   it('MUST-FIND: without the publishable key it refuses, and the old name is not read', async () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'legacy-anon-key';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'sb_publishable_old_name';
     await expect(middleware(req('/dashboard'))).rejects.toThrow(
-      'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'
+      'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY are set'
     );
   });
 

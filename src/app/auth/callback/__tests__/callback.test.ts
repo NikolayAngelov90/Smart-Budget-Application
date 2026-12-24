@@ -134,9 +134,9 @@ describe('GET /auth/callback', () => {
     };
 
     it('returns to the remembered same-site path, query included, and forgets it', async () => {
-      const response = await signIn(`a=1; sb-return-path=${encodeURIComponent('/join?token=t1')}`);
+      const response = await signIn(`a=1; app-return-path=${encodeURIComponent('/join?token=t1')}`);
       expect(response.headers.get('Location')).toBe('http://localhost:3000/join?token=t1');
-      expect(response.headers.get('Set-Cookie')).toContain('sb-return-path=; Path=/; Max-Age=0');
+      expect(response.headers.get('Set-Cookie')).toContain('app-return-path=; Path=/; Max-Age=0');
     });
 
     it.each([
@@ -145,7 +145,7 @@ describe('GET /auth/callback', () => {
       encodeURIComponent('/\\evil.example'),
       '%E0%A4%A', // malformed: never a 500
     ])('an unsafe or malformed remembered path (%s): the start page', async (value) => {
-      const response = await signIn(`sb-return-path=${value}`);
+      const response = await signIn(`app-return-path=${value}`);
       expect(response.headers.get('Location')).toBe('http://localhost:3000/');
     });
 

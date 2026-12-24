@@ -25,14 +25,22 @@ export const PUBLIC_PREFIXES: readonly string[] = [
 ];
 
 /**
- * True when the path may be opened without a session. A path with a file extension in its last
- * segment is a file from public/ (the service worker, offline.html, icons), never a page.
+ * A file from public/ or a build asset (the service worker, offline.html, icons, fonts), never a
+ * page: by a KNOWN extension, so a dotted path segment of a page (a future /goals/a.b) stays
+ * protected (review P4).
  */
+const PUBLIC_FILE =
+  /\.(?:js|mjs|css|map|html|json|webmanifest|txt|xml|ico|png|jpe?g|gif|webp|avif|svg|woff2?|ttf|otf)$/i;
+
+export function isPublicFile(pathname: string): boolean {
+  return PUBLIC_FILE.test(pathname);
+}
+
+/** True when the path may be opened without a session. */
 export function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PATHS.includes(pathname)) return true;
   if (PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return true;
-  const last = pathname.slice(pathname.lastIndexOf('/') + 1);
-  return /\.[a-z0-9]+$/i.test(last);
+  return isPublicFile(pathname);
 }
 
 /** How long the middleware's session check may take before the auth service counts as not
@@ -43,10 +51,10 @@ export const AUTH_TIMEOUT_MS = 3000;
 export const SIGN_IN_PAGES: readonly string[] = ['/login', '/signup'];
 
 /**
- * Where a sign-in may send the person: the given path, only when it stays on this site; else
- * `fallback`. Rejects outside addresses in every spelling that browsers resolve elsewhere:
- * "https://…", "//evil.com", "/\evil.com" (a backslash counts as a slash), "javascript:", and
- * the same with encoded or leading/trailing whitespace. Returns path + query + hash.
+ * Where a sign-in may send the person: the given path, only when it resolves to this site; else
+ * `fallback`. Rejects "https://…", "//evil.com", "/\evil.com" (a backslash counts as a slash),
+ * "javascript:", control characters, and a sign-in page (a loop). An encoded "/%2F%2Fevil.com"
+ * is a path on this site and stays one. Returns path + query + hash.
  */
 export function safeRedirectTarget(
   raw: string | null | undefined,
@@ -79,15 +87,23 @@ export function safeRedirectTarget(
  * in a short-lived cookie, read by /auth/callback. A cookie, not a `?next=` on the callback URL:
  * Supabase sends people only to redirect URLs on its allow-list, and a query could fail that match.
  */
-export const RETURN_PATH_COOKIE = 'sb-return-path';
+export const RETURN_PATH_COOKIE = 'app-return-path';
 
 /** Remember where to return after a sign-in that leaves the site (browser only). */
 export function rememberReturnPath(path: string): void {
   if (typeof document === 'undefined') return;
   const safe = safeRedirectTarget(path, window.location.origin, '');
+  // 15 minutes: enough for Google or an email link opened at once; an older one would send a later
+  // sign-in somewhere stale (review P9). A link opened later lands on the start page.
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
   document.cookie = safe
-    ? `${RETURN_PATH_COOKIE}=${encodeURIComponent(safe)}; Path=/; Max-Age=3600; SameSite=Lax`
-    : `${RETURN_PATH_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+    ? `${RETURN_PATH_COOKIE}=${encodeURIComponent(safe)}; Path=/; Max-Age=900; SameSite=Lax${secure}`
+    : `${RETURN_PATH_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+}
+
+/** Forget a remembered return path (after a sign-in that did not need it). */
+export function forgetReturnPath(): void {
+  rememberReturnPath('');
 }
 
 /** The ?redirect= of the current page, checked (browser only). */

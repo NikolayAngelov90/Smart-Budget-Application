@@ -15,7 +15,7 @@
  */
 
 /** The readable cookie with the hash of the signed-in person's user id. */
-export const OWNER_COOKIE = 'sb-cache-owner';
+export const OWNER_COOKIE = 'app-cache-owner';
 
 /** Where the owner of the saved cache is kept, next to it in localStorage. */
 export const SAVED_OWNER_KEY = 'smart-budget-cache-owner';

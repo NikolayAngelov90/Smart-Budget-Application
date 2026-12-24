@@ -8,6 +8,8 @@ import fs from 'fs';
 import path from 'path';
 import {
   currentReturnPath,
+  forgetReturnPath,
+  isPublicFile,
   isPublicPath,
   rememberReturnPath,
   RETURN_PATH_COOKIE,
@@ -64,6 +66,8 @@ const PROTECTED = [
 ];
 
 /** The URL path of every page.tsx and route.ts under src/app, except /api (it checks itself). */
+const unsupported: string[] = [];
+
 function walkRoutes(): string[] {
   const root = path.join(process.cwd(), 'src', 'app');
   const found: string[] = [];
@@ -72,13 +76,25 @@ function walkRoutes(): string[] {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (entry.name === '__tests__' || full === path.join(root, 'api')) continue;
+        // Parallel (@slot) and intercepting ((.)x) routes need their own classification rule.
+        if (/^@|^\(\.+\)/.test(entry.name)) unsupported.push(path.relative(root, full));
         walk(full);
-      } else if (/^(page|route)\.tsx?$/.test(entry.name)) {
+      } else if (
+        /^(page|route)\.tsx?$/.test(entry.name) ||
+        // metadata routes are routes too
+        /^(robots|sitemap|manifest|opengraph-image|twitter-image|icon|apple-icon)\.(ts|tsx|js)$/.test(
+          entry.name
+        )
+      ) {
         const segments = path
           .relative(root, dir)
           .split(path.sep)
           .filter((segment) => segment && !/^\(.*\)$/.test(segment)); // route groups add nothing
-        found.push(`/${segments.join('/')}`);
+        const route = `/${segments.join('/')}`;
+        const metadata = entry.name.match(
+          /^(robots|sitemap|manifest|opengraph-image|twitter-image|icon|apple-icon)\./
+        );
+        found.push(metadata ? `${route === '/' ? '' : route}/${metadata[1]}` : route);
       }
     }
   };
@@ -99,6 +115,21 @@ describe('every route is public or protected, on purpose', () => {
     expect(routes.filter((r) => !PUBLIC.includes(r) && !PROTECTED.includes(r))).toEqual([]);
   });
 
+  it('no parallel or intercepting route exists without a rule for it', () => {
+    expect(unsupported).toEqual([]);
+  });
+
+  it("the middleware's matcher reaches every protected route (a matcher exclusion would undo the default)", () => {
+    const source = fs.readFileSync(path.join(process.cwd(), 'src', 'middleware.ts'), 'utf8');
+    const patterns = [...source.matchAll(/^\s*'(\/.*)',\s*$/gm)].map(
+      (m) => new RegExp(`^${m[1]!.replace(/\\\\/g, '\\')}$`)
+    );
+    expect(patterns.length).toBeGreaterThan(0);
+    for (const route of PROTECTED) {
+      expect([route, patterns.some((p) => p.test(route))]).toEqual([route, true]);
+    }
+  });
+
   it('no route is in both lists, and no list entry is stale', () => {
     expect(PUBLIC.filter((r) => PROTECTED.includes(r))).toEqual([]);
     expect([...PUBLIC, ...PROTECTED].filter((r) => !routes.includes(r))).toEqual([]);
@@ -116,6 +147,14 @@ describe('every route is public or protected, on purpose', () => {
     '%s, a file from public/, is never sent to /login',
     (file) => {
       expect(isPublicPath(file)).toBe(true);
+      expect(isPublicFile(file)).toBe(true);
+    }
+  );
+
+  it.each(['/goals/a.b', '/insights/x.y', '/join.page'])(
+    '%s: a dotted segment of a page stays protected (only known file types are files)',
+    (route) => {
+      expect(isPublicPath(route)).toBe(false);
     }
   );
 });
@@ -150,6 +189,15 @@ describe('the return path after a sign-in stays on this site', () => {
     expect(safeRedirectTarget(raw, origin, '/fallback')).toBe('/fallback');
   });
 
+  it.each(['/%2F%2Fevil.example', '/%5Cevil.example'])(
+    'an encoded %s is a path on this site and stays one (never another host)',
+    (raw) => {
+      const target = safeRedirectTarget(raw, origin);
+      expect(target.startsWith('/')).toBe(true);
+      expect(new URL(target, origin).origin).toBe(origin);
+    }
+  );
+
   it('nothing given: the fallback', () => {
     expect(safeRedirectTarget(null, origin)).toBe('/');
     expect(safeRedirectTarget(undefined, origin, '/dashboard')).toBe('/dashboard');
@@ -163,6 +211,27 @@ describe('the return path across Google and the confirm-email link (a cookie)', 
       .map((c) => c.trim())
       .find((c) => c.startsWith(`${RETURN_PATH_COOKIE}=`))
       ?.slice(RETURN_PATH_COOKIE.length + 1);
+
+  it('lives 15 minutes', () => {
+    const written: string[] = [];
+    const spy = jest.spyOn(document, 'cookie', 'set').mockImplementation((v: string) => {
+      written.push(v);
+    });
+    rememberReturnPath('/goals');
+    spy.mockRestore();
+    expect(written[0]).toContain('Max-Age=900');
+  });
+
+  it('forgetReturnPath clears it, and a password sign-in calls it', () => {
+    rememberReturnPath('/goals');
+    forgetReturnPath();
+    expect(cookieValue() ?? '').toBe('');
+    const login = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(auth)/login/page.tsx'),
+      'utf8'
+    );
+    expect(login).toMatch(/forgetReturnPath\(\);\s*\n\s*router\.push\(currentReturnPath\(\)\)/);
+  });
 
   it('remembers a same-site path, query included', () => {
     rememberReturnPath('/join?token=t1');
@@ -185,5 +254,30 @@ describe('the return path across Google and the confirm-email link (a cookie)', 
     );
     expect(currentReturnPath('/fallback')).toBe('/fallback');
     window.history.pushState({}, '', '/');
+  });
+});
+
+describe('signed-in pages hold no figures (the service worker caches them for offline use)', () => {
+  // A server component that reads Supabase would put a person's data into the page's HTML or RSC
+  // payload, which the service worker caches. Every page and layout reads data in the browser.
+  it('no page or layout under src/app is a server component that reads Supabase', () => {
+    const root = path.join(process.cwd(), 'src', 'app');
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name !== '__tests__' && full !== path.join(root, 'api')) walk(full);
+        } else if (/^(page|layout|template)\.tsx?$/.test(entry.name)) {
+          const source = fs.readFileSync(full, 'utf8');
+          const isClient = /^\s*(\/\*[\s\S]*?\*\/\s*)?['"]use client['"]/.test(source);
+          if (!isClient && /from ['"]@\/lib\/supabase\/server['"]/.test(source)) {
+            offenders.push(path.relative(root, full));
+          }
+        }
+      }
+    };
+    walk(root);
+    expect(offenders).toEqual([]);
   });
 });

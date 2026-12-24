@@ -25,8 +25,8 @@ function ruleFor(href: string) {
   });
 }
 
-const caches = (rule: ReturnType<typeof ruleFor>) =>
-  !!rule && rule.handler !== 'NetworkOnly' && !!rule.options?.cacheName;
+// Any handler but NetworkOnly caches, named or not (a nameless one uses workbox's runtime cache).
+const caches = (rule: ReturnType<typeof ruleFor>) => !!rule && rule.handler !== 'NetworkOnly';
 
 it.each([
   `${SITE}/api/dashboard/stats?today=2026-12-24`,

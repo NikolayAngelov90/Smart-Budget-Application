@@ -42,13 +42,7 @@ import { useTranslations } from 'next-intl';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { createClient } from '@/lib/supabase/client';
 import { useForgetCachedData } from '@/lib/swr/useForgetCachedData';
-import { currentReturnPath, rememberReturnPath } from '@/lib/auth/routeAccess';
-
-/**
- * Safe post-login redirect target from the `redirect` query param (set by the
- * middleware and by deep links like /join). Only internal paths are allowed
- * (must start with a single '/') to prevent open-redirects; otherwise '/'.
- */
+import { currentReturnPath, forgetReturnPath, rememberReturnPath } from '@/lib/auth/routeAccess';
 
 export default function LoginPage() {
   // Nobody is signed in here: the previous person's cached figures go (see the hook).
@@ -131,6 +125,9 @@ export default function LoginPage() {
         isClosable: true,
       });
 
+      // Back where they were going (the checked ?redirect=); a return path left by an abandoned
+      // Google attempt is not this sign-in's (review P9).
+      forgetReturnPath();
       router.push(currentReturnPath());
       router.refresh();
     } catch {
