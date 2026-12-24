@@ -306,8 +306,15 @@ describe('SubscriptionGraveyard', () => {
       fireEvent.click(screen.getByText('Remove'));
       await waitFor(() => expect(toastTitles()).toContain('Subscription removed'));
       renderWithChakra(<>{toasts.find((t) => t.title === 'Subscription removed')!.description}</>);
-      fireEvent.click(screen.getByText('Undo'));
+      // A real click focuses the button (fireEvent.click does not): start from there.
+      const undo = screen.getByText('Undo');
+      undo.focus();
+      fireEvent.click(undo);
       await waitFor(() => expect(toastTitles()).toContain('Subscription restored'));
+      // Focus leaves the toast's button for the card's first line.
+      expect(document.activeElement).toBe(
+        screen.getByText('Recurring charges detected from your transaction history')
+      );
       expect(patched()).toEqual([
         ['/api/subscriptions/sub-1', 'dismissed'],
         ['/api/subscriptions/sub-1', 'kept'],
@@ -415,8 +422,13 @@ describe('SubscriptionGraveyard', () => {
       const region = document.getElementById(toggle.getAttribute('aria-controls')!);
       expect(region).toHaveTextContent('Restore');
       await waitFor(() => expect(screen.getByText('Restore')).toBeVisible());
+      screen.getByText('Restore').focus();
       fireEvent.click(screen.getByText('Restore'));
       await waitFor(() => expect(toastTitles()).toContain('Subscription restored'));
+      // The Restore button leaves with its row: focus goes to the card's first line.
+      expect(document.activeElement).toBe(
+        screen.getByText('Recurring charges detected from your transaction history')
+      );
       expect(patched()).toEqual([['/api/subscriptions/sub-9', 'active']]);
     });
 

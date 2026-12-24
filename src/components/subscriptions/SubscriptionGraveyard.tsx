@@ -153,8 +153,9 @@ export function SubscriptionGraveyard() {
     return null;
   }
 
-  // Progressive disclosure: don't render if user doesn't have enough history
-  if (!isLoading && !hasHistory) {
+  // Progressive disclosure: nothing to show without enough history. Rows already found (or
+  // removed) are shown whatever the history now says: their Restore must stay reachable.
+  if (!isLoading && !hasHistory && subscriptions.length === 0 && removed.length === 0) {
     return null;
   }
 

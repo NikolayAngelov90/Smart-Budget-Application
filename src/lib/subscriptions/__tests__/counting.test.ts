@@ -15,14 +15,10 @@ import {
   isOverdue,
   leftTotalsAsOverdue,
 } from '../counting';
+import { calendarDaysAgo } from '@/test-utils/calendarDays';
 
 const NOW = new Date('2026-12-25T12:00:00Z');
-/** `n` calendar days back at the same local time: across a clock change that is not n × 24 h. */
-const daysAgo = (n: number) => {
-  const date = new Date(NOW);
-  date.setDate(date.getDate() - n);
-  return date.toISOString();
-};
+const daysAgo = (n: number) => calendarDaysAgo(n, NOW);
 
 describe('isOverdue: no charge for more than 1.5 times the interval', () => {
   it.each([
@@ -52,7 +48,8 @@ describe('countsInTotals', () => {
     ['active, charged recently', 'active', 10, true],
     ['kept, charged recently', 'kept', 10, true],
     ['kept, overdue', 'kept', 60, false],
-    ['active, overdue (the nightly check has not flagged it yet)', 'active', 60, false],
+    // Niki's Q1/Q2 named kept ones: an active one counts until the nightly check flags it.
+    ['active, overdue (the nightly check has not flagged it yet)', 'active', 60, true],
     ['possibly unused', 'unused', 10, false],
     ['removed', 'dismissed', 10, false],
   ])('%s → %s', (_what, status, days, counted) => {
@@ -65,9 +62,9 @@ describe('countsInTotals', () => {
     expect(countsInTotals({ ...kept, last_seen_at: daysAgo(3) }, NOW)).toBe(true);
   });
 
-  it('"No charge since" exactly when an active or kept one is out because it is overdue', () => {
+  it('"No charge since" exactly when a kept one is out because it is overdue', () => {
     expect(leftTotalsAsOverdue(row('kept', 60), NOW)).toBe(true);
-    expect(leftTotalsAsOverdue(row('active', 60), NOW)).toBe(true);
+    expect(leftTotalsAsOverdue(row('active', 60), NOW)).toBe(false);
     expect(leftTotalsAsOverdue(row('kept', 10), NOW)).toBe(false);
     expect(leftTotalsAsOverdue(row('unused', 60), NOW)).toBe(false);
     expect(leftTotalsAsOverdue(row('dismissed', 60), NOW)).toBe(false);
@@ -103,14 +100,20 @@ describe('GUARD: every total uses the one rule', () => {
       'types/database.types.ts',
     ].map((p) => p.split('/').join(sep))
   );
-  /** A file reads subscriptions if it queries the table or uses the hook. */
-  const READS = /detected_subscriptions|useSubscriptions\(/;
-  /** A status list of its own: 'kept' anywhere, or 'active' used as a subscription status. */
+  /**
+   * A file reads subscriptions if it queries the table, uses the hook, or fetches the list route.
+   * Known limit: a function handed rows that someone else fetched is not seen here (the review
+   * of 2026-12-25 checked: none adds them up today; `reengagementAnalysis` gets them filtered).
+   */
+  const READS = /detected_subscriptions|useSubscriptions\(|['"`]\/api\/subscriptions['"`?]/;
+  /** A status rule of its own: any subscription status as a literal, or a status comparison. */
   const OWN_RULE = [
-    /['"]kept['"]/,
+    /['"](kept|dismissed|unused)['"]/,
     /['"]status['"]\s*,\s*['"]active['"]/,
-    /status\s*===?\s*['"]active['"]/,
+    /status\s*[!=]==?\s*['"]/,
+    // A literal list (the shared `[...COUNTABLE_STATUSES]` is the sanctioned form), or a negation.
     /\.in\(\s*['"]status['"]\s*,\s*\[\s*['"]/,
+    /\.(neq|not)\(\s*['"]status['"]/,
   ];
 
   function sources(dir: string): string[] {
@@ -119,7 +122,7 @@ describe('GUARD: every total uses the one rule', () => {
       if (statSync(path).isDirectory()) {
         return name === '__tests__' || name === 'test-utils' ? [] : sources(path);
       }
-      return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+      return /\.(ts|tsx|js|jsx|mjs)$/.test(name) && !/\.test\.[jt]sx?$/.test(name) ? [path] : [];
     });
   }
 

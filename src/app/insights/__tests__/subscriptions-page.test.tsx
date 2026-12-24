@@ -19,11 +19,11 @@ const data: {
   subscriptions: Partial<DetectedSubscription>[];
   removed: Partial<DetectedSubscription>[];
   removedKnown: boolean;
-} = { subscriptions: [], removed: [], removedKnown: true };
+  hasHistory: boolean;
+} = { subscriptions: [], removed: [], removedKnown: true, hasHistory: true };
 jest.mock('@/lib/hooks/useSubscriptions', () => ({
   useSubscriptions: () => ({
     ...data,
-    hasHistory: true,
     isLoading: false,
     error: undefined,
     mutate: jest.fn(),
@@ -57,6 +57,7 @@ beforeEach(() => {
   data.subscriptions = [];
   data.removed = [];
   data.removedKnown = true;
+  data.hasHistory = true;
 });
 
 it('every one removed: the list is there with "Removed" (and its Restore), not "none found"', () => {
@@ -65,6 +66,14 @@ it('every one removed: the list is there with "Removed" (and its Restore), not "
   expect(screen.getByRole('button', { name: 'removedList' })).toBeInTheDocument();
   expect(screen.queryByTestId('topic-empty')).not.toBeInTheDocument();
   expect(screen.queryByText('insightsHub.tile.subscriptionsNone')).not.toBeInTheDocument();
+});
+
+it('not enough history any more, but some were removed: Restore is still there', () => {
+  data.hasHistory = false;
+  data.removed = [row('gym', 'dismissed')];
+  show();
+  expect(screen.getByRole('button', { name: 'removedList' })).toBeInTheDocument();
+  expect(screen.queryByTestId('topic-empty')).not.toBeInTheDocument();
 });
 
 it('only possibly unused ones: they are listed', () => {

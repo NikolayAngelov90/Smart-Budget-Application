@@ -5,10 +5,12 @@
  * counted 'active' only, the other two 'active' and 'kept').
  *
  * - Removed ('dismissed') and possibly unused ('unused') are never counted.
- * - Active and kept are counted while a charge is still expected: not once they are overdue by
- *   the same rule the nightly unused check uses (no charge for more than 1.5 times the interval).
- *   A kept one keeps its status and says "No charge since {date}"; when a new charge is
- *   detected its last charge moves and it counts again by itself.
+ * - Active ones are counted. (When no charge comes, the nightly check makes them 'unused'.)
+ * - Kept ones are counted while a charge is still expected: not once they are overdue by the
+ *   same rule the nightly unused check uses (no charge for more than 1.5 times the interval),
+ *   which never touches a kept one. It keeps its status and says "No charge since {date}"; when
+ *   detection sees its charges again, its last charge moves and it counts again by itself.
+ *   (Niki's Q1/Q2 named KEPT ones; an active one is left as it was: review T2.)
  *
  * Plain functions, no server imports: the browser uses them too.
  */
@@ -27,7 +29,7 @@ export const FREQUENCY_NOMINAL_DAYS: Record<SubscriptionFrequency, number> = {
 /** Overdue: no charge for more than this many intervals. */
 export const UNUSED_MULTIPLIER = 1.5;
 
-/** The statuses a reader fetches; `countsInTotals` then drops the overdue ones. */
+/** The statuses a reader fetches; `countsInTotals` then drops the overdue kept ones. */
 export const COUNTABLE_STATUSES: readonly SubscriptionStatus[] = ['active', 'kept'];
 
 interface Charged {
@@ -41,27 +43,22 @@ export function isOverdue(subscription: Charged, now: Date = new Date()): boolea
   return days > FREQUENCY_NOMINAL_DAYS[subscription.frequency] * UNUSED_MULTIPLIER;
 }
 
-/** Whether a subscription is added into totals: active or kept, and not overdue. */
+/** Whether a subscription is added into totals: active, or kept and not overdue. */
 export function countsInTotals(
   subscription: Charged & { status: SubscriptionStatus | string },
   now: Date = new Date()
 ): boolean {
-  return (
-    (COUNTABLE_STATUSES as readonly string[]).includes(subscription.status) &&
-    !isOverdue(subscription, now)
-  );
+  if (subscription.status === 'active') return true;
+  return subscription.status === 'kept' && !isOverdue(subscription, now);
 }
 
 /**
- * Listed, but out of the totals because no charge came: the row says "No charge since {date}".
+ * A kept one out of the totals because no charge came: its row says "No charge since {date}".
  * (An 'unused' one already says "possibly unused".)
  */
 export function leftTotalsAsOverdue(
   subscription: Charged & { status: SubscriptionStatus | string },
   now: Date = new Date()
 ): boolean {
-  return (
-    (COUNTABLE_STATUSES as readonly string[]).includes(subscription.status) &&
-    isOverdue(subscription, now)
-  );
+  return subscription.status === 'kept' && isOverdue(subscription, now);
 }

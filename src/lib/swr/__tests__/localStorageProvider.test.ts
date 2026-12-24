@@ -18,6 +18,7 @@ import {
   localStorageProvider,
   loadPersistedEntries,
 } from '@/lib/swr/localStorageProvider';
+import { toLocalISODate } from '@/lib/utils/date';
 
 const PREFIX = 'smart-budget-swr-cache';
 const META_KEY = 'smart-budget-cache-metadata';
@@ -113,7 +114,9 @@ describe('loadPersistedEntries', () => {
  * anything new, freezing rather than rotating.
  */
 describe('dated cache keys are pruned', () => {
-  const today = new Date().toISOString().slice(0, 10);
+  // The LOCAL date, as the provider uses (toISOString is UTC: this failed every night between
+  // local midnight and UTC midnight, found 2026-12-25 at 00:40 Sofia time).
+  const today = toLocalISODate(new Date());
 
   it('drops entries pinned to a day that is not today', () => {
     localStorage.setItem(VERSION_KEY, CURRENT_VERSION);

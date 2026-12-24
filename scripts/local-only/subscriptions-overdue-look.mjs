@@ -32,9 +32,10 @@ export default async function subscriptionsOverdueLook({ page, base, signIn }) {
   const prefix = process.env.LOOK_PREFIX ?? 'look';
   const out = process.env.LOOK_OUT ?? path.join(tmpdir(), 'subscriptions-overdue-look');
   mkdirSync(out, { recursive: true });
-  const shot = async (name) => {
+  /** fullPage: false keeps a scrolled-to element in the picture. */
+  const shot = async (name, fullPage = true) => {
     const file = path.join(out, `${prefix}-${name}.png`);
-    await page.screenshot({ path: file, fullPage: true });
+    await page.screenshot({ path: file, fullPage });
     return file;
   };
 
@@ -117,11 +118,12 @@ export default async function subscriptionsOverdueLook({ page, base, signIn }) {
       });
     await settle();
   };
-  /** The Анализи row/tile of subscriptions, as read on screen. */
-  const tileText = async () =>
-    (await page.locator('a[href="/insights/subscriptions"]').first().innerText())
-      .replace(/\s+/g, ' ')
-      .trim();
+  /** The Анализи row/tile of subscriptions, as read on screen, scrolled into the screenshot. */
+  const tileText = async () => {
+    const tile = page.locator('a[href="/insights/subscriptions"]').first();
+    await tile.scrollIntoViewIfNeeded();
+    return (await tile.innerText()).replace(/\s+/g, ' ').trim();
+  };
 
   const shots = [];
   const checks = {};
@@ -152,23 +154,32 @@ export default async function subscriptionsOverdueLook({ page, base, signIn }) {
     checks.aNoChargeSince = await page.getByTestId('no-charge-since').allInnerTexts();
     await open('/insights');
     checks.aTile = await tileText();
-    shots.push(await shot('a3-mobile-insights'));
+    shots.push(await shot('a3-mobile-insights', false));
 
-    // Person B: every one removed.
+    // Person B: every one removed. A's session AND A's saved figures go first.
+    await page.evaluate(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
     await page.context().clearCookies();
     await page.context().addCookies([{ name: 'NEXT_LOCALE', value: 'bg', url: base }]);
     await signIn(b.email, b.password);
     await open('/insights/subscriptions');
     shots.push(await shot('b1-mobile-all-removed'));
-    checks.bRemovedButton = await page
-      .getByRole('button', { name: /^Премахнати/ })
-      .allInnerTexts();
+    checks.bRemovedButton = await page.getByRole('button', { name: /^Премахнати/ }).allInnerTexts();
     checks.bPageText = (await page.locator('body').innerText()).replace(/\s+/g, ' ').trim();
     await open('/insights');
     checks.bTile = await tileText();
-    shots.push(await shot('b2-mobile-insights'));
+    shots.push(await shot('b2-mobile-insights', false));
     return { shots, checks };
   } finally {
-    for (const id of people) must(await admin.auth.admin.deleteUser(id));
+    // Every person is deleted even if one delete fails; a failure here never hides the error
+    // that brought us here.
+    const failures = [];
+    for (const id of people) {
+      const { error } = await admin.auth.admin.deleteUser(id);
+      if (error) failures.push(`${id}: ${error.message}`);
+    }
+    if (failures.length > 0) console.error(`not deleted: ${failures.join('; ')}`);
   }
 }

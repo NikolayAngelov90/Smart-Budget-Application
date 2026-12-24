@@ -273,6 +273,7 @@ describe('GET /api/cron/subscription-detect', () => {
         subscriptionsFound: 5,
         subscriptionsInserted: 1,
         subscriptionsUpdated: 2,
+        subscriptionsUnchanged: 1,
         subscriptionsFailed: 1,
         subscriptionsFlagged: 1,
       }),
@@ -282,13 +283,40 @@ describe('GET /api/cron/subscription-detect', () => {
     expect(mockJsonResponse.mock.calls[0]![0]).not.toHaveProperty('subscriptionsDetected');
     expect(logger.info).toHaveBeenCalledWith(
       'SubscriptionCron',
-      'User user-1: 5 found, 1 new, 2 updated, 1 failed, 1 flagged unused'
+      'User user-1: 5 found, 1 new, 2 updated, 1 unchanged, 1 failed'
     );
+    expect(logger.info).toHaveBeenCalledWith('SubscriptionCron', 'User user-1: 1 flagged unused');
     expect(logger.info).toHaveBeenCalledWith(
       'SubscriptionCron',
       expect.stringMatching(
-        /^Completed: 1\/1 users, 5 found, 1 new, 2 updated, 1 failed, 1 flagged unused, 0 errors, \d+ms$/
+        /^Completed: 1\/1 users, 5 found, 1 new, 2 updated, 1 unchanged, 1 failed, 1 flagged unused, 0 errors, \d+ms$/
       )
+    );
+  });
+
+  it('what detection wrote is reported even when the unused check then fails', async () => {
+    const mockSupabase = usersDb([{ id: 'user-1' }]);
+    mockCreateServiceRoleClient.mockReturnValue(
+      mockSupabase as unknown as ReturnType<typeof createServiceRoleClient>
+    );
+    mockHasEnoughHistory.mockResolvedValue(true);
+    mockDetectSubscriptions.mockResolvedValue({ found: 2, inserted: 1, updated: 1, failed: 0 });
+    mockFlagUnused.mockRejectedValue(new Error('read failed'));
+
+    await GET(createRequest(CRON_SECRET));
+
+    expect(mockJsonResponse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subscriptionsInserted: 1,
+        subscriptionsUpdated: 1,
+        subscriptionsFlagged: 0,
+        errorCount: 1,
+      }),
+      expect.objectContaining({ status: 200 })
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      'SubscriptionCron',
+      'User user-1: 2 found, 1 new, 1 updated, 0 unchanged, 0 failed'
     );
   });
 

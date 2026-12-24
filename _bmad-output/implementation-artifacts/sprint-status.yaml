@@ -138,14 +138,14 @@ development_status:
   17-4-insights-hub-and-pages: done # #197
   17-5-budgets-page: backlog
   17-6-slim-home: backlog
+  # Niki 2026-12-25: "after 17-6". Listed here, out of number order, so it is picked next after
+  # 17-6. One story: one row per person and subscription, only the server writes, a currency
+  # move still recognised. Details: deferred-work.md "17-11".
+  17-11-subscriptions-table-integrity: backlog
   17-7-household-hub-and-spending-page: backlog
   17-8-goals-in-three-tabs: backlog
   17-9-transactions-search-add-dense-list: backlog
   17-10-categories-one-share-action: backlog
-  # Niki 2026-12-25: runs straight after 17-6 (before 17-7), whatever its number. One story:
-  # one row per person and subscription, only the server writes, a currency move still
-  # recognised. Details: deferred-work.md "17-11".
-  17-11-subscriptions-table-integrity: backlog
 
 # Closed non-story work. Deliberately NOT under development_status: these are
 # neither epics, stories, nor retrospectives, so the sprint-status schema

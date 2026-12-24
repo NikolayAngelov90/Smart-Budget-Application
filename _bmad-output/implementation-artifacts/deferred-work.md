@@ -1133,12 +1133,17 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   summary: Insight analytics count views of the feed (/insights/all) only, not of the hub.
   status: OPEN, an analytics decision.
 
-## ON THE BOARD, ONE STORY: 17-11 subscriptions table integrity (Niki, 2026-12-25: after 17-6, before 17-7)
+## ON THE BOARD, ONE STORY: 17-11 subscriptions table integrity (Niki, 2026-12-25: "after 17-6")
 
-Deferred from the review of the subscriptions Remove PR (#203, record `subscriptions-remove-2026-12-24.md`, items D1-D3). Niki made them one story.
+Deferred from the review of the subscriptions Remove PR (#203): its record's "Defer" items D1-D3 (`subscriptions-remove-2026-12-24.md`). Niki made them one story.
 
-- summary: **One row per person and subscription.** There is no unique index on `detected_subscriptions (user_id, merchant_pattern)`. Detection looks a row up with `maybeSingle()`; two rows would make every lookup fail (PGRST116), so that merchant is skipped every night (it is no longer re-inserted: #203), but nothing stops the second row being written.
+- source_spec: `_bmad-output/implementation-artifacts/subscriptions-remove-2026-12-24.md` (defer D1)
+  summary: **One row per person and subscription.** There is no unique index on `detected_subscriptions (user_id, merchant_pattern)`. Detection looks a row up with `maybeSingle()`; two rows would make every lookup fail (PGRST116), so that merchant is skipped every night (it is no longer re-inserted: #203), but nothing stops the second row being written.
   evidence: Production measured 2026-12-25, read-only, counts only: 5 rows, 5 distinct (person, merchant) pairs, 0 pairs with more than one row. A unique index can go on without a clean-up (measure again right before the migration).
-- summary: **Only the server writes to the table.** RLS (migration 012) still gives the owner full CRUD through PostgREST, so a person could write any status or figures directly. The project rule for server-derived tables (Epic 15, two occurrences) is service-role writes and SELECT-only RLS. Remove/Keep/Restore go through `PATCH /api/subscriptions/[id]`, which then has to write with the service role after its own auth and ownership check.
-  status: This tightens a rule, so it ships **app first, then a migration-only PR** (the #116 rules: `migration-order: app-first`, two PRs).
-- summary: **A subscription whose charges move to a new currency is still recognised.** Detection keeps only the latest charge's currency, so after a move it has too few charges in the new currency for a few months, finds nothing, and leaves the row's figures and last charge as they were. The nightly check can then flag it unused while it is still being paid, and an overdue kept one leaves the totals (2026-12-25 rule) although it is charged.
+  status: OPEN, story 17-11.
+- source_spec: `_bmad-output/implementation-artifacts/subscriptions-remove-2026-12-24.md` (defer D2)
+  summary: **Only the server writes to the table.** RLS (migration 012) still gives the owner full CRUD through PostgREST, so a person could write any status or figures directly. The project rule for server-derived tables (Epic 15, two occurrences) is service-role writes and SELECT-only RLS. Remove/Keep/Restore go through `PATCH /api/subscriptions/[id]`, which then has to write with the service role after its own auth and ownership check.
+  status: OPEN, story 17-11. This tightens a rule, so it ships **app first, then a migration-only PR** (the #116 rules: `migration-order: app-first`, two PRs).
+- source_spec: `_bmad-output/implementation-artifacts/subscriptions-remove-2026-12-24.md` (defer D3)
+  summary: **A subscription whose charges move to a new currency is still recognised.** Detection keeps only the latest charge's currency, so after a move it has too few charges in the new currency for a few months, finds nothing, and leaves the row's figures and last charge as they were. The nightly check can then flag it unused while it is still being paid, and a kept one leaves the totals and says "No charge since" (the 2026-12-25 rule) although it is charged.
+  status: OPEN, story 17-11.

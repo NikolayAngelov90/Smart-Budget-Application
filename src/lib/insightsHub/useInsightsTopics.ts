@@ -391,13 +391,13 @@ export function useSubscriptionsTopic(): InsightsTopic {
       : allRemoved
         ? t('insightsHub.tile.subscriptionsAllRemoved')
         : undefined;
-  // "None found yet" only when it is true: enough history was not there, or nothing was ever
-  // found (nothing listed, nothing removed, and the removed list was read). Listed ones that
-  // are possibly unused or overdue are not "none": the tile then shows no figure.
+  // "None found yet" only when nothing is listed and nothing removed (an emptyText replaces the
+  // list on the page, so it must never hide a row or a Restore), and only when that is known:
+  // the removed list was read, or there is not enough history for any to have been found.
+  // Listed ones that are possibly unused or overdue are not "none": the tile shows no figure.
+  const nothing = subscriptions.length === 0 && removed.length === 0;
   const none =
-    !isLoading &&
-    !error &&
-    (!hasHistory || (subscriptions.length === 0 && removed.length === 0 && removedKnown))
+    !isLoading && !error && nothing && (removedKnown || !hasHistory)
       ? t('insightsHub.tile.subscriptionsNone')
       : undefined;
   return make('subscriptions', title, isLoading, value, undefined, none);

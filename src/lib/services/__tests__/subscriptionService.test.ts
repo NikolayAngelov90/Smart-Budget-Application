@@ -509,6 +509,9 @@ describe('detectSubscriptions — a person’s decision stands', () => {
       ['id', 'sub-1'],
       ['status', 'kept'],
     ]);
+    // The update asks for the changed row back: without it supabase-js answers data: null and
+    // "updated" would always read 0 (the mock answers the same either way, so it is pinned here).
+    expect(db.callsTo('detected_subscriptions', 'select', 1)).toEqual([['id']]);
     expect(db.allCallsTo('detected_subscriptions', 'insert')).toHaveLength(0);
   });
 
@@ -573,6 +576,7 @@ describe('detectSubscriptions — a person’s decision stands', () => {
         ['id', 'sub-1'],
         ['status', status],
       ]);
+      expect(db.callsTo('detected_subscriptions', 'select', 1)).toEqual([['id']]);
     }
   );
 
@@ -663,6 +667,8 @@ describe('flagUnusedSubscriptions', () => {
       ['id', 'sub-1'],
       ['status', 'active'],
     ]);
+    // Asks for the changed row back, so only a real change is counted.
+    expect(db.callsTo('detected_subscriptions', 'select', 1)).toEqual([['id']]);
   });
 
   it('does not flag subscription that is still within expected window', async () => {

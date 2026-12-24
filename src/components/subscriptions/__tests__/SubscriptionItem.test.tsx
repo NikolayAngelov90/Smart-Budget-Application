@@ -9,6 +9,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { ChakraProvider, Accordion } from '@chakra-ui/react';
 import { SubscriptionItem } from '@/components/subscriptions/SubscriptionItem';
 import type { DetectedSubscription } from '@/types/database.types';
+import { calendarDaysAgo } from '@/test-utils/calendarDays';
 
 // Mock next-intl
 jest.mock('next-intl', () => ({
@@ -163,7 +164,7 @@ describe('SubscriptionItem', () => {
  * its status, leaves the totals, and says so. (The same rule as `countsInTotals`.)
  */
 describe('SubscriptionItem — "No charge since"', () => {
-  const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
+  const daysAgo = (n: number) => calendarDaysAgo(n);
   const props = { onKeep: jest.fn(), onRemove: jest.fn(), isUpdating: false };
 
   it('a kept one overdue (monthly, 60 days > 45) says "No charge since {date}"', () => {
@@ -188,6 +189,8 @@ describe('SubscriptionItem — "No charge since"', () => {
     ['a kept one charged recently', 'kept', 10],
     ['a kept one on the limit (45 days for monthly)', 'kept', 45],
     ['a possibly unused one (its badge already says so)', 'unused', 60],
+    ['an active one (it counts until the nightly check flags it)', 'active', 60],
+    ['a removed one', 'dismissed', 60],
   ] as const)('%s has no such line', (_what, status, days) => {
     renderWithChakra(
       <SubscriptionItem

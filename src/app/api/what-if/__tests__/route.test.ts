@@ -40,6 +40,7 @@ jest.mock('@/lib/utils/date', () => ({
 import { createClient } from '@/lib/supabase/server';
 import { GET } from '../route';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
+import { calendarDaysAgo } from '@/test-utils/calendarDays';
 
 /**
  * GET now takes the request so it can read `?today=` — the client's local day,
@@ -90,8 +91,8 @@ const CATEGORIES = [
 
 beforeEach(() => jest.clearAllMocks());
 
-/** A last charge `n` days ago, as stored (an ISO timestamp). */
-const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
+/** A last charge `n` calendar days ago, as stored (an ISO timestamp). */
+const daysAgo = (n: number) => calendarDaysAgo(n);
 
 describe('GET /api/what-if', () => {
   it('returns 401 when unauthenticated', async () => {
@@ -217,7 +218,7 @@ describe('GET /api/what-if', () => {
     expect(db.allCallsTo('detected_subscriptions', 'in')).toEqual([['status', ['active', 'kept']]]);
   });
 
-  it('kept subscriptions are offered too, overdue ones are not (the one shared rule)', async () => {
+  it('kept subscriptions are offered too, overdue kept ones are not (the one shared rule)', async () => {
     const row = (id: string, status: string, last_seen_at: string) => ({
       id,
       merchant_pattern: id,
@@ -245,9 +246,11 @@ describe('GET /api/what-if', () => {
     );
 
     const body = await (await GET(getRequest())).json();
+    // An overdue ACTIVE one still counts: the nightly check makes it 'unused' (Niki named kept).
     expect(body.subscriptions.map((s: { id: string }) => s.id)).toEqual([
       'active-recent',
       'kept-recent',
+      'active-overdue',
     ]);
   });
 

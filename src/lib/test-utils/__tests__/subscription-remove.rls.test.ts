@@ -245,12 +245,39 @@ rlsDescribe('Removing a subscription survives detection', () => {
     expect((await rows())[0]!.status).toBe('kept');
   });
 
+  // The row was made overdue by hand above, so the old charges are still in detection's
+  // six-month window and ONE new charge is enough here. After a real long gap detection needs
+  // three charges in that window again (review T7, a question for Niki).
   it('a new charge brings it back in by itself: still kept, counted again', async () => {
     await charge(10.49, new Date());
-    await detectSubscriptions(userId);
+    // A real run reports the row it really changed (the nightly log's "updated").
+    expect(await detectSubscriptions(userId)).toMatchObject({ updated: 1, failed: 0 });
     const [row] = await rows();
     expect(row!.status).toBe('kept');
     expect(row!.last_seen_at!.slice(0, 10)).toBe(toLocalISODate(new Date()));
     expect(await counted()).toEqual({ whatIf: [MERCHANT], welcomeBack: 1 });
+  });
+  it('the unused check flags an overdue ACTIVE one, and reports it (the nightly log)', async () => {
+    const { error } = await svc.from('detected_subscriptions').insert({
+      user_id: userId,
+      merchant_pattern: 'oldmagazine',
+      estimated_amount: 4.99,
+      currency: 'EUR',
+      frequency: 'monthly',
+      last_seen_at: subMonths(new Date(), 6).toISOString(),
+      status: 'active',
+    });
+    if (error) throw new Error(error.message);
+
+    expect(await flagUnusedSubscriptions(userId)).toBe(1);
+    const { data } = await svc
+      .from('detected_subscriptions')
+      .select('status')
+      .eq('user_id', userId)
+      .eq('merchant_pattern', 'oldmagazine')
+      .single();
+    expect(data).toEqual({ status: 'unused' });
+    // The kept one is untouched however the check runs.
+    expect((await rows())[0]!.status).toBe('kept');
   });
 });

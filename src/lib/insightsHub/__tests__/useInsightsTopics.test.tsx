@@ -22,6 +22,7 @@ import {
   useTrendsTopic,
   useValuesTopic,
 } from '../useInsightsTopics';
+import { calendarDaysAgo } from '@/test-utils/calendarDays';
 
 jest.mock('next-intl', () => ({
   useTranslations: () => (key: string, params?: Record<string, unknown>) =>
@@ -155,7 +156,7 @@ describe('the helpers', () => {
     expect(monthlySubscriptions([sub(12, 'monthly', 'EUR', 'dismissed')])).toBeNull();
     expect(monthlySubscriptions([sub(12, 'monthly', 'EUR', 'unused')])).toBeNull();
     // Overdue (a monthly one with no charge for 60 days > 45): out of the total, kept or not.
-    const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
+    const sixtyDaysAgo = calendarDaysAgo(60);
     expect(
       monthlySubscriptions([sub(12, 'monthly'), sub(99, 'monthly', 'EUR', 'kept', sixtyDaysAgo)])
     ).toEqual({ count: 1, amount: 12, currency: 'EUR' });
@@ -466,7 +467,7 @@ describe('the topics', () => {
   });
 
   it('subscriptions: "none found" is never said while some are listed or unknown', () => {
-    const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
+    const sixtyDaysAgo = calendarDaysAgo(60);
     const loaded = { removed: [], removedKnown: true, hasHistory: true, isLoading: false };
     // Only possibly unused ones, or a kept one that is overdue: listed, nothing to add up.
     for (const listed of [
@@ -493,6 +494,26 @@ describe('the topics', () => {
     // The removed list could not be read: whether any were removed is unknown.
     state.subscriptions = { ...loaded, subscriptions: [], removedKnown: false };
     expect(renderHook(useSubscriptionsTopic).result.current.emptyText).toBeUndefined();
+    // Not enough history any more (old transactions deleted), but rows were found before: they
+    // and their Restore stay on the page.
+    for (const rows of [
+      { subscriptions: [], removed: [{ id: 'r1', status: 'dismissed' }] },
+      {
+        subscriptions: [
+          {
+            estimated_amount: 10,
+            frequency: 'monthly',
+            currency: 'EUR',
+            status: 'unused',
+            last_seen_at: sixtyDaysAgo,
+          },
+        ],
+        removed: [],
+      },
+    ]) {
+      state.subscriptions = { ...loaded, ...rows, hasHistory: false };
+      expect(renderHook(useSubscriptionsTopic).result.current.emptyText).toBeUndefined();
+    }
     // The list could not be read at all.
     state.subscriptions = {
       ...loaded,
