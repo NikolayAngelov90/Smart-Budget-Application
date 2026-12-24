@@ -67,14 +67,26 @@ it('every rule has an options object (next-pwa writes into it; the build fails w
   expect(runtimeCaching.filter((rule) => typeof rule.options !== 'object')).toEqual([]);
 });
 
+/** Accepts any istanbul counter use (`cov()`, `.s[3]++`, `.b[1][0]++`) and does nothing. */
+const coverageCounter: unknown = new Proxy(function counter() {}, {
+  get: (_target, key) => (key === Symbol.toPrimitive ? () => 0 : coverageCounter),
+  apply: () => coverageCounter,
+  set: () => true,
+});
+
 it('the match functions work as workbox ships them (serialised, nothing from module scope)', () => {
   const fns = runtimeCaching.filter((rule) => typeof rule.urlPattern === 'function');
   expect(fns.length).toBeGreaterThan(0);
   for (const rule of fns) {
+    const source = rule.urlPattern.toString();
+    // Under `test:coverage` (CI) istanbul adds counters (`cov_xyz().s[3]++`) to the function's
+    // source; a build has none. Those names, and ONLY those, get a stand-in: anything else
+    // from module scope still fails here, as it would in the service worker.
+    const counters = [...new Set(source.match(/\bcov_\w+\b/g) ?? [])];
     // eslint-disable-next-line @typescript-eslint/no-implied-eval
-    const shipped = new Function(`return (${rule.urlPattern.toString()})`)() as (
-      c: object
-    ) => boolean;
+    const shipped = new Function(...counters, `return (${source})`)(
+      ...counters.map(() => coverageCounter)
+    ) as (c: object) => boolean;
     for (const href of [
       `${SITE}/api/x`,
       `${SITE}/dashboard`,
