@@ -41,6 +41,7 @@ import { FcGoogle } from 'react-icons/fc';
 import { useTranslations } from 'next-intl';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { createClient } from '@/lib/supabase/client';
+import { useForgetCachedData } from '@/lib/swr/useForgetCachedData';
 
 /**
  * Safe post-login redirect target from the `redirect` query param (set by the
@@ -57,6 +58,8 @@ function getSafeRedirectTarget(): string {
 }
 
 export default function LoginPage() {
+  // Nobody is signed in here: the previous person's cached figures go (see the hook).
+  useForgetCachedData();
   const router = useRouter();
   const toast = useToast();
   const supabase = createClient();

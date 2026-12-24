@@ -4,7 +4,13 @@ import { useEffect, useRef } from 'react';
 import { ChakraProvider } from '@chakra-ui/react';
 import { SWRConfig, useSWRConfig } from 'swr';
 import theme from '@/theme';
-import { localStorageProvider, loadPersistedEntries } from '@/lib/swr/localStorageProvider';
+import {
+  CACHE_METADATA_KEY,
+  localStorageProvider,
+  loadPersistedEntries,
+} from '@/lib/swr/localStorageProvider';
+import { createClient } from '@/lib/supabase/client';
+import { clearOfflineCache } from '@/lib/services/offlineService';
 import { usePWAAnalytics } from '@/hooks/usePWAAnalytics';
 import { detectAndSetLocale } from '@/i18n/detectLocale';
 import { TOAST_OPTIONS, ToastRegionLabels } from '@/components/common/LocalizedToast';
@@ -24,13 +30,13 @@ function PWAAnalyticsProvider({ children }: { children: React.ReactNode }) {
  *
  * The localStorage provider is attached from the FIRST render and never swapped.
  * Its map starts empty (matching the server, so no React #418 hydration
- * mismatch); persisted data is re-seeded after mount by `CacheHydrator`.
+ * mismatch); persisted data is re-seeded after mount by `CacheSeeder`.
  *
  * This replaces the previous "attach the provider only after mount" approach,
  * which swapped the SWR cache mid-lifecycle and orphaned any request already
  * in flight from the first render — a full-page load / refresh of a data page
  * (most visibly /categories) then hung on its loading state forever even though
- * the API had returned 200.
+ * the API had returned 200 (PR #10).
  */
 const SWR_OPTIONS = {
   revalidateOnFocus: true,
@@ -40,33 +46,93 @@ const SWR_OPTIONS = {
 };
 
 /**
- * Seeds the live SWR cache with the localStorage-persisted entries once, after
- * mount. Runs in an effect (never during hydration) so the first paint still
- * matches the server. Skips any key that already holds data so a fresh fetch
- * started on mount is never clobbered by stale cached data.
+ * Seeds the live SWR cache with the localStorage-persisted entries once, after mount, so saved
+ * figures show at once AND each route is requested once (2026-12-24: the old seeder used
+ * `mutate` for every key, which discards the request a mounted hook already has in flight, so
+ * every route was fetched twice on every repeat visit).
+ *
+ * Why it works, against SWR 2.3 (`swr/dist/index`):
+ *  - A hook starts its request in a LAYOUT effect and, in doing so, writes the key through SWR's
+ *    setter, which records the key's server snapshot (INITIAL_CACHE) as it was: empty.
+ *  - This seeder runs in a PASSIVE effect, so after every layout effect of the commit: each
+ *    mounted hook's request is in flight and its server snapshot is already recorded.
+ *  - It is rendered as the FIRST sibling, so its passive effect runs before those of the page
+ *    below it, where React's useSyncExternalStore checks whether the store changed since render.
+ *    That check sees the seeded data and re-renders with it: saved figures at once.
+ *
+ * Per key:
+ *  - live data already there: left alone (a fresh answer is never replaced by saved data);
+ *  - a live entry without data (a mounted hook, its request in flight): written with
+ *    `cache.set`. Not `mutate`, which marks the key mutated and so discards that request.
+ *    With `isLoading: false`: the request set it to true (no data then), and a component that
+ *    waits on isLoading would show its skeleton instead of the saved figures (review P1);
+ *  - no live entry (no hook yet: another page, or a part that hydrates later): `mutate` without
+ *    revalidating. It costs no request (nothing is mounted to fetch), and it goes through SWR's
+ *    setter, which records the server snapshot as empty, so a part that hydrates later still
+ *    matches the server's HTML. When a hook for it mounts, it shows the data (not loading) and
+ *    revalidates.
  */
-function CacheHydrator({ children }: { children: React.ReactNode }) {
+function CacheSeeder() {
   const { cache, mutate } = useSWRConfig();
-  const hydrated = useRef(false);
+  const seeded = useRef(false);
 
   useEffect(() => {
-    if (hydrated.current) return;
-    hydrated.current = true;
+    if (seeded.current) return;
+    seeded.current = true;
 
     for (const [key, state] of loadPersistedEntries()) {
+      if (!state || state.data === undefined) continue;
       const current = cache.get(key);
-      const hasLiveData = current && current.data !== undefined;
-      if (!hasLiveData && state && state.data !== undefined) {
-        // Seed the cached data AND revalidate. `revalidate: true` matters: any
-        // mutate discards a request already in flight for the key (SWR race
-        // protection), so a fresh fetch must be kicked off here or the consumer
-        // would be stuck on stale cached data until the next focus/reconnect.
-        mutate(key, state.data, { revalidate: true });
+      if (current && current.data !== undefined) continue;
+      if (current) {
+        cache.set(key, { ...current, data: state.data, isLoading: false });
+      } else {
+        mutate(key, state.data, { revalidate: false });
+        const written = cache.get(key);
+        if (written) cache.set(key, { ...written, isLoading: false, isValidating: false });
       }
     }
   }, [cache, mutate]);
 
-  return <>{children}</>;
+  return null;
+}
+
+/**
+ * Forgets the live cache in every open tab when the person signs out (review P3). The tab that
+ * signs out reloads onto /login, which forgets both caches; another open tab would still hold
+ * the previous person's figures in memory, and its next write (an error merged with the old
+ * data) would save them again. So each tab clears its own live cache:
+ *  - on the auth state SIGNED_OUT (the session ended, in this tab or detected here);
+ *  - when another tab clears the saved cache (the `storage` event: its metadata key removed).
+ */
+function ForgetOnSignOut() {
+  const { cache } = useSWRConfig();
+
+  useEffect(() => {
+    // The provider is a Map (localStorageProvider); SWR's Cache type has no clear().
+    const live = cache as unknown as Partial<Map<string, unknown>>;
+    const forget = () => live.clear?.();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || (event.key === CACHE_METADATA_KEY && event.newValue === null)) {
+        forget();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    const {
+      data: { subscription },
+    } = createClient().auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        forget();
+        clearOfflineCache();
+      }
+    });
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      subscription.unsubscribe();
+    };
+  }, [cache]);
+
+  return null;
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -83,13 +149,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
     >
       <ToastRegionLabels />
       <SWRConfig value={SWR_OPTIONS}>
+        {/* First: its passive effect must run before any SWR hook's (see CacheSeeder). */}
+        <CacheSeeder />
+        <ForgetOnSignOut />
         {/* Applies the stored appearance app-wide. Mounted at the ROOT because
             the System option must keep following the OS on every screen, not
             only wherever the Settings control happens to be rendered. */}
         <AppearanceSync />
-        <CacheHydrator>
-          <PWAAnalyticsProvider>{children}</PWAAnalyticsProvider>
-        </CacheHydrator>
+        <PWAAnalyticsProvider>{children}</PWAAnalyticsProvider>
       </SWRConfig>
     </ChakraProvider>
   );

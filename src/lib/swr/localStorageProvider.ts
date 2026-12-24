@@ -8,7 +8,8 @@ import { toLocalISODate } from '@/lib/utils/date';
 
 const CACHE_SIZE_LIMIT = 50 * 1024 * 1024; // 50MB in bytes
 const CACHE_KEY_PREFIX = 'smart-budget-swr-cache';
-const CACHE_METADATA_KEY = 'smart-budget-cache-metadata';
+/** Removed when the saved cache is cleared (another tab listens for that, see Providers). */
+export const CACHE_METADATA_KEY = 'smart-budget-cache-metadata';
 // Increment to invalidate stale cache when data shapes change
 const CACHE_VERSION = 5;
 const CACHE_VERSION_KEY = 'smart-budget-cache-version';

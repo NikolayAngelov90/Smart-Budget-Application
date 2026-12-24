@@ -44,6 +44,7 @@ import {
 import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons';
 import { FaGithub } from 'react-icons/fa';
 import { FcGoogle } from 'react-icons/fc';
+import { useForgetCachedData } from '@/lib/swr/useForgetCachedData';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { createClient } from '@/lib/supabase/client';
 import { emailLocaleData, isSupportedLocale } from '@/lib/auth/emailLocale';
@@ -106,6 +107,8 @@ function calculatePasswordStrength(password: string): {
 }
 
 export default function SignupPage() {
+  // Nobody is signed in here: the previous person's cached figures go (see the hook).
+  useForgetCachedData();
   const router = useRouter();
   const toast = useToast();
   const supabase = createClient();

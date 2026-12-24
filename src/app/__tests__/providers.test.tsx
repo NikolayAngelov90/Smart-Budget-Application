@@ -8,12 +8,26 @@
  */
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import useSWR from 'swr';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
+import { hydrateRoot } from 'react-dom/client';
+import useSWR, { useSWRConfig } from 'swr';
 import { Providers } from '@/app/providers';
 
 jest.mock('@/hooks/usePWAAnalytics', () => ({ usePWAAnalytics: () => undefined }));
 jest.mock('@/i18n/detectLocale', () => ({ detectAndSetLocale: () => undefined }));
+// The auth state, driven by the tests (ForgetOnSignOut listens to it).
+let authListener: ((event: string) => void) | undefined;
+jest.mock('@/lib/supabase/client', () => ({
+  createClient: () => ({
+    auth: {
+      onAuthStateChange: (cb: (event: string) => void) => {
+        authListener = cb;
+        return { data: { subscription: { unsubscribe: () => undefined } } };
+      },
+    },
+  }),
+}));
 
 const PREFIX = 'smart-budget-swr-cache';
 const META_KEY = 'smart-budget-cache-metadata';
@@ -44,6 +58,7 @@ beforeEach(() => {
 });
 
 describe('Providers — stable SWR provider', () => {
+  // The PR #10 regression test: the hung page (a provider swapped after mount orphaned this request).
   it('resolves a fetch started on the first render (request is not orphaned)', async () => {
     global.fetch = jest
       .fn()
@@ -90,5 +105,281 @@ describe('Providers — stable SWR provider', () => {
     // Live fetch then refreshes it (stale-while-revalidate).
     resolveFetch({ ok: true, json: async () => ({ value: 'FRESH' }) });
     expect(await screen.findByText('data:FRESH')).toBeInTheDocument();
+  });
+
+  // 2026-12-24: saved figures at once AND one request per route. The old seeder called mutate()
+  // for a key whose hook already had its request in flight, which discards that request, so
+  // every route was fetched twice on every repeat visit.
+  const persist = (key: string, value: unknown) => {
+    localStorage.setItem(`${PREFIX}-${key}`, JSON.stringify({ data: value }));
+    const meta = JSON.parse(
+      localStorage.getItem(META_KEY) ?? '{"totalSize":0,"keys":[],"cacheTimestamp":0}'
+    );
+    meta.keys.push(key);
+    localStorage.setItem(META_KEY, JSON.stringify(meta));
+  };
+  const deferred = () => {
+    let resolve: (v: unknown) => void = () => {};
+    let reject: (e: unknown) => void = () => {};
+    const promise = new Promise((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  it('a repeat visit: the saved figure at once, and ONE request for the route', async () => {
+    persist('/api/test', { value: 'CACHED' });
+    const answer = deferred();
+    global.fetch = jest.fn().mockReturnValue(answer.promise) as jest.Mock;
+
+    render(
+      <Providers>
+        <DataProbe />
+      </Providers>
+    );
+
+    expect(await screen.findByText('data:CACHED')).toBeInTheDocument();
+    answer.resolve({ ok: true, json: async () => ({ value: 'FRESH' }) });
+    // The saved figure is replaced when the request returns (stale data does not stay).
+    expect(await screen.findByText('data:FRESH')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a key no hook uses yet: seeded, shown when its hook mounts, and requested once then', async () => {
+    persist('/api/later', { value: 'CACHED-LATER' });
+    const answer = deferred();
+    global.fetch = jest.fn().mockReturnValue(answer.promise) as jest.Mock;
+    function Later() {
+      const { data } = useSWR('/api/later', fetcher);
+      return <div>later:{data?.value ?? 'none'}</div>;
+    }
+    function Page() {
+      const [open, setOpen] = React.useState(false);
+      return open ? <Later /> : <button onClick={() => setOpen(true)}>open</button>;
+    }
+
+    render(
+      <Providers>
+        <Page />
+      </Providers>
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect(await screen.findByText('later:CACHED-LATER')).toBeInTheDocument();
+    answer.resolve({ ok: true, json: async () => ({ value: 'FRESH-LATER' }) });
+    expect(await screen.findByText('later:FRESH-LATER')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('offline: the request fails and the saved figure stays', async () => {
+    persist('/api/test', { value: 'CACHED' });
+    const answer = deferred();
+    global.fetch = jest.fn().mockReturnValue(answer.promise) as jest.Mock;
+
+    render(
+      <Providers>
+        <DataProbe />
+      </Providers>
+    );
+    expect(await screen.findByText('data:CACHED')).toBeInTheDocument();
+    answer.reject(new TypeError('Failed to fetch'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByText('data:CACHED')).toBeInTheDocument();
+  });
+
+  it('a component that waits on isLoading shows the saved figure at once, not its skeleton (review P1)', async () => {
+    persist('/api/test', { value: 'CACHED' });
+    const answer = deferred();
+    global.fetch = jest.fn().mockReturnValue(answer.promise) as jest.Mock;
+
+    render(
+      <Providers>
+        <Consumer />
+      </Providers>
+    );
+    // Consumer renders "loading-state" while isLoading: the request is still held here.
+    expect(await screen.findByText('value:CACHED')).toBeInTheDocument();
+    answer.resolve({ ok: true, json: async () => ({ value: 'FRESH' }) });
+    expect(await screen.findByText('value:FRESH')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a fresh answer that arrives before the seeder is not replaced by saved data (review P6)', async () => {
+    persist('/api/test', { value: 'CACHED' });
+    global.fetch = jest.fn().mockReturnValue(new Promise(() => undefined)) as jest.Mock;
+    // Every live answer is also saved, so the seeder normally reads back the fresh value. The
+    // guard matters when that save failed (storage full, an entry too big): the saved copy is
+    // then older than the live answer.
+    const realSetItem = Storage.prototype.setItem;
+    const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string
+    ) {
+      if (key === `${PREFIX}-/api/test`) throw new DOMException('full', 'QuotaExceededError');
+      return realSetItem.call(this, key, value);
+    });
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      // An answer already in the live cache when the seeder runs: written in a layout effect,
+      // which runs before the seeder's passive effect (as an answer landing between the commit
+      // and the seeding would).
+      function FreshAnswer() {
+        const { mutate } = useSWRConfig();
+        React.useLayoutEffect(() => {
+          void mutate('/api/test', { value: 'FRESH' }, { revalidate: false });
+        }, [mutate]);
+        return null;
+      }
+      render(
+        <Providers>
+          <FreshAnswer />
+          <DataProbe />
+        </Providers>
+      );
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 50));
+      });
+      expect(screen.getByText('data:FRESH')).toBeInTheDocument();
+    } finally {
+      setItem.mockRestore();
+      consoleError.mockRestore();
+    }
+  });
+
+  it('a part that hydrates late still matches the server HTML: no hydration error (#418)', async () => {
+    persist('/api/late', { value: 'CACHED-LATE' });
+    global.fetch = jest.fn().mockReturnValue(new Promise(() => undefined)) as jest.Mock;
+    function LateProbe() {
+      const { data } = useSWR('/api/late', fetcher);
+      return <p>late:{data?.value ?? 'none'}</p>;
+    }
+    // The server renders the part; on the client it is code-split and still loading when the
+    // page hydrates, so its boundary hydrates after the first commit (and after the seeder).
+    const serverHtml = renderToString(
+      <Providers>
+        <React.Suspense fallback={<p>wait</p>}>
+          <LateProbe />
+        </React.Suspense>
+      </Providers>
+    );
+    let loadPart: () => void = () => undefined;
+    const LatePart = React.lazy(
+      () =>
+        new Promise<{ default: typeof LateProbe }>((res) => {
+          loadPart = () => res({ default: LateProbe });
+        })
+    );
+    const container = document.createElement('div');
+    container.innerHTML = serverHtml;
+    document.body.appendChild(container);
+    const errors: unknown[] = [];
+    await act(async () => {
+      hydrateRoot(
+        container,
+        <Providers>
+          <React.Suspense fallback={<p>wait</p>}>
+            <LatePart />
+          </React.Suspense>
+        </Providers>,
+        { onRecoverableError: (error) => errors.push(error) }
+      );
+    });
+    await act(async () => {
+      loadPart();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(errors).toEqual([]);
+    // ...and then the saved figure shows (seeded, the request still held)
+    expect(container.textContent).toContain('late:CACHED-LATE');
+    container.remove();
+  });
+
+  it('another tab clears the saved cache: this tab forgets its live cache too (review P3)', async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => ({ value: 'A' }) }) as jest.Mock;
+    let live: Map<string, unknown> | undefined;
+    function Probe() {
+      live = useSWRConfig().cache as unknown as Map<string, unknown>;
+      return <DataProbe />;
+    }
+    render(
+      <Providers>
+        <Probe />
+      </Providers>
+    );
+    expect(await screen.findByText('data:A')).toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: META_KEY, newValue: null }));
+    });
+    expect(live!.get('/api/test')).toBeUndefined();
+  });
+
+  it('control: another storage change leaves the live cache alone', async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => ({ value: 'A' }) }) as jest.Mock;
+    let live: Map<string, unknown> | undefined;
+    function Probe() {
+      live = useSWRConfig().cache as unknown as Map<string, unknown>;
+      return <DataProbe />;
+    }
+    render(
+      <Providers>
+        <Probe />
+      </Providers>
+    );
+    expect(await screen.findByText('data:A')).toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'something-else', newValue: null }));
+    });
+    expect(live!.get('/api/test')).toBeDefined();
+  });
+
+  it('the session ends (SIGNED_OUT): the live cache and the saved copy are forgotten (review P3)', async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => ({ value: 'A' }) }) as jest.Mock;
+    let live: Map<string, unknown> | undefined;
+    function Probe() {
+      live = useSWRConfig().cache as unknown as Map<string, unknown>;
+      return <DataProbe />;
+    }
+    render(
+      <Providers>
+        <Probe />
+      </Providers>
+    );
+    expect(await screen.findByText('data:A')).toBeInTheDocument();
+    expect(localStorage.getItem(`${PREFIX}-/api/test`)).not.toBeNull();
+    act(() => authListener!('SIGNED_OUT'));
+    expect(live!.get('/api/test')).toBeUndefined();
+    expect(localStorage.getItem(`${PREFIX}-/api/test`)).toBeNull();
+  });
+
+  it('a later-mounting component that waits on isLoading shows the saved figure on its first render', async () => {
+    persist('/api/later', { value: 'CACHED-LATER' });
+    global.fetch = jest.fn().mockReturnValue(new Promise(() => undefined)) as jest.Mock;
+    function LaterConsumer() {
+      const { data, isLoading } = useSWR('/api/later', fetcher);
+      return <div>{isLoading ? 'later-loading' : `later:${data?.value}`}</div>;
+    }
+    function Page() {
+      const [open, setOpen] = React.useState(false);
+      return open ? <LaterConsumer /> : <button onClick={() => setOpen(true)}>open</button>;
+    }
+    render(
+      <Providers>
+        <Page />
+      </Providers>
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10)); // the seeder has run
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    // Synchronously after the click's render: before SWR's deferred revalidation (rAF) runs.
+    expect(screen.getByText('later:CACHED-LATER')).toBeInTheDocument();
   });
 });
