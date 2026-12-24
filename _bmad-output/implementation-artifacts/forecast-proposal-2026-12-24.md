@@ -398,3 +398,13 @@ Mutants after the fixes, verbatim (control `Tests:       75 passed, 75 total`):
        ● BudgetForecast › forecast C2 states › a late bill within its week of grace shows the usuallyPaidByNow line, and only that one (Niki, 2026-12-25)
        Tests:       1 failed, 74 passed, 75 total
 ```
+
+`npm run verify` (worktree, `TZ=UTC` as CI runs: before #204 the cache test fails locally between
+local and UTC midnight):
+```
+files linted: 857   errors: 0   warnings: 0 (max 0)
+All matched files use Prettier code style!
+Test Suites: 37 skipped, 363 passed, 363 of 400 total
+Tests:       270 skipped, 4581 passed, 4851 total
+verify: OK for the CI test job ONLY - the RLS suite did NOT run (see the banner above)
+```
