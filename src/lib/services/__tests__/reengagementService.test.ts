@@ -136,6 +136,9 @@ describe('getReengagementSummary', () => {
       pendingCount: 2,
       active_subscription_count: 3,
     });
+    // Active and kept count; a removed ('dismissed') one never does.
+    expect(db.allCallsTo('detected_subscriptions', 'eq')).toEqual([['user_id', 'u1']]);
+    expect(db.allCallsTo('detected_subscriptions', 'in')).toEqual([['status', ['active', 'kept']]]);
     expect(db.allCallsTo('transactions', 'eq')).toEqual(
       expect.arrayContaining([
         ['currency', 'EUR'],

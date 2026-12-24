@@ -14,28 +14,48 @@ import { SubscriptionGraveyard } from '@/components/subscriptions/SubscriptionGr
 jest.mock('next-intl', () => ({
   // The app language, as the formatters require it (Phase B).
   useLocale: () => 'en',
-  useTranslations: () => (key: string) => {
+  useTranslations: () => (key: string, params?: Record<string, unknown>) => {
     const translations: Record<string, string> = {
-      title: 'Subscription Graveyard',
+      title: 'Subscriptions',
       subtitle: 'Recurring charges detected from your transaction history',
       emptyState: 'No recurring charges detected yet',
       loading: 'Loading subscriptions...',
-      actionDismissed: 'Subscription dismissed',
+      removedToast: 'Subscription removed',
+      undo: 'Undo',
+      removedList: 'Removed ({count})',
+      restore: 'Restore',
+      restoredToast: 'Subscription restored',
+      removeNote: "Removing hides it here only. It doesn't cancel the subscription itself.",
       actionKept: 'Subscription marked as kept',
       actionError: 'Failed to update subscription',
       statusActive: 'Active',
       statusUnused: 'Potentially Unused',
       frequencyMonthly: 'Monthly',
       lastCharge: 'Last charge',
-      dismiss: 'Dismiss',
+      remove: 'Remove',
       keep: 'Keep',
     };
-    return translations[key] || key;
+    // Fills {count} etc., so a dropped or wrong parameter shows.
+    return (translations[key] || key).replace(/\{(\w+)\}/g, (_, name) => String(params?.[name]));
   },
 }));
 
+// Toasts captured (Chakra renders them in a portal this test does not mount).
+type ToastCall = { id?: string; title?: string; description?: React.ReactNode };
+const toasts: ToastCall[] = [];
+const mockToast = Object.assign(
+  jest.fn((call: ToastCall) => {
+    toasts.push(call);
+  }),
+  { close: jest.fn() }
+);
+jest.mock('@chakra-ui/react', () => ({
+  ...jest.requireActual('@chakra-ui/react'),
+  useToast: () => mockToast,
+}));
+
 // Mock the useSubscriptions hook
-const mockMutate = jest.fn();
+const mockMutate = jest.fn().mockResolvedValue(undefined);
 jest.mock('@/lib/hooks/useSubscriptions', () => ({
   useSubscriptions: jest.fn(),
 }));
@@ -63,9 +83,12 @@ const renderWithChakra = (component: React.ReactElement) => {
 describe('SubscriptionGraveyard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    toasts.length = 0;
+    mockMutate.mockResolvedValue(undefined);
+    // The server answers the status it read before the change (`previous`).
     (global.fetch as jest.Mock).mockResolvedValue({
       ok: true,
-      json: async () => ({ data: {} }),
+      json: async () => ({ data: {}, previous: 'active' }),
     });
   });
 
@@ -74,18 +97,20 @@ describe('SubscriptionGraveyard', () => {
       mockUseFeatureDisclosure.mockReturnValueOnce({ isUnlocked: () => false } as never);
       mockUseSubscriptions.mockReturnValue({
         subscriptions: [],
+        removed: [],
         hasHistory: true,
         isLoading: false,
         error: undefined,
         mutate: mockMutate,
       });
       renderWithChakra(<SubscriptionGraveyard />);
-      expect(screen.queryByText('Subscription Graveyard')).not.toBeInTheDocument();
+      expect(screen.queryByText('Subscriptions')).not.toBeInTheDocument();
     });
 
     it('renders nothing when user has no history and not loading', () => {
       mockUseSubscriptions.mockReturnValue({
         subscriptions: [],
+        removed: [],
         hasHistory: false,
         isLoading: false,
         error: undefined,
@@ -93,12 +118,13 @@ describe('SubscriptionGraveyard', () => {
       });
 
       renderWithChakra(<SubscriptionGraveyard />);
-      expect(screen.queryByText('Subscription Graveyard')).not.toBeInTheDocument();
+      expect(screen.queryByText('Subscriptions')).not.toBeInTheDocument();
     });
 
     it('shows loading skeleton while data is loading', () => {
       mockUseSubscriptions.mockReturnValue({
         subscriptions: [],
+        removed: [],
         hasHistory: false,
         isLoading: true,
         error: undefined,
@@ -116,6 +142,7 @@ describe('SubscriptionGraveyard', () => {
     it('shows empty state message when has history but no subscriptions', () => {
       mockUseSubscriptions.mockReturnValue({
         subscriptions: [],
+        removed: [],
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -144,6 +171,7 @@ describe('SubscriptionGraveyard', () => {
             updated_at: '',
           },
         ],
+        removed: [],
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -151,7 +179,7 @@ describe('SubscriptionGraveyard', () => {
       });
 
       renderWithChakra(<SubscriptionGraveyard />);
-      expect(screen.getByText('Subscription Graveyard')).toBeInTheDocument();
+      expect(screen.getByText('Subscriptions')).toBeInTheDocument();
       expect(
         screen.getByText('Recurring charges detected from your transaction history')
       ).toBeInTheDocument();
@@ -185,6 +213,7 @@ describe('SubscriptionGraveyard', () => {
             updated_at: '',
           },
         ],
+        removed: [],
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -197,107 +226,193 @@ describe('SubscriptionGraveyard', () => {
     });
   });
 
-  describe('User actions (AC #4)', () => {
-    it('calls fetch with dismiss status when dismiss button clicked', async () => {
+  describe('Remove, Undo and Restore (Niki, 2026-12-24)', () => {
+    const sub = (id: string, status: 'active' | 'unused' | 'kept' | 'dismissed', name = id) => ({
+      id,
+      user_id: 'user-1',
+      merchant_pattern: name,
+      estimated_amount: 9.99,
+      currency: 'EUR',
+      frequency: 'monthly' as const,
+      last_seen_at: '2026-03-15T00:00:00Z',
+      status,
+      created_at: '',
+      updated_at: '',
+    });
+    const show = (
+      subscriptions: ReturnType<typeof sub>[],
+      removed: ReturnType<typeof sub>[] = []
+    ) =>
       mockUseSubscriptions.mockReturnValue({
-        subscriptions: [
-          {
-            id: 'sub-1',
-            user_id: 'user-1',
-            merchant_pattern: 'netflix',
-            estimated_amount: 9.99,
-            currency: 'EUR',
-            frequency: 'monthly',
-            last_seen_at: '2026-03-15T00:00:00Z',
-            status: 'active',
-            created_at: '',
-            updated_at: '',
-          },
-        ],
+        subscriptions,
+        removed,
         hasHistory: true,
         isLoading: false,
         error: undefined,
         mutate: mockMutate,
       });
+    const patched = () =>
+      (global.fetch as jest.Mock).mock.calls.map(([url, init]) => [
+        url,
+        JSON.parse(init.body).status,
+      ]);
+    const open = (name: string) => fireEvent.click(screen.getByText(name));
+    const toastTitles = () => toasts.map((t) => t.title);
 
+    it('Remove sets "dismissed" (not a delete), refreshes, and offers Undo', async () => {
+      show([sub('sub-1', 'kept', 'netflix')]);
       renderWithChakra(<SubscriptionGraveyard />);
-      fireEvent.click(screen.getByText('Dismiss'));
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          '/api/subscriptions/sub-1',
-          expect.objectContaining({
-            method: 'PATCH',
-            body: JSON.stringify({ status: 'dismissed' }),
-          })
-        );
-      });
+      open('netflix');
+      fireEvent.click(screen.getByText('Remove'));
+      await waitFor(() => expect(toastTitles()).toContain('Subscription removed'));
+      expect(patched()).toEqual([['/api/subscriptions/sub-1', 'dismissed']]);
+      expect((global.fetch as jest.Mock).mock.calls[0][1].method).toBe('PATCH');
+      expect(mockMutate).toHaveBeenCalled();
+      renderWithChakra(<>{toasts.find((t) => t.title === 'Subscription removed')!.description}</>);
+      expect(screen.getByText('Undo')).toBeInTheDocument();
     });
 
-    it('calls fetch with kept status when keep button clicked', async () => {
-      mockUseSubscriptions.mockReturnValue({
-        subscriptions: [
-          {
-            id: 'sub-1',
-            user_id: 'user-1',
-            merchant_pattern: 'netflix',
-            estimated_amount: 9.99,
-            currency: 'EUR',
-            frequency: 'monthly',
-            last_seen_at: '2026-03-15T00:00:00Z',
-            status: 'active',
-            created_at: '',
-            updated_at: '',
-          },
-        ],
-        hasHistory: true,
-        isLoading: false,
-        error: undefined,
-        mutate: mockMutate,
+    it('Undo returns the status the SERVER had (kept), not the screen’s cached copy', async () => {
+      // The screen (maybe an old cached list) says active; the server read kept.
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: {}, previous: 'kept' }),
       });
-
+      show([sub('sub-1', 'active', 'netflix')]);
       renderWithChakra(<SubscriptionGraveyard />);
+      open('netflix');
+      fireEvent.click(screen.getByText('Remove'));
+      await waitFor(() => expect(toastTitles()).toContain('Subscription removed'));
+      renderWithChakra(<>{toasts.find((t) => t.title === 'Subscription removed')!.description}</>);
+      fireEvent.click(screen.getByText('Undo'));
+      await waitFor(() => expect(toastTitles()).toContain('Subscription restored'));
+      expect(patched()).toEqual([
+        ['/api/subscriptions/sub-1', 'dismissed'],
+        ['/api/subscriptions/sub-1', 'kept'],
+      ]);
+      // The toast closes once the Undo is saved: its own id, one per removal.
+      const { id } = toasts.find((t) => t.title === 'Subscription removed')!;
+      expect(id).toMatch(/^removed-sub-1-\d+$/);
+      expect(mockToast.close).toHaveBeenCalledWith(id);
+    });
+
+    it('a failed Undo says so, keeps its toast, and claims no restore', async () => {
+      show([sub('sub-1', 'kept', 'netflix')]);
+      renderWithChakra(<SubscriptionGraveyard />);
+      open('netflix');
+      fireEvent.click(screen.getByText('Remove'));
+      await waitFor(() => expect(toastTitles()).toContain('Subscription removed'));
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({}),
+      });
+      renderWithChakra(<>{toasts.find((t) => t.title === 'Subscription removed')!.description}</>);
+      fireEvent.click(screen.getByText('Undo'));
+      await waitFor(() => expect(toastTitles()).toContain('Failed to update subscription'));
+      expect(toastTitles()).not.toContain('Subscription restored');
+      expect(mockToast.close).not.toHaveBeenCalled();
+    });
+
+    it('a removal whose request throws (offline) says so too', async () => {
+      (global.fetch as jest.Mock).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      show([sub('sub-1', 'active', 'netflix')]);
+      renderWithChakra(<SubscriptionGraveyard />);
+      open('netflix');
+      fireEvent.click(screen.getByText('Remove'));
+      await waitFor(() => expect(toastTitles()).toContain('Failed to update subscription'));
+      expect(toastTitles()).not.toContain('Subscription removed');
+      expect(mockMutate).not.toHaveBeenCalled();
+    });
+
+    it('one change at a time: a second press while the first is saving sends nothing', async () => {
+      let answer: (value: unknown) => void = () => {};
+      (global.fetch as jest.Mock).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      show([sub('sub-1', 'active', 'netflix')]);
+      renderWithChakra(<SubscriptionGraveyard />);
+      open('netflix');
+      fireEvent.click(screen.getByText('Remove'));
+      fireEvent.click(screen.getByText('Remove'));
+      answer({ ok: true, json: async () => ({ data: {}, previous: 'active' }) });
+      await waitFor(() => expect(toastTitles()).toContain('Subscription removed'));
+      expect(patched()).toEqual([['/api/subscriptions/sub-1', 'dismissed']]);
+      expect(toastTitles().filter((t) => t === 'Subscription removed')).toHaveLength(1);
+    });
+
+    it('Undo pressed twice while saving sends one request (the toast button has no disabled state)', async () => {
+      show([sub('sub-1', 'kept', 'netflix')]);
+      renderWithChakra(<SubscriptionGraveyard />);
+      open('netflix');
+      fireEvent.click(screen.getByText('Remove'));
+      await waitFor(() => expect(toastTitles()).toContain('Subscription removed'));
+      let answer: (value: unknown) => void = () => {};
+      (global.fetch as jest.Mock).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      renderWithChakra(<>{toasts.find((t) => t.title === 'Subscription removed')!.description}</>);
+      fireEvent.click(screen.getByText('Undo'));
+      fireEvent.click(screen.getByText('Undo'));
+      answer({ ok: true, json: async () => ({ data: {}, previous: 'dismissed' }) });
+      await waitFor(() => expect(toastTitles()).toContain('Subscription restored'));
+      expect(patched()).toEqual([
+        ['/api/subscriptions/sub-1', 'dismissed'],
+        ['/api/subscriptions/sub-1', 'active'],
+      ]);
+      expect(toastTitles().filter((t) => t === 'Subscription restored')).toHaveLength(1);
+    });
+
+    it('all removed: no "none detected yet" (they were detected), the removed list instead', () => {
+      show([], [sub('sub-9', 'dismissed', 'gym')]);
+      renderWithChakra(<SubscriptionGraveyard />);
+      expect(screen.queryByText('No recurring charges detected yet')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Removed (1)' })).toBeInTheDocument();
+    });
+
+    it('a failed removal says so, and the list does not pretend it worked', async () => {
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        json: async () => ({}),
+      });
+      show([sub('sub-1', 'active', 'netflix')]);
+      renderWithChakra(<SubscriptionGraveyard />);
+      open('netflix');
+      fireEvent.click(screen.getByText('Remove'));
+      await waitFor(() => expect(toastTitles()).toContain('Failed to update subscription'));
+      expect(toastTitles()).not.toContain('Subscription removed');
+      expect(mockMutate).not.toHaveBeenCalled();
+      expect(screen.getByText('netflix')).toBeInTheDocument();
+    });
+
+    it('the removed ones: a collapsed list with their count, Restore returns "active"', async () => {
+      show([sub('sub-1', 'active', 'netflix')], [sub('sub-9', 'dismissed', 'gym')]);
+      renderWithChakra(<SubscriptionGraveyard />);
+      const toggle = screen.getByRole('button', { name: 'Removed (1)' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByText('Restore')).not.toBeVisible();
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const region = document.getElementById(toggle.getAttribute('aria-controls')!);
+      expect(region).toHaveTextContent('Restore');
+      await waitFor(() => expect(screen.getByText('Restore')).toBeVisible());
+      fireEvent.click(screen.getByText('Restore'));
+      await waitFor(() => expect(toastTitles()).toContain('Subscription restored'));
+      expect(patched()).toEqual([['/api/subscriptions/sub-9', 'active']]);
+    });
+
+    it('no removed ones: no list; the note is always there', () => {
+      show([sub('sub-1', 'active', 'netflix')]);
+      renderWithChakra(<SubscriptionGraveyard />);
+      expect(screen.queryByRole('button', { name: /^Removed/ })).not.toBeInTheDocument();
+      expect(
+        screen.getByText("Removing hides it here only. It doesn't cancel the subscription itself.")
+      ).toBeInTheDocument();
+    });
+
+    it('Keep still sets "kept" on an active one', async () => {
+      show([sub('sub-1', 'active', 'netflix')]);
+      renderWithChakra(<SubscriptionGraveyard />);
+      open('netflix');
       fireEvent.click(screen.getByText('Keep'));
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith(
-          '/api/subscriptions/sub-1',
-          expect.objectContaining({
-            method: 'PATCH',
-            body: JSON.stringify({ status: 'kept' }),
-          })
-        );
-      });
-    });
-
-    it('calls mutate after successful status update', async () => {
-      mockUseSubscriptions.mockReturnValue({
-        subscriptions: [
-          {
-            id: 'sub-1',
-            user_id: 'user-1',
-            merchant_pattern: 'netflix',
-            estimated_amount: 9.99,
-            currency: 'EUR',
-            frequency: 'monthly',
-            last_seen_at: '2026-03-15T00:00:00Z',
-            status: 'active',
-            created_at: '',
-            updated_at: '',
-          },
-        ],
-        hasHistory: true,
-        isLoading: false,
-        error: undefined,
-        mutate: mockMutate,
-      });
-
-      renderWithChakra(<SubscriptionGraveyard />);
-      fireEvent.click(screen.getByText('Dismiss'));
-
-      await waitFor(() => {
-        expect(mockMutate).toHaveBeenCalled();
-      });
+      await waitFor(() => expect(patched()).toEqual([['/api/subscriptions/sub-1', 'kept']]));
     });
   });
 
@@ -305,6 +420,7 @@ describe('SubscriptionGraveyard', () => {
     it('renders nothing when there is an error', () => {
       mockUseSubscriptions.mockReturnValue({
         subscriptions: [],
+        removed: [],
         hasHistory: true,
         isLoading: false,
         error: new Error('Failed to fetch'),
@@ -312,7 +428,7 @@ describe('SubscriptionGraveyard', () => {
       });
 
       renderWithChakra(<SubscriptionGraveyard />);
-      expect(screen.queryByText('Subscription Graveyard')).not.toBeInTheDocument();
+      expect(screen.queryByText('Subscriptions')).not.toBeInTheDocument();
     });
   });
 });

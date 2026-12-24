@@ -201,6 +201,12 @@ describe('GET /api/what-if', () => {
     expect(body.subscriptions).toEqual([{ id: 'usd', name: 'x', monthly_amount: 9.24 }]);
     // Savings only count towards a goal in the same currency.
     expect(db.allCallsTo('goals', 'eq')).toContainEqual(['currency', 'EUR']);
+    // Only this person's ACTIVE subscriptions: a removed ('dismissed') one is never offered.
+    // (A kept one is not offered either today; that is a question for Niki, not changed here.)
+    expect(db.allCallsTo('detected_subscriptions', 'eq')).toEqual([
+      ['user_id', 'user-1'],
+      ['status', 'active'],
+    ]);
   });
 
   it.each([

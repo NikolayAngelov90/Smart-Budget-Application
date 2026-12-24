@@ -25,7 +25,7 @@ jest.mock('next-intl', () => ({
       frequencyQuarterly: 'Quarterly',
       frequencyAnnual: 'Annual',
       lastCharge: 'Last charge',
-      dismiss: 'Dismiss',
+      remove: 'Remove',
       keep: 'Keep',
     };
     return translations[key] || key;
@@ -58,7 +58,8 @@ const createSubscription = (
 
 describe('SubscriptionItem', () => {
   const defaultProps = {
-    onUpdateStatus: jest.fn(),
+    onKeep: jest.fn(),
+    onRemove: jest.fn(),
     isUpdating: false,
   };
 
@@ -103,59 +104,47 @@ describe('SubscriptionItem', () => {
     expect(screen.getByText('Kept')).toBeInTheDocument();
   });
 
-  it('shows dismiss and keep buttons for active subscriptions', () => {
-    const sub = createSubscription({ status: 'active' });
-    renderWithChakra(<SubscriptionItem subscription={sub} {...defaultProps} />);
-
-    expect(screen.getByText('Dismiss')).toBeInTheDocument();
+  it.each(['active', 'unused'] as const)('a %s subscription: Remove and Keep', (status) => {
+    renderWithChakra(
+      <SubscriptionItem subscription={createSubscription({ status })} {...defaultProps} />
+    );
+    expect(screen.getByText('Remove')).toBeInTheDocument();
     expect(screen.getByText('Keep')).toBeInTheDocument();
   });
 
-  it('shows dismiss and keep buttons for unused subscriptions', () => {
-    const sub = createSubscription({ status: 'unused' });
-    renderWithChakra(<SubscriptionItem subscription={sub} {...defaultProps} />);
-
-    expect(screen.getByText('Dismiss')).toBeInTheDocument();
-    expect(screen.getByText('Keep')).toBeInTheDocument();
-  });
-
-  it('hides action buttons for kept subscriptions', () => {
-    const sub = createSubscription({ status: 'kept' });
-    renderWithChakra(<SubscriptionItem subscription={sub} {...defaultProps} />);
-
-    expect(screen.queryByText('Dismiss')).not.toBeInTheDocument();
+  it('a kept subscription can be removed (no longer a dead end), and is not offered Keep', () => {
+    renderWithChakra(
+      <SubscriptionItem subscription={createSubscription({ status: 'kept' })} {...defaultProps} />
+    );
+    expect(screen.getByText('Remove')).toBeInTheDocument();
     expect(screen.queryByText('Keep')).not.toBeInTheDocument();
   });
 
-  it('calls onUpdateStatus with dismissed when dismiss is clicked', () => {
-    const sub = createSubscription({ status: 'active' });
-    const onUpdateStatus = jest.fn();
-    renderWithChakra(
-      <SubscriptionItem subscription={sub} onUpdateStatus={onUpdateStatus} isUpdating={false} />
-    );
-
-    fireEvent.click(screen.getByText('Dismiss'));
-    expect(onUpdateStatus).toHaveBeenCalledWith('sub-1', 'dismissed');
+  it('Remove hands the subscription (with its status) to onRemove', () => {
+    const onRemove = jest.fn();
+    const sub = createSubscription({ status: 'kept' });
+    renderWithChakra(<SubscriptionItem subscription={sub} {...defaultProps} onRemove={onRemove} />);
+    fireEvent.click(screen.getByText('Remove'));
+    expect(onRemove).toHaveBeenCalledWith(sub);
   });
 
-  it('calls onUpdateStatus with kept when keep is clicked', () => {
+  it('Keep hands the subscription to onKeep', () => {
+    const onKeep = jest.fn();
     const sub = createSubscription({ status: 'active' });
-    const onUpdateStatus = jest.fn();
-    renderWithChakra(
-      <SubscriptionItem subscription={sub} onUpdateStatus={onUpdateStatus} isUpdating={false} />
-    );
-
+    renderWithChakra(<SubscriptionItem subscription={sub} {...defaultProps} onKeep={onKeep} />);
     fireEvent.click(screen.getByText('Keep'));
-    expect(onUpdateStatus).toHaveBeenCalledWith('sub-1', 'kept');
+    expect(onKeep).toHaveBeenCalledWith(sub);
   });
 
   it('disables buttons when isUpdating is true', () => {
-    const sub = createSubscription({ status: 'active' });
     renderWithChakra(
-      <SubscriptionItem subscription={sub} onUpdateStatus={jest.fn()} isUpdating={true} />
+      <SubscriptionItem
+        subscription={createSubscription({ status: 'active' })}
+        {...defaultProps}
+        isUpdating={true}
+      />
     );
-
-    expect(screen.getByText('Dismiss').closest('button')).toBeDisabled();
+    expect(screen.getByText('Remove').closest('button')).toBeDisabled();
     expect(screen.getByText('Keep').closest('button')).toBeDisabled();
   });
 

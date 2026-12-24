@@ -1,11 +1,12 @@
 'use client';
 
 /**
- * Story 11.2: Subscription Detection (Subscription Graveyard)
+ * Story 11.2: Subscription Detection
  * Component: SubscriptionItem
  *
- * Renders a single detected subscription with merchant name, amount,
- * frequency, status badge, and action buttons (dismiss/keep).
+ * One detected subscription: merchant, amount, frequency, status, last charge. "Remove" on every
+ * one, whatever its status (Niki, 2026-12-24: a kept one used to be a dead end); "Keep" only
+ * while it is active or possibly unused.
  */
 
 import {
@@ -27,7 +28,8 @@ import { useAppLocale } from '@/i18n/useAppLocale';
 
 interface SubscriptionItemProps {
   subscription: DetectedSubscription;
-  onUpdateStatus: (id: string, status: 'dismissed' | 'kept') => void;
+  onKeep: (subscription: DetectedSubscription) => void;
+  onRemove: (subscription: DetectedSubscription) => void;
   isUpdating: boolean;
 }
 
@@ -40,7 +42,8 @@ const STATUS_COLORS: Record<SubscriptionStatus, string> = {
 
 export function SubscriptionItem({
   subscription,
-  onUpdateStatus,
+  onKeep,
+  onRemove,
   isUpdating,
 }: SubscriptionItemProps) {
   const locale = useAppLocale();
@@ -79,7 +82,7 @@ export function SubscriptionItem({
     day: 'numeric',
   }).format(new Date(subscription.last_seen_at));
 
-  const canAct = subscription.status === 'active' || subscription.status === 'unused';
+  const canKeep = subscription.status === 'active' || subscription.status === 'unused';
 
   return (
     <AccordionItem border="1px" borderColor="border" borderRadius="md" mb={2}>
@@ -117,30 +120,30 @@ export function SubscriptionItem({
             </Text>
           </HStack>
 
-          {canAct && (
-            <HStack spacing={2} pt={1}>
-              <Button
-                size="sm"
-                variant="outline"
-                colorScheme="gray"
-                onClick={() => onUpdateStatus(subscription.id, 'dismissed')}
-                isDisabled={isUpdating}
-                flex="1"
-              >
-                {t('dismiss')}
-              </Button>
+          <HStack spacing={2} pt={1}>
+            <Button
+              size="sm"
+              variant="outline"
+              colorScheme="gray"
+              onClick={() => onRemove(subscription)}
+              isDisabled={isUpdating}
+              flex="1"
+            >
+              {t('remove')}
+            </Button>
+            {canKeep && (
               <Button
                 size="sm"
                 variant="solid"
                 colorScheme="brand"
-                onClick={() => onUpdateStatus(subscription.id, 'kept')}
+                onClick={() => onKeep(subscription)}
                 isDisabled={isUpdating}
                 flex="1"
               >
                 {t('keep')}
               </Button>
-            </HStack>
-          )}
+            )}
+          </HStack>
         </VStack>
       </AccordionPanel>
     </AccordionItem>

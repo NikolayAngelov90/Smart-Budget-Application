@@ -15,6 +15,7 @@ import {
   detectSubscriptions,
   flagUnusedSubscriptions,
   getSubscriptionsForUser,
+  getRemovedSubscriptionsForUser,
   updateSubscriptionStatus,
   hasEnoughHistory,
   FREQUENCY_RANGES,
@@ -373,6 +374,140 @@ describe('detectSubscriptions', () => {
   });
 });
 
+/*
+ * Niki, 2026-12-24: a person's decision about a subscription is never undone by a detection
+ * run. Kept: the figures follow the charges, the status never changes. Removed ('dismissed'):
+ * not touched at all. These fail if a run writes a status onto a kept or removed row.
+ */
+describe('detectSubscriptions — a person’s decision stands', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  const charge = (id: string, date: string, amount: number) => ({
+    id,
+    user_id: 'user-1',
+    category_id: 'cat-1',
+    amount,
+    type: 'expense',
+    date,
+    notes: 'Netflix',
+    currency: 'EUR',
+    exchange_rate: null,
+    created_at: '',
+    updated_at: '',
+  });
+  // A new price: 12.99 for three months.
+  const charges = [
+    charge('1', '2026-01-15', 12.99),
+    charge('2', '2026-02-15', 12.99),
+    charge('3', '2026-03-15', 12.99),
+  ];
+
+  /** The row as stored: the OLD price (9.99) and an older last charge. */
+  const stored = (status: string, figures: Record<string, unknown> = {}) => ({
+    id: 'sub-1',
+    status,
+    estimated_amount: 9.99,
+    currency: 'EUR',
+    frequency: 'monthly',
+    last_seen_at: '2026-02-15T00:00:00+00:00',
+    ...figures,
+  });
+
+  function withExisting(status: string, figures: Record<string, unknown> = {}) {
+    const db = createSupabaseMock({
+      tables: {
+        transactions: { data: charges, error: null },
+        detected_subscriptions: { data: stored(status, figures), error: null },
+      },
+    });
+    mockCreateServiceRoleClient.mockReturnValue(db.client as never);
+    return db;
+  }
+
+  it('a KEPT row gets the new amount, currency, frequency and last charge — and no status', async () => {
+    const db = withExisting('kept');
+
+    await detectSubscriptions('user-1');
+
+    const updates = db.allCallsTo('detected_subscriptions', 'update');
+    expect(updates).toHaveLength(1);
+    const payload = updates[0]![0] as Record<string, unknown>;
+    expect(payload).toEqual({
+      estimated_amount: 12.99,
+      currency: 'EUR',
+      frequency: 'monthly',
+      last_seen_at: new Date('2026-03-15').toISOString(),
+    });
+    expect(payload).not.toHaveProperty('status');
+    // The lookup is this person's row for this merchant; the write is that row, while kept.
+    expect(db.callsTo('detected_subscriptions', 'eq', 0)).toEqual([
+      ['user_id', 'user-1'],
+      ['merchant_pattern', 'netflix'],
+    ]);
+    expect(db.callsTo('detected_subscriptions', 'eq', 1)).toEqual([
+      ['id', 'sub-1'],
+      ['status', 'kept'],
+    ]);
+    expect(db.allCallsTo('detected_subscriptions', 'insert')).toHaveLength(0);
+  });
+
+  it('a KEPT row whose figures did not change is not written (its updated_at stays)', async () => {
+    const db = withExisting('kept', {
+      estimated_amount: 12.99,
+      last_seen_at: '2026-03-15T00:00:00+00:00',
+    });
+
+    await detectSubscriptions('user-1');
+
+    expect(db.allCallsTo('detected_subscriptions', 'update')).toHaveLength(0);
+    expect(db.allCallsTo('detected_subscriptions', 'insert')).toHaveLength(0);
+  });
+
+  it('a failed lookup is not "no row": nothing is inserted (a removed one stays removed)', async () => {
+    const db = createSupabaseMock({
+      tables: {
+        transactions: { data: charges, error: null },
+        detected_subscriptions: { data: null, error: { code: 'PGRST116', message: 'two rows' } },
+      },
+    });
+    mockCreateServiceRoleClient.mockReturnValue(db.client as never);
+
+    await detectSubscriptions('user-1');
+
+    expect(db.allCallsTo('detected_subscriptions', 'insert')).toHaveLength(0);
+    expect(db.allCallsTo('detected_subscriptions', 'update')).toHaveLength(0);
+  });
+
+  it('a REMOVED (dismissed) row is not updated and not re-inserted', async () => {
+    const db = withExisting('dismissed');
+
+    await detectSubscriptions('user-1');
+
+    expect(db.allCallsTo('detected_subscriptions', 'update')).toHaveLength(0);
+    expect(db.allCallsTo('detected_subscriptions', 'insert')).toHaveLength(0);
+  });
+
+  it.each(['active', 'unused'])(
+    'an %s row is refreshed and set active, as before',
+    async (status) => {
+      const db = withExisting(status);
+
+      await detectSubscriptions('user-1');
+
+      const updates = db.allCallsTo('detected_subscriptions', 'update');
+      expect(updates).toHaveLength(1);
+      expect(updates[0]![0]).toMatchObject({ estimated_amount: 12.99, status: 'active' });
+      // Guarded by the status it read: a removal landing mid-run is not overwritten.
+      expect(db.callsTo('detected_subscriptions', 'eq', 1)).toEqual([
+        ['id', 'sub-1'],
+        ['status', status],
+      ]);
+    }
+  );
+});
+
 describe('flagUnusedSubscriptions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -411,13 +546,25 @@ describe('flagUnusedSubscriptions', () => {
     ];
 
     // The active-subscription read, then the update.
-    flagDb([
+    const db = flagDb([
       { data: activeSubs, error: null },
       { data: null, error: null },
     ]);
 
     const count = await flagUnusedSubscriptions('user-1');
     expect(count).toBe(1);
+    // Reads ACTIVE rows only, so a kept or removed one is never flagged (Niki, 2026-12-24:
+    // a run never changes a kept or dismissed status).
+    expect(db.callsTo('detected_subscriptions', 'eq', 0)).toEqual([
+      ['user_id', 'user-1'],
+      ['status', 'active'],
+    ]);
+    expect(db.callsTo('detected_subscriptions', 'update', 1)).toEqual([[{ status: 'unused' }]]);
+    // Only while still active: a removal or a Keep since the read stands.
+    expect(db.callsTo('detected_subscriptions', 'eq', 1)).toEqual([
+      ['id', 'sub-1'],
+      ['status', 'active'],
+    ]);
   });
 
   it('does not flag subscription that is still within expected window', async () => {
@@ -471,6 +618,45 @@ describe('getSubscriptionsForUser', () => {
     const result = await getSubscriptionsForUser(subsClient([]), 'user-1');
     expect(result).toEqual([]);
   });
+
+  // The list every total reads: the person's own rows, and never a removed one.
+  it('asks for this person’s rows and never a removed (dismissed) one', async () => {
+    const db = createSupabaseMock({
+      tables: { detected_subscriptions: { data: [], error: null } },
+    });
+
+    await getSubscriptionsForUser(db.client, 'user-1');
+
+    expect(db.callsTo('detected_subscriptions', 'eq')).toContainEqual(['user_id', 'user-1']);
+    expect(db.callsTo('detected_subscriptions', 'in')).toEqual([
+      ['status', ['active', 'unused', 'kept']],
+    ]);
+  });
+});
+
+describe('getRemovedSubscriptionsForUser', () => {
+  it('asks for this person’s removed (dismissed) rows only', async () => {
+    const removed = [{ id: 'sub-9', status: 'dismissed', merchant_pattern: 'gym' }];
+    const db = createSupabaseMock({
+      tables: { detected_subscriptions: { data: removed, error: null } },
+    });
+
+    expect(await getRemovedSubscriptionsForUser(db.client, 'user-1')).toEqual(removed);
+    expect(db.callsTo('detected_subscriptions', 'eq')).toEqual([
+      ['user_id', 'user-1'],
+      ['status', 'dismissed'],
+    ]);
+  });
+
+  it('throws when the read fails (the route answers 500, never an empty list)', async () => {
+    const db = createSupabaseMock({
+      tables: { detected_subscriptions: { data: null, error: { message: 'down' } } },
+    });
+
+    await expect(getRemovedSubscriptionsForUser(db.client, 'user-1')).rejects.toEqual({
+      message: 'down',
+    });
+  });
 });
 
 describe('updateSubscriptionStatus', () => {
@@ -478,31 +664,81 @@ describe('updateSubscriptionStatus', () => {
     jest.clearAllMocks();
   });
 
-  /** detected_subscriptions: the existence check, then the update...single. */
-  const statusClient = (results: Array<{ data: unknown; error: unknown }>) =>
-    createSupabaseMock({ tables: { detected_subscriptions: results as never } }).client;
+  /** detected_subscriptions: the read, then the guarded update. */
+  const statusDb = (results: Array<{ data: unknown; error: unknown }>) =>
+    createSupabaseMock({ tables: { detected_subscriptions: results as never } });
 
-  it('returns null when subscription not found', async () => {
-    const result = await updateSubscriptionStatus(
-      statusClient([{ data: null, error: null }]),
-      'user-1',
-      'nonexistent',
-      'dismissed'
-    );
-    expect(result).toBeNull();
+  it('not_found when the row is not this person’s', async () => {
+    const db = statusDb([{ data: null, error: null }]);
+    const result = await updateSubscriptionStatus(db.client, 'user-1', 'nonexistent', 'dismissed');
+    expect(result).toEqual({ outcome: 'not_found' });
+    expect(db.callsTo('detected_subscriptions', 'eq', 0)).toEqual([
+      ['id', 'nonexistent'],
+      ['user_id', 'user-1'],
+    ]);
   });
 
-  it('updates subscription status to dismissed', async () => {
-    const existing = { id: 'sub-1', user_id: 'user-1', status: 'active' };
-    const updated = { ...existing, status: 'dismissed' };
-
-    const client = statusClient([
-      { data: existing, error: null }, // the existence check
-      { data: updated, error: null }, // the update
+  it('removes a kept one: guarded by the status it read, and answers that status', async () => {
+    const updated = { id: 'sub-1', user_id: 'user-1', status: 'dismissed' };
+    const db = statusDb([
+      { data: { id: 'sub-1', status: 'kept' }, error: null },
+      { data: updated, error: null },
     ]);
 
-    const result = await updateSubscriptionStatus(client, 'user-1', 'sub-1', 'dismissed');
-    expect(result).toEqual(updated);
+    const result = await updateSubscriptionStatus(db.client, 'user-1', 'sub-1', 'dismissed');
+
+    expect(result).toEqual({ outcome: 'updated', data: updated, previous: 'kept' });
+    expect(db.callsTo('detected_subscriptions', 'update', 1)).toEqual([[{ status: 'dismissed' }]]);
+    expect(db.callsTo('detected_subscriptions', 'eq', 1)).toEqual([
+      ['id', 'sub-1'],
+      ['user_id', 'user-1'],
+      ['status', 'kept'],
+    ]);
+  });
+
+  it('conflict when the status changed between the read and the write (no row matched)', async () => {
+    const db = statusDb([
+      { data: { id: 'sub-1', status: 'dismissed' }, error: null },
+      { data: null, error: null },
+    ]);
+    expect(await updateSubscriptionStatus(db.client, 'user-1', 'sub-1', 'kept')).toEqual({
+      outcome: 'conflict',
+      current: 'dismissed',
+    });
+  });
+
+  // The transition table (Niki, 2026-12-24): 'active'/'unused' only out of a removal.
+  it.each([
+    ['active', 'kept'],
+    ['unused', 'active'],
+    ['active', 'unused'],
+    ['dismissed', 'dismissed'],
+    ['kept', 'kept'],
+  ] as const)('refuses %s from %s, writing nothing', async (target, current) => {
+    const db = statusDb([{ data: { id: 'sub-1', status: current }, error: null }]);
+    expect(await updateSubscriptionStatus(db.client, 'user-1', 'sub-1', target)).toEqual({
+      outcome: 'conflict',
+      current,
+    });
+    expect(db.allCallsTo('detected_subscriptions', 'update')).toHaveLength(0);
+  });
+
+  it.each([
+    ['dismissed', 'active'],
+    ['dismissed', 'unused'],
+    ['dismissed', 'kept'],
+    ['kept', 'active'],
+    ['kept', 'unused'],
+    ['kept', 'dismissed'],
+    ['active', 'dismissed'],
+    ['unused', 'dismissed'],
+  ] as const)('allows %s from %s', async (target, current) => {
+    const db = statusDb([
+      { data: { id: 'sub-1', status: current }, error: null },
+      { data: { id: 'sub-1', status: target }, error: null },
+    ]);
+    const result = await updateSubscriptionStatus(db.client, 'user-1', 'sub-1', target);
+    expect(result).toMatchObject({ outcome: 'updated', previous: current });
   });
 });
 

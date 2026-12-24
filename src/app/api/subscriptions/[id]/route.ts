@@ -2,7 +2,7 @@
  * API Route: Subscription Status Update
  * Story 11.2: Subscription Detection (Subscription Graveyard)
  *
- * PATCH /api/subscriptions/:id - Update subscription status (dismiss/keep)
+ * PATCH /api/subscriptions/:id - Update subscription status (remove, keep, restore)
  *
  * Security:
  * - Authentication required (Supabase session)
@@ -15,7 +15,9 @@ import { z } from 'zod';
 import { updateSubscriptionStatus } from '@/lib/services/subscriptionService';
 import { logger } from '@/lib/utils/logger';
 
-const VALID_STATUSES = ['dismissed', 'kept'] as const;
+// 'dismissed' = removed; 'kept'; and a restore: Undo returns the status it had, "Restore" in the
+// removed list returns 'active'.
+const VALID_STATUSES = ['dismissed', 'kept', 'active', 'unused'] as const;
 
 const updateSubscriptionSchema = z.object({
   status: z.enum(VALID_STATUSES, {
@@ -25,7 +27,8 @@ const updateSubscriptionSchema = z.object({
 
 /**
  * PATCH /api/subscriptions/:id
- * Update subscription status to dismissed or kept.
+ * Remove ('dismissed'), keep, or restore a subscription. 409 when that change is not allowed
+ * from its current status or the status changed meanwhile.
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -57,13 +60,22 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       );
     }
 
-    const updated = await updateSubscriptionStatus(supabase, user.id, id, parsed.data.status);
+    const result = await updateSubscriptionStatus(supabase, user.id, id, parsed.data.status);
 
-    if (!updated) {
+    if (result.outcome === 'not_found') {
       return NextResponse.json({ error: { message: 'Subscription not found' } }, { status: 404 });
     }
+    if (result.outcome === 'conflict') {
+      // Not this change from its current status (see STATUS_TRANSITIONS), or it changed
+      // since it was read: nothing is written, and the screen says the update failed.
+      return NextResponse.json(
+        { error: { message: 'Status changed meanwhile', current: result.current } },
+        { status: 409 }
+      );
+    }
 
-    return NextResponse.json({ data: updated });
+    // `previous`: the status the server read, which Undo returns to.
+    return NextResponse.json({ data: result.data, previous: result.previous });
   } catch (error) {
     logger.error('SubscriptionsAPI', 'Error updating subscription:', error);
     return NextResponse.json(

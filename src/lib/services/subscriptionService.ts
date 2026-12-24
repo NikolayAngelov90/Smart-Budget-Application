@@ -224,28 +224,39 @@ export async function detectSubscriptions(userId: string): Promise<DetectedSubsc
 
   // Upsert detected subscriptions (update existing, insert new)
   for (const sub of detected) {
-    const { data: existing } = await supabase
+    const { data: existing, error: lookupError } = await supabase
       .from('detected_subscriptions')
-      .select('id, status')
+      .select('id, status, estimated_amount, currency, frequency, last_seen_at')
       .eq('user_id', userId)
       .eq('merchant_pattern', sub.merchant_pattern)
       .maybeSingle();
 
+    // A failed lookup (or two rows for one merchant: PGRST116) is NOT "no row": inserting
+    // then would bring back a subscription the person removed. Skip this merchant this run.
+    if (lookupError) {
+      logger.warn(
+        'SubscriptionService',
+        `[SUBS_DETECT] lookup failed, merchant skipped: ${lookupError.message}`
+      );
+      continue;
+    }
+
     if (existing) {
-      // Only update if not dismissed or kept by user.
+      // A run never changes a status the PERSON chose ('kept', 'dismissed'): only active and
+      // unused rows get a status from here.
       //
-      // DEMONSTRATED IN PRODUCTION, not merely intended. Measured 2026-10-03:
-      // a row this user marked `kept` on 2026-09-26 09:13 UTC still carried that
-      // exact updated_at after EIGHT subsequent daily runs, while the two `unused`
-      // rows beside it were touched by every one of them. This predicate is why.
+      // DEMONSTRATED IN PRODUCTION for the earlier, stricter version (kept rows were not
+      // written at all). Measured 2026-10-03: a row this user marked `kept` on 2026-09-26
+      // 09:13 UTC still carried that exact updated_at after EIGHT subsequent daily runs, while
+      // the two `unused` rows beside it were touched by every one of them.
       //
       // It is the same class of risk as the insights-dismissal bug — a scheduled
-      // regeneration overwriting a user's decision — and as far as this codebase
-      // goes it is the only place where surviving it has been shown with
-      // production data rather than argued from the code. Do not widen the
-      // predicate without replacing that evidence.
+      // regeneration overwriting a user's decision. Do not widen the status predicate below
+      // without replacing that evidence. Every write here also carries `.eq('status', ...)`:
+      // a removal that lands while this run is between its read and its write is not
+      // overwritten (the update then matches no row).
       if (existing.status === 'active' || existing.status === 'unused') {
-        await supabase
+        const { error } = await supabase
           .from('detected_subscriptions')
           .update({
             estimated_amount: sub.estimated_amount,
@@ -254,10 +265,40 @@ export async function detectSubscriptions(userId: string): Promise<DetectedSubsc
             last_seen_at: sub.last_seen_at,
             status: 'active',
           })
-          .eq('id', existing.id);
+          .eq('id', existing.id)
+          .eq('status', existing.status);
+        if (error)
+          logger.warn('SubscriptionService', `[SUBS_DETECT] update failed: ${error.message}`);
+      } else if (existing.status === 'kept') {
+        // A kept subscription's figures follow its charges (a new price, a new frequency, the
+        // last charge), so totals do not count an old price; its STATUS never changes here
+        // (Niki, 2026-12-24): `status` is not in this update. Written only when a figure
+        // changed, so a kept row's updated_at still shows when its figures last moved.
+        // A removed ('dismissed') one is not touched at all.
+        const changed =
+          Number(existing.estimated_amount) !== sub.estimated_amount ||
+          existing.currency !== sub.currency ||
+          existing.frequency !== sub.frequency ||
+          new Date(existing.last_seen_at).getTime() !== new Date(sub.last_seen_at).getTime();
+        if (changed) {
+          const { error } = await supabase
+            .from('detected_subscriptions')
+            .update({
+              estimated_amount: sub.estimated_amount,
+              currency: sub.currency,
+              frequency: sub.frequency,
+              last_seen_at: sub.last_seen_at,
+            })
+            .eq('id', existing.id)
+            .eq('status', 'kept');
+          if (error)
+            logger.warn('SubscriptionService', `[SUBS_DETECT] update failed: ${error.message}`);
+        }
       }
     } else {
-      await supabase.from('detected_subscriptions').insert(sub);
+      const { error } = await supabase.from('detected_subscriptions').insert(sub);
+      if (error)
+        logger.warn('SubscriptionService', `[SUBS_DETECT] insert failed: ${error.message}`);
     }
   }
 
@@ -298,7 +339,9 @@ export async function flagUnusedSubscriptions(userId: string): Promise<number> {
       await supabase
         .from('detected_subscriptions')
         .update({ status: 'unused' as SubscriptionStatus })
-        .eq('id', sub.id);
+        .eq('id', sub.id)
+        // Only while it is still active: a removal or a Keep since the read stands.
+        .eq('status', 'active');
       flaggedCount++;
     }
   }
@@ -335,20 +378,64 @@ export async function getSubscriptionsForUser(
 }
 
 /**
- * Update a subscription's status (dismiss or keep).
- * Returns the updated subscription or null if not found.
+ * The subscriptions the person removed ('dismissed'): shown in the collapsed "Removed" list with
+ * "Restore", counted nowhere.
+ */
+export async function getRemovedSubscriptionsForUser(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<DetectedSubscription[]> {
+  const { data, error } = await supabase
+    .from('detected_subscriptions')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('status', 'dismissed')
+    .order('estimated_amount', { ascending: false });
+
+  if (error) {
+    logger.error('SubscriptionService', 'Error fetching removed subscriptions:', error);
+    throw error;
+  }
+  return data ?? [];
+}
+
+/**
+ * Which status a person may move a subscription to, from which (Niki, 2026-12-24):
+ * - Remove ('dismissed'): from any status.
+ * - Keep ('kept'): from active or unused, or Undo of a removal.
+ * - 'active' / 'unused': only out of a removal (Undo, or Restore in the removed list).
+ *   Everything else about them is the detection run's to decide.
+ */
+export const STATUS_TRANSITIONS: Record<SubscriptionStatus, SubscriptionStatus[]> = {
+  dismissed: ['active', 'unused', 'kept'],
+  kept: ['active', 'unused', 'dismissed'],
+  active: ['dismissed'],
+  unused: ['dismissed'],
+};
+
+export type StatusUpdateResult =
+  | { outcome: 'updated'; data: DetectedSubscription; previous: SubscriptionStatus }
+  | { outcome: 'not_found' }
+  | { outcome: 'conflict'; current: SubscriptionStatus };
+
+/**
+ * Update a subscription's status: remove ('dismissed'), keep, or restore. The answer carries
+ * the status the server read (`previous`), which Undo returns to: never the screen's copy,
+ * which may be an old cached one.
+ *
+ * The write is guarded by the status it was read with, and by the transition table: a change
+ * made in between (another tab, the detection run) is a 'conflict', never overwritten.
  * Accepts a Supabase client to enforce RLS in user-facing contexts.
  */
 export async function updateSubscriptionStatus(
   supabase: SupabaseClient,
   userId: string,
   subscriptionId: string,
-  status: 'dismissed' | 'kept'
-): Promise<DetectedSubscription | null> {
-  // Verify subscription belongs to user
+  status: SubscriptionStatus
+): Promise<StatusUpdateResult> {
   const { data: existing, error: fetchError } = await supabase
     .from('detected_subscriptions')
-    .select('*')
+    .select('id, status')
     .eq('id', subscriptionId)
     .eq('user_id', userId)
     .maybeSingle();
@@ -357,9 +444,11 @@ export async function updateSubscriptionStatus(
     logger.error('SubscriptionService', `Error fetching subscription:`, fetchError);
     throw fetchError;
   }
+  if (!existing) return { outcome: 'not_found' };
 
-  if (!existing) {
-    return null;
+  const previous = existing.status as SubscriptionStatus;
+  if (!STATUS_TRANSITIONS[status].includes(previous)) {
+    return { outcome: 'conflict', current: previous };
   }
 
   const { data, error } = await supabase
@@ -367,15 +456,18 @@ export async function updateSubscriptionStatus(
     .update({ status })
     .eq('id', subscriptionId)
     .eq('user_id', userId)
+    .eq('status', previous)
     .select()
-    .single();
+    .maybeSingle();
 
   if (error) {
     logger.error('SubscriptionService', `Error updating subscription:`, error);
     throw error;
   }
+  // Matched no row: the status changed between the read and the write.
+  if (!data) return { outcome: 'conflict', current: previous };
 
-  return data;
+  return { outcome: 'updated', data, previous };
 }
 
 /**

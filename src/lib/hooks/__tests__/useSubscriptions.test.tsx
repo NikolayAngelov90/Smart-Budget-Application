@@ -1,0 +1,42 @@
+/**
+ * useSubscriptions hands the removed list through (Niki, 2026-12-24): the component's tests
+ * mock this hook, so without this a `removed: []` here would hide the "Removed" list in the
+ * real app with every test green.
+ */
+import { renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { SWRConfig } from 'swr';
+import { useSubscriptions } from '@/lib/hooks/useSubscriptions';
+
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>
+);
+
+const answer = (body: unknown) =>
+  ((global as { fetch: unknown }).fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => body,
+  }));
+
+const gym = { id: 'sub-9', merchant_pattern: 'gym', status: 'dismissed' };
+
+describe('useSubscriptions', () => {
+  it('hands the removed list through, apart from the counted list', async () => {
+    answer({ data: [], removed: [gym], hasHistory: true, count: 0 });
+    const { result } = renderHook(() => useSubscriptions(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.removed).toEqual([gym]);
+    expect(result.current.subscriptions).toEqual([]);
+    expect(global.fetch).toHaveBeenCalledWith('/api/subscriptions');
+  });
+
+  it.each([
+    ['a response cached by an older build (no `removed`)', {}],
+    ['a removed list that could not be read (`removed: null`)', { removed: null }],
+  ])('%s: an empty list, nothing breaks', async (_, extra) => {
+    answer({ data: [], hasHistory: true, count: 0, ...extra });
+    const { result } = renderHook(() => useSubscriptions(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.removed).toEqual([]);
+  });
+});
