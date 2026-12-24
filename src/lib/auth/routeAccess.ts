@@ -55,8 +55,9 @@ export function safeRedirectTarget(
 ): string {
   if (!raw) return fallback;
   const candidate = raw.trim();
-  // Must be a path on this site: one leading slash, then not a second slash or a backslash.
-  if (!candidate.startsWith('/') || /^\/[/\\]/.test(candidate)) return fallback;
+  // A path, not an address. "//evil.com" and "/\evil.com" also start with "/": the origin check
+  // below rejects them, since URL parsing reads them as another host, exactly as browsers do.
+  if (!candidate.startsWith('/')) return fallback;
   // Control characters (tab, newline) are dropped by URL parsers and can hide "//".
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(candidate)) return fallback;

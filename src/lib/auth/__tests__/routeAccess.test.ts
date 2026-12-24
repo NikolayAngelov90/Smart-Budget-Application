@@ -6,7 +6,13 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { isPublicPath, safeRedirectTarget } from '../routeAccess';
+import {
+  currentReturnPath,
+  isPublicPath,
+  rememberReturnPath,
+  RETURN_PATH_COOKIE,
+  safeRedirectTarget,
+} from '../routeAccess';
 
 /** Opened without a session. */
 const PUBLIC = [
@@ -147,5 +153,37 @@ describe('the return path after a sign-in stays on this site', () => {
   it('nothing given: the fallback', () => {
     expect(safeRedirectTarget(null, origin)).toBe('/');
     expect(safeRedirectTarget(undefined, origin, '/dashboard')).toBe('/dashboard');
+  });
+});
+
+describe('the return path across Google and the confirm-email link (a cookie)', () => {
+  const cookieValue = () =>
+    document.cookie
+      .split(';')
+      .map((c) => c.trim())
+      .find((c) => c.startsWith(`${RETURN_PATH_COOKIE}=`))
+      ?.slice(RETURN_PATH_COOKIE.length + 1);
+
+  it('remembers a same-site path, query included', () => {
+    rememberReturnPath('/join?token=t1');
+    expect(decodeURIComponent(cookieValue() ?? '')).toBe('/join?token=t1');
+  });
+
+  it('an outside address is not remembered (and clears an older one)', () => {
+    rememberReturnPath('/goals');
+    rememberReturnPath('//evil.example');
+    expect(cookieValue() ?? '').toBe('');
+  });
+
+  it("reads this page's ?redirect=, checked", () => {
+    window.history.pushState({}, '', `/login?redirect=${encodeURIComponent('/insights?x=1')}`);
+    expect(currentReturnPath()).toBe('/insights?x=1');
+    window.history.pushState(
+      {},
+      '',
+      `/login?redirect=${encodeURIComponent('https://evil.example')}`
+    );
+    expect(currentReturnPath('/fallback')).toBe('/fallback');
+    window.history.pushState({}, '', '/');
   });
 });
