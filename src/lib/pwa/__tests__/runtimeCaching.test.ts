@@ -29,6 +29,8 @@ function ruleFor(href: string) {
 const caches = (rule: ReturnType<typeof ruleFor>) => !!rule && rule.handler !== 'NetworkOnly';
 
 it.each([
+  `${SITE}/api/x?f=a.png`, // ends in an asset extension: still never cached (the /api rule is first)
+  `${SITE}/api/export.js`,
   `${SITE}/api/dashboard/stats?today=2026-12-24`,
   `${SITE}/api/transactions?limit=5`,
   `${SITE}/api/user/profile`,
@@ -42,6 +44,8 @@ it.each([
   'https://abc.supabase.co/auth/v1/user',
   'https://abc.supabase.co/rest/v1/user_profiles?select=*',
   `${SITE}/auth/callback?code=x`,
+  `${SITE}/reset-password?code=abc`, // a one-time code is never a cache key
+  `${SITE}/join?token=t1`, // nor an invite token
 ])('%s: never cached', (href) => {
   expect(caches(ruleFor(href))).toBe(false);
 });
@@ -61,4 +65,24 @@ it('no rule names the old answer cache', () => {
 
 it('every rule has an options object (next-pwa writes into it; the build fails without)', () => {
   expect(runtimeCaching.filter((rule) => typeof rule.options !== 'object')).toEqual([]);
+});
+
+it('the match functions work as workbox ships them (serialised, nothing from module scope)', () => {
+  const fns = runtimeCaching.filter((rule) => typeof rule.urlPattern === 'function');
+  expect(fns.length).toBeGreaterThan(0);
+  for (const rule of fns) {
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval
+    const shipped = new Function(`return (${rule.urlPattern.toString()})`)() as (
+      c: object
+    ) => boolean;
+    for (const href of [
+      `${SITE}/api/x`,
+      `${SITE}/dashboard`,
+      'https://abc.supabase.co/auth/v1/user',
+    ]) {
+      const url = new URL(href);
+      const context = { url, sameOrigin: url.origin === SITE, request: new Request(href) };
+      expect(shipped(context)).toBe((rule.urlPattern as (c: object) => boolean)(context));
+    }
+  }
 });

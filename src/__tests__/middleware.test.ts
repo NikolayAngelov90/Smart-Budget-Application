@@ -17,12 +17,20 @@ import { NextRequest } from 'next/server';
 // Mock @supabase/ssr
 const mockGetUser = jest.fn();
 
+// The cookie options the middleware passes, so a test can make "Supabase" write cookies.
+type CookieOptions = {
+  cookies: { setAll: (c: { name: string; value: string; options?: object }[]) => void };
+};
+let lastOptions: CookieOptions | undefined;
 jest.mock('@supabase/ssr', () => ({
-  createServerClient: jest.fn(() => ({
-    auth: {
-      getUser: () => mockGetUser(),
-    },
-  })),
+  createServerClient: jest.fn((_url: string, _key: string, options: CookieOptions) => {
+    lastOptions = options;
+    return {
+      auth: {
+        getUser: () => mockGetUser(),
+      },
+    };
+  }),
 }));
 
 // next/server's test environment replaces the global crypto without `subtle`; the Edge runtime
@@ -58,6 +66,8 @@ describe('middleware', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // and the queued answers: one left unused by a failing test must not leak into the next
+    mockGetUser.mockReset();
     process.env = {
       ...originalEnv,
       NEXT_PUBLIC_SUPABASE_URL: 'https://test.supabase.co',
@@ -123,6 +133,17 @@ describe('middleware', () => {
       noSession();
       const response = await middleware(req('/goals/a.b'));
       expect(response.status).toBe(307);
+    });
+
+    it('a session split into chunks (sb-…-auth-token.0, .1) is a session', async () => {
+      signedIn();
+      const response = await middleware(
+        new NextRequest('http://localhost:3000/insights', {
+          headers: { cookie: 'sb-ref-auth-token.0=part1; sb-ref-auth-token.1=part2' },
+        })
+      );
+      expect(response.status).toBe(200);
+      expect(mockGetUser).toHaveBeenCalledTimes(1);
     });
 
     it('allows a signed-in person through, with ONE auth request', async () => {
@@ -244,6 +265,41 @@ describe('middleware', () => {
       noSession();
       const response = await middleware(req('/'));
       expect(response.headers.get('set-cookie') ?? '').not.toContain(OWNER_COOKIE);
+    });
+  });
+
+  describe('the cookies Supabase asks to set survive a redirect (a rotated or cleared token)', () => {
+    const writesCookie = (answer: object) =>
+      mockGetUser.mockImplementationOnce(async () => {
+        lastOptions!.cookies.setAll([{ name: 'sb-ref-auth-token', value: 'rotated', options: {} }]);
+        return answer;
+      });
+
+    it('on the redirect to /login (rule 1)', async () => {
+      writesCookie({ data: { user: null }, error: { name: 'AuthApiError', status: 401 } });
+      const response = await middleware(req('/dashboard'));
+      expect(response.status).toBe(307);
+      expect(response.cookies.get('sb-ref-auth-token')?.value).toBe('rotated');
+    });
+
+    it('on the redirect away from /login (rule 2)', async () => {
+      writesCookie({ data: { user: { id: 'user-123' } }, error: null });
+      const response = await middleware(req('/login'));
+      expect(response.status).toBe(307);
+      expect(response.cookies.get('sb-ref-auth-token')?.value).toBe('rotated');
+    });
+  });
+
+  describe('the owner cookie is Secure on https only (a local or LAN build is plain http)', () => {
+    it.each([
+      ['https://app.example', true],
+      ['http://localhost:3000', false],
+    ])('%s → Secure %s', async (origin, secure) => {
+      signedIn('user-abc');
+      const response = await middleware(
+        new NextRequest(`${origin}/dashboard`, { headers: { cookie: SESSION } })
+      );
+      expect(!!response.cookies.get(OWNER_COOKIE)?.secure).toBe(secure);
     });
   });
 

@@ -88,6 +88,6 @@ it('the password reset reloads onto /login after signing out', () => {
     path.join(process.cwd(), 'src/app/(auth)/reset-password/page.tsx'),
     'utf8'
   );
-  expect(source).toMatch(/window\.location\.assign\('\/login'\)/);
+  expect(source).toMatch(/window\.location\.assign\(`\/login/);
   expect(source).not.toMatch(/router\.push\('\/login'\)/);
 });

@@ -115,3 +115,27 @@ export function currentReturnPath(fallback = '/'): string {
     fallback
   );
 }
+
+/** The remembered return path (browser only), checked; '' when none. */
+export function readReturnPath(): string {
+  if (typeof document === 'undefined') return '';
+  const raw = document.cookie
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${RETURN_PATH_COOKIE}=`))
+    ?.slice(RETURN_PATH_COOKIE.length + 1);
+  if (!raw) return '';
+  let decoded = '';
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    // swallow-ok: a value that does not decode is no return path.
+    return '';
+  }
+  return safeRedirectTarget(decoded, window.location.origin, '');
+}
+
+/** "?redirect=<path>" for a link between the sign-in pages, or '' (browser only). */
+export function returnQuery(path: string): string {
+  return path ? `?redirect=${encodeURIComponent(path)}` : '';
+}

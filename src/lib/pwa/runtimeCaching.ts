@@ -17,6 +17,18 @@
 import type { RuntimeCachingEntry } from 'next-pwa';
 
 export const runtimeCaching: RuntimeCachingEntry[] = [
+  // FIRST: workbox uses the first matching rule, and an /api URL can end in an asset extension
+  // (`/api/x?f=a.png`), which a later asset rule would cache for a day (review A1).
+  // A person's answers are never cached by the service worker: offline, the app shows the
+  // figures saved for the signed-in person (SWR's cache, checked against its owner). A cached
+  // answer would be served to whoever uses the browser next when the network is slow or gone.
+  {
+    urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+    handler: 'NetworkOnly',
+    // Required even when empty: next-pwa's `fallbacks` writes options.precacheFallback onto
+    // every rule, and the build fails on a rule without options.
+    options: {},
+  },
   {
     urlPattern: /^https:\/\/fonts\.(?:gstatic|googleapis)\.com\/.*/i,
     handler: 'CacheFirst',
@@ -118,21 +130,16 @@ export const runtimeCaching: RuntimeCachingEntry[] = [
       },
     },
   },
-  // A person's answers are never cached by the service worker: offline, the app shows the
-  // figures saved for the signed-in person (SWR's cache, checked against its owner). A cached
-  // answer would be served to whoever uses the browser next when the network is slow or gone.
-  {
-    urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
-    handler: 'NetworkOnly',
-    // Required even when empty: next-pwa's `fallbacks` writes options.precacheFallback onto
-    // every rule, and the build fails on a rule without options.
-    options: {},
-  },
   // Pages and their data for offline use: same-site only (never the auth service's answers,
   // which carry the signed-in person), and never /api or /auth.
   {
     urlPattern: ({ url, sameOrigin }) =>
-      sameOrigin && !url.pathname.startsWith('/api/') && !url.pathname.startsWith('/auth/'),
+      sameOrigin &&
+      !url.pathname.startsWith('/api/') &&
+      !url.pathname.startsWith('/auth/') &&
+      // one-time codes and invite tokens never become cache keys (review A11)
+      !url.searchParams.has('code') &&
+      !url.searchParams.has('token'),
     handler: 'NetworkFirst',
     options: {
       cacheName: 'others',

@@ -196,7 +196,8 @@ function withCookies(
     response.cookies.set(OWNER_COOKIE, tag, {
       path: '/',
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      // https in production; plain http (a local or LAN build) would refuse a Secure cookie
+      secure: request.nextUrl.protocol === 'https:',
       httpOnly: false, // read by the SWR seeder; it decides only what this browser shows
       maxAge: 60 * 60 * 24 * 400,
     });

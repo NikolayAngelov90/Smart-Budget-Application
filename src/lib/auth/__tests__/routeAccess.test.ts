@@ -9,6 +9,8 @@ import path from 'path';
 import {
   currentReturnPath,
   forgetReturnPath,
+  readReturnPath,
+  returnQuery,
   isPublicFile,
   isPublicPath,
   rememberReturnPath,
@@ -113,6 +115,15 @@ describe('every route is public or protected, on purpose', () => {
 
   it('no route is in neither list (a new page must be classified)', () => {
     expect(routes.filter((r) => !PUBLIC.includes(r) && !PROTECTED.includes(r))).toEqual([]);
+  });
+
+  it('no protected route has a dynamic segment without its file-extension risk checked', () => {
+    // A dynamic page opened with an id like "report.json" would look like a file and skip the
+    // session check (isPublicFile). None exists; a new one must be listed here once its ids are
+    // known never to end in a file extension (review A13).
+    const CHECKED_DYNAMIC: string[] = [];
+    expect(PROTECTED.filter((r) => r.includes('[') && !CHECKED_DYNAMIC.includes(r))).toEqual([]);
+    expect(routes.filter((r) => r.includes('[') && !PUBLIC.includes(r))).toEqual([]);
   });
 
   it('no parallel or intercepting route exists without a rule for it', () => {
@@ -233,6 +244,19 @@ describe('the return path across Google and the confirm-email link (a cookie)', 
     expect(login).toMatch(/forgetReturnPath\(\);\s*\n\s*router\.push\(currentReturnPath\(\)\)/);
   });
 
+  it('readReturnPath reads it back (checked), and returnQuery builds the link part', () => {
+    rememberReturnPath('/join?token=t1');
+    expect(readReturnPath()).toBe('/join?token=t1');
+    expect(returnQuery(readReturnPath())).toBe(`?redirect=${encodeURIComponent('/join?token=t1')}`);
+    forgetReturnPath();
+    expect(readReturnPath()).toBe('');
+    expect(returnQuery('')).toBe('');
+    document.cookie = `${RETURN_PATH_COOKIE}=${encodeURIComponent('//evil.example')}; Path=/`;
+    expect(readReturnPath()).toBe('');
+    document.cookie = `${RETURN_PATH_COOKIE}=%E0%A4%A; Path=/`;
+    expect(readReturnPath()).toBe('');
+  });
+
   it('remembers a same-site path, query included', () => {
     rememberReturnPath('/join?token=t1');
     expect(decodeURIComponent(cookieValue() ?? '')).toBe('/join?token=t1');
@@ -260,7 +284,9 @@ describe('the return path across Google and the confirm-email link (a cookie)', 
 describe('signed-in pages hold no figures (the service worker caches them for offline use)', () => {
   // A server component that reads Supabase would put a person's data into the page's HTML or RSC
   // payload, which the service worker caches. Every page and layout reads data in the browser.
-  it('no page or layout under src/app is a server component that reads Supabase', () => {
+  it('no server component under src/app reads Supabase or the request cookies', () => {
+    // Every .tsx (pages, layouts, loading, error, not-found, and the components they use) that is
+    // not a client component, wider than pages alone (review A12).
     const root = path.join(process.cwd(), 'src', 'app');
     const offenders: string[] = [];
     const walk = (dir: string) => {
@@ -268,12 +294,14 @@ describe('signed-in pages hold no figures (the service worker caches them for of
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) {
           if (entry.name !== '__tests__' && full !== path.join(root, 'api')) walk(full);
-        } else if (/^(page|layout|template)\.tsx?$/.test(entry.name)) {
+        } else if (/\.tsx$/.test(entry.name)) {
           const source = fs.readFileSync(full, 'utf8');
           const isClient = /^\s*(\/\*[\s\S]*?\*\/\s*)?['"]use client['"]/.test(source);
-          if (!isClient && /from ['"]@\/lib\/supabase\/server['"]/.test(source)) {
-            offenders.push(path.relative(root, full));
-          }
+          const readsData =
+            /from ['"]@\/lib\/supabase\/server['"]/.test(source) ||
+            /from ['"]@supabase\/ssr['"]/.test(source) ||
+            /\bcookies\(\)/.test(source);
+          if (!isClient && readsData) offenders.push(path.relative(root, full));
         }
       }
     };

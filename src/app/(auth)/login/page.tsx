@@ -14,7 +14,7 @@
  * - Responsive design (mobile-first)
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -42,12 +42,21 @@ import { useTranslations } from 'next-intl';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { createClient } from '@/lib/supabase/client';
 import { useForgetCachedData } from '@/lib/swr/useForgetCachedData';
-import { currentReturnPath, forgetReturnPath, rememberReturnPath } from '@/lib/auth/routeAccess';
+import {
+  currentReturnPath,
+  forgetReturnPath,
+  rememberReturnPath,
+  returnQuery,
+} from '@/lib/auth/routeAccess';
 
 export default function LoginPage() {
   // Nobody is signed in here: the previous person's cached figures go (see the hook).
   useForgetCachedData();
   const router = useRouter();
+  // The checked ?redirect=, carried to "Sign up" and "Forgot password" (review A6). Read after
+  // mount: the server render has no window, and the links must match it first.
+  const [returnPath, setReturnPath] = useState('');
+  useEffect(() => setReturnPath(currentReturnPath('')), []);
   const toast = useToast();
   const supabase = createClient();
   const t = useTranslations('auth');
@@ -314,7 +323,7 @@ export default function LoginPage() {
             {/* Forgot Password Link */}
             <Box display="flex" justifyContent="flex-end" alignItems="center">
               <Link
-                href="/forgot-password"
+                href={`/forgot-password${returnQuery(returnPath)}`}
                 style={{
                   color: 'var(--chakra-colors-accent)',
                   fontSize: '14px',
@@ -358,7 +367,7 @@ export default function LoginPage() {
         <Text textAlign="center" fontSize="sm" color="fg.muted">
           {t('noAccount')}{' '}
           <Link
-            href="/signup"
+            href={`/signup${returnQuery(returnPath)}`}
             style={{
               color: 'var(--chakra-colors-accent)',
               fontWeight: '600',

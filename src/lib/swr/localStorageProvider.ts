@@ -112,11 +112,13 @@ export function getCacheSizeMB(): number {
 }
 
 /**
- * The service worker's caches that can hold a person's answers or signed-in pages (next.config.ts
- * and src/lib/pwa/runtimeCaching.ts). Cleared with the saved cache: on sign-out, on /login, and
- * when the saved cache belongs to someone else. Static assets (scripts, fonts, images) stay.
+ * The service worker caches that can hold a person's answers: only "api-cache", from installs
+ * before 2026-12-24 (no rule writes it now; src/lib/pwa/runtimeCaching.ts). Cleared with the saved
+ * cache: on sign-out, on /login, and when the saved cache belongs to someone else. The page caches
+ * ("others", "start-url") hold shells only (no server component reads a person's data; a test
+ * guards it), so they stay, and offline use survives a sign-in (review A4).
  */
-export const PERSONAL_SW_CACHES = ['api-cache', 'others', 'next-data', 'start-url'];
+export const PERSONAL_SW_CACHES = ['api-cache'];
 
 export async function clearServiceWorkerCaches(): Promise<void> {
   if (typeof caches === 'undefined') return;

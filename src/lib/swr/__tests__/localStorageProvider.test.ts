@@ -13,7 +13,11 @@
  *  2. `loadPersistedEntries` reads the persisted entries and honours the cache version.
  */
 
-import { localStorageProvider, loadPersistedEntries } from '@/lib/swr/localStorageProvider';
+import {
+  clearSWRCache,
+  localStorageProvider,
+  loadPersistedEntries,
+} from '@/lib/swr/localStorageProvider';
 
 const PREFIX = 'smart-budget-swr-cache';
 const META_KEY = 'smart-budget-cache-metadata';
@@ -156,5 +160,24 @@ describe('dated cache keys are pruned', () => {
     const entries = loadPersistedEntries();
 
     expect(entries).toHaveLength(1);
+  });
+});
+
+describe('clearSWRCache and the service worker (review A4)', () => {
+  it('deletes the answer cache from old installs, and leaves the page caches for offline use', async () => {
+    const deleted: string[] = [];
+    (globalThis as { caches?: unknown }).caches = {
+      delete: jest.fn(async (name: string) => {
+        deleted.push(name);
+        return true;
+      }),
+    };
+    try {
+      clearSWRCache();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(deleted).toEqual(['api-cache']);
+    } finally {
+      delete (globalThis as { caches?: unknown }).caches;
+    }
   });
 });
