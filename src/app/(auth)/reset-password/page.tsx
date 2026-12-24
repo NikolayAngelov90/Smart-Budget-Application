@@ -40,6 +40,7 @@ import {
 import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { forgetReturnPath, readReturnPath, returnQuery } from '@/lib/auth/routeAccess';
 import { createClient } from '@/lib/supabase/client';
 import {
   PASSWORD_PROBLEM_KEY,
@@ -167,7 +168,10 @@ function ResetPasswordForm() {
 
       // Redirect to login page, reloading: no request or cached figure survives (as the header).
       setTimeout(() => {
-        window.location.assign('/login');
+        // Back to /login with where the person was going, if the request remembered it (A6).
+        const back = readReturnPath();
+        forgetReturnPath();
+        window.location.assign(`/login${returnQuery(back)}`);
       }, 1000);
     } catch {
       toast({

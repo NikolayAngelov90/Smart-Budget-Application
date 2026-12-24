@@ -14,7 +14,7 @@
  * - Responsive design (mobile-first)
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -42,25 +42,21 @@ import { useTranslations } from 'next-intl';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { createClient } from '@/lib/supabase/client';
 import { useForgetCachedData } from '@/lib/swr/useForgetCachedData';
-
-/**
- * Safe post-login redirect target from the `redirect` query param (set by the
- * middleware and by deep links like /join). Only internal paths are allowed
- * (must start with a single '/') to prevent open-redirects; otherwise '/'.
- */
-function getSafeRedirectTarget(): string {
-  if (typeof window === 'undefined') return '/';
-  const redirect = new URLSearchParams(window.location.search).get('redirect');
-  if (redirect && redirect.startsWith('/') && !redirect.startsWith('//')) {
-    return redirect;
-  }
-  return '/';
-}
+import {
+  currentReturnPath,
+  forgetReturnPath,
+  rememberReturnPath,
+  returnQuery,
+} from '@/lib/auth/routeAccess';
 
 export default function LoginPage() {
   // Nobody is signed in here: the previous person's cached figures go (see the hook).
   useForgetCachedData();
   const router = useRouter();
+  // The checked ?redirect=, carried to "Sign up" and "Forgot password" (review A6). Read after
+  // mount: the server render has no window, and the links must match it first.
+  const [returnPath, setReturnPath] = useState('');
+  useEffect(() => setReturnPath(currentReturnPath('')), []);
   const toast = useToast();
   const supabase = createClient();
   const t = useTranslations('auth');
@@ -138,7 +134,10 @@ export default function LoginPage() {
         isClosable: true,
       });
 
-      router.push(getSafeRedirectTarget());
+      // Back where they were going (the checked ?redirect=); a return path left by an abandoned
+      // Google attempt is not this sign-in's (review P9).
+      forgetReturnPath();
+      router.push(currentReturnPath());
       router.refresh();
     } catch {
       toast({
@@ -155,6 +154,8 @@ export default function LoginPage() {
   // Handle social login (Google and GitHub)
   const handleSocialLogin = async (provider: 'google' | 'github') => {
     try {
+      // Google leaves the site: /auth/callback reads the return path from a cookie.
+      rememberReturnPath(currentReturnPath(''));
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
@@ -322,7 +323,7 @@ export default function LoginPage() {
             {/* Forgot Password Link */}
             <Box display="flex" justifyContent="flex-end" alignItems="center">
               <Link
-                href="/forgot-password"
+                href={`/forgot-password${returnQuery(returnPath)}`}
                 style={{
                   color: 'var(--chakra-colors-accent)',
                   fontSize: '14px',
@@ -366,7 +367,7 @@ export default function LoginPage() {
         <Text textAlign="center" fontSize="sm" color="fg.muted">
           {t('noAccount')}{' '}
           <Link
-            href="/signup"
+            href={`/signup${returnQuery(returnPath)}`}
             style={{
               color: 'var(--chakra-colors-accent)',
               fontWeight: '600',

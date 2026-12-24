@@ -16,8 +16,11 @@ declare module 'next-pwa' {
     [key: string]: any;
   }
 
-  interface RuntimeCachingEntry {
-    urlPattern: RegExp | string;
+  /** workbox's match callback: serialised into the service worker, so self-contained. */
+  type UrlMatch = (context: { url: URL; sameOrigin: boolean; request: Request }) => boolean;
+
+  export interface RuntimeCachingEntry {
+    urlPattern: RegExp | string | UrlMatch;
     handler: 'CacheFirst' | 'NetworkFirst' | 'StaleWhileRevalidate' | 'NetworkOnly' | 'CacheOnly';
     method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
     options?: {

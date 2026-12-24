@@ -29,6 +29,7 @@ import {
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { currentReturnPath, rememberReturnPath } from '@/lib/auth/routeAccess';
 import { createClient } from '@/lib/supabase/client';
 
 export default function ForgotPasswordPage() {
@@ -64,6 +65,8 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
 
     try {
+      // The reset ends on /login: it returns there with this path (review A6).
+      rememberReturnPath(currentReturnPath(''));
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
       });

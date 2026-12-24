@@ -14,6 +14,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { createClient } from '@/lib/supabase/client';
 import { signOut } from '@/lib/auth/client';
+import { clearServiceWorkerCaches } from '@/lib/swr/localStorageProvider';
 import { SyncStatusIndicator } from '@/components/shared/SyncStatusIndicator';
 import { AccountSheet } from './AccountSheet';
 import { BrandMark } from './BrandMark';
@@ -67,6 +68,8 @@ export function Header() {
       });
       return;
     }
+    // The service worker's personal caches go before the reload, not cut off by it.
+    await clearServiceWorkerCaches();
     // A reload, not router.push: it ends every request still in flight and all of SWR's state,
     // so no answer of the previous person can reach the next person's cache (review P2).
     window.location.assign('/login');

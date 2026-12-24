@@ -13,7 +13,11 @@
  *  2. `loadPersistedEntries` reads the persisted entries and honours the cache version.
  */
 
-import { localStorageProvider, loadPersistedEntries } from '@/lib/swr/localStorageProvider';
+import {
+  clearSWRCache,
+  localStorageProvider,
+  loadPersistedEntries,
+} from '@/lib/swr/localStorageProvider';
 
 const PREFIX = 'smart-budget-swr-cache';
 const META_KEY = 'smart-budget-cache-metadata';
@@ -32,6 +36,8 @@ function seedEntry(key: string, value: unknown) {
 
 beforeEach(() => {
   localStorage.clear();
+  // Saves happen only for the person signed in (the middleware's owner cookie).
+  document.cookie = `app-cache-owner=${'a'.repeat(64)}; path=/`;
 });
 
 describe('localStorageProvider', () => {
@@ -55,6 +61,15 @@ describe('localStorageProvider', () => {
 
     const stored = localStorage.getItem(`${PREFIX}-/api/categories`);
     expect(stored).toBe(JSON.stringify({ data: { count: 11 } }));
+  });
+
+  it('saves nothing when nobody is signed in (no owner cookie); memory still holds it', () => {
+    document.cookie = 'app-cache-owner=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    localStorage.setItem(VERSION_KEY, CURRENT_VERSION);
+    const map = localStorageProvider();
+    map.set('/api/categories', { data: { count: 11 } });
+    expect(localStorage.getItem(`${PREFIX}-/api/categories`)).toBeNull();
+    expect(map.get('/api/categories')).toEqual({ data: { count: 11 } });
   });
 });
 
@@ -145,5 +160,24 @@ describe('dated cache keys are pruned', () => {
     const entries = loadPersistedEntries();
 
     expect(entries).toHaveLength(1);
+  });
+});
+
+describe('clearSWRCache and the service worker (review A4)', () => {
+  it('deletes the answer cache from old installs, and leaves the page caches for offline use', async () => {
+    const deleted: string[] = [];
+    (globalThis as { caches?: unknown }).caches = {
+      delete: jest.fn(async (name: string) => {
+        deleted.push(name);
+        return true;
+      }),
+    };
+    try {
+      clearSWRCache();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(deleted).toEqual(['api-cache']);
+    } finally {
+      delete (globalThis as { caches?: unknown }).caches;
+    }
   });
 });

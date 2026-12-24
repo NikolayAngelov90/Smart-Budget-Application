@@ -5,8 +5,10 @@
  */
 
 import { toLocalISODate } from '@/lib/utils/date';
+import { readOwnerCookie, SAVED_OWNER_KEY } from '@/lib/auth/cacheOwner';
 
 const CACHE_SIZE_LIMIT = 50 * 1024 * 1024; // 50MB in bytes
+
 const CACHE_KEY_PREFIX = 'smart-budget-swr-cache';
 /** Removed when the saved cache is cleared (another tab listens for that, see Providers). */
 export const CACHE_METADATA_KEY = 'smart-budget-cache-metadata';
@@ -110,6 +112,25 @@ export function getCacheSizeMB(): number {
 }
 
 /**
+ * The service worker caches that can hold a person's answers: only "api-cache", from installs
+ * before 2026-12-24 (no rule writes it now; src/lib/pwa/runtimeCaching.ts). Cleared with the saved
+ * cache: on sign-out, on /login, and when the saved cache belongs to someone else. The page caches
+ * ("others", "start-url") hold shells only (no server component reads a person's data; a test
+ * guards it), so they stay, and offline use survives a sign-in (review A4).
+ */
+export const PERSONAL_SW_CACHES = ['api-cache'];
+
+export async function clearServiceWorkerCaches(): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  try {
+    await Promise.all(PERSONAL_SW_CACHES.map((name) => caches.delete(name)));
+  } catch (error) {
+    // The Cache API refused (private mode, a storage error): nothing more can be done here.
+    console.error('Failed to clear service worker caches:', error);
+  }
+}
+
+/**
  * Clear all SWR cache from localStorage
  * Called on logout to prevent data leakage
  */
@@ -118,6 +139,7 @@ export function clearSWRCache(): void {
   if (typeof window === 'undefined') {
     return;
   }
+  void clearServiceWorkerCaches();
 
   try {
     // Scan ALL localStorage keys and remove any with our prefix.
@@ -131,8 +153,9 @@ export function clearSWRCache(): void {
     }
     keysToRemove.forEach((key) => localStorage.removeItem(key));
 
-    // Remove metadata
+    // Remove metadata, and whose cache it was
     localStorage.removeItem(CACHE_METADATA_KEY);
+    localStorage.removeItem(SAVED_OWNER_KEY);
   } catch (error) {
     console.error('Failed to clear SWR cache:', error);
   }
@@ -270,6 +293,20 @@ export function localStorageProvider(): Map<string, any> {
       return originalSet(key, value);
     }
 
+    // Saved only for the person signed in now (the owner cookie), and never into a cache recorded
+    // as someone else's: another tab still holding the previous person's figures in memory must
+    // not write them under the next person's name (review P2). In memory it still updates.
+    try {
+      const owner = readOwnerCookie(document.cookie);
+      const recorded = localStorage.getItem(SAVED_OWNER_KEY);
+      if (!owner || (recorded !== null && recorded !== owner)) {
+        return originalSet(key, value);
+      }
+    } catch {
+      // swallow-ok: storage is blocked, so nothing is saved anyway; memory still updates.
+      return originalSet(key, value);
+    }
+
     try {
       const serialized = JSON.stringify(value);
       const itemSize = getItemSize(serialized);
@@ -316,8 +353,20 @@ export function localStorageProvider(): Map<string, any> {
         }
       }
 
-      // Save to localStorage
+      // Save to localStorage, and whose figures these are when that is not recorded yet (a cache
+      // started on /login, where nobody was signed in, belongs to whoever signed in since).
       localStorage.setItem(`${CACHE_KEY_PREFIX}-${key}`, serialized);
+      if (localStorage.getItem(SAVED_OWNER_KEY) === null) {
+        const owner = readOwnerCookie(document.cookie);
+        if (owner) localStorage.setItem(SAVED_OWNER_KEY, owner);
+      }
+      // ...and which shape they have. Without it the next load reads a missing version as an
+      // old one and wipes everything: a cache started on /login (cleared there, version never
+      // written) was forgotten on the first reload after every sign-in (found by the browser
+      // check of 2026-12-24).
+      if (localStorage.getItem(CACHE_VERSION_KEY) !== String(CACHE_VERSION)) {
+        localStorage.setItem(CACHE_VERSION_KEY, String(CACHE_VERSION));
+      }
 
       // Update metadata
       if (!metadata.keys.includes(key)) {
