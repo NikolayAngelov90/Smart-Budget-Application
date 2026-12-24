@@ -1,27 +1,32 @@
 /**
  * Forecast Engine: the end-of-month forecast per category (method C2, Niki 2026-12-24).
  *
- * The old method projected every category as spent / day × days in the month: rent paid once
- * read 876.09 on day 23 (and 10,075 on day 2), and a bill not paid yet was left out. The
- * proposal, its backtest and Niki's decisions: _bmad-output/implementation-artifacts/
- * forecast-proposal-2026-12-24.md. The rules, from the 3 calendar months before this one:
+ * The old method projected every category as spent / day × days in the month: in a 31-day month
+ * rent paid once read 876.09 on day 23 (and 10,075 on day 2), and a bill not paid yet was left
+ * out. The proposal, its backtest, Niki's decisions and the review: _bmad-output/
+ * implementation-artifacts/forecast-proposal-2026-12-24.md. The rules, from the 3 calendar
+ * months before this one:
  *
  *   1. The last day of the month: the forecast is what was spent.
  *   2. A BILL (in each of the 3 months 1 or 2 payments, and every monthly total within ±20% of
  *      their average): max(spent, that average). So a bill paid early is never counted twice.
  *      An unpaid bill is expected only until GRACE_DAYS after the latest day of the month it
  *      was paid on; after that it is taken as skipped or ended, and rule 3 applies.
- *   3. Spending in at least 2 of the 3 months: spent + the average of what was spent in it
- *      AFTER today's day of the month in those months (a month with none counts as 0).
- *   4. Otherwise (new, or seen in 1 month of 3): no forecast before day MIN_DAY; from then on
- *      spent / day × days with expenses on FREQUENT_DAYS or more days this month, else spent.
+ *   3. Spending in at least 2 of the 3 months: spent up to today + the larger of what is
+ *      already entered for later days and the average spent AFTER today's day of the month in
+ *      those months (a month with none counts as 0).
+ *   4. Otherwise (new, or seen in 1 month of 3): no forecast before day MIN_DAY. From then on,
+ *      with expenses on FREQUENT_DAYS or more days up to today: spent up to today / day × days
+ *      in the month (never below everything entered this month); otherwise what was spent.
  *
- * A category with an amount this month still waiting for conversion has no forecast: the
- * converted part alone would be too low (partial means suppress, never zero-fill).
+ * A category with an amount waiting for conversion, this month or in the 3 months before, has
+ * no forecast: a partial sum or a partial history would give a figure that looks complete
+ * (degradation policy: partial means suppress, never zero-fill).
  *
- * The state of a row: an explicit budget already exceeded reads as exceeded; otherwise at risk
- * when the forecast passes the resolved budget (ADR-025: the explicit limit, else the 3-month
- * average); otherwise on track when there is a budget.
+ * The state of a row: an explicit budget already exceeded reads as exceeded (only a budget the
+ * person set: an average is not a limit); otherwise at risk when the forecast passes the
+ * resolved budget (ADR-025: the explicit limit, else the 3-month average); otherwise on track
+ * when there is a budget and a forecast.
  *
  * No Supabase, no side effects — pure input → output.
  */
@@ -54,6 +59,9 @@ export interface ForecastEngineInput {
   budgets?: Map<string, number>;
   /** Categories with an amount this month still waiting for conversion */
   pendingCategoryIds?: ReadonlySet<string>;
+  /** Categories with an amount in the 3 months before still waiting for conversion (their
+   *  history is left out of `historicalTransactions`, so it is not known) */
+  pendingHistoryCategoryIds?: ReadonlySet<string>;
 }
 
 type Payment = { day: number; amount: number };
@@ -65,47 +73,61 @@ const monthKey = (year: number, month0: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
 
-/** The forecast of one category, or null for "none yet" (rule 4 before day MIN_DAY). */
+export interface CategoryEstimate {
+  /** The forecast, or null for "none yet" (rule 4 before day MIN_DAY) */
+  projected: number | null;
+  /** The expected spending usually comes after today: F5 („Обикновено се харчи по-късно…“) is
+   *  true for the row. False for a bill past its usual day (late, within its week of grace). */
+  usuallyLater: boolean;
+}
+
+/** The forecast of one category (rules 1 to 4 above). */
 export function forecastCategory(input: {
-  /** This month's payments in the category */
+  /** This month's payments in the category (one entered ahead for a later day included) */
   current: Payment[];
   /** The 3 months before, oldest first, each with its payments. (A shorter month needs no
    *  care: none of its payments falls after a day it does not have.) */
   history: { payments: Payment[] }[];
   day: number;
   daysInMonth: number;
-}): number | null {
+}): CategoryEstimate {
   const { current, history, day, daysInMonth } = input;
-  const spent = current.reduce((s, p) => s + p.amount, 0);
-  if (day >= daysInMonth) return spent; // rule 1
+  const sum = (ps: Payment[]) => ps.reduce((s, p) => s + p.amount, 0);
+  const spent = sum(current);
+  const spentToDate = sum(current.filter((p) => p.day <= day));
+  const enteredAhead = spent - spentToDate;
+  if (day >= daysInMonth) return { projected: spent, usuallyLater: false }; // rule 1
 
-  const totals = history.map((h) => h.payments.reduce((s, p) => s + p.amount, 0));
+  const totals = history.map((h) => sum(h.payments));
   const usual = totals.reduce((s, t) => s + t, 0) / HISTORY_MONTHS;
-  // In cents, so a total exactly on the ±20% line counts (as in the backtest's SQL).
+  // 1e-9: a total exactly on the ±20% line counts, as in the backtest's SQL (exact numerics).
   const isBill =
     history.length === HISTORY_MONTHS &&
     history.every((h) => h.payments.length >= 1 && h.payments.length <= BILL_MAX_PAYMENTS) &&
-    totals.every(
-      (t) => Math.round(Math.abs(t - usual) * 100) <= Math.round(BILL_SPREAD * usual * 100)
-    );
+    totals.every((t) => Math.abs(t - usual) <= BILL_SPREAD * usual + 1e-9);
   if (isBill) {
     const lastDay = Math.max(...history.flatMap((h) => h.payments.map((p) => p.day)));
-    if (spent > 0 || day <= lastDay + GRACE_DAYS) return Math.max(spent, usual); // rule 2
+    if (spent > 0 || day <= lastDay + GRACE_DAYS) {
+      // rule 2
+      return { projected: Math.max(spent, usual), usuallyLater: spent === 0 && lastDay > day };
+    }
   }
 
   const seen = history.filter((h) => h.payments.length > 0).length;
   if (seen >= 2) {
-    const after =
-      history.reduce(
-        (s, h) => s + h.payments.filter((p) => p.day > day).reduce((a, p) => a + p.amount, 0),
-        0
-      ) / HISTORY_MONTHS;
-    return spent + after; // rule 3
+    const after = history.reduce((s, h) => s + sum(h.payments.filter((p) => p.day > day)), 0);
+    const usualAfter = after / HISTORY_MONTHS;
+    // rule 3: what is already entered for later days is not counted again on top of the usual
+    return { projected: spentToDate + Math.max(enteredAhead, usualAfter), usuallyLater: after > 0 };
   }
 
-  if (day < MIN_DAY) return null; // rule 4
-  const spendingDays = new Set(current.map((p) => p.day)).size;
-  return spendingDays >= FREQUENT_DAYS ? (spent / day) * daysInMonth : spent;
+  if (day < MIN_DAY) return { projected: null, usuallyLater: false }; // rule 4
+  const spendingDays = new Set(current.filter((p) => p.day <= day).map((p) => p.day)).size;
+  return {
+    projected:
+      spendingDays >= FREQUENT_DAYS ? Math.max((spentToDate / day) * daysInMonth, spent) : spent,
+    usuallyLater: false,
+  };
 }
 
 /**
@@ -118,13 +140,14 @@ export function forecastCategory(input: {
 export function computeEndOfMonthForecasts(input: ForecastEngineInput): CategoryForecast[] {
   const { currentMonthTransactions, historicalTransactions, categories, today, budgets } = input;
   const pending = input.pendingCategoryIds ?? new Set<string>();
+  const pendingHistory = input.pendingHistoryCategoryIds ?? new Set<string>();
 
   const day = today.getDate();
   const year = today.getFullYear();
   const month0 = today.getMonth();
   const daysInMonth = daysIn(year, month0 + 1);
 
-  if (currentMonthTransactions.length === 0) return [];
+  if (!currentMonthTransactions.some((t) => t.type === 'expense')) return [];
 
   const byCategory = (rows: Converted<Transaction>[]) => {
     const map = new Map<string, Map<string, Payment[]>>();
@@ -152,11 +175,15 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
     const months = historical.get(category.id);
     const history = historyKeys.map((key) => ({ payments: months?.get(key) ?? [] }));
 
-    const waiting = pending.has(category.id);
-    const projected = waiting
-      ? null
+    // Waiting this month: the spent figure is partial. Waiting in the history: the history is
+    // not known. Either way, no forecast. Listed when there is something this month to show.
+    const waitingNow = pending.has(category.id);
+    const waiting = waitingNow || pendingHistory.has(category.id);
+    const estimate = waiting
+      ? { projected: null, usuallyLater: false }
       : forecastCategory({ current: payments, history, day, daysInMonth });
-    if (spentSoFar === 0 && !waiting && !(projected && projected > 0)) continue;
+    const projected = estimate.projected;
+    if (spentSoFar === 0 && !waitingNow && !(projected && projected > 0)) continue;
 
     // Historical monthly totals — fixed window, see fixedWindowMonthlyAverage
     const monthlyTotals = history
@@ -180,6 +207,8 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
       spent_so_far: round2(spentSoFar),
       projected_eom: projected === null ? null : round2(projected),
       no_forecast_reason: projected !== null ? null : waiting ? 'pending_conversion' : 'too_early',
+      spent_waiting: waitingNow,
+      usually_later: estimate.usuallyLater,
       historical_avg: historicalAvg,
       is_exceeded: isExceeded,
       is_at_risk: isAtRisk,

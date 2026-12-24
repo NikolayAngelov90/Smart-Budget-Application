@@ -98,7 +98,7 @@ const rentHistory = (day: number) => [3, 4, 5].map((m) => tx(CAT_RENT, 650, m, d
 
 describe('the forecast (method C2)', () => {
   describe("Niki's cases", () => {
-    it('rent paid on day 1: on day 2 and on day 23 the forecast is 650, not 10,075 or 876', () => {
+    it('rent paid on day 1: on day 2 and on day 23 the forecast is 650 (the old method: 9750 and 847.83 in June)', () => {
       const paid = [tx(CAT_RENT, 650, 6, 1)];
       expect(forecastOf(CAT_RENT, on(6, 2), paid, rentHistory(1))!.projected_eom).toBe(650);
       expect(forecastOf(CAT_RENT, on(6, 23), paid, rentHistory(1))!.projected_eom).toBe(650);
@@ -225,7 +225,7 @@ describe('the forecast (method C2)', () => {
         history: payments.map((p) => ({ payments: p })),
         day,
         daysInMonth: 30,
-      });
+      }).projected;
 
     it('a total exactly on the ±20% line counts (33, 44, 33: 44 is 1.2 × 36.67)', () => {
       expect(
@@ -257,6 +257,124 @@ describe('the forecast (method C2)', () => {
 
     it('a category seen in only 1 of the 3 months is not expected again', () => {
       expect(one([[], [], [{ day: 28, amount: 300 }]], 20)).toBe(0);
+    });
+  });
+
+  describe('the review of 2026-12-24', () => {
+    const one = (
+      history: { day: number; amount: number }[][],
+      day: number,
+      current: { day: number; amount: number }[] = []
+    ) =>
+      forecastCategory({
+        current,
+        history: history.map((p) => ({ payments: p })),
+        day,
+        daysInMonth: 30,
+      });
+    const pay = (day: number, amount: number) => ({ day, amount });
+
+    it('F5 only when the spending usually comes later: rent due on the 28th, unpaid on day 15', () => {
+      expect(one([[pay(28, 650)], [pay(28, 650)], [pay(28, 650)]], 15)).toEqual({
+        projected: 650,
+        usuallyLater: true,
+      });
+    });
+
+    it('a late bill (usually the 1st, unpaid on day 5) is expected, but not "usually later"', () => {
+      expect(one([[pay(1, 650)], [pay(1, 650)], [pay(1, 650)]], 5)).toEqual({
+        projected: 650,
+        usuallyLater: false,
+      });
+    });
+
+    it('rule 3 with nothing spent yet: "usually later" when something usually comes after today', () => {
+      const month = [pay(3, 20), pay(8, 10), pay(20, 40)]; // 3 payments: spending, not a bill
+      expect(one([month, month, month], 10).usuallyLater).toBe(true);
+      expect(one([month, month, month], 25).usuallyLater).toBe(false);
+    });
+
+    it('an amount entered ahead is not counted twice under rule 3', () => {
+      // usually 30 on day 20 and 30 on day 26 (4 payments a month: not a bill); this month 30 is
+      // already entered for day 20: 10 so far + max(30 entered ahead, 60 usual after day 15)
+      const month = [pay(2, 5), pay(10, 5), pay(20, 30), pay(26, 30)];
+      expect(one([month, month, month], 15, [pay(2, 5), pay(10, 5), pay(20, 30)]).projected).toBe(
+        70
+      );
+      // and when more is entered ahead than usually comes, that is the figure
+      expect(one([month, month, month], 15, [pay(2, 5), pay(10, 5), pay(28, 200)]).projected).toBe(
+        210
+      );
+    });
+
+    it('entered-ahead days are not spending days under rule 4', () => {
+      // day 10, no history: two days so far (not frequent) and one entered for day 20
+      expect(one([[], [], []], 10, [pay(1, 10), pay(2, 10), pay(20, 10)]).projected).toBe(30);
+    });
+
+    it('rule 4 is never below everything entered this month', () => {
+      // frequent (3 days so far): 30 / 10 × 30 = 90, but 500 is already entered for day 20
+      expect(
+        one([[], [], []], 10, [pay(1, 10), pay(2, 10), pay(3, 10), pay(20, 500)]).projected
+      ).toBe(530);
+    });
+
+    it('rule 4 starts on the 5th: none on day 4, a forecast on day 5', () => {
+      const three = [pay(1, 10), pay(2, 10), pay(3, 10)];
+      expect(one([[], [], []], 4, three).projected).toBeNull();
+      expect(one([[], [], []], 5, three).projected).toBe(180); // 30 / 5 × 30
+    });
+
+    it('two payments a month is still a bill: paid early, never counted twice', () => {
+      // 325 on days 10 and 25 each month; this month both paid by day 9. Rule 3 would add the
+      // usual 650 after day 9 again.
+      const month = [pay(10, 325), pay(25, 325)];
+      expect(one([month, month, month], 9, [pay(8, 325), pay(9, 325)]).projected).toBe(650);
+    });
+
+    it('a bill partly paid stays at its usual total after the week of grace', () => {
+      // 325 on days 1 and 15 each month; this month only the first half, on day 25 (15 + 7 < 25)
+      const month = [pay(1, 325), pay(15, 325)];
+      expect(one([month, month, month], 25, [pay(1, 325)]).projected).toBe(650);
+    });
+
+    it('an amount waiting in the 3 months before: no forecast, and an unpaid bill is not listed as known', () => {
+      const run = (current: Converted<Transaction>[]) =>
+        computeEndOfMonthForecasts({
+          currentMonthTransactions: current,
+          historicalTransactions: rentHistory(1).slice(1), // the route left out the waiting month
+          categories: [CAT_RENT, CAT_FOOD],
+          today: on(6, 3),
+          pendingHistoryCategoryIds: new Set(['cat-r']),
+        });
+      // paid this month: listed with what was spent, no forecast
+      const paid = run([tx(CAT_RENT, 650, 6, 1)]).find((r) => r.category_id === 'cat-r')!;
+      expect([
+        paid.spent_so_far,
+        paid.projected_eom,
+        paid.no_forecast_reason,
+        paid.spent_waiting,
+      ]).toEqual([650, null, 'pending_conversion', false]);
+      // unpaid: not listed (nothing to show; the card's waiting note says why)
+      expect(run([tx(CAT_FOOD, 10, 6, 2)]).find((r) => r.category_id === 'cat-r')).toBeUndefined();
+    });
+
+    it('waiting this month: marked, so the card does not show the partial spent figure', () => {
+      const row = forecastOf(CAT_RENT, on(6, 15), [tx(CAT_RENT, 100, 6, 3)], rentHistory(1), {
+        pending: new Set(['cat-r']),
+      })!;
+      expect([row.spent_waiting, row.projected_eom]).toEqual([true, null]);
+    });
+
+    it('a month whose input holds only income gives []', () => {
+      expect(
+        computeEndOfMonthForecasts({
+          currentMonthTransactions: [tx(CAT_FOOD, 100, 6, 2, 'income')],
+          historicalTransactions: rentHistory(28),
+          categories: [CAT_RENT, CAT_FOOD],
+          today: on(6, 15),
+        })
+      ).toEqual([]);
     });
   });
 

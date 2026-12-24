@@ -11,6 +11,7 @@
 import { render, screen } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import { BudgetForecast } from '@/components/ai/BudgetForecast';
+import theme from '@/theme';
 import type { CategoryForecast } from '@/types/database.types';
 
 // ============================================================================
@@ -50,7 +51,9 @@ const mockUseBudgetForecast = useBudgetForecast as jest.MockedFunction<typeof us
 // HELPERS
 // ============================================================================
 
-const renderWithChakra = (ui: React.ReactElement) => render(<ChakraProvider>{ui}</ChakraProvider>);
+// The app's theme: its semantic colours (danger.fg, accent) are what the card is checked against.
+const renderWithChakra = (ui: React.ReactElement) =>
+  render(<ChakraProvider theme={theme}>{ui}</ChakraProvider>);
 
 function makeForecast(overrides: Partial<CategoryForecast> = {}): CategoryForecast {
   return {
@@ -247,6 +250,10 @@ describe('BudgetForecast', () => {
       expect(screen.getByTestId('forecast-over-by')).toHaveTextContent(
         /^Over budget by CHF.50\.00$/
       );
+      // in the badge's red, not the green accent of the budget line
+      expect(screen.getByTestId('forecast-over-by')).toHaveStyle({
+        color: 'var(--chakra-colors-danger-fg)',
+      });
       expect(screen.queryByText(/vs your budget/)).toBeNull();
     });
 
@@ -257,8 +264,68 @@ describe('BudgetForecast', () => {
     });
 
     it('nothing spent yet and a forecast: the row says it is usually spent later (F5)', () => {
-      show([makeForecast({ spent_so_far: 0, projected_eom: 650, is_at_risk: false })]);
+      show([
+        makeForecast({
+          spent_so_far: 0,
+          projected_eom: 650,
+          is_at_risk: false,
+          usually_later: true,
+        }),
+      ]);
       expect(screen.getByTestId('forecast-usually-later')).toHaveTextContent('usuallyLater');
+    });
+
+    it('a late bill (nothing spent, a forecast, not usually later): no F5 line, which would be false', () => {
+      show([
+        makeForecast({
+          spent_so_far: 0,
+          projected_eom: 650,
+          is_at_risk: false,
+          usually_later: false,
+        }),
+      ]);
+      expect(screen.queryByTestId('forecast-usually-later')).toBeNull();
+    });
+
+    it('no forecast and a budget: no „В рамките“ and no budget line (nothing is known to be on track)', () => {
+      show([
+        makeForecast({
+          projected_eom: null,
+          no_forecast_reason: 'too_early',
+          is_at_risk: false,
+          budget_amount: 650,
+          budget_source: 'explicit',
+        }),
+      ]);
+      expect(screen.queryByText('On track')).toBeNull();
+      expect(screen.queryByText(/vs your budget/)).toBeNull();
+    });
+
+    it('waiting this month: no spent figure, no over-by amount; „Над бюджета“ stays when already past it', () => {
+      show(
+        [
+          makeForecast({
+            spent_so_far: 700,
+            projected_eom: null,
+            no_forecast_reason: 'pending_conversion',
+            spent_waiting: true,
+            is_exceeded: true,
+            is_at_risk: false,
+            budget_amount: 650,
+            budget_source: 'explicit',
+          }),
+        ],
+        1
+      );
+      expect(screen.queryByText('Spent so far')).toBeNull();
+      expect(screen.queryByTestId('forecast-over-by')).toBeNull();
+      expect(screen.getByText('overBudget')).toBeInTheDocument();
+      expect(screen.queryByText('On track')).toBeNull();
+    });
+
+    it('the spoken forecast has no „~“', () => {
+      show([makeForecast({ projected_eom: 876.09 })]);
+      expect(screen.getByLabelText(/^Projected EOM: CHF.876$/)).toBeInTheDocument();
     });
 
     it('control: a row with spending has no such line', () => {

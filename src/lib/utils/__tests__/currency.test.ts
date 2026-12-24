@@ -11,7 +11,7 @@
  */
 
 import { formatCurrency, formatCurrencyWithSign, calculateTrend, intlLocale } from '../currency';
-import { formatAmount } from '../formatAmount';
+import { formatAmount, formatEstimate } from '../formatAmount';
 
 const NBSP = '\u00A0';
 
@@ -109,5 +109,22 @@ describe('calculateTrend', () => {
   test('sign reflects direction of change when previous is negative', () => {
     expect(calculateTrend(50, -100)).toBe(150);
     expect(calculateTrend(-200, -100)).toBe(-100);
+  });
+});
+
+describe('formatEstimate: whole units for a forecast (Niki 2026-12-24)', () => {
+  it('rounds to whole units in the app language', () => {
+    expect(formatEstimate(1758.92, 'EUR', 'bg')).toBe(
+      formatAmount(1759, 'EUR', 'bg').replace(',00', '')
+    );
+    expect(formatEstimate(876.09, 'EUR', 'en')).toBe('€876');
+  });
+
+  it('no currency: no figure (never the default currency)', () => {
+    expect(formatEstimate(10, undefined, 'en')).toBeUndefined();
+  });
+
+  it('a code Intl refuses: the amount as given with the code, still whole', () => {
+    expect(formatEstimate(12.4, 'NOT-A-CODE', 'en')).toBe('NOT-A-CODE 12');
   });
 });

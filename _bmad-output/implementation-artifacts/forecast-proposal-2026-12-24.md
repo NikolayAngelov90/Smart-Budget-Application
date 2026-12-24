@@ -210,3 +210,99 @@ What was built (one PR, with this document):
   - a row with no forecast shows only what was spent.
 - **The hub tile:** a category with no forecast yet counts at what was spent (Q2). Before the 5th, with nothing forecast yet, the tile reads „От 5-о число“ (F4). Amounts waiting for conversion still mean no value.
 - **`formatEstimate`** (`src/lib/utils/formatAmount.ts`): one rule for whole-unit estimates, used by the hub and the card.
+
+## 11. Code review of the C2 build (2026-12-24): triage, written before the fixes
+
+Four layers ran on the code diff of commit 12712c0: blind hunter, edge case hunter, verification gap, acceptance auditor. Findings were merged where the claim and the fix were the same. Severity is by consequence for the person reading the forecast.
+
+### Patch
+
+| #   | Severity | Source                 | Finding                                                                                                                                                                                                                                                                                                                                                                                                                          | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --- | -------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | high     | auditor + edge         | A row with **no forecast** (before the 5th, or waiting for conversion) still showed the green „В рамките“ badge and „спрямо вашия бюджет от …“ whenever it had a budget or an average. That claims "on track" with nothing behind it (UI copy rule; section 8's state "none").                                                                                                                                                   | „В рамките“ and the budget line only with a forecast. „Над бюджета“ stays: spending already past the budget is a fact, and a waiting amount can only add to it.                                                                                                                                                                                                                                                                                                                                                           |
+| P2  | high     | blind                  | **F5 was false for a late bill.** A bill usually paid on the 1st and unpaid on the 5th read „Обикновено се харчи по-късно през месеца“, but it is usually paid earlier. The card could not tell the cases apart.                                                                                                                                                                                                                 | The engine marks a row `usually_later` only when its expected spending usually comes after today (rule 3: spending after today's day; rule 2: a usual payment day after today). F5 shows only then. A late bill shows 0 spent and its forecast with no line. A text for it would need Niki (D2).                                                                                                                                                                                                                          |
+| P3  | high     | auditor + blind + edge | **An amount waiting for conversion in the 3 months before silently dropped a bill.** `knownHistory` removes such a category's history, so an unpaid bill falls to rule 4 and vanishes. `waitingInComparison` counts that history row only for a category with spending this month, so the hub showed a total missing the bill with no note. The old method never forecast 0-spent categories, so that filter is now out of date. | A category with a waiting amount this month **or in the 3 months before** gets no forecast (`pending_conversion`). The forecast route counts every waiting history row in `pendingCount`, so the hub total has no value and the card shows the note. This deviates from section 5 bullet 2 ("treated as no history"). The degradation policy (partial: suppress, never zero-fill) governs, and bullet 2 would produce exactly a silent partial. `waitingInComparison` itself is unchanged; the score route still uses it. |
+| P4  | medium   | blind                  | A row whose amount this month is waiting showed „Изразходвано 0,00 €“ (or the converted part), a zero-fill. „Над бюджета с …“ would likewise be computed from a partial sum.                                                                                                                                                                                                                                                     | For a row waiting this month: no spent figure and no over-by amount. The badge stays if the converted part alone already exceeds the budget.                                                                                                                                                                                                                                                                                                                                                                              |
+| P5  | medium   | blind + edge           | **Expenses entered ahead for a later day were counted twice.** Rule 3 added the usual after-today spending on top of them, and rule 4 counted their days as spending days.                                                                                                                                                                                                                                                       | Rule 3: spent up to today + the larger of what is already entered for later days and the usual after-today amount. Rule 4: the spending days and the daily rate come from days up to today, and the forecast is never below everything entered this month. Rule 2 keeps max(all spent, usual).                                                                                                                                                                                                                            |
+| P6  | medium   | verification + blind   | Boundaries not pinned (mutants would survive): `MIN_DAY` (days 4 and 5), a 2-payment bill counting as a bill, rule 2's `spent > 0` clause past the grace week, test 7's history half, the over-by line's colour, `formatEstimate`'s unknown-currency fallback.                                                                                                                                                                   | Tests for each, and mutants run on them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| P7  | low      | auditor                | The ±20% test rounded each side to cents on its own, up to 1 cent looser than the SQL it claims to match.                                                                                                                                                                                                                                                                                                                        | The same rule as the JS reference: `abs(total − usual) ≤ 0.2 × usual + 1e-9`.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| P8  | low      | edge                   | The engine listed expected bills for a month whose input held only income (the old `[]` contract and its test were dropped). The route asks for expenses only, so this is not reachable today.                                                                                                                                                                                                                                   | Restore `[]` when the month has no expense.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| P9  | low      | blind                  | The spoken label began with „~“, read as "tilde" or skipped.                                                                                                                                                                                                                                                                                                                                                                     | The label reads „Прогноза: 650 €“ without the „~“. "Прогноза" already says it is an estimate. No new text.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| P10 | low      | blind                  | The over-by line (amber `warning.fg`) did not match the red „Над бюджета“ badge.                                                                                                                                                                                                                                                                                                                                                 | The over-by line in `danger.fg`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| P11 | low      | blind                  | Test title and engine header quoted 10,075 and 876 without saying those are for a 31-day month (the test runs in June). The header's rule 4 sentence did not parse. Neither the type nor the header said why an average never reads as exceeded.                                                                                                                                                                                 | Fix the wording, and comment that the average is not a limit the person set.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| P12 | low      | auditor                | Mutant results were not recorded in this document.                                                                                                                                                                                                                                                                                                                                                                               | Recorded below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+
+### Decision needed (for Niki; nothing changed for these)
+
+- **D1, before the first expense of the month.** The route and card hide the forecast until the month has an expense (unchanged: progressive disclosure, „Ще се появи след първите разходи“). So on the 1st with nothing entered yet, the rent due on the 28th is not shown. C2 could show it. My default: keep the gate as it is.
+- **D2, a text for a late bill.** A bill past its usual day but within its week of grace shows 0 spent and its forecast with no explanation, since F5 would be false (P2). A line such as „Обикновено вече е платено“ (EN: "Usually paid by now") needs Niki's approval.
+
+### Defer (limits of the method, written down; not regressions)
+
+- **A bill paid early across the month boundary** (rent for the 1st paid on the 31st): one history month has two payments and the next none, so for 3 months the category is not a bill and falls to rule 3, where an early payment can count twice. Niki's two cases were within a month.
+- **Under 3 months of history there are no bills** (rule 2 needs all 3 months), so for a newer person a bill paid a day early can still count twice under rule 3. The same applies to a bill skipped in 1 of the 3 months.
+- **max(spent, usual) undercounts a one-off in a bill's category** while the bill is unpaid (a 1000 deposit in Rent: forecast 1000, not 1650). This is the price of "never counted twice".
+- **The backtest scripts re-implement the rules** rather than importing the engine, and differ on purpose in small ways (entered-ahead rows, before the 5th, waiting amounts). Before the re-run at 10 people × 6 months, port the engine's rules (or import `forecastCategory`) so the scores are for the shipped method.
+- **All of this month's expenses waiting for conversion** (pre-existing): the route answers `hasCurrentMonthData: false`, so the card hides and the hub tile says „Ще се появи след първите разходи“ although there is spending. This was the same before C2.
+
+### Dismissed (11)
+
+- Unused imports (lint is clean).
+- The document and scripts "missing" (they are in the commit; the review diff left them out on purpose).
+- Pending income rows (the route queries expenses only).
+- The month filter against today (the route derives the month from the same `today`).
+- Exceeded from a partial sum (a waiting amount can only add to it; P4 covers the amount).
+- Two namespaces for the tile (`insightsHub.tile.*` is where the 17-4 hub texts live).
+- Other readers of `projected_eom` (section 4 lists them; none other).
+- An old open tab receiving `null` (transient deploy skew; it reloads with the new bundle).
+- Average-based "exceeded" (by design; P11 documents it).
+- A risk badge without a figure (the route always sends the base currency; P1 covers the no-forecast case).
+- "Over budget" said twice (F1 and F2 are Niki's approved texts).
+
+### After the fixes: the mutants (P12)
+
+Run with `$TEMP/mutmulti.py`, which restores files from copies, on the forecast suites (engine, card, hub topics, route, `formatEstimate`). Unmutated control: `Tests: 131 passed, 131 total`. Every mutant below was red on the test named for it.
+
+- **C2 rules:**
+  - F1, rule 1 (the last day);
+  - F2, max(spent, usual) changed to spent + usual;
+  - F3, no grace limit;
+  - F4, the ±20% test dropped;
+  - F5, any number of payments is a bill;
+  - F6, a skipped month still a bill (red on the new-person test: an empty history is the only case it changes);
+  - F8, 1 month enough for rule 3;
+  - F10, always extrapolated;
+  - F11, a waiting amount this month ignored;
+  - F12, an average "exceeded";
+  - F13, exceeded at the budget itself;
+  - F14, exceeded not sorted first;
+  - F15, an unpaid bill left out.
+- **The card, tile and route:**
+  - F17, no „Над бюджета“;
+  - F18, the forecast in cents;
+  - F20, F3 for a waiting amount;
+  - F21, the tile counting a missing forecast as 0;
+  - F22, no F4;
+  - F23, this month's waiting categories not passed.
+- **The review fixes:**
+  - R1, „В рамките“ without a forecast;
+  - R3, over-by from a partial sum;
+  - R4, the partial spent figure shown;
+  - R5, F5 for a late bill;
+  - R6, spoken with „~“;
+  - R7, over-by in amber;
+  - R8, a late bill "usually later";
+  - R9, rule 3 always "usually later" (first survived: the test's history was a bill; fixed);
+  - R10, entered-ahead counted twice;
+  - R11, entered-ahead days as spending days;
+  - R12, rule 4 below what is entered (a test was added for it);
+  - R13, a waiting history ignored;
+  - R14, an unpaid bill with waiting history listed;
+  - R15, an income-only month not `[]`;
+  - R16, day 5 too early;
+  - R17, a 2-payment bill not a bill;
+  - R18, a partly paid bill dropping after the week of grace;
+  - R19, the ±20% line in floating point;
+  - R20, waiting history not counted;
+  - R21, waiting-history categories not named.
+- **R2 survived and the guard was removed.** `!isExceeded` in the budget-line condition could never change the output: the over-by line already takes that place on an exceeded row with a forecast, and a waiting row has no forecast.

@@ -44,12 +44,20 @@ function ForecastRow({ forecast, among, currency }: ForecastRowProps) {
   const estimate =
     projected_eom === null ? undefined : formatEstimate(projected_eom, currency, locale);
   const shownForecast = estimate ? t('estimate', { amount: estimate }) : undefined;
+  // An amount this month waits for conversion: the converted part alone is no figure to show.
+  const waitingNow = forecast.spent_waiting === true;
 
   // ADR-025 honesty: name the comparison target when it's a user-set budget.
   // Average-baseline rows keep today's exact copy (zero-config must stay unchanged),
   // so the sub-line renders ONLY for explicit budgets.
-  const hasBaseline = budget_amount > 0;
+  // "On track" and the budget line need a forecast: without one they would claim what the
+  // card does not know (UI copy rule). „Над бюджета“ needs none: the spending is a fact.
+  const hasBaseline = budget_amount > 0 && shownForecast !== undefined;
+  // (An exceeded row shows the over-by line in its place; see below.)
   const showBudgetLine = budget_source === 'explicit' && hasBaseline;
+  const showOverBy = isExceeded && !waitingNow;
+  const showUsuallyLater =
+    spent_so_far === 0 && shownForecast !== undefined && forecast.usually_later === true;
 
   return (
     <Box px={4} py={3} borderBottom="1px solid" borderColor="border">
@@ -95,12 +103,14 @@ function ForecastRow({ forecast, among, currency }: ForecastRowProps) {
           w={{ base: 'full', md: 'auto' }}
           justify={{ base: 'space-between', md: 'flex-end' }}
         >
-          <Box textAlign="right">
-            <Text fontSize="xs" color="fg.subtle">
-              {t('spentSoFar')}
-            </Text>
-            <Text fontWeight="medium">{formatAmount(spent_so_far, currency, locale)}</Text>
-          </Box>
+          {!waitingNow && (
+            <Box textAlign="right">
+              <Text fontSize="xs" color="fg.subtle">
+                {t('spentSoFar')}
+              </Text>
+              <Text fontWeight="medium">{formatAmount(spent_so_far, currency, locale)}</Text>
+            </Box>
+          )}
           {shownForecast && (
             <Box textAlign="right" minW="90px">
               <Text fontSize="xs" color="fg.subtle">
@@ -109,7 +119,9 @@ function ForecastRow({ forecast, among, currency }: ForecastRowProps) {
               <Text
                 fontWeight="semibold"
                 color={is_at_risk || isExceeded ? 'warning.fg' : 'fg'}
-                aria-label={`${t('projectedEOM')}: ${shownForecast}`}
+                // Spoken without the „~“ (read as "tilde", or skipped); "Прогноза" says it
+                // is an estimate.
+                aria-label={`${t('projectedEOM')}: ${estimate}`}
               >
                 {shownForecast}
               </Text>
@@ -118,10 +130,10 @@ function ForecastRow({ forecast, among, currency }: ForecastRowProps) {
         </Flex>
       </Flex>
       {/* Under the figures: the budget line, and why a row with nothing spent has a forecast */}
-      {(showBudgetLine || (spent_so_far === 0 && shownForecast)) && (
+      {(showBudgetLine || showOverBy || showUsuallyLater) && (
         <Box textAlign="right" mt={1}>
-          {isExceeded ? (
-            <Text fontSize="xs" color="warning.fg" data-testid="forecast-over-by">
+          {showOverBy ? (
+            <Text fontSize="xs" color="danger.fg" data-testid="forecast-over-by">
               {tBudgets('overBy', {
                 amount: formatAmount(spent_so_far - budget_amount, currency, locale),
               })}
@@ -133,7 +145,7 @@ function ForecastRow({ forecast, among, currency }: ForecastRowProps) {
               </Text>
             )
           )}
-          {spent_so_far === 0 && shownForecast && (
+          {showUsuallyLater && (
             <Text fontSize="xs" color="fg.subtle" data-testid="forecast-usually-later">
               {t('usuallyLater')}
             </Text>
