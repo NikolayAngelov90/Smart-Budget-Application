@@ -1,0 +1,4 @@
+#!/bin/sh
+# The pre-push check: CI's type check, linter and format check (scripts/ci/pre-push.mjs).
+# Installed by `npm install` (core.hooksPath = .githooks). Skip deliberately: git push --no-verify.
+exec node scripts/ci/pre-push.mjs "$@"

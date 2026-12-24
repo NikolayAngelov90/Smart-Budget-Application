@@ -15,6 +15,7 @@
     "start": "next start",
     "type-check": "tsc --noEmit",
     "verify": "node scripts/ci/verify.mjs",
+    "prepare": "node scripts/ci/install-hooks.mjs",
     "status": "node scripts/status.mjs",
     "lint": "node scripts/ci/lint.mjs",
     "lint:fast": "node scripts/ci/lint.mjs --cache && echo \"note: cached run. A green lint:fast is NOT a green gate - a stale cache can pass a file that npm run lint rejects.\"",

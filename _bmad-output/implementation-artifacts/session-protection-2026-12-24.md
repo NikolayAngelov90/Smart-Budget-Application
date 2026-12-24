@@ -289,3 +289,15 @@ A production build of 2027b1e, the same local setup as above (the temporary conf
   - next person after a sign-out: never the previous person's figures;
   - hydration errors on 9 routes: none.
 - **Full unit suite:** `Tests: 261 skipped, 4526 passed, 4787 total`. `npm run lint`: `files linted: 855   errors: 0   warnings: 0 (max 0)`.
+
+## Decisions after the merge (Niki, 2026-12-25, #202 merged as 5eac0de)
+
+- **D1: accepted limit, no extra expiry check.** The device only knows when the short-lived access
+  token runs out (about an hour), not whether the session is still valid. A check on that would
+  hide a legitimate person's own figures during an outage or offline, which the installed app
+  exists for. The owner tag already keeps OTHER people's figures out. So: during an outage, the
+  figures of the person last signed in on that browser can show until the auth service answers.
+  Option (b) above is not built.
+- **D2: no new secret.** The tag hashes a random user id, which cannot be guessed back from it,
+  and nothing trusts the tag for access (it only decides whether saved figures may be shown on
+  this device). `OWNER_TAG_SECRET` is not introduced.
