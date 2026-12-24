@@ -12,6 +12,7 @@ import { createServiceRoleClient } from '@/lib/supabase/server';
 import { differenceInDays, subMonths } from 'date-fns';
 import { logger } from '@/lib/utils/logger';
 import { toLocalISODate } from '@/lib/utils/date';
+import { FREQUENCY_NOMINAL_DAYS, UNUSED_MULTIPLIER, isOverdue } from '@/lib/subscriptions/counting';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   DetectedSubscription,
@@ -30,10 +31,10 @@ const FREQUENCY_RANGES: Record<
   SubscriptionFrequency,
   { min: number; max: number; nominal: number }
 > = {
-  weekly: { min: 5, max: 9, nominal: 7 },
-  monthly: { min: 25, max: 35, nominal: 30 },
-  quarterly: { min: 80, max: 100, nominal: 90 },
-  annual: { min: 340, max: 395, nominal: 365 },
+  weekly: { min: 5, max: 9, nominal: FREQUENCY_NOMINAL_DAYS.weekly },
+  monthly: { min: 25, max: 35, nominal: FREQUENCY_NOMINAL_DAYS.monthly },
+  quarterly: { min: 80, max: 100, nominal: FREQUENCY_NOMINAL_DAYS.quarterly },
+  annual: { min: 340, max: 395, nominal: FREQUENCY_NOMINAL_DAYS.annual },
 };
 
 /** Minimum transactions to consider a pattern a subscription */
@@ -41,9 +42,6 @@ const MIN_TRANSACTIONS_FOR_DETECTION = 3;
 
 /** Amount tolerance for matching (±10%) */
 const AMOUNT_TOLERANCE = 0.1;
-
-/** Unused threshold: flag if overdue by >1.5x the frequency interval */
-const UNUSED_MULTIPLIER = 1.5;
 
 /** Minimum consistency ratio for pattern detection (>60% of intervals must match) */
 const MIN_CONSISTENCY_RATIO = 0.6;
@@ -142,10 +140,26 @@ function groupByMerchant(transactions: Transaction[]): Map<string, MerchantGroup
 }
 
 /**
+ * What a detection run really did for one person (the nightly log reports these, not the number
+ * of patterns found: most nights a found pattern is a row that already exists).
+ * - found: recurring patterns found in the transactions;
+ * - inserted / updated: rows actually written (an update that matched no row is not counted);
+ * - failed: a lookup or a write that returned an error (the merchant was skipped).
+ * The rest were left as they were: a kept one with nothing new, a removed one, or one whose
+ * status changed while the run was working.
+ */
+export interface DetectionOutcome {
+  found: number;
+  inserted: number;
+  updated: number;
+  failed: number;
+}
+
+/**
  * Detect subscriptions from a user's transaction history.
  * Analyzes 3-6 months of expense transactions for recurring patterns.
  */
-export async function detectSubscriptions(userId: string): Promise<DetectedSubscriptionInsert[]> {
+export async function detectSubscriptions(userId: string): Promise<DetectionOutcome> {
   const supabase = createServiceRoleClient();
   const sixMonthsAgo = toLocalISODate(subMonths(new Date(), 6));
 
@@ -163,8 +177,9 @@ export async function detectSubscriptions(userId: string): Promise<DetectedSubsc
     throw error;
   }
 
+  const outcome: DetectionOutcome = { found: 0, inserted: 0, updated: 0, failed: 0 };
   if (!transactions || transactions.length === 0) {
-    return [];
+    return outcome;
   }
 
   const merchantGroups = groupByMerchant(transactions);
@@ -222,6 +237,17 @@ export async function detectSubscriptions(userId: string): Promise<DetectedSubsc
     });
   }
 
+  outcome.found = detected.length;
+  /** An update counts only when it matched a row; an error is a failure, said in the log. */
+  const tally = (error: { message: string } | null, data: unknown[] | null) => {
+    if (error) {
+      logger.warn('SubscriptionService', `[SUBS_DETECT] update failed: ${error.message}`);
+      outcome.failed++;
+    } else if (data && data.length > 0) {
+      outcome.updated++;
+    }
+  };
+
   // Upsert detected subscriptions (update existing, insert new)
   for (const sub of detected) {
     const { data: existing, error: lookupError } = await supabase
@@ -238,6 +264,7 @@ export async function detectSubscriptions(userId: string): Promise<DetectedSubsc
         'SubscriptionService',
         `[SUBS_DETECT] lookup failed, merchant skipped: ${lookupError.message}`
       );
+      outcome.failed++;
       continue;
     }
 
@@ -256,7 +283,7 @@ export async function detectSubscriptions(userId: string): Promise<DetectedSubsc
       // a removal that lands while this run is between its read and its write is not
       // overwritten (the update then matches no row).
       if (existing.status === 'active' || existing.status === 'unused') {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('detected_subscriptions')
           .update({
             estimated_amount: sub.estimated_amount,
@@ -266,9 +293,9 @@ export async function detectSubscriptions(userId: string): Promise<DetectedSubsc
             status: 'active',
           })
           .eq('id', existing.id)
-          .eq('status', existing.status);
-        if (error)
-          logger.warn('SubscriptionService', `[SUBS_DETECT] update failed: ${error.message}`);
+          .eq('status', existing.status)
+          .select('id');
+        tally(error, data);
       } else if (existing.status === 'kept') {
         // A kept subscription's figures follow its charges (a new price, a new frequency, the
         // last charge), so totals do not count an old price; its STATUS never changes here
@@ -281,7 +308,7 @@ export async function detectSubscriptions(userId: string): Promise<DetectedSubsc
           existing.frequency !== sub.frequency ||
           new Date(existing.last_seen_at).getTime() !== new Date(sub.last_seen_at).getTime();
         if (changed) {
-          const { error } = await supabase
+          const { data, error } = await supabase
             .from('detected_subscriptions')
             .update({
               estimated_amount: sub.estimated_amount,
@@ -290,24 +317,27 @@ export async function detectSubscriptions(userId: string): Promise<DetectedSubsc
               last_seen_at: sub.last_seen_at,
             })
             .eq('id', existing.id)
-            .eq('status', 'kept');
-          if (error)
-            logger.warn('SubscriptionService', `[SUBS_DETECT] update failed: ${error.message}`);
+            .eq('status', 'kept')
+            .select('id');
+          tally(error, data);
         }
       }
     } else {
       const { error } = await supabase.from('detected_subscriptions').insert(sub);
+      if (!error) outcome.inserted++;
+      else outcome.failed++;
       if (error)
         logger.warn('SubscriptionService', `[SUBS_DETECT] insert failed: ${error.message}`);
     }
   }
 
-  return detected;
+  return outcome;
 }
 
 /**
  * Flag subscriptions as unused if their expected next charge is overdue
- * by more than 1.5x the frequency interval.
+ * by more than 1.5x the frequency interval (`isOverdue`: the same rule that takes an overdue
+ * kept subscription out of the totals). Returns how many rows were really changed.
  */
 export async function flagUnusedSubscriptions(userId: string): Promise<number> {
   const supabase = createServiceRoleClient();
@@ -331,18 +361,19 @@ export async function flagUnusedSubscriptions(userId: string): Promise<number> {
   let flaggedCount = 0;
 
   for (const sub of subscriptions) {
-    const range = FREQUENCY_RANGES[sub.frequency];
-    const daysSinceLastSeen = differenceInDays(now, new Date(sub.last_seen_at));
-    const overdueThreshold = range.nominal * UNUSED_MULTIPLIER;
-
-    if (daysSinceLastSeen > overdueThreshold) {
-      await supabase
+    if (isOverdue(sub, now)) {
+      const { data, error: updateError } = await supabase
         .from('detected_subscriptions')
         .update({ status: 'unused' as SubscriptionStatus })
         .eq('id', sub.id)
         // Only while it is still active: a removal or a Keep since the read stands.
-        .eq('status', 'active');
-      flaggedCount++;
+        .eq('status', 'active')
+        .select('id');
+      if (updateError) {
+        logger.warn('SubscriptionService', `[SUBS_UNUSED] update failed: ${updateError.message}`);
+      } else if (data && data.length > 0) {
+        flaggedCount++;
+      }
     }
   }
 

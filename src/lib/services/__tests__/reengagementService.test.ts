@@ -97,7 +97,7 @@ describe('getReengagementSummary', () => {
 
   it('MUST-FIND: adds stored amounts only, and counts what has none yet', async () => {
     const expense = { date: '2026-04-02', type: 'expense', currency: 'EUR', amount: 1 };
-    const sub = { frequency: 'monthly', status: 'active' };
+    const sub = { frequency: 'monthly', status: 'active', last_seen_at: '2026-06-01T00:00:00Z' };
     const db = createSupabaseMock({
       tables: {
         transactions: [
@@ -145,5 +145,39 @@ describe('getReengagementSummary', () => {
         ['base_currency', 'USD'],
       ])
     );
+  });
+
+  it('counts by the one shared rule: kept ones too, not overdue ones', async () => {
+    const row = (id: string, status: string, last_seen_at: string) => ({
+      id,
+      frequency: 'monthly',
+      status,
+      last_seen_at,
+      estimated_amount: 10,
+      currency: 'EUR',
+    });
+    const db = createSupabaseMock({
+      tables: {
+        transactions: [
+          { data: { created_at: '2026-05-01T00:00:00Z' }, error: null },
+          { data: [], error: null },
+        ],
+        detected_subscriptions: {
+          data: [
+            row('active', 'active', '2026-06-01T00:00:00Z'),
+            row('kept', 'kept', '2026-06-01T00:00:00Z'),
+            // 2026-04-01 -> 2026-06-15: 75 days, more than 45 for a monthly one.
+            row('kept-overdue', 'kept', '2026-04-01T00:00:00Z'),
+          ],
+          error: null,
+        },
+        user_profiles: { data: { preferences: { currency_format: 'EUR' } }, error: null },
+      },
+    });
+
+    const result = await getReengagementSummary(db.client, 'u1', null, TODAY);
+    const { subscriptions } = mockBuild.mock.calls[0]![0];
+    expect(subscriptions.map((s: { id: string }) => s.id)).toEqual(['active', 'kept']);
+    expect(result).toMatchObject({ active_subscription_count: 2 });
   });
 });

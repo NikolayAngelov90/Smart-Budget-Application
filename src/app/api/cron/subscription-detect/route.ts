@@ -109,7 +109,10 @@ export async function GET(request: NextRequest) {
           success: true,
           usersProcessed: 0,
           totalUsers: 0,
-          subscriptionsDetected: 0,
+          subscriptionsFound: 0,
+          subscriptionsInserted: 0,
+          subscriptionsUpdated: 0,
+          subscriptionsFailed: 0,
           subscriptionsFlagged: 0,
           noticePushes,
           conversions,
@@ -123,7 +126,9 @@ export async function GET(request: NextRequest) {
 
     // 3. Process users in batches
     let usersProcessed = 0;
-    let totalDetected = 0;
+    // What was really written (Niki, 2026-12-25): "found" alone read as if every pattern found
+    // were a new subscription, while most nights they are rows that already exist.
+    const totals = { found: 0, inserted: 0, updated: 0, failed: 0 };
     let totalFlagged = 0;
     const errors: Array<{ userId: string; error: string }> = [];
 
@@ -137,16 +142,19 @@ export async function GET(request: NextRequest) {
           const eligible = await hasEnoughHistory(user.id);
           if (!eligible) return;
 
-          const detected = await detectSubscriptions(user.id);
+          const outcome = await detectSubscriptions(user.id);
           const flagged = await flagUnusedSubscriptions(user.id);
 
           usersProcessed++;
-          totalDetected += detected.length;
+          totals.found += outcome.found;
+          totals.inserted += outcome.inserted;
+          totals.updated += outcome.updated;
+          totals.failed += outcome.failed;
           totalFlagged += flagged;
 
           logger.info(
             'SubscriptionCron',
-            `User ${user.id}: ${detected.length} detected, ${flagged} flagged`
+            `User ${user.id}: ${outcome.found} found, ${outcome.inserted} new, ${outcome.updated} updated, ${outcome.failed} failed, ${flagged} flagged unused`
           );
         } catch (error) {
           logger.error('SubscriptionCron', `Error for user ${user.id}:`, error);
@@ -163,7 +171,7 @@ export async function GET(request: NextRequest) {
     const elapsedMs = Date.now() - startTime;
     logger.info(
       'SubscriptionCron',
-      `Completed: ${usersProcessed}/${usersToProcess.length} users, ${totalDetected} detected, ${totalFlagged} flagged, ${errors.length} errors, ${elapsedMs}ms`
+      `Completed: ${usersProcessed}/${usersToProcess.length} users, ${totals.found} found, ${totals.inserted} new, ${totals.updated} updated, ${totals.failed} failed, ${totalFlagged} flagged unused, ${errors.length} errors, ${elapsedMs}ms`
     );
 
     // 4. Return metrics
@@ -172,7 +180,10 @@ export async function GET(request: NextRequest) {
         success: true,
         usersProcessed,
         totalUsers: usersToProcess.length,
-        subscriptionsDetected: totalDetected,
+        subscriptionsFound: totals.found,
+        subscriptionsInserted: totals.inserted,
+        subscriptionsUpdated: totals.updated,
+        subscriptionsFailed: totals.failed,
         subscriptionsFlagged: totalFlagged,
         noticePushes,
         conversions,

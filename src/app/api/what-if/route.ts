@@ -25,6 +25,7 @@ import type { WhatIfContextResponse, WhatIfSubscription } from '@/types/database
 import { periodTotals, storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
 import { newestStoredRates, subscriptionsInBase } from '@/lib/money/storedRates';
 import { readBaseCurrency } from '@/lib/services/preferredCurrency';
+import { COUNTABLE_STATUSES, countsInTotals } from '@/lib/subscriptions/counting';
 
 export const dynamic = 'force-dynamic';
 
@@ -97,9 +98,9 @@ export async function GET(request: NextRequest) {
         .eq('type', 'expense'),
       supabase
         .from('detected_subscriptions')
-        .select('id, merchant_pattern, estimated_amount, currency, frequency')
+        .select('id, merchant_pattern, estimated_amount, currency, frequency, status, last_seen_at')
         .eq('user_id', user.id)
-        .eq('status', 'active'),
+        .in('status', [...COUNTABLE_STATUSES]),
       // 14-3 reviewed shape: future deadlines only, unmet pick client-side
       genericClient
         .from('goals')
@@ -154,7 +155,9 @@ export async function GET(request: NextRequest) {
     try {
       if (subscriptionsResult.error) throw subscriptionsResult.error;
       // Each is charged in its own currency; the simulator adds them up in one.
-      const charged = subscriptionsResult.data;
+      // The one rule for what counts: kept ones too, not overdue ones (Niki, 2026-12-25).
+      const now = new Date();
+      const charged = subscriptionsResult.data.filter((s) => countsInTotals(s, now));
       const rates = await newestStoredRates(
         supabase,
         user.id,

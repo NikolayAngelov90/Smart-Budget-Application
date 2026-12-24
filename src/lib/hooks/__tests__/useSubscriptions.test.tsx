@@ -26,6 +26,7 @@ describe('useSubscriptions', () => {
     const { result } = renderHook(() => useSubscriptions(), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.removed).toEqual([gym]);
+    expect(result.current.removedKnown).toBe(true);
     expect(result.current.subscriptions).toEqual([]);
     expect(global.fetch).toHaveBeenCalledWith('/api/subscriptions');
   });
@@ -33,10 +34,19 @@ describe('useSubscriptions', () => {
   it.each([
     ['a response cached by an older build (no `removed`)', {}],
     ['a removed list that could not be read (`removed: null`)', { removed: null }],
-  ])('%s: an empty list, nothing breaks', async (_, extra) => {
+  ])('%s: an empty list, nothing breaks, and it is not known to be empty', async (_, extra) => {
     answer({ data: [], hasHistory: true, count: 0, ...extra });
     const { result } = renderHook(() => useSubscriptions(), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.removed).toEqual([]);
+    // So nothing says "none found yet" or "all removed" on it.
+    expect(result.current.removedKnown).toBe(false);
+  });
+
+  it('an empty removed list that was read is known to be empty', async () => {
+    answer({ data: [], removed: [], hasHistory: true, count: 0 });
+    const { result } = renderHook(() => useSubscriptions(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.removedKnown).toBe(true);
   });
 });

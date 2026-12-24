@@ -160,7 +160,7 @@ describe('detectSubscriptions', () => {
     detectDb([]);
 
     const result = await detectSubscriptions('user-1');
-    expect(result).toEqual([]);
+    expect(result).toEqual({ found: 0, inserted: 0, updated: 0, failed: 0 });
   });
 
   it('detects monthly subscription pattern', async () => {
@@ -206,14 +206,54 @@ describe('detectSubscriptions', () => {
       },
     ];
 
-    detectDb(transactions);
+    const db = detectDb(transactions);
 
     const result = await detectSubscriptions('user-1');
 
-    expect(result).toHaveLength(1);
-    expect(result[0]!.merchant_pattern).toBe('netflix');
-    expect(result[0]!.frequency).toBe('monthly');
-    expect(result[0]!.estimated_amount).toBe(9.99);
+    // One found, one row written: what the nightly log reports.
+    expect(result).toEqual({ found: 1, inserted: 1, updated: 0, failed: 0 });
+    const inserts = db.allCallsTo('detected_subscriptions', 'insert');
+    expect(inserts).toHaveLength(1);
+    expect(inserts[0]![0]).toMatchObject({
+      merchant_pattern: 'netflix',
+      frequency: 'monthly',
+      estimated_amount: 9.99,
+      status: 'active',
+    });
+  });
+
+  it('a failed insert is counted as failed, not as new', async () => {
+    const charge = (id: string, date: string) => ({
+      id,
+      user_id: 'user-1',
+      category_id: 'cat-1',
+      amount: 9.99,
+      type: 'expense',
+      date,
+      notes: 'Netflix',
+      currency: 'EUR',
+    });
+    const db = createSupabaseMock({
+      tables: {
+        transactions: {
+          data: [charge('1', '2026-01-15'), charge('2', '2026-02-15'), charge('3', '2026-03-15')],
+          error: null,
+        },
+        // The lookup finds no row; the insert then fails.
+        detected_subscriptions: [
+          { data: null, error: null },
+          { data: null, error: { message: 'insert refused' } },
+        ] as never,
+      },
+    });
+    mockCreateServiceRoleClient.mockReturnValue(db.client as never);
+
+    expect(await detectSubscriptions('user-1')).toEqual({
+      found: 1,
+      inserted: 0,
+      updated: 0,
+      failed: 1,
+    });
   });
 
   it('MUST-FIND: never one subscription out of two currencies', async () => {
@@ -231,11 +271,17 @@ describe('detectSubscriptions', () => {
     // Charged in EUR since April: the price is 9, in EUR, once there are enough charges.
     const eur = ['2026-04-15', '2026-05-15'].map((d) => charge(d, 9, 'EUR'));
     detectDb([...usd, ...eur]);
-    expect(await detectSubscriptions('user-1')).toEqual([]);
+    expect(await detectSubscriptions('user-1')).toEqual({
+      found: 0,
+      inserted: 0,
+      updated: 0,
+      failed: 0,
+    });
 
-    detectDb([...usd, ...eur, charge('2026-06-15', 9, 'EUR')]);
-    expect(await detectSubscriptions('user-1')).toMatchObject([
-      { merchant_pattern: 'netflix', estimated_amount: 9, currency: 'EUR', frequency: 'monthly' },
+    const db = detectDb([...usd, ...eur, charge('2026-06-15', 9, 'EUR')]);
+    expect(await detectSubscriptions('user-1')).toMatchObject({ found: 1, inserted: 1 });
+    expect(db.allCallsTo('detected_subscriptions', 'insert')).toMatchObject([
+      [{ merchant_pattern: 'netflix', estimated_amount: 9, currency: 'EUR', frequency: 'monthly' }],
     ]);
   });
 
@@ -285,7 +331,7 @@ describe('detectSubscriptions', () => {
     detectDb(transactions);
 
     const result = await detectSubscriptions('user-1');
-    expect(result).toEqual([]);
+    expect(result).toEqual({ found: 0, inserted: 0, updated: 0, failed: 0 });
   });
 
   it('requires minimum 3 transactions for detection', async () => {
@@ -321,7 +367,7 @@ describe('detectSubscriptions', () => {
     detectDb(transactions);
 
     const result = await detectSubscriptions('user-1');
-    expect(result).toEqual([]);
+    expect(result).toEqual({ found: 0, inserted: 0, updated: 0, failed: 0 });
   });
 
   it('ignores transactions without notes', async () => {
@@ -370,7 +416,7 @@ describe('detectSubscriptions', () => {
     detectDb(transactions);
 
     const result = await detectSubscriptions('user-1');
-    expect(result).toEqual([]);
+    expect(result).toEqual({ found: 0, inserted: 0, updated: 0, failed: 0 });
   });
 });
 
@@ -415,11 +461,19 @@ describe('detectSubscriptions — a person’s decision stands', () => {
     ...figures,
   });
 
-  function withExisting(status: string, figures: Record<string, unknown> = {}) {
+  /** The lookup finds the stored row; an update answers with the rows it changed. */
+  function withExisting(
+    status: string,
+    figures: Record<string, unknown> = {},
+    written: unknown[] = [{ id: 'sub-1' }]
+  ) {
     const db = createSupabaseMock({
       tables: {
         transactions: { data: charges, error: null },
-        detected_subscriptions: { data: stored(status, figures), error: null },
+        detected_subscriptions: [
+          { data: stored(status, figures), error: null },
+          { data: written, error: null },
+        ] as never,
       },
     });
     mockCreateServiceRoleClient.mockReturnValue(db.client as never);
@@ -429,7 +483,12 @@ describe('detectSubscriptions — a person’s decision stands', () => {
   it('a KEPT row gets the new amount, currency, frequency and last charge — and no status', async () => {
     const db = withExisting('kept');
 
-    await detectSubscriptions('user-1');
+    expect(await detectSubscriptions('user-1')).toEqual({
+      found: 1,
+      inserted: 0,
+      updated: 1,
+      failed: 0,
+    });
 
     const updates = db.allCallsTo('detected_subscriptions', 'update');
     expect(updates).toHaveLength(1);
@@ -459,7 +518,12 @@ describe('detectSubscriptions — a person’s decision stands', () => {
       last_seen_at: '2026-03-15T00:00:00+00:00',
     });
 
-    await detectSubscriptions('user-1');
+    expect(await detectSubscriptions('user-1')).toEqual({
+      found: 1,
+      inserted: 0,
+      updated: 0,
+      failed: 0,
+    });
 
     expect(db.allCallsTo('detected_subscriptions', 'update')).toHaveLength(0);
     expect(db.allCallsTo('detected_subscriptions', 'insert')).toHaveLength(0);
@@ -474,7 +538,7 @@ describe('detectSubscriptions — a person’s decision stands', () => {
     });
     mockCreateServiceRoleClient.mockReturnValue(db.client as never);
 
-    await detectSubscriptions('user-1');
+    expect(await detectSubscriptions('user-1')).toMatchObject({ found: 1, failed: 1 });
 
     expect(db.allCallsTo('detected_subscriptions', 'insert')).toHaveLength(0);
     expect(db.allCallsTo('detected_subscriptions', 'update')).toHaveLength(0);
@@ -483,7 +547,12 @@ describe('detectSubscriptions — a person’s decision stands', () => {
   it('a REMOVED (dismissed) row is not updated and not re-inserted', async () => {
     const db = withExisting('dismissed');
 
-    await detectSubscriptions('user-1');
+    expect(await detectSubscriptions('user-1')).toEqual({
+      found: 1,
+      inserted: 0,
+      updated: 0,
+      failed: 0,
+    });
 
     expect(db.allCallsTo('detected_subscriptions', 'update')).toHaveLength(0);
     expect(db.allCallsTo('detected_subscriptions', 'insert')).toHaveLength(0);
@@ -494,7 +563,7 @@ describe('detectSubscriptions — a person’s decision stands', () => {
     async (status) => {
       const db = withExisting(status);
 
-      await detectSubscriptions('user-1');
+      expect(await detectSubscriptions('user-1')).toMatchObject({ updated: 1 });
 
       const updates = db.allCallsTo('detected_subscriptions', 'update');
       expect(updates).toHaveLength(1);
@@ -506,6 +575,35 @@ describe('detectSubscriptions — a person’s decision stands', () => {
       ]);
     }
   );
+
+  it('an update that matched no row (the status changed meanwhile) is not counted', async () => {
+    withExisting('active', {}, []);
+    expect(await detectSubscriptions('user-1')).toEqual({
+      found: 1,
+      inserted: 0,
+      updated: 0,
+      failed: 0,
+    });
+  });
+
+  it('an update that failed is counted as failed', async () => {
+    const db = createSupabaseMock({
+      tables: {
+        transactions: { data: charges, error: null },
+        detected_subscriptions: [
+          { data: stored('kept'), error: null },
+          { data: null, error: { message: 'write refused' } },
+        ] as never,
+      },
+    });
+    mockCreateServiceRoleClient.mockReturnValue(db.client as never);
+    expect(await detectSubscriptions('user-1')).toEqual({
+      found: 1,
+      inserted: 0,
+      updated: 0,
+      failed: 1,
+    });
+  });
 });
 
 describe('flagUnusedSubscriptions', () => {
@@ -545,10 +643,10 @@ describe('flagUnusedSubscriptions', () => {
       },
     ];
 
-    // The active-subscription read, then the update.
+    // The active-subscription read, then the update (answering with the row it changed).
     const db = flagDb([
       { data: activeSubs, error: null },
-      { data: null, error: null },
+      { data: [{ id: 'sub-1' }], error: null },
     ]);
 
     const count = await flagUnusedSubscriptions('user-1');
@@ -585,10 +683,36 @@ describe('flagUnusedSubscriptions', () => {
       },
     ];
 
-    flagDb([{ data: activeSubs, error: null }]);
+    const db = flagDb([{ data: activeSubs, error: null }]);
 
     const count = await flagUnusedSubscriptions('user-1');
     expect(count).toBe(0);
+    expect(db.allCallsTo('detected_subscriptions', 'update')).toHaveLength(0);
+  });
+
+  it.each([
+    ['matched no row (a Keep or a removal since the read)', { data: [], error: null }],
+    ['failed', { data: null, error: { message: 'write refused' } }],
+  ])('an update that %s is not counted as flagged', async (_what, answer) => {
+    const sixtyDaysAgo = new Date();
+    sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
+    const db = flagDb([
+      {
+        data: [
+          {
+            id: 'sub-1',
+            frequency: 'monthly',
+            last_seen_at: sixtyDaysAgo.toISOString(),
+            status: 'active',
+          },
+        ],
+        error: null,
+      },
+      answer,
+    ]);
+
+    expect(await flagUnusedSubscriptions('user-1')).toBe(0);
+    expect(db.allCallsTo('detected_subscriptions', 'update')).toHaveLength(1);
   });
 });
 

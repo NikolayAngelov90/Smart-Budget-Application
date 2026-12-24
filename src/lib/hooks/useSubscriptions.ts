@@ -23,6 +23,8 @@ interface SubscriptionsResponse {
 interface UseSubscriptionsResult {
   subscriptions: DetectedSubscription[];
   removed: DetectedSubscription[];
+  /** False when the removed list could not be read: then nobody knows whether it is empty. */
+  removedKnown: boolean;
   hasHistory: boolean;
   isLoading: boolean;
   error: Error | undefined;
@@ -49,6 +51,7 @@ export function useSubscriptions(): UseSubscriptionsResult {
   return {
     subscriptions: data?.data || [],
     removed: data?.removed ?? [],
+    removedKnown: Array.isArray(data?.removed),
     hasHistory: data?.hasHistory ?? false,
     isLoading,
     error,

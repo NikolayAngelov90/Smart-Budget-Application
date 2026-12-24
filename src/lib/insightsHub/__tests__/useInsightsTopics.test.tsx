@@ -81,7 +81,13 @@ jest.mock('@/lib/hooks/useRecoveryPlan', () => ({
 }));
 jest.mock('@/lib/hooks/useSubscriptions', () => ({
   useSubscriptions: () =>
-    state.subscriptions ?? { subscriptions: [], hasHistory: true, isLoading: true },
+    state.subscriptions ?? {
+      subscriptions: [],
+      removed: [],
+      removedKnown: true,
+      hasHistory: true,
+      isLoading: true,
+    },
 }));
 jest.mock('@/lib/hooks/useWeeklyDigest', () => ({
   useWeeklyDigest: () => state.digest ?? { digest: null, isLoading: true },
@@ -134,8 +140,9 @@ describe('the helpers', () => {
       estimated_amount: number,
       frequency: 'weekly' | 'monthly' | 'quarterly' | 'annual',
       currency = 'EUR',
-      status = 'active'
-    ) => ({ estimated_amount, frequency, currency, status });
+      status = 'active',
+      last_seen_at = new Date().toISOString()
+    ) => ({ estimated_amount, frequency, currency, status, last_seen_at });
     expect(
       monthlySubscriptions([
         sub(12, 'monthly'),
@@ -147,6 +154,15 @@ describe('the helpers', () => {
     expect(monthlySubscriptions([sub(12, 'monthly'), sub(5, 'monthly', 'USD')])).toBeNull();
     expect(monthlySubscriptions([sub(12, 'monthly', 'EUR', 'dismissed')])).toBeNull();
     expect(monthlySubscriptions([sub(12, 'monthly', 'EUR', 'unused')])).toBeNull();
+    // Overdue (a monthly one with no charge for 60 days > 45): out of the total, kept or not.
+    const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
+    expect(
+      monthlySubscriptions([sub(12, 'monthly'), sub(99, 'monthly', 'EUR', 'kept', sixtyDaysAgo)])
+    ).toEqual({ count: 1, amount: 12, currency: 'EUR' });
+    // An overdue one in another currency does not block the total either.
+    expect(
+      monthlySubscriptions([sub(12, 'monthly'), sub(5, 'monthly', 'USD', 'kept', sixtyDaysAgo)])
+    ).toEqual({ count: 1, amount: 12, currency: 'EUR' });
   });
 });
 
@@ -347,6 +363,8 @@ describe('the topics', () => {
       subscriptions: [
         { estimated_amount: 10, frequency: 'monthly', currency: 'EUR', status: 'active' },
       ],
+      removed: [],
+      removedKnown: true,
       hasHistory: true,
       isLoading: false,
     };
@@ -405,19 +423,84 @@ describe('the topics', () => {
   });
 
   it('subscriptions: two currencies give no total; none found says so', () => {
+    const recent = new Date().toISOString();
+    const loaded = { removed: [], removedKnown: true, hasHistory: true, isLoading: false };
     state.subscriptions = {
+      ...loaded,
       subscriptions: [
-        { estimated_amount: 10, frequency: 'monthly', currency: 'EUR', status: 'active' },
-        { estimated_amount: 10, frequency: 'monthly', currency: 'USD', status: 'active' },
+        {
+          estimated_amount: 10,
+          frequency: 'monthly',
+          currency: 'EUR',
+          status: 'active',
+          last_seen_at: recent,
+        },
+        {
+          estimated_amount: 10,
+          frequency: 'monthly',
+          currency: 'USD',
+          status: 'active',
+          last_seen_at: recent,
+        },
       ],
-      hasHistory: true,
-      isLoading: false,
     };
     expect(value(useSubscriptionsTopic)).toBeUndefined();
-    state.subscriptions = { subscriptions: [], hasHistory: true, isLoading: false };
+    state.subscriptions = { ...loaded, subscriptions: [] };
     expect(renderHook(useSubscriptionsTopic).result.current.emptyText).toBe(
       'insightsHub.tile.subscriptionsNone'
     );
+  });
+
+  it('subscriptions: every one removed says so, and the page keeps the list (no emptyText)', () => {
+    state.subscriptions = {
+      subscriptions: [],
+      removed: [{ id: 'r1', status: 'dismissed' }],
+      removedKnown: true,
+      hasHistory: true,
+      isLoading: false,
+    };
+    const topic = renderHook(useSubscriptionsTopic).result.current;
+    expect(topic.value).toBe('insightsHub.tile.subscriptionsAllRemoved');
+    // An emptyText would replace the list (and its Restore) on the page.
+    expect(topic.emptyText).toBeUndefined();
+  });
+
+  it('subscriptions: "none found" is never said while some are listed or unknown', () => {
+    const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
+    const loaded = { removed: [], removedKnown: true, hasHistory: true, isLoading: false };
+    // Only possibly unused ones, or a kept one that is overdue: listed, nothing to add up.
+    for (const listed of [
+      {
+        estimated_amount: 10,
+        frequency: 'monthly',
+        currency: 'EUR',
+        status: 'unused',
+        last_seen_at: sixtyDaysAgo,
+      },
+      {
+        estimated_amount: 10,
+        frequency: 'monthly',
+        currency: 'EUR',
+        status: 'kept',
+        last_seen_at: sixtyDaysAgo,
+      },
+    ]) {
+      state.subscriptions = { ...loaded, subscriptions: [listed] };
+      const topic = renderHook(useSubscriptionsTopic).result.current;
+      expect(topic.emptyText).toBeUndefined();
+      expect(topic.value).toBeUndefined();
+    }
+    // The removed list could not be read: whether any were removed is unknown.
+    state.subscriptions = { ...loaded, subscriptions: [], removedKnown: false };
+    expect(renderHook(useSubscriptionsTopic).result.current.emptyText).toBeUndefined();
+    // The list could not be read at all.
+    state.subscriptions = {
+      ...loaded,
+      subscriptions: [],
+      hasHistory: false,
+      error: new Error('x'),
+    };
+    expect(renderHook(useSubscriptionsTopic).result.current.emptyText).toBeUndefined();
   });
 
   it('digest: none yet says when it appears; a change that is not a number gives no value', () => {
