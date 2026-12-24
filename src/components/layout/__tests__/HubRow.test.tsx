@@ -58,6 +58,25 @@ describe('HubRow', () => {
     expect(screen.getByText('Who is in the household')).toHaveStyle({ display: 'none' });
   });
 
+  it("valuePosition='below': a sentence value on its own line under the title, still in the link's name", () => {
+    wrap(
+      <HubRow
+        href="/insights/forecast"
+        title="Forecast"
+        value="~1240 € by the end of the month"
+        description="not shown when the value takes the line"
+        valuePosition="below"
+      />
+    );
+    const link = screen.getByRole('link', { name: /Forecast.*~1240 € by the end of the month/ });
+    const title = within(link).getByText('Forecast');
+    const value = within(link).getByText('~1240 € by the end of the month');
+    expect(title.parentElement).toBe(value.parentElement); // the same column, under the title
+    expect(
+      within(link).queryByText('not shown when the value takes the line')
+    ).not.toBeInTheDocument();
+  });
+
   it('while its value loads, shows a skeleton line instead of the value', () => {
     wrap(<HubRow href="/x" icon={StarIcon} title="Forecast" value="~1240 €" isLoading />);
     const link = screen.getByRole('link', { name: /Forecast/ });

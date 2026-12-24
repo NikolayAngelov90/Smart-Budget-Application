@@ -284,9 +284,10 @@ export function CategorySpendingChart({
               ))}
             </Pie>
             <Tooltip content={<CustomTooltip />} />
+            {/* No fixed height: three lines of names ran into the card's border (17-4).
+                recharts measures the legend and gives the donut what is left. */}
             <Legend
               verticalAlign="bottom"
-              height={36}
               formatter={(value: string) => (
                 <span style={{ fontSize: '14px', color: chart.tick }}>{value}</span>
               )}

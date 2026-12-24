@@ -1,7 +1,17 @@
 {
   "hub": {
     "tile": {
-      "notYet": "Ще се появи след {condition}"
+      "notYet": "Ще се появи след {condition}",
+      "categories": "Категории",
+      "categoriesValue": "{category} · {amount}",
+      "forecast": "Прогноза",
+      "forecastValue": "~{amount} до края на месеца"
+    },
+    "condition": {
+      "firstSpending": "първите разходи",
+      "days": "{count} дни с данни",
+      "months": "{count, plural, one {един пълен месец} other {# пълни месеца}}",
+      "transactions": "{count, plural, one {# транзакция} other {# транзакции}}"
     }
   },
   "values": {
@@ -756,7 +766,7 @@
     "appearanceSummary": "Светла, тъмна или системна",
     "preferencesSummary": "Валута, формат на датата и език",
     "notificationsSummary": "Седмичен обзор и push известия",
-    "personalizationSummary": "Функции, ценности и постижения",
+    "personalizationSummary": "Функции и постижения",
     "dataSummary": "Експорт на данни и синхронизация",
     "securitySummary": "Устройства, сесии и поверителност",
     "aboutSummary": "Отказ от отговорност и правни",
@@ -1453,5 +1463,38 @@
     "removedBody": "Премахнати сте от домакинството „{household}“.",
     "removedBodyNoName": "Премахнати сте от домакинството си.",
     "testBody": "Тестово известие: известията ви работят! 🎉"
+  },
+  "insightsHub": {
+    "recent": "Последни анализи",
+    "all": "Всички анализи",
+    "sectionThisMonth": "Този месец",
+    "sectionOverTime": "Във времето",
+    "sectionPlans": "Планове",
+    "sectionDigest": "Обзор",
+    "tile": {
+      "monthOverMonth": "Месец спрямо месец",
+      "monthOverMonthValue": "{count, plural, one {# категория се промени} other {# категории се промениха}}",
+      "heatmap": "Топлинна карта",
+      "heatmapValue": "Най-скъп ден: {weekday}",
+      "trends": "Тенденции",
+      "trendsValue": "Разходи: {change} за 3 месеца",
+      "projections": "Годишна прогноза",
+      "projectionsValue": "~{amount} за година",
+      "seasonal": "Сезонност",
+      "seasonalValue": "Най-скъп месец: {month}",
+      "values": "Ценности",
+      "valuesEmpty": "Подредете ценностите си",
+      "recovery": "План за възстановяване",
+      "recoveryDay": "Ден {day} от 30",
+      "recoveryAvailable": "Създай план",
+      "subscriptions": "Абонаменти",
+      "subscriptionsValue": "{count, plural, one {# активен} other {# активни}} · {amount}/месец",
+      "digest": "Седмичен обзор",
+      "digestValue": "{amount} миналата седмица, {change}",
+      "valuesValue": "„{value}“: {percent} от разходите",
+      "recoveryNone": "Не е нужен: няма категория над обичайното",
+      "subscriptionsNone": "Още не са открити повтарящи се плащания",
+      "digestNone": "Обзорът се появява след първата ви пълна седмица"
+    }
   }
 }

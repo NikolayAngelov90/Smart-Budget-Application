@@ -10,7 +10,6 @@ import { InsightsList } from './InsightsList';
 import { EmptyInsightsState } from './EmptyInsightsState';
 import { RefreshInsightsButton } from './RefreshInsightsButton';
 import { InsightsPagination } from './InsightsPagination';
-import { SubscriptionGraveyard } from '@/components/subscriptions/SubscriptionGraveyard';
 import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
 import { trackInsightsPageViewed, trackInsightDismissed } from '@/lib/services/analyticsService';
 import { setAppBadge } from '@/lib/utils/appBadge';
@@ -37,7 +36,12 @@ const fetcher = async (url: string): Promise<InsightsResponse> => {
   };
 };
 
-export function InsightsPageContent() {
+/**
+ * `embedded`: inside /insights/all (17-4), whose SubPageShell gives the page its title and the
+ * way back to Анализи, so the feed does not render a second H1. The subscriptions block moved
+ * to /insights/subscriptions.
+ */
+export function InsightsPageContent({ embedded = false }: { embedded?: boolean } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();
@@ -130,7 +134,7 @@ export function InsightsPageContent() {
       params.append('page', updatedFilters.page.toString());
     }
 
-    const newUrl = `/insights?${params.toString()}`;
+    const newUrl = `/insights/all?${params.toString()}`;
     router.replace(newUrl); // Use replace instead of push to avoid navigation history bloat
   };
 
@@ -154,7 +158,7 @@ export function InsightsPageContent() {
       params.append('page', updatedFilters.page.toString());
     }
 
-    const newUrl = `/insights?${params.toString()}`;
+    const newUrl = `/insights/all?${params.toString()}`;
     router.replace(newUrl); // Use replace instead of push
   };
 
@@ -278,16 +282,18 @@ export function InsightsPageContent() {
             w="full"
           >
             <Box flex="1">
-              <Heading
-                as="h1"
-                size={{ base: 'xl', md: '2xl' }}
-                mb={2}
-                color="fg"
-                fontFamily="heading"
-                letterSpacing="tight"
-              >
-                {t('pageTitle')}
-              </Heading>
+              {!embedded && (
+                <Heading
+                  as="h1"
+                  size={{ base: 'xl', md: '2xl' }}
+                  mb={2}
+                  color="fg"
+                  fontFamily="heading"
+                  letterSpacing="tight"
+                >
+                  {t('pageTitle')}
+                </Heading>
+              )}
               <Text color="fg.muted" fontSize={{ base: 'md', md: 'lg' }} mb={2}>
                 {t('pageSubtitle')}
               </Text>
@@ -300,9 +306,6 @@ export function InsightsPageContent() {
             </Box>
           </HStack>
         </Box>
-
-        {/* Subscription Graveyard - progressive disclosure gated */}
-        <SubscriptionGraveyard />
 
         {/* Filters */}
         <InsightsFilters filters={filters} onFilterChange={handleFilterChange} />

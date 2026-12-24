@@ -195,7 +195,7 @@ export async function GET(request: NextRequest) {
           const outcome = await dispatchCategorizedPush(user.id, 'digest', {
             type: 'digest',
             message: { event: 'weekly_digest' },
-            data: { url: '/insights' },
+            data: { url: '/insights/digest' },
           });
 
           if (outcome === 'sent') {

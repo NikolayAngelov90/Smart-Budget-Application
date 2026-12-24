@@ -215,7 +215,7 @@ describe('GET /api/cron/weekly-digest', () => {
       expect.objectContaining({
         type: 'digest',
         message: { event: 'weekly_digest' },
-        data: { url: '/insights' },
+        data: { url: '/insights/digest' },
       })
     );
   });
