@@ -1,13 +1,11 @@
 /**
  * Forecast Engine Tests — Story 12.2
  *
- * Pure unit tests — no mocks needed.
- * Fixed reference: today = 2026-06-10 (day 10 of June, 30-day month)
- *   → daysElapsed=10, daysInMonth=30, daysRemaining=20
- *   → projectedEOM = spentSoFar × 3  (ratio 30/10)
+ * Pure unit tests. Method C2 (forecastEngine.ts): Niki's cases from 2026-12-24, what counts
+ * as a bill, month lengths, and the list (order, filtering, the budget fallback).
  */
 
-import { computeEndOfMonthForecasts } from '../forecastEngine';
+import { computeEndOfMonthForecasts, forecastCategory } from '../forecastEngine';
 import type { Category, Transaction } from '@/types/database.types';
 import type { Converted } from '@/lib/money/periodTotals';
 import { asStoredName } from '@/lib/categories/categoryName';
@@ -16,8 +14,6 @@ import { storedInOwnCurrency } from '@/test-utils/storedAmounts';
 // ============================================================================
 // FIXTURES
 // ============================================================================
-
-const TODAY = new Date('2026-06-10');
 
 function makeCat(id: string, name: string): Category {
   return {
@@ -61,291 +57,402 @@ function makeTx(
 }
 
 const CAT_DINING = makeCat('cat-d', 'Dining');
-const CAT_TRANSPORT = makeCat('cat-t', 'Transport');
+const CAT_RENT = makeCat('cat-r', 'Rent');
+const CAT_FOOD = makeCat('cat-f', 'Groceries');
+const CAT_NEW = makeCat('cat-n', 'New');
 
-// ============================================================================
-// TESTS
-// ============================================================================
+/** today as a local date: day `d` of `month` (1-12) in 2026 */
+const on = (month: number, d: number) => new Date(2026, month - 1, d);
+const date = (month: number, d: number) =>
+  `2026-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+let seq = 0;
+const tx = (
+  cat: Category,
+  amount: number,
+  month: number,
+  d: number,
+  type: 'expense' | 'income' = 'expense'
+) => makeTx(`t${++seq}`, cat.id, amount, date(month, d), type);
 
-describe('computeEndOfMonthForecasts', () => {
-  describe('empty / guard cases', () => {
-    it('returns [] when currentMonthTransactions is empty', () => {
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: [],
-        historicalTransactions: [],
-        categories: [CAT_DINING],
-        today: TODAY,
-      });
-      expect(result).toHaveLength(0);
+/** The forecast of one category on `today` (null = none yet; undefined = not listed). */
+function forecastOf(
+  cat: Category,
+  today: Date,
+  current: Converted<Transaction>[],
+  history: Converted<Transaction>[],
+  extra: { budgets?: Map<string, number>; pending?: Set<string> } = {}
+) {
+  const rows = computeEndOfMonthForecasts({
+    currentMonthTransactions: current,
+    historicalTransactions: history,
+    categories: [cat],
+    today,
+    budgets: extra.budgets,
+    pendingCategoryIds: extra.pending,
+  });
+  return rows.find((r) => r.category_id === cat.id);
+}
+
+/** Rent of 650 on `day` in each of March, April and May 2026 (today is in June). */
+const rentHistory = (day: number) => [3, 4, 5].map((m) => tx(CAT_RENT, 650, m, day));
+
+describe('the forecast (method C2)', () => {
+  describe("Niki's cases", () => {
+    it('rent paid on day 1: on day 2 and on day 23 the forecast is 650 (the old method: 9750 and 847.83 in June)', () => {
+      const paid = [tx(CAT_RENT, 650, 6, 1)];
+      expect(forecastOf(CAT_RENT, on(6, 2), paid, rentHistory(1))!.projected_eom).toBe(650);
+      expect(forecastOf(CAT_RENT, on(6, 23), paid, rentHistory(1))!.projected_eom).toBe(650);
     });
 
-    it('returns [] when no category has current-month spending (only income)', () => {
-      const transactions = [makeTx('t1', 'cat-d', 500, '2026-06-05', 'income')];
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: transactions,
-        historicalTransactions: [],
-        categories: [CAT_DINING],
-        today: TODAY,
-      });
-      expect(result).toHaveLength(0);
+    it('rent paid on day 1 is on track against a budget of 650 (not „Риск“)', () => {
+      const row = forecastOf(CAT_RENT, on(6, 23), [tx(CAT_RENT, 650, 6, 1)], rentHistory(1), {
+        budgets: new Map([['cat-r', 650]]),
+      })!;
+      expect([row.is_at_risk, row.is_exceeded]).toEqual([false, false]);
     });
 
-    it('excludes categories with zero current-month expense spend', () => {
-      // Dining has current spend, Transport does not
-      const current = [makeTx('t1', 'cat-d', 300, '2026-06-05')];
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: [],
-        categories: [CAT_DINING, CAT_TRANSPORT],
-        today: TODAY,
-      });
-      expect(result).toHaveLength(1);
-      expect(result[0]!.category_id).toBe('cat-d');
+    it('rent due on day 28 and unpaid on day 15: still expected, the row has 0 spent', () => {
+      const other = [tx(CAT_FOOD, 10, 6, 3)]; // the month has some spending
+      const row = forecastOf(CAT_RENT, on(6, 15), other, rentHistory(28))!;
+      expect([row.spent_so_far, row.projected_eom]).toEqual([0, 650]);
+    });
+
+    it('usually paid on the 28th, paid on the 27th: 650 on day 27, not 1300', () => {
+      const row = forecastOf(CAT_RENT, on(6, 27), [tx(CAT_RENT, 650, 6, 27)], rentHistory(28))!;
+      expect(row.projected_eom).toBe(650);
+    });
+
+    it('usually paid on the 1st, not paid yet on day 5: still expected (within the week of grace)', () => {
+      const row = forecastOf(CAT_RENT, on(6, 5), [tx(CAT_FOOD, 10, 6, 2)], rentHistory(1))!;
+      expect(row.projected_eom).toBe(650);
+    });
+
+    it('a bill that stopped: no longer expected a week after its usual day', () => {
+      const other = [tx(CAT_FOOD, 10, 6, 2)];
+      expect(forecastOf(CAT_RENT, on(6, 8), other, rentHistory(1))!.projected_eom).toBe(650);
+      expect(forecastOf(CAT_RENT, on(6, 9), other, rentHistory(1))).toBeUndefined();
+    });
+
+    it('a bill paid at less than usual: the usual amount (max of spent and usual)', () => {
+      const bills = [90, 95, 100].map((a, i) => tx(CAT_RENT, a, 3 + i, 12));
+      expect(forecastOf(CAT_RENT, on(6, 15), [tx(CAT_RENT, 80, 6, 12)], bills)!.projected_eom).toBe(
+        95
+      );
+    });
+
+    it('daily groceries: spent + the usual spending after today', () => {
+      // 10 payments of 30 a month on days 1, 4, ..., 28 in March-May: after day 15 → 16..28 = 5 × 30
+      const history = [3, 4, 5].flatMap((m) =>
+        Array.from({ length: 10 }, (_, i) => tx(CAT_FOOD, 30, m, 1 + i * 3))
+      );
+      const current = [1, 4, 7, 10, 13].map((d) => tx(CAT_FOOD, 30, 6, d));
+      expect(forecastOf(CAT_FOOD, on(6, 15), current, history)!.projected_eom).toBe(150 + 150);
+    });
+
+    it('a new person: no forecast before the 5th, then extrapolated only when frequent', () => {
+      const three = [tx(CAT_NEW, 10, 6, 1), tx(CAT_NEW, 10, 6, 2), tx(CAT_NEW, 10, 6, 3)];
+      const early = forecastOf(CAT_NEW, on(6, 3), three, [])!;
+      expect([early.projected_eom, early.no_forecast_reason]).toEqual([null, 'too_early']);
+      expect(forecastOf(CAT_NEW, on(6, 10), three, [])!.projected_eom).toBe(90); // 30 / 10 × 30
+      const two = [tx(CAT_NEW, 10, 6, 1), tx(CAT_NEW, 10, 6, 2)];
+      expect(forecastOf(CAT_NEW, on(6, 10), two, [])!.projected_eom).toBe(20);
+    });
+
+    it('day 1: spent + the usual spending of days 2 to the end', () => {
+      const history = [3, 4, 5].flatMap((m) => [
+        tx(CAT_FOOD, 20, m, 1),
+        tx(CAT_FOOD, 40, m, 20),
+        tx(CAT_FOOD, 25, m, 25),
+        tx(CAT_FOOD, 15, m, 26),
+      ]);
+      expect(forecastOf(CAT_FOOD, on(6, 1), [tx(CAT_FOOD, 20, 6, 1)], history)!.projected_eom).toBe(
+        20 + 80
+      );
+    });
+
+    it('the last day: the forecast is what was spent, bill or not', () => {
+      const current = [tx(CAT_FOOD, 70, 6, 3)];
+      expect(
+        forecastOf(
+          CAT_FOOD,
+          on(6, 30),
+          current,
+          [3, 4, 5].map((m) => tx(CAT_FOOD, 500, m, 30))
+        )!.projected_eom
+      ).toBe(70);
+      expect(forecastOf(CAT_RENT, on(6, 30), current, rentHistory(1))).toBeUndefined(); // unpaid: 0
+    });
+
+    it('an amount waiting for conversion: no forecast for that category, and it is still listed', () => {
+      const row = forecastOf(CAT_RENT, on(6, 15), [tx(CAT_FOOD, 10, 6, 3)], rentHistory(28), {
+        pending: new Set(['cat-r']),
+      })!;
+      expect([row.projected_eom, row.no_forecast_reason]).toEqual([null, 'pending_conversion']);
+    });
+
+    it('an explicit budget already exceeded reads as exceeded, not at risk or on track', () => {
+      const row = forecastOf(CAT_FOOD, on(6, 10), [tx(CAT_FOOD, 700, 6, 4)], [], {
+        budgets: new Map([['cat-f', 650]]),
+      })!;
+      expect([row.is_exceeded, row.is_at_risk]).toEqual([true, false]);
+    });
+
+    it('control: spending at the explicit budget is not exceeded', () => {
+      const row = forecastOf(CAT_FOOD, on(6, 10), [tx(CAT_FOOD, 650, 6, 4)], [], {
+        budgets: new Map([['cat-f', 650]]),
+      })!;
+      expect(row.is_exceeded).toBe(false);
+    });
+
+    it('an average (not a budget the person set) is never "exceeded"', () => {
+      const history = [3, 4, 5]
+        .map((m) => tx(CAT_FOOD, 100, m, 2))
+        .concat([3, 4, 5].map((m) => tx(CAT_FOOD, 1, m, 9)));
+      const row = forecastOf(CAT_FOOD, on(6, 10), [tx(CAT_FOOD, 300, 6, 4)], history)!;
+      expect(row.budget_source).toBe('historical_average');
+      expect([row.is_exceeded, row.is_at_risk]).toEqual([false, true]);
     });
   });
 
-  describe('projection math', () => {
-    it('projects $900 when $300 spent in 10 days of a 30-day month', () => {
-      // day 10 of 30 → dailyRate = $30/day → projectedEOM = $300 + $30×20 = $900
-      const current = [makeTx('t1', 'cat-d', 300, '2026-06-05')];
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: [],
-        categories: [CAT_DINING],
-        today: TODAY,
-      });
-      expect(result[0]!.projected_eom).toBe(900);
-      expect(result[0]!.spent_so_far).toBe(300);
-      expect(result[0]!.days_elapsed).toBe(10);
-      expect(result[0]!.days_in_month).toBe(30);
+  describe('what counts as a bill', () => {
+    const one = (
+      payments: { day: number; base: number }[][],
+      day: number,
+      current: { day: number; base: number }[] = []
+    ) =>
+      forecastCategory({
+        current,
+        history: payments.map((p) => ({ payments: p })),
+        day,
+        daysInMonth: 30,
+      }).projected;
+
+    it('a total exactly on the ±20% line counts (33, 44, 33: 44 is 1.2 × 36.67)', () => {
+      expect(
+        one([[{ day: 14, base: 33 }], [{ day: 16, base: 44 }], [{ day: 16, base: 33 }]], 20)
+      ).toBeCloseTo(36.67, 2);
     });
 
-    it('rounds projected_eom to 2 decimal places', () => {
-      // $100 / 10 days = $10/day; $100 + $10×20 = $300 exactly — use odd number for rounding check
-      const current = [makeTx('t1', 'cat-d', 101, '2026-06-05')];
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: [],
-        categories: [CAT_DINING],
-        today: TODAY,
-      });
-      // $101/10 × 30 = $303.00 — should be clean
-      expect(result[0]!.projected_eom).toBe(303);
+    it('a total past ±20% is not a bill', () => {
+      // 30, 45, 30: average 35, 45 is 1.29 × → rule 3, after day 20: nothing
+      expect(
+        one([[{ day: 14, base: 30 }], [{ day: 16, base: 45 }], [{ day: 16, base: 30 }]], 20)
+      ).toBe(0);
     });
 
-    it('sums multiple transactions in same category for spent_so_far', () => {
-      const current = [
-        makeTx('t1', 'cat-d', 100, '2026-06-01'),
-        makeTx('t2', 'cat-d', 200, '2026-06-05'),
+    it('three payments in a month is spending, not a bill', () => {
+      const month = [
+        { day: 2, base: 10 },
+        { day: 3, base: 10 },
+        { day: 4, base: 10 },
       ];
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: [],
-        categories: [CAT_DINING],
-        today: TODAY,
-      });
-      expect(result[0]!.spent_so_far).toBe(300);
-      expect(result[0]!.projected_eom).toBe(900);
+      // Day 6, inside a bill's week of grace (latest day 4 + 7): a bill would expect its 30;
+      // as spending, rule 3 expects what usually comes after day 6, which is nothing.
+      expect(one([month, month, month], 6)).toBe(0);
+    });
+
+    it('a bill skipped in one of the 3 months is not a bill (rule 3: two thirds of it)', () => {
+      expect(one([[{ day: 28, base: 60 }], [], [{ day: 28, base: 60 }]], 20)).toBe(40);
+    });
+
+    it('a category seen in only 1 of the 3 months is not expected again', () => {
+      expect(one([[], [], [{ day: 28, base: 300 }]], 20)).toBe(0);
     });
   });
 
-  describe('at-risk detection', () => {
-    it('marks at-risk when projected > historical avg', () => {
-      // Current: $300 spent → projects to $900
-      // History: avg $400/month → at risk (900 > 400)
-      const current = [makeTx('t1', 'cat-d', 300, '2026-06-05')];
-      const historical = [
-        makeTx('h1', 'cat-d', 400, '2026-05-15'),
-        makeTx('h2', 'cat-d', 420, '2026-04-15'),
-        makeTx('h3', 'cat-d', 380, '2026-03-15'),
-      ];
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: historical,
-        categories: [CAT_DINING],
-        today: TODAY,
+  describe('the review of 2026-12-24', () => {
+    const one = (
+      history: { day: number; base: number }[][],
+      day: number,
+      current: { day: number; base: number }[] = []
+    ) =>
+      forecastCategory({
+        current,
+        history: history.map((p) => ({ payments: p })),
+        day,
+        daysInMonth: 30,
       });
-      expect(result[0]!.is_at_risk).toBe(true);
+    const pay = (day: number, base: number) => ({ day, base });
+
+    it('F5 only when the spending usually comes later: rent due on the 28th, unpaid on day 15', () => {
+      expect(one([[pay(28, 650)], [pay(28, 650)], [pay(28, 650)]], 15)).toEqual({
+        projected: 650,
+        usuallyLater: true,
+      });
     });
 
-    it('does NOT mark at-risk when projected ≤ historical avg', () => {
-      // Current: $50 spent → projects to $150
-      // History: avg $400/month → on track (150 < 400)
-      const current = [makeTx('t1', 'cat-d', 50, '2026-06-05')];
-      const historical = [
-        makeTx('h1', 'cat-d', 400, '2026-05-15'),
-        makeTx('h2', 'cat-d', 400, '2026-04-15'),
-      ];
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: historical,
-        categories: [CAT_DINING],
-        today: TODAY,
+    it('a late bill (usually the 1st, unpaid on day 5) is expected, but not "usually later"', () => {
+      expect(one([[pay(1, 650)], [pay(1, 650)], [pay(1, 650)]], 5)).toEqual({
+        projected: 650,
+        usuallyLater: false,
       });
-      expect(result[0]!.is_at_risk).toBe(false);
     });
 
-    it('does NOT mark at-risk when no historical data (new category)', () => {
-      const current = [makeTx('t1', 'cat-d', 1000, '2026-06-05')];
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
+    it('rule 3 with nothing spent yet: "usually later" when something usually comes after today', () => {
+      const month = [pay(3, 20), pay(8, 10), pay(20, 40)]; // 3 payments: spending, not a bill
+      expect(one([month, month, month], 10).usuallyLater).toBe(true);
+      expect(one([month, month, month], 25).usuallyLater).toBe(false);
+    });
+
+    it('an amount entered ahead is not counted twice under rule 3', () => {
+      // usually 30 on day 20 and 30 on day 26 (4 payments a month: not a bill); this month 30 is
+      // already entered for day 20: 10 so far + max(30 entered ahead, 60 usual after day 15)
+      const month = [pay(2, 5), pay(10, 5), pay(20, 30), pay(26, 30)];
+      expect(one([month, month, month], 15, [pay(2, 5), pay(10, 5), pay(20, 30)]).projected).toBe(
+        70
+      );
+      // and when more is entered ahead than usually comes, that is the figure
+      expect(one([month, month, month], 15, [pay(2, 5), pay(10, 5), pay(28, 200)]).projected).toBe(
+        210
+      );
+    });
+
+    it('entered-ahead days are not spending days under rule 4', () => {
+      // day 10, no history: two days so far (not frequent) and one entered for day 20
+      expect(one([[], [], []], 10, [pay(1, 10), pay(2, 10), pay(20, 10)]).projected).toBe(30);
+    });
+
+    it('rule 4 is never below everything entered this month', () => {
+      // frequent (3 days so far): 30 / 10 × 30 = 90, but 500 is already entered for day 20
+      expect(
+        one([[], [], []], 10, [pay(1, 10), pay(2, 10), pay(3, 10), pay(20, 500)]).projected
+      ).toBe(530);
+    });
+
+    it('rule 4 starts on the 5th: none on day 4, a forecast on day 5', () => {
+      const three = [pay(1, 10), pay(2, 10), pay(3, 10)];
+      expect(one([[], [], []], 4, three).projected).toBeNull();
+      expect(one([[], [], []], 5, three).projected).toBe(180); // 30 / 5 × 30
+    });
+
+    it('two payments a month is still a bill: paid early, never counted twice', () => {
+      // 325 on days 10 and 25 each month; this month both paid by day 9. Rule 3 would add the
+      // usual 650 after day 9 again.
+      const month = [pay(10, 325), pay(25, 325)];
+      expect(one([month, month, month], 9, [pay(8, 325), pay(9, 325)]).projected).toBe(650);
+    });
+
+    it('a bill partly paid stays at its usual total after the week of grace', () => {
+      // 325 on days 1 and 15 each month; this month only the first half, on day 25 (15 + 7 < 25)
+      const month = [pay(1, 325), pay(15, 325)];
+      expect(one([month, month, month], 25, [pay(1, 325)]).projected).toBe(650);
+    });
+
+    it('an amount waiting in the 3 months before: no forecast, and an unpaid bill is not listed as known', () => {
+      const run = (current: Converted<Transaction>[]) =>
+        computeEndOfMonthForecasts({
+          currentMonthTransactions: current,
+          historicalTransactions: rentHistory(1).slice(1), // the route left out the waiting month
+          categories: [CAT_RENT, CAT_FOOD],
+          today: on(6, 3),
+          pendingHistoryCategoryIds: new Set(['cat-r']),
+        });
+      // paid this month: listed with what was spent, no forecast
+      const paid = run([tx(CAT_RENT, 650, 6, 1)]).find((r) => r.category_id === 'cat-r')!;
+      expect([
+        paid.spent_so_far,
+        paid.projected_eom,
+        paid.no_forecast_reason,
+        paid.spent_waiting,
+      ]).toEqual([650, null, 'pending_conversion', false]);
+      // unpaid: not listed (nothing to show; the card's waiting note says why)
+      expect(run([tx(CAT_FOOD, 10, 6, 2)]).find((r) => r.category_id === 'cat-r')).toBeUndefined();
+    });
+
+    it('waiting this month: marked, so the card does not show the partial spent figure', () => {
+      const row = forecastOf(CAT_RENT, on(6, 15), [tx(CAT_RENT, 100, 6, 3)], rentHistory(1), {
+        pending: new Set(['cat-r']),
+      })!;
+      expect([row.spent_waiting, row.projected_eom]).toEqual([true, null]);
+    });
+
+    it('a month whose input holds only income gives []', () => {
+      expect(
+        computeEndOfMonthForecasts({
+          currentMonthTransactions: [tx(CAT_FOOD, 100, 6, 2, 'income')],
+          historicalTransactions: rentHistory(28),
+          categories: [CAT_RENT, CAT_FOOD],
+          today: on(6, 15),
+        })
+      ).toEqual([]);
+    });
+  });
+
+  describe('month lengths', () => {
+    it('day 30 of March against a February: its last day (28) is nothing "after day 30"', () => {
+      // December: nothing; January 31 is after day 30: 50; February has no day after its 28th
+      const history = [tx(CAT_FOOD, 50, 1, 31), tx(CAT_FOOD, 50, 2, 28), tx(CAT_FOOD, 9, 2, 3)];
+      expect(forecastOf(CAT_FOOD, on(3, 30), [tx(CAT_FOOD, 5, 3, 2)], history)!.projected_eom).toBe(
+        21.67
+      ); // 5 + 50 / 3
+    });
+
+    it('28 February is the last day: the forecast is what was spent', () => {
+      const history = [11, 12]
+        .map((m) => makeTx(`y${m}`, 'cat-f', 400, `2025-${m}-27`))
+        .concat([tx(CAT_FOOD, 400, 1, 27)]);
+      expect(forecastOf(CAT_FOOD, on(2, 28), [tx(CAT_FOOD, 5, 2, 2)], history)!.projected_eom).toBe(
+        5
+      );
+    });
+  });
+
+  describe('the list', () => {
+    it('returns [] when the month has no expenses at all', () => {
+      expect(
+        computeEndOfMonthForecasts({
+          currentMonthTransactions: [],
+          historicalTransactions: rentHistory(28),
+          categories: [CAT_RENT],
+          today: on(6, 15),
+        })
+      ).toEqual([]);
+    });
+
+    it('leaves out a category with nothing spent and nothing expected', () => {
+      expect(forecastOf(CAT_NEW, on(6, 15), [tx(CAT_FOOD, 10, 6, 3)], [])).toBeUndefined();
+    });
+
+    it('ignores income, this month and before', () => {
+      const row = forecastOf(
+        CAT_FOOD,
+        on(6, 10),
+        [tx(CAT_FOOD, 30, 6, 2), tx(CAT_FOOD, 9999, 6, 3, 'income')],
+        [tx(CAT_FOOD, 9999, 5, 20, 'income')]
+      )!;
+      expect([row.spent_so_far, row.historical_avg]).toEqual([30, 0]);
+    });
+
+    it('sorts exceeded first, then at risk, then by forecast (no forecast counts at spent)', () => {
+      const rows = computeEndOfMonthForecasts({
+        currentMonthTransactions: [
+          tx(CAT_FOOD, 700, 6, 2),
+          tx(CAT_NEW, 500, 6, 2),
+          tx(CAT_RENT, 100, 6, 2),
+          tx(CAT_DINING, 900, 6, 2),
+        ],
         historicalTransactions: [],
-        categories: [CAT_DINING],
-        today: TODAY,
+        categories: [CAT_DINING, CAT_RENT, CAT_NEW, CAT_FOOD],
+        today: on(6, 3),
+        budgets: new Map([
+          ['cat-f', 650],
+          ['cat-r', 50],
+        ]),
       });
-      expect(result[0]!.is_at_risk).toBe(false);
-      expect(result[0]!.historical_avg).toBe(0);
+      // food: exceeded; rent: no forecast yet (day 3) and spent 100 > 50 → exceeded too, then by
+      // spent; dining 900 and new 500: no budget, by spent
+      expect(rows.map((r) => r.category_id)).toEqual(['cat-f', 'cat-r', 'cat-d', 'cat-n']);
     });
-  });
 
-  describe('sorting', () => {
-    it('places at-risk categories before on-track categories', () => {
-      // Dining: at-risk (projects $900, history $400)
-      // Transport: on-track (projects $150, history $400)
-      const current = [
-        makeTx('t1', 'cat-d', 300, '2026-06-05'),
-        makeTx('t2', 'cat-t', 50, '2026-06-05'),
+    it('keeps the fixed 3-month average for the budget fallback', () => {
+      const history = [
+        tx(CAT_DINING, 400, 5, 10),
+        tx(CAT_DINING, 100, 5, 20),
+        tx(CAT_DINING, 300, 4, 10),
       ];
-      const historical = [
-        makeTx('h1', 'cat-d', 400, '2026-05-15'),
-        makeTx('h2', 'cat-t', 400, '2026-05-15'),
-      ];
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: historical,
-        categories: [CAT_TRANSPORT, CAT_DINING], // transport first in input
-        today: TODAY,
-      });
-      // Dining (at-risk) should come first despite transport being first in input
-      expect(result[0]!.category_id).toBe('cat-d');
-      expect(result[1]!.category_id).toBe('cat-t');
-    });
-
-    it('within at-risk group, sorts by projected_eom descending', () => {
-      const current = [
-        makeTx('t1', 'cat-d', 300, '2026-06-05'), // projects $900
-        makeTx('t2', 'cat-t', 200, '2026-06-05'), // projects $600
-      ];
-      const historical = [
-        makeTx('h1', 'cat-d', 100, '2026-05-15'), // history $100 → at-risk
-        makeTx('h2', 'cat-t', 100, '2026-05-15'), // history $100 → at-risk
-      ];
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: historical,
-        categories: [CAT_TRANSPORT, CAT_DINING],
-        today: TODAY,
-      });
-      expect(result[0]!.category_id).toBe('cat-d'); // $900 > $600
-    });
-  });
-
-  describe('historical average calculation', () => {
-    it('computes per-month totals then divides by the FIXED 3-month window', () => {
-      // May: $400+$100=$500; Apr: $300 → avg = ($500+$300)/3 = $266.67 (retro ÷3)
-      const historical = [
-        makeTx('h1', 'cat-d', 400, '2026-05-10'),
-        makeTx('h2', 'cat-d', 100, '2026-05-20'),
-        makeTx('h3', 'cat-d', 300, '2026-04-10'),
-      ];
-      const current = [makeTx('t1', 'cat-d', 1000, '2026-06-05')]; // projects way above
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: historical,
-        categories: [CAT_DINING],
-        today: TODAY,
-      });
-      expect(result[0]!.historical_avg).toBe(266.67);
-    });
-
-    it('ignores income transactions in historical data', () => {
-      const historical = [
-        makeTx('h1', 'cat-d', 300, '2026-05-10', 'expense'),
-        makeTx('h2', 'cat-d', 9999, '2026-05-15', 'income'), // should not count
-      ];
-      const current = [makeTx('t1', 'cat-d', 100, '2026-06-05')];
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: historical,
-        categories: [CAT_DINING],
-        today: TODAY,
-      });
-      expect(result[0]!.historical_avg).toBe(100); // 300 / fixed 3-month window
-    });
-  });
-
-  // ADR-025: at-risk compares against the resolved budget (explicit limit when set)
-  describe('explicit budgets (ADR-025)', () => {
-    // avg = $1200/3 = $400/mo (fixed window); current $100 → projects to $300
-    // (under the average, over a $250 limit)
-    const historical = [
-      makeTx('h1', 'cat-d', 600, '2026-05-15'),
-      makeTx('h2', 'cat-d', 600, '2026-04-15'),
-    ];
-    const current = [makeTx('t1', 'cat-d', 100, '2026-06-05')];
-
-    it('is zero-config identical when no budgets map is passed', () => {
-      const without = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: historical,
-        categories: [CAT_DINING],
-        today: TODAY,
-      });
-      const withEmpty = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: historical,
-        categories: [CAT_DINING],
-        today: TODAY,
-        budgets: new Map(),
-      });
-      expect(without).toEqual(withEmpty);
-      expect(without[0]!.is_at_risk).toBe(false); // $300 projected < $400 avg
-      expect(without[0]!.budget_amount).toBe(400);
-      expect(without[0]!.budget_source).toBe('historical_average');
-    });
-
-    it('flags at-risk against an explicit limit below the average', () => {
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: historical,
-        categories: [CAT_DINING],
-        today: TODAY,
-        budgets: new Map([['cat-d', 250]]),
-      });
-      // $300 projected > $250 limit, even though it's under the $400 average
-      expect(result[0]!.is_at_risk).toBe(true);
-      expect(result[0]!.budget_amount).toBe(250);
-      expect(result[0]!.budget_source).toBe('explicit');
-      // historical_avg stays reported for transparency
-      expect(result[0]!.historical_avg).toBe(400);
-    });
-
-    it('clears at-risk with a generous explicit limit above the projection', () => {
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: current,
-        historicalTransactions: historical,
-        categories: [CAT_DINING],
-        today: TODAY,
-        budgets: new Map([['cat-d', 1000]]),
-      });
-      expect(result[0]!.is_at_risk).toBe(false);
-      expect(result[0]!.budget_amount).toBe(1000);
-      expect(result[0]!.budget_source).toBe('explicit');
-    });
-
-    it('gives a new category a baseline via an explicit limit (no history)', () => {
-      const result = computeEndOfMonthForecasts({
-        currentMonthTransactions: [makeTx('t1', 'cat-t', 200, '2026-06-05')],
-        historicalTransactions: [],
-        categories: [CAT_TRANSPORT],
-        today: TODAY,
-        budgets: new Map([['cat-t', 300]]),
-      });
-      // $600 projected > $300 limit — at risk even with zero history
-      expect(result[0]!.is_at_risk).toBe(true);
-      expect(result[0]!.budget_amount).toBe(300);
-      expect(result[0]!.budget_source).toBe('explicit');
-      expect(result[0]!.historical_avg).toBe(0);
+      expect(
+        forecastOf(CAT_DINING, on(6, 10), [tx(CAT_DINING, 50, 6, 5)], history)!.historical_avg
+      ).toBe(266.67);
     });
   });
 });

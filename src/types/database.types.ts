@@ -1397,11 +1397,23 @@ export interface CategoryForecast {
   category_color: string;
   /** Current month expense total to date */
   spent_so_far: number;
-  /** Extrapolated end-of-month total based on daily rate */
-  projected_eom: number;
+  /** The forecast for the month's end (method C2, forecastEngine.ts); null = none */
+  projected_eom: number | null;
+  /** Why there is no forecast: an amount waits for conversion, or it is before the 5th for a
+   *  category with little history. Null when there is one. Optional: a response cached by an
+   *  older build has neither field. */
+  no_forecast_reason?: 'pending_conversion' | 'too_early' | null;
+  /** An amount this month waits for conversion: spent_so_far is only the converted part, so
+   *  it is not shown (optional: older cached responses) */
+  spent_waiting?: boolean;
+  /** The expected spending usually comes after today (F5 is true for the row); optional */
+  usually_later?: boolean;
   /** 3-month rolling average monthly spend (0 if no history) */
   historical_avg: number;
-  /** true when projected_eom > resolved budget and resolved budget > 0 (ADR-025) */
+  /** An explicit budget already exceeded by what was spent. Only a budget the person set: an
+   *  average is not a limit, so it never reads as exceeded (optional: older cached responses) */
+  is_exceeded?: boolean;
+  /** true when not exceeded and projected_eom > resolved budget > 0 (ADR-025) */
   is_at_risk: boolean;
   /** Days from 1st of month to today (inclusive) */
   days_elapsed: number;

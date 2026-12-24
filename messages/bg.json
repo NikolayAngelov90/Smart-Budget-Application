@@ -1066,7 +1066,11 @@
     "atRisk": "Риск",
     "onTrack": "В рамките",
     "vsYourBudget": "спрямо вашия бюджет от {amount}",
-    "noData": "Все още няма разходи за този месец"
+    "noData": "Все още няма разходи за този месец",
+    "overBudget": "Над бюджета",
+    "estimate": "~{amount}",
+    "usuallyLater": "Обикновено се харчи по-късно през месеца",
+    "fromTheFifth": "Категориите с малко предишни разходи получават прогноза от 5-о число."
   },
   "budgets": {
     "healthTitle": "Състояние на бюджета",
@@ -1494,7 +1498,8 @@
       "valuesValue": "„{value}“: {percent} от разходите",
       "recoveryNone": "Не е нужен: няма категория над обичайното",
       "subscriptionsNone": "Още не са открити повтарящи се плащания",
-      "digestNone": "Обзорът се появява след първата ви пълна седмица"
+      "digestNone": "Обзорът се появява след първата ви пълна седмица",
+      "forecastFromFifth": "От 5-о число"
     },
     "categoriesSubtitle": "{period} · {amount}",
     "categoryTransactions": "{count, plural, one {# транзакция} other {# транзакции}}"

@@ -22,7 +22,7 @@
 import { useTranslations } from 'next-intl';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { formatCurrency, intlLocale } from '@/lib/utils/currency';
-import { formatPercent } from '@/lib/utils/formatAmount';
+import { formatEstimate, formatPercent } from '@/lib/utils/formatAmount';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import { useSpendingByCategory } from '@/lib/hooks/useSpendingByCategory';
 import { useBudgetForecast } from '@/lib/hooks/useBudgetForecast';
@@ -163,14 +163,7 @@ function useTopicTools() {
    * precision an estimate lacks (Niki, 2026-12-24; the approved wireframe).
    */
   const estimate = (amount: number, currency?: string): string | undefined =>
-    currency
-      ? new Intl.NumberFormat(intlLocale(locale), {
-          style: 'currency',
-          currency,
-          minimumFractionDigits: 0,
-          maximumFractionDigits: 0,
-        }).format(Math.round(amount))
-      : undefined;
+    formatEstimate(amount, currency, locale);
   const make = (
     id: InsightsTopicId,
     title: string,
@@ -229,14 +222,22 @@ export function useForecastTopic(): InsightsTopic {
   if (!f.isLoading && !f.error && !f.hasCurrentMonthData) {
     return make('forecast', title, false, undefined, t('hub.condition.firstSpending'));
   }
+  // Before the 5th with nothing forecast yet (every category has little history): when it
+  // will appear (F4). A category with no forecast yet counts at what was spent (Q2).
+  const tooEarly =
+    f.forecasts.length > 0 && f.forecasts.every((c) => c.no_forecast_reason === 'too_early');
   const amount =
-    f.pendingCount > 0 || f.forecasts.length === 0
+    f.pendingCount > 0 || f.forecasts.length === 0 || tooEarly
       ? undefined
       : estimate(
-          f.forecasts.reduce((s, c) => s + c.projected_eom, 0),
+          f.forecasts.reduce((s, c) => s + (c.projected_eom ?? c.spent_so_far), 0),
           f.baseCurrency
         );
-  const value = amount ? t('hub.tile.forecastValue', { amount }) : undefined;
+  const value = amount
+    ? t('hub.tile.forecastValue', { amount })
+    : tooEarly && !f.pendingCount
+      ? t('insightsHub.tile.forecastFromFifth')
+      : undefined;
   return make('forecast', title, f.isLoading, value);
 }
 

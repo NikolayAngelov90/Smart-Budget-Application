@@ -186,6 +186,34 @@ describe('amounts still waiting for conversion: no value, never a partial figure
     expect(value(useForecastTopic)).toMatch(/^hub\.tile\.forecastValue\(.*"amount":"€150"/);
   });
 
+  it('forecast: a category with no forecast yet counts at what was spent (Q2)', () => {
+    state.forecast = {
+      forecasts: [
+        { projected_eom: 100, spent_so_far: 40, no_forecast_reason: null },
+        { projected_eom: null, spent_so_far: 25, no_forecast_reason: 'too_early' },
+      ],
+      hasCurrentMonthData: true,
+      pendingCount: 0,
+      baseCurrency: 'EUR',
+      isLoading: false,
+    };
+    expect(value(useForecastTopic)).toMatch(/"amount":"€125"/);
+  });
+
+  it('forecast: before the 5th with nothing forecast yet, from when (F4)', () => {
+    state.forecast = {
+      forecasts: [{ projected_eom: null, spent_so_far: 25, no_forecast_reason: 'too_early' }],
+      hasCurrentMonthData: true,
+      pendingCount: 0,
+      baseCurrency: 'EUR',
+      isLoading: false,
+    };
+    expect(value(useForecastTopic)).toBe('insightsHub.tile.forecastFromFifth');
+    // ...but amounts waiting for conversion are "no value", as for every figure
+    state.forecast = { ...(state.forecast as object), pendingCount: 1 };
+    expect(value(useForecastTopic)).toBeUndefined();
+  });
+
   it('month over month', () => {
     state.mom = { data: { changes: [{}, {}], pendingCount: 3 }, isLoading: false };
     expect(value(useMonthOverMonthTopic)).toBeUndefined();
