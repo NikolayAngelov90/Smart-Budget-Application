@@ -244,3 +244,46 @@ After the fixes: full unit suite `Tests: 261 skipped, 4508 passed, 4769 total`; 
 
 - **The route walk skips /api.** API routes check the session themselves (the 2026-07-13 audit of all routes, noted in middleware.ts); a test that every API route calls `getUser()` is a separate piece of work.
 - **Cross-site images (a Google avatar) are no longer cached for offline use.** That is cosmetic, and an image host would need its own vetted rule.
+
+### After the addendum fixes: the mutants
+
+- CONTROL (unmutated): `Tests:       265 passed, 265 total`
+- B1 the /api rule after the asset rules: `Tests:       2 failed, 263 passed, 265 total`; red on: https://app.example/api/x?f=a.png: never cached (network only); https://app.example/api/export.js: never cached (network only)
+- B3 Supabase's cookies dropped on a redirect: `Tests:       2 failed, 263 passed, 265 total`; red on: on the redirect to /login (rule 1); on the redirect away from /login (rule 2)
+- B4 sign-in empties the offline page caches: `Tests:       1 failed, 264 passed, 265 total`; red on: deletes the answer cache from old installs, and leaves the page caches for offline use
+- B5 Google forgets the way back: `Tests:       1 failed, 264 passed, 265 total`; red on: Google on /login?redirect=… remembers the way back before leaving
+- B6 sign-up forgets the way back (form): `Tests:       1 failed, 264 passed, 265 total`; red on: sign-up on /signup?redirect=… remembers it before the confirm-email trip
+- B7 the Sign up link drops ?redirect=: `Tests:       1 failed, 264 passed, 265 total`; red on: "Sign up" and "Forgot password" on /login keep the way back
+- B8 the forgot-password link drops ?redirect=: `Tests:       1 failed, 264 passed, 265 total`; red on: "Sign up" and "Forgot password" on /login keep the way back
+- B9 forgot-password forgets the way back: `Tests:       1 failed, 264 passed, 265 total`; red on: "Forgot password" remembers the way back for the end of the reset
+- B10 Secure from NODE_ENV again: `Tests:       1 failed, 264 passed, 265 total`; red on: https://app.example → Secure true
+- B11 code/token URLs cached again: `Tests:       2 failed, 263 passed, 265 total`; red on: https://app.example/reset-password?code=abc: never cached; https://app.example/join?token=t1: never cached
+- B12 activation also deletes the page cache: `Tests:       1 failed, 264 passed, 265 total`; red on: on activation, only "api-cache" is deleted
+- B13 a match function uses module scope: `Tests:       1 failed, 264 passed, 265 total`; red on: the match functions work as workbox ships them (serialised, nothing from module scope)
+- B14 a server layout reads the cookies: `Tests:       1 failed, 264 passed, 265 total`; red on: no server component under src/app reads Supabase or the request c
+- B2, chunked session cookies not recognised (after `mockReset` isolated the middleware tests; before, its queued answer leaked into later tests): `Tests:       1 failed, 264 passed, 265 total`; red on: a session split into chunks (sb-…-auth-token.0, .1) is a session.
+
+### The evidence on the final code (review A7)
+
+A production build of 2027b1e, the same local setup as above (the temporary config for the confirm-email link restored from a copy afterwards):
+
+- **The test Niki asked for** (scripts/local-only/session-entry-look.mjs): password, confirm-email link, password-reset link and Google's landing. In every run A's figures were on screen before the session ended. In every way, they **never** appeared on B's dashboard (A's cache and owner tag put back just before B landed, B's answers held 3 s, sampled every 250 ms). The owner cookie was B's each time.
+- **Auth service calls per dashboard load** (auth-count-look.mjs, 5 loads each, the two builds alternated in the same session):
+
+  |                | Server         | Browser | First byte (medians of three runs) |
+  | -------------- | -------------- | ------- | ---------------------------------- |
+  | Main (e78cfb6) | 30, 30, 30     | 1, 1, 1 | 119, 110, 93 ms                    |
+  | This branch    | **28, 28, 28** | 1, 1, 1 | 94, 96, 90 ms                      |
+
+  The owner cookie adds no request. Files no longer trigger a session check, which removes two. First byte shows no cost.
+
+- **The outage** (auth-outage-look.mjs): the page stayed on /dashboard, the saved figures showed, and all 16 saved entries were kept.
+- **Deep links** (deep-link-look.mjs): `/insights/forecast?view=a&x=1` and `/join?token=abc123` came back exactly after sign-in. `?redirect=/\\evil.example` stayed on the site.
+- **#201's checks:**
+  - repeat visits: home 18 calls, Анализи 16 (the same as first visits);
+  - saved figures at once: yes;
+  - stale data replaced: yes;
+  - offline (refocus) keeps the figures: yes;
+  - next person after a sign-out: never the previous person's figures;
+  - hydration errors on 9 routes: none.
+- **Full unit suite:** `Tests: 261 skipped, 4526 passed, 4787 total`. `npm run lint`: `files linted: 855   errors: 0   warnings: 0 (max 0)`.
