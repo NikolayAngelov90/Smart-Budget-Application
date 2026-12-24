@@ -21,6 +21,18 @@
  * VARIANT B: as NEW, but "history" means expenses in at least 2 of the 3 months (an occasional
  * category, seen in one month of three, is not expected again; it follows the no-history rule).
  *
+ * VARIANT C (Niki, 2026-12-24): as B, but a category that behaves like a BILL forecasts
+ *   max(spent so far, its usual monthly total), so a bill paid a few days early is not added
+ *   again and one paid a few days late does not drop out. A bill: in each of the 3 months
+ *   before, 1 or 2 payments (BILL_MAX_PAYMENTS), and every monthly total within ±20%
+ *   (BILL_SPREAD) of their average; the usual monthly total is that average. On the last day
+ *   of the month every forecast is what was spent.
+ *
+ * VARIANT C2 (suggested after C lost on production): as C, but an UNPAID bill is expected only
+ *   until GRACE_DAYS after the latest day of the month it was paid on in the 3 months before;
+ *   after that it is taken as skipped or ended and follows B. A bill with something spent this
+ *   month stays max(spent, usual).
+ *
  * Scored at days 5, 15 and 25 of each month that has 3 months of history before it: the
  * absolute error per category-month, and per person-month on the total.
  */
@@ -29,6 +41,9 @@ import { readFileSync } from 'node:fs';
 const DAYS = [5, 15, 25];
 const MIN_DAY = 5;
 const FREQUENT_DAYS = 3;
+const BILL_MAX_PAYMENTS = 2;
+const BILL_SPREAD = 0.2;
+const GRACE_DAYS = 7;
 
 const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate(); // m is 1-12
 const monthOf = (ym, back) => {
@@ -54,7 +69,13 @@ export function backtest(rows) {
   }
   const months = [...new Set(rows.map((r) => r.date.slice(0, 7)))].sort();
   const score = Object.fromEntries(
-    DAYS.map((d) => [d, { cat: { old: [], new: [], b: [] }, total: { old: [], new: [], b: [] } }])
+    DAYS.map((d) => [
+      d,
+      {
+        cat: { old: [], new: [], b: [], c: [], c2: [] },
+        total: { old: [], new: [], b: [], c: [], c2: [] },
+      },
+    ])
   );
 
   for (const [, cats] of by) {
@@ -69,6 +90,8 @@ export function backtest(rows) {
         let sumOld = 0;
         let sumNew = 0;
         let sumB = 0;
+        let sumC = 0;
+        let sumC2 = 0;
         let sumActual = 0;
         for (const [, cm] of cats) {
           const tx = cm.get(ym) ?? [];
@@ -89,19 +112,52 @@ export function backtest(rows) {
           const noHistory = d >= MIN_DAY && days >= FREQUENT_DAYS ? (spent / d) * D : spent;
           const neu = hasHistory ? spent + expected : noHistory;
           const b = seen >= 2 ? spent + expected : noHistory;
-          if (actual === 0 && old === 0 && neu === 0 && b === 0) continue;
+          const totals = history.map((h) => (cm.get(h) ?? []).reduce((s, t) => s + t.amount, 0));
+          const usual = totals.reduce((s, t) => s + t, 0) / totals.length;
+          const isBill =
+            history.every((h) => {
+              const n = (cm.get(h) ?? []).length;
+              return n >= 1 && n <= BILL_MAX_PAYMENTS;
+            }) && // 1e-9: a total exactly on the ±20% line counts, as in exact (SQL numeric) arithmetic
+            totals.every((t) => Math.abs(t - usual) <= BILL_SPREAD * usual + 1e-9);
+          const c = d >= D ? spent : isBill ? Math.max(spent, usual) : b;
+          const lastDay = Math.max(
+            0,
+            ...history.flatMap((h) => (cm.get(h) ?? []).map((t) => t.day))
+          );
+          const c2 =
+            d >= D
+              ? spent
+              : isBill && (spent > 0 || d <= lastDay + GRACE_DAYS)
+                ? Math.max(spent, usual)
+                : b;
+          if (actual === 0 && old === 0 && neu === 0 && b === 0 && c === 0 && c2 === 0) continue;
           score[d].cat.old.push(Math.abs(old - actual));
           score[d].cat.new.push(Math.abs(neu - actual));
           score[d].cat.b.push(Math.abs(b - actual));
+          score[d].cat.c.push(Math.abs(c - actual));
+          score[d].cat.c2.push(Math.abs(c2 - actual));
           sumOld += old;
           sumNew += neu;
           sumB += b;
+          sumC += c;
+          sumC2 += c2;
           sumActual += actual;
         }
-        if (sumActual === 0 && sumOld === 0 && sumNew === 0 && sumB === 0) continue;
+        if (
+          sumActual === 0 &&
+          sumOld === 0 &&
+          sumNew === 0 &&
+          sumB === 0 &&
+          sumC === 0 &&
+          sumC2 === 0
+        )
+          continue;
         score[d].total.old.push(Math.abs(sumOld - sumActual));
         score[d].total.new.push(Math.abs(sumNew - sumActual));
         score[d].total.b.push(Math.abs(sumB - sumActual));
+        score[d].total.c.push(Math.abs(sumC - sumActual));
+        score[d].total.c2.push(Math.abs(sumC2 - sumActual));
       }
     }
   }
@@ -119,17 +175,23 @@ export function backtest(rows) {
       old: r2(mean(score[d].cat.old)),
       new: r2(mean(score[d].cat.new)),
       b: r2(mean(score[d].cat.b)),
+      c: r2(mean(score[d].cat.c)),
+      c2: r2(mean(score[d].cat.c2)),
     },
     categoryMedianAE: {
       old: r2(median(score[d].cat.old)),
       new: r2(median(score[d].cat.new)),
       b: r2(median(score[d].cat.b)),
+      c: r2(median(score[d].cat.c)),
+      c2: r2(median(score[d].cat.c2)),
     },
     personMonths: score[d].total.old.length,
     totalMAE: {
       old: r2(mean(score[d].total.old)),
       new: r2(mean(score[d].total.new)),
       b: r2(mean(score[d].total.b)),
+      c: r2(mean(score[d].total.c)),
+      c2: r2(mean(score[d].total.c2)),
     },
   }));
 }
@@ -175,19 +237,49 @@ export function synthetic(seed = 20261224) {
       leisure: 3,
       from: 8,
     },
+    // Bills that move with weekends (added 2026-12-24 for variant C; last, so the four above
+    // keep their random draws): rent due on the 1st, paid on the next Monday when the 1st is a
+    // weekend and up to 4 days late in some months; a bill due on the 28th, paid on the Friday
+    // before when the 28th is a weekend.
+    {
+      user: 'weekend-bills',
+      rent: [700, 1],
+      bill: [120, 28],
+      groceries: 3,
+      transport: false,
+      leisure: 2,
+      weekend: true,
+    },
   ];
   for (const p of people) {
     months.forEach(([y, m], i) => {
       if (p.from && i < p.from) return;
       const D = daysIn(y, m);
-      if (p.rent)
+      const weekday = (day) => new Date(Date.UTC(y, m - 1, day)).getUTCDay(); // 0 Sunday
+      if (p.weekend) {
+        const w1 = weekday(1);
+        const late = rnd() < 0.3 ? 1 + Math.floor(rnd() * 4) : 0;
+        rows.push({
+          user: p.user,
+          category: 'rent',
+          date: at(y, m, 1 + (w1 === 6 ? 2 : w1 === 0 ? 1 : 0) + late),
+          amount: p.rent[0],
+        });
+        const w28 = weekday(28);
+        rows.push({
+          user: p.user,
+          category: 'utilities',
+          date: at(y, m, 28 - (w28 === 6 ? 1 : w28 === 0 ? 2 : 0)),
+          amount: p.bill[0],
+        });
+      } else if (p.rent)
         rows.push({
           user: p.user,
           category: 'rent',
           date: at(y, m, p.rent[1] + Math.floor(rnd() * 2)),
           amount: p.rent[0],
         });
-      if (p.bill)
+      if (p.bill && !p.weekend)
         rows.push({
           user: p.user,
           category: 'utilities',

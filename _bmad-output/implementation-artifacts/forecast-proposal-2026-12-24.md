@@ -1,6 +1,6 @@
 # The end-of-month forecast: what is wrong, and a proposed method (2026-12-24)
 
-Status: **PROPOSAL, nothing built.** Niki decides the method and the texts (section 7) before any code changes.
+Status (updated 2026-12-24): **B approved as the base; texts F1, F2, F4, F5 approved, F3 reworded by Niki; Q1 and Q2 yes.** Niki asked for a variant C for bills that move by a few days, to be built if it is no worse than B. **C lost on production, so nothing is built:** section 9 has the numbers, the cause, and a suggested variant C2 that waits for Niki.
 
 ## 1. What is wrong today
 
@@ -101,20 +101,20 @@ The rules are unchanged (degradation policy: partial means suppress, never zero-
 
 Every new guard gets the usual mutants (with the right red) and an unmutated control.
 
-## 7. Texts for Niki's approval
+## 7. Texts (Niki 2026-12-24: F1, F2, F4, F5 approved as drafted; F3 in his wording below)
 
-| #               | Where                                                                                | English                                                                       | Bulgarian                                                         |
-| --------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| F1              | Badge on a row whose explicit budget is already exceeded (orange-red, before „Риск“) | Over budget                                                                   | Над бюджета                                                       |
-| F2              | Under that row's forecast, instead of „спрямо вашия бюджет от {amount}“              | _(reuses the approved `budgets.overBy`)_ Over budget by {amount}              | _(reuses)_ Над бюджета с {amount}                                 |
-| F3              | The card, before day 5, when some categories have no forecast yet                    | Categories without earlier spending get a forecast from the 5th of the month. | Категориите без предишни разходи получават прогноза от 5-о число. |
-| F4              | The hub tile before day 5 when nothing has a forecast yet                            | From the 5th                                                                  | От 5-о число                                                      |
-| F5 _(optional)_ | Under a row with 0 spent and a forecast                                              | Usually spent later in the month                                              | Обикновено се харчи по-късно през месеца                          |
+| #               | Where                                                                                | English                                                                                              | Bulgarian                                                                                |
+| --------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| F1              | Badge on a row whose explicit budget is already exceeded (orange-red, before „Риск“) | Over budget                                                                                          | Над бюджета                                                                              |
+| F2              | Under that row's forecast, instead of „спрямо вашия бюджет от {amount}“              | _(reuses the approved `budgets.overBy`)_ Over budget by {amount}                                     | _(reuses)_ Над бюджета с {amount}                                                        |
+| F3              | The card, before day 5, when some categories have no forecast yet                    | _(Niki's wording)_ Categories with little earlier spending get a forecast from the 5th of the month. | _(Niki's wording)_ Категориите с малко предишни разходи получават прогноза от 5-о число. |
+| F4              | The hub tile before day 5 when nothing has a forecast yet                            | From the 5th                                                                                         | От 5-о число                                                                             |
+| F5 _(optional)_ | Under a row with 0 spent and a forecast                                              | Usually spent later in the month                                                                     | Обикновено се харчи по-късно през месеца                                                 |
 
 Two display questions (no new text):
 
-- **Q1:** Show the card's forecast in whole euros with „~“ (e.g. „~650 €“), as Niki approved for the hub, instead of cents („876,09 €“)? A forecast is an estimate, and cents claim a precision it does not have. My default: yes.
-- **Q2:** Before day 5, a category without history shows its spent amount and no forecast. In the hub total it counts at its spent amount. My default: count it at spent, so one new category does not blank the total of a person with history.
+- **Q1:** Show the card's forecast in whole euros with „~“ (e.g. „~650 €“), as Niki approved for the hub, instead of cents („876,09 €“)? A forecast is an estimate, and cents claim a precision it does not have. My default: yes. **Niki: yes.**
+- **Q2:** Before day 5, a category without history shows its spent amount and no forecast. In the hub total it counts at its spent amount. My default: count it at spent, so one new category does not blank the total of a person with history. **Niki: yes, count it at what is spent so far.**
 
 ## 8. What I would build (after approval)
 
@@ -126,3 +126,68 @@ One PR:
 - the tests from section 6, with mutants and a control.
 
 No migration. The backtest scripts stay under `scripts/local-only/` for re-running it later. The SQL is read-only, aggregates only.
+
+## 9. Variant C: bills that move by a few days (Niki 2026-12-24)
+
+**The gap in B.** "Spent + what is usually spent after today's day" breaks when a regular bill moves:
+
+- Usually paid on the 28th, paid on the 27th this month: on day 27 it adds the rent again and reads 1300, „Риск“.
+- Usually paid on the 1st, not paid yet on day 5: nothing more is expected, so the rent drops out of the forecast.
+
+**Variant C.** A category that behaves like a bill forecasts **max(spent so far, its usual monthly total)**. Everything else is as in B, and on the last day the forecast is what was spent. The thresholds I set, before seeing any production result:
+
+- **A bill:** in each of the 3 months before, **1 or 2 payments**, and **every monthly total within ±20% of their average**. Its usual total is that average.
+- **Why 1 or 2 payments:** rent, subscriptions and utilities are paid once a month. 2 allows a split payment or a correction. A third payment makes it spending, not a bill.
+- **Why ±20%:** rent and subscriptions are identical every month. Utilities move with the season. ±20% admits that, while groceries, leisure and transport vary far more. Where a bill is paid at less than its usual total, max() overstates it by at most about 20%.
+- **Why all 3 months:** a bill skipped in one of the 3 is not regular enough to expect.
+
+The synthetic set gained a fifth person whose bills move with weekends: rent due on the 1st, paid on the next Monday when the 1st falls on a weekend, and 1 to 4 days late in about 3 months of 10. A bill due on the 28th is paid on the Friday before when the 28th falls on a weekend. The person is added last, so the first four keep their random draws. The SQL was checked against the JS on these rows: every column matches. One tie on the ±20% line needed a 1e-9 tolerance in the JS, matching SQL's exact arithmetic.
+
+### C against B (production read-only via `npx supabase@2.105.0 db query --linked`, aggregates only; 2 people, 12 person-months)
+
+| Day | Category-months | Category mean: B / **C** / C2 | Category median: B / C / C2 | Total mean: B / **C** / C2   |
+| --- | --------------- | ----------------------------- | --------------------------- | ---------------------------- |
+| 5   | 114             | 110.59 / **119.50** / 119.50  | 49.30 / 49.72 / 49.72       | 613.78 / **698.39** / 698.39 |
+| 15  | 99              | 68.29 / **78.54** / 68.29     | 17.90 / 21.76 / 17.90       | 310.62 / **395.23** / 310.62 |
+| 25  | 85              | 20.77 / **32.72** / 20.77     | 0.00 / 0.00 / 0.00          | 115.00 / **199.61** / 115.00 |
+
+(B's per-category figures differ a little from section 3: a category-month is scored when any variant forecasts something, and C adds 2 of them. B's totals are unchanged.)
+
+### C against B (synthetic, 5 people, 37 person-months)
+
+| Day | Category-months | Category mean: B / **C** / C2 | Category median: B / C / C2 | Total mean: B / **C** / C2   |
+| --- | --------------- | ----------------------------- | --------------------------- | ---------------------------- |
+| 5   | 149             | 53.02 / **43.28** / 43.28     | 14.67 / 13.00 / 13.00       | 138.71 / **133.34** / 133.34 |
+| 15  | 149             | 35.79 / **35.01** / 35.01     | 14.67 / 11.33 / 11.33       | 108.00 / **105.67** / 105.67 |
+| 25  | 146             | 36.86 / **19.04** / 19.04     | 3.33 / 2.83 / 2.83          | 126.24 / **63.28** / 63.28   |
+
+**Verdict: C is worse than B on production at every day, on the category mean and the total. Under Niki's rule it is not built.**
+
+**Why (read-only counts on production):**
+
+- Production has only **2 category-months that C calls a bill**: 1 person, 2 categories.
+- In both, **nothing was paid that month**. The bill was not paid in the month after either, and not paid early in the month before, so **the bills stopped**.
+- Every other category-month is forecast identically by B and C. The whole difference is a stopped bill that C expects once more (507.65 on average), at all three days.
+- B was right there by luck: those bills had always been paid by the 5th, so after day 5 B expected nothing.
+- **Production has no bill that moved by a few days.** It can show C's cost, not its benefit. The benefit shows only on the synthetic person built for it: day 25 total 63.28 against 126.24.
+
+As before: 2 people show a direction, not a size.
+
+### Suggested: C2, a week of grace
+
+As C, but **an unpaid bill is expected only until 7 days after the latest day of the month it was paid on in the 3 months before**. After that it is taken as skipped or ended, and B applies. A bill with something already spent this month stays max(spent, usual). Seven days covers a weekend plus a public holiday or two.
+
+- Usually paid on the 28th, paid on the 27th: max(650, 650) = 650, not 1300.
+- Usually paid on the 1st, unpaid on day 5: still expected (day 5 ≤ 1 + 7).
+- A bill that stopped: expected until a week after its usual day, then no longer.
+
+**C2 on production:** equal to B at days 15 and 25. At day 5 it loses like C, because on day 5 a stopped bill that was usually paid by the 5th is still within its week. On day 5 a late bill and a stopped bill look the same; no rule can tell them apart. On the synthetic data C2 equals C, the clear winner, because no synthetic bill stops.
+
+**The trade-off for Niki:**
+
+- **C2:** a late bill stays in the forecast for up to a week after its usual day, and so does a bill that has ended. With F5 (approved), that row reads 0 spent with a forecast and „Обикновено се харчи по-късно през месеца“, so the person can see what is expected.
+- **B:** a bill paid a few days late drops out of the forecast, and one paid a day or two early in the window counts twice.
+
+**My suggestion: C2.** The production loss is 1 person's 2 ended bills at day 5. The case it fixes, a bill moved by a weekend, is the one Niki noticed, and production has no example to score yet.
+
+Tests to add for any variant: both cases above (paid on the 27th instead of the 28th; unpaid on day 5 when usually paid on the 1st), a bill that stops, and a bill paid at less than its usual total.
