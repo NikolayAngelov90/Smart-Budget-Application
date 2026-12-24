@@ -80,6 +80,10 @@ export interface CategoryEstimate {
   /** The expected spending usually comes after today: F5 („Обикновено се харчи по-късно…“) is
    *  true for the row. False for a bill past its usual day (late, within its week of grace). */
   usuallyLater: boolean;
+  /** A bill not paid yet whose usual day has passed, within its week of grace: „Обикновено вече
+   *  е платено по това време“ (Niki, 2026-12-25). On the usual day itself neither line: the day
+   *  is not over. */
+  usuallyPaidByNow: boolean;
 }
 
 /** The forecast of one category (rules 1 to 4 above). */
@@ -97,7 +101,7 @@ export function forecastCategory(input: {
   const spent = sum(current);
   const spentToDate = sum(current.filter((p) => p.day <= day));
   const enteredAhead = spent - spentToDate;
-  if (day >= daysInMonth) return { projected: spent, usuallyLater: false }; // rule 1
+  if (day >= daysInMonth) return { projected: spent, usuallyLater: false, usuallyPaidByNow: false }; // rule 1
 
   const totals = history.map((h) => sum(h.payments));
   const usual = totals.reduce((s, t) => s + t, 0) / HISTORY_MONTHS;
@@ -110,7 +114,11 @@ export function forecastCategory(input: {
     const lastDay = Math.max(...history.flatMap((h) => h.payments.map((p) => p.day)));
     if (spent > 0 || day <= lastDay + GRACE_DAYS) {
       // rule 2
-      return { projected: Math.max(spent, usual), usuallyLater: spent === 0 && lastDay > day };
+      return {
+        projected: Math.max(spent, usual),
+        usuallyLater: spent === 0 && lastDay > day,
+        usuallyPaidByNow: spent === 0 && lastDay < day,
+      };
     }
   }
 
@@ -119,15 +127,20 @@ export function forecastCategory(input: {
     const after = history.reduce((s, h) => s + sum(h.payments.filter((p) => p.day > day)), 0);
     const usualAfter = after / HISTORY_MONTHS;
     // rule 3: what is already entered for later days is not counted again on top of the usual
-    return { projected: spentToDate + Math.max(enteredAhead, usualAfter), usuallyLater: after > 0 };
+    return {
+      projected: spentToDate + Math.max(enteredAhead, usualAfter),
+      usuallyLater: after > 0,
+      usuallyPaidByNow: false,
+    };
   }
 
-  if (day < MIN_DAY) return { projected: null, usuallyLater: false }; // rule 4
+  if (day < MIN_DAY) return { projected: null, usuallyLater: false, usuallyPaidByNow: false }; // rule 4
   const spendingDays = new Set(current.filter((p) => p.day <= day).map((p) => p.day)).size;
   return {
     projected:
       spendingDays >= FREQUENT_DAYS ? Math.max((spentToDate / day) * daysInMonth, spent) : spent,
     usuallyLater: false,
+    usuallyPaidByNow: false,
   };
 }
 
@@ -181,7 +194,7 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
     const waitingNow = pending.has(category.id);
     const waiting = waitingNow || pendingHistory.has(category.id);
     const estimate = waiting
-      ? { projected: null, usuallyLater: false }
+      ? { projected: null, usuallyLater: false, usuallyPaidByNow: false }
       : forecastCategory({ current: payments, history, day, daysInMonth });
     const projected = estimate.projected;
     if (spentSoFar === 0 && !waitingNow && !(projected && projected > 0)) continue;
@@ -210,6 +223,7 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
       no_forecast_reason: projected !== null ? null : waiting ? 'pending_conversion' : 'too_early',
       spent_waiting: waitingNow,
       usually_later: estimate.usuallyLater,
+      usually_paid_by_now: estimate.usuallyPaidByNow,
       historical_avg: historicalAvg,
       is_exceeded: isExceeded,
       is_at_risk: isAtRisk,
