@@ -320,6 +320,8 @@ describe('the forecast (method C2)', () => {
       it('not once something is paid in the category this month', () => {
         expect(one(rent, 12, [pay(11, 650)]).usuallyPaidByNow).toBe(false);
         expect(one(rent, 12, [pay(11, 100)]).usuallyPaidByNow).toBe(false);
+        // Entered ahead for a later day: it is handled, so it is not "late".
+        expect(one(rent, 12, [pay(20, 650)]).usuallyPaidByNow).toBe(false);
       });
 
       it('a bill paid twice a month: by the later of its usual days', () => {

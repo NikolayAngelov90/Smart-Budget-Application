@@ -56,11 +56,15 @@ function ForecastRow({ forecast, among, currency }: ForecastRowProps) {
   // (An exceeded row shows the over-by line in its place; see below.)
   const showBudgetLine = budget_source === 'explicit' && hasBaseline;
   const showOverBy = isExceeded && !waitingNow;
-  const showUsuallyLater =
-    spent_so_far === 0 && shownForecast !== undefined && forecast.usually_later === true;
   // A bill late within its week of grace (Niki, 2026-12-25): its 0 spent is explained.
   const showPaidByNow =
     spent_so_far === 0 && shownForecast !== undefined && forecast.usually_paid_by_now === true;
+  // The two exclude each other (the engine never sets both); if a payload did, "paid by now" wins.
+  const showUsuallyLater =
+    spent_so_far === 0 &&
+    shownForecast !== undefined &&
+    forecast.usually_later === true &&
+    !showPaidByNow;
 
   return (
     <Box px={4} py={3} borderBottom="1px solid" borderColor="border">

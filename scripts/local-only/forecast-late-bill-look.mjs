@@ -5,6 +5,10 @@
  *   node scripts/local-only/app.mjs --port 3013                       (one terminal)
  *   LOOK_PREFIX=after LOOK_OUT=<folder> npm run look -- scripts/local-only/forecast-late-bill-look.mjs
  *
+ * (Bash. In PowerShell set $env:LOOK_PREFIX / $env:LOOK_OUT first.) "before" is the same with
+ * LOOK_PREFIX=before and the app started from a checkout of main before this change (2f9a848),
+ * with this file copied in. An "after" run fails unless exactly one row says the new line.
+ *
  * A person whose rent (650 €) was paid on the same day in each of the last three months, three
  * days before today, and not yet this month; plus groceries, so the month has an expense and the
  * card shows. The person is deleted at the end.
@@ -39,6 +43,9 @@ export default async function forecastLateBillLook({ page, base, signIn }) {
   const today = new Date();
   const usualDay = today.getDate() - 3;
   if (usualDay < 1) throw new Error('run this after the 3rd of the month (the bill must be late)');
+  const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  // On the month's last day rule 1 runs first and an unpaid bill leaves the card.
+  if (today.getDate() >= lastDay) throw new Error('not on the last day of the month');
 
   const status = execFileSync(
     'npx',
@@ -110,14 +117,15 @@ export default async function forecastLateBillLook({ page, base, signIn }) {
       .getByText('Наем', { exact: true })
       .first()
       .locator('xpath=ancestor::div[3]');
-    return {
-      shots,
-      checks: {
-        usualDay,
-        rentRow: (await rentRow.innerText()).replace(/\s+/g, ' ').trim(),
-        paidByNow: await page.getByTestId('forecast-usually-paid-by-now').allInnerTexts(),
-      },
+    const checks = {
+      usualDay,
+      rentRow: (await rentRow.innerText()).replace(/\s+/g, ' ').trim(),
+      paidByNow: await page.getByTestId('forecast-usually-paid-by-now').allInnerTexts(),
     };
+    if (prefix === 'after' && checks.paidByNow.length !== 1) {
+      throw new Error(`expected the line on exactly one row: ${JSON.stringify(checks)}`);
+    }
+    return { shots, checks };
   } finally {
     const { error } = await admin.auth.admin.deleteUser(user.id);
     if (error) console.error(`not deleted: ${user.id}: ${error.message}`);

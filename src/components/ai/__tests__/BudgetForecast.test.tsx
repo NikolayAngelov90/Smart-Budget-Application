@@ -287,13 +287,14 @@ describe('BudgetForecast', () => {
       expect(screen.queryByTestId('forecast-usually-later')).toBeNull();
     });
 
-    it('a late bill within its week of grace says „Обикновено вече е платено по това време“ (Niki, 2026-12-25)', () => {
+    it('a late bill within its week of grace shows the usuallyPaidByNow line, and only that one (Niki, 2026-12-25)', () => {
       show([
         makeForecast({
           spent_so_far: 0,
           projected_eom: 650,
           is_at_risk: false,
-          usually_later: false,
+          // Both set (a malformed payload): "paid by now" wins, the two never show together.
+          usually_later: true,
           usually_paid_by_now: true,
         }),
       ]);
