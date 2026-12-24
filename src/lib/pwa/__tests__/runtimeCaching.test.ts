@@ -58,3 +58,7 @@ it.each([
 it('no rule names the old answer cache', () => {
   expect(runtimeCaching.map((rule) => rule.options?.cacheName)).not.toContain('api-cache');
 });
+
+it('every rule has an options object (next-pwa writes into it; the build fails without)', () => {
+  expect(runtimeCaching.filter((rule) => typeof rule.options !== 'object')).toEqual([]);
+});

@@ -124,6 +124,9 @@ export const runtimeCaching: RuntimeCachingEntry[] = [
   {
     urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
     handler: 'NetworkOnly',
+    // Required even when empty: next-pwa's `fallbacks` writes options.precacheFallback onto
+    // every rule, and the build fails on a rule without options.
+    options: {},
   },
   // Pages and their data for offline use: same-site only (never the auth service's answers,
   // which carry the signed-in person), and never /api or /auth.
