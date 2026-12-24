@@ -5,7 +5,8 @@
  * - Every page needs a session except the PUBLIC ones (src/lib/auth/routeAccess.ts): a new page
  *   is protected by default. Without a session the person goes to /login with the full original
  *   path and query, and comes back there after signing in (same-site paths only).
- * - "No valid session" and "the auth service did not answer" are different. An outage never sends
+ * - "No valid session" and "the auth service did not answer" (an error, or no answer within
+ *   AUTH_TIMEOUT_MS) are different. An outage never sends
  *   anyone to /login (which forgets the saved figures): the page loads as it is, the figures
  *   saved in this browser show, and the live parts show their own "could not load" states until
  *   the service answers again. The owner cookie is left as it is.
@@ -17,7 +18,12 @@
 
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { isPublicPath, safeRedirectTarget, SIGN_IN_PAGES } from '@/lib/auth/routeAccess';
+import {
+  AUTH_TIMEOUT_MS,
+  isPublicPath,
+  safeRedirectTarget,
+  SIGN_IN_PAGES,
+} from '@/lib/auth/routeAccess';
 import { OWNER_COOKIE, ownerTag } from '@/lib/auth/cacheOwner';
 
 /**
@@ -84,7 +90,9 @@ export async function middleware(request: NextRequest) {
   if (hasSessionCookie) {
     // Validate the JWT by calling getUser() - this makes a server call to Supabase
     // Unlike getSession(), getUser() guarantees the token is valid and not tampered with
-    const { data, error } = await supabase.auth.getUser();
+    // With a time limit: a service that does not answer would otherwise hold the page (measured:
+    // past 60 s with the auth service stopped). After AUTH_TIMEOUT_MS it counts as unavailable.
+    const { data, error } = await withTimeout(supabase.auth.getUser(), AUTH_TIMEOUT_MS);
     if (authUnavailable(error)) {
       // The auth service did not answer: never a redirect to /login (see the header).
       return supabaseResponse;
@@ -123,6 +131,24 @@ export async function middleware(request: NextRequest) {
 
   // Rule 3: allow the request, with refreshed session cookies and the owner cookie.
   return withCookies(supabaseResponse, supabaseResponse, tag);
+}
+
+type UserAnswer = {
+  data: { user: { id: string } | null };
+  error: { name?: string; status?: number } | null;
+};
+
+/** The answer, or after `ms` an "unavailable" answer (the request is left to finish on its own). */
+function withTimeout(answer: Promise<UserAnswer>, ms: number): Promise<UserAnswer> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<UserAnswer>((resolve) => {
+    timer = setTimeout(
+      () =>
+        resolve({ data: { user: null }, error: { name: 'AuthRetryableFetchError', status: 0 } }),
+      ms
+    );
+  });
+  return Promise.race([answer, timeout]).finally(() => clearTimeout(timer));
 }
 
 /** The auth service did not answer (network, 5xx, a non-JSON reply): not "no session". */

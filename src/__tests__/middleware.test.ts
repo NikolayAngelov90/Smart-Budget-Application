@@ -35,6 +35,7 @@ if (!globalThis.crypto?.subtle) {
 
 // Must import after mocks
 import { middleware } from '@/middleware';
+import { AUTH_TIMEOUT_MS } from '@/lib/auth/routeAccess';
 import { OWNER_COOKIE, ownerTag } from '@/lib/auth/cacheOwner';
 
 const SESSION = 'sb-test-auth-token=session';
@@ -130,6 +131,39 @@ describe('middleware', () => {
       expect(response.status).toBe(200);
       expect(location(response)).toBeNull();
       expect(response.cookies.get(OWNER_COOKIE)).toBeUndefined();
+    });
+
+    it('no answer within the time limit: the page loads, no redirect', async () => {
+      jest.useFakeTimers();
+      try {
+        mockGetUser.mockReturnValueOnce(new Promise(() => undefined)); // never answers
+        const pending = middleware(req('/dashboard'));
+        await jest.advanceTimersByTimeAsync(AUTH_TIMEOUT_MS);
+        const response = await pending;
+        expect(response.status).toBe(200);
+        expect(location(response)).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('control: an answer just inside the time limit is used (a 401 redirects)', async () => {
+      jest.useFakeTimers();
+      try {
+        mockGetUser.mockReturnValueOnce(
+          new Promise((resolve) =>
+            setTimeout(
+              () => resolve({ data: { user: null }, error: { name: 'AuthApiError', status: 401 } }),
+              AUTH_TIMEOUT_MS - 10
+            )
+          )
+        );
+        const pending = middleware(req('/dashboard'));
+        await jest.advanceTimersByTimeAsync(AUTH_TIMEOUT_MS);
+        expect((await pending).status).toBe(307);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('control: an invalid session (401) does redirect', async () => {

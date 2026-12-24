@@ -35,6 +35,10 @@ export function isPublicPath(pathname: string): boolean {
   return /\.[a-z0-9]+$/i.test(last);
 }
 
+/** How long the middleware's session check may take before the auth service counts as not
+ *  answering (a normal check takes well under 100 ms). */
+export const AUTH_TIMEOUT_MS = 3000;
+
 /** The pages a signed-in person is sent away from (to the page they were going to). */
 export const SIGN_IN_PAGES: readonly string[] = ['/login', '/signup'];
 
