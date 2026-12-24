@@ -11,7 +11,11 @@
 
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { getSubscriptionsForUser, hasEnoughHistory } from '@/lib/services/subscriptionService';
+import {
+  getSubscriptionsForUser,
+  hasEnoughHistory,
+  getRemovedSubscriptionsForUser,
+} from '@/lib/services/subscriptionService';
 import { logger } from '@/lib/utils/logger';
 
 /**
@@ -31,13 +35,22 @@ export async function GET() {
       return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
     }
 
-    const [subscriptions, eligible] = await Promise.all([
+    const [subscriptions, removed, eligible] = await Promise.all([
       getSubscriptionsForUser(supabase, user.id),
+      // Enrichment (docs/api-conventions.md#Error-Handling): if only the removed list cannot
+      // be read, the list and every total still load; `removed: null` hides the "Removed"
+      // list rather than claiming there is none.
+      getRemovedSubscriptionsForUser(supabase, user.id).catch((failure: unknown) => {
+        logger.warn('SubscriptionsAPI', '[SUBS_REMOVED] removed list not read', failure);
+        return null;
+      }),
       hasEnoughHistory(user.id),
     ]);
 
+    // The removed ones in their own list: `data` (what every total reads) never holds them.
     return NextResponse.json({
       data: subscriptions,
+      removed,
       hasHistory: eligible,
       count: subscriptions.length,
     });

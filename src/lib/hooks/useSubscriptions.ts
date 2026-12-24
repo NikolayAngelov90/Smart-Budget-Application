@@ -11,16 +11,23 @@ import type { DetectedSubscription } from '@/types/database.types';
 
 interface SubscriptionsResponse {
   data: DetectedSubscription[];
+  /**
+   * Removed by the person ('dismissed'). Missing in a response cached by an older build;
+   * null when only that list could not be read. Both hide the "Removed" list.
+   */
+  removed?: DetectedSubscription[] | null;
   hasHistory: boolean;
   count: number;
 }
 
 interface UseSubscriptionsResult {
   subscriptions: DetectedSubscription[];
+  removed: DetectedSubscription[];
   hasHistory: boolean;
   isLoading: boolean;
   error: Error | undefined;
-  mutate: () => void;
+  /** Resolves once the list has been fetched again. */
+  mutate: () => Promise<unknown>;
 }
 
 /**
@@ -41,6 +48,7 @@ export function useSubscriptions(): UseSubscriptionsResult {
 
   return {
     subscriptions: data?.data || [],
+    removed: data?.removed ?? [],
     hasHistory: data?.hasHistory ?? false,
     isLoading,
     error,

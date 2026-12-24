@@ -116,7 +116,7 @@ describe('PATCH /api/subscriptions/:id', () => {
 
   it('returns 404 when subscription not found', async () => {
     mockAuthenticatedUser('user-1');
-    mockUpdateStatus.mockResolvedValue(null);
+    mockUpdateStatus.mockResolvedValue({ outcome: 'not_found' });
 
     const request = createRequest({ status: 'dismissed' });
     await PATCH(request, createParams('nonexistent'));
@@ -130,9 +130,11 @@ describe('PATCH /api/subscriptions/:id', () => {
   it('successfully dismisses a subscription', async () => {
     mockAuthenticatedUser('user-1');
     const updated = { id: 'sub-1', status: 'dismissed', merchant_pattern: 'netflix' };
-    mockUpdateStatus.mockResolvedValue(
-      updated as Awaited<ReturnType<typeof updateSubscriptionStatus>>
-    );
+    mockUpdateStatus.mockResolvedValue({
+      outcome: 'updated',
+      data: updated,
+      previous: 'kept',
+    } as unknown as Awaited<ReturnType<typeof updateSubscriptionStatus>>);
 
     const request = createRequest({ status: 'dismissed' });
     await PATCH(request, createParams('sub-1'));
@@ -143,20 +145,61 @@ describe('PATCH /api/subscriptions/:id', () => {
       'sub-1',
       'dismissed'
     );
-    expect(mockJsonResponse).toHaveBeenCalledWith(expect.objectContaining({ data: updated }));
+    // `previous`: the status the server read, which Undo returns to.
+    expect(mockJsonResponse).toHaveBeenCalledWith({ data: updated, previous: 'kept' });
   });
 
   it('successfully marks a subscription as kept', async () => {
     mockAuthenticatedUser('user-1');
     const updated = { id: 'sub-1', status: 'kept', merchant_pattern: 'netflix' };
-    mockUpdateStatus.mockResolvedValue(
-      updated as Awaited<ReturnType<typeof updateSubscriptionStatus>>
-    );
+    mockUpdateStatus.mockResolvedValue({
+      outcome: 'updated',
+      data: updated,
+      previous: 'active',
+    } as unknown as Awaited<ReturnType<typeof updateSubscriptionStatus>>);
 
     const request = createRequest({ status: 'kept' });
     await PATCH(request, createParams('sub-1'));
 
     expect(mockUpdateStatus).toHaveBeenCalledWith(expect.anything(), 'user-1', 'sub-1', 'kept');
     expect(mockJsonResponse).toHaveBeenCalledWith(expect.objectContaining({ data: updated }));
+  });
+
+  // Undo returns the status it had; "Restore" in the removed list returns 'active'.
+  it.each(['active', 'unused'])('accepts a restore to %s', async (status) => {
+    mockAuthenticatedUser('user-1');
+    mockUpdateStatus.mockResolvedValue({
+      outcome: 'updated',
+      data: { id: 'sub-1', status },
+      previous: 'dismissed',
+    } as unknown as Awaited<ReturnType<typeof updateSubscriptionStatus>>);
+
+    await PATCH(createRequest({ status }), createParams('sub-1'));
+
+    expect(mockUpdateStatus).toHaveBeenCalledWith(expect.anything(), 'user-1', 'sub-1', status);
+  });
+
+  it.each(['deleted', 'DISMISSED', ''])('refuses the status %p', async (status) => {
+    mockAuthenticatedUser('user-1');
+
+    await PATCH(createRequest({ status }), createParams('sub-1'));
+
+    expect(mockUpdateStatus).not.toHaveBeenCalled();
+    expect(mockJsonResponse).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ status: 400 })
+    );
+  });
+
+  it('answers 409 when the change is not allowed from its status or it changed meanwhile', async () => {
+    mockAuthenticatedUser('user-1');
+    mockUpdateStatus.mockResolvedValue({ outcome: 'conflict', current: 'kept' });
+
+    await PATCH(createRequest({ status: 'active' }), createParams('sub-1'));
+
+    expect(mockJsonResponse).toHaveBeenCalledWith(
+      { error: { message: 'Status changed meanwhile', current: 'kept' } },
+      { status: 409 }
+    );
   });
 });

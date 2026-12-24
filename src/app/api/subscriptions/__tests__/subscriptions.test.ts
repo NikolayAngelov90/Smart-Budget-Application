@@ -24,6 +24,7 @@ jest.mock('@/lib/supabase/server', () => ({
 
 jest.mock('@/lib/services/subscriptionService', () => ({
   getSubscriptionsForUser: jest.fn(),
+  getRemovedSubscriptionsForUser: jest.fn(),
   hasEnoughHistory: jest.fn(),
 }));
 
@@ -38,11 +39,18 @@ jest.mock('@/lib/utils/logger', () => ({
 
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { getSubscriptionsForUser, hasEnoughHistory } from '@/lib/services/subscriptionService';
+import {
+  getSubscriptionsForUser,
+  getRemovedSubscriptionsForUser,
+  hasEnoughHistory,
+} from '@/lib/services/subscriptionService';
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>;
 const mockGetSubscriptions = getSubscriptionsForUser as jest.MockedFunction<
   typeof getSubscriptionsForUser
+>;
+const mockGetRemoved = getRemovedSubscriptionsForUser as jest.MockedFunction<
+  typeof getRemovedSubscriptionsForUser
 >;
 const mockHasEnoughHistory = hasEnoughHistory as jest.MockedFunction<typeof hasEnoughHistory>;
 const mockJsonResponse = NextResponse.json as jest.MockedFunction<typeof NextResponse.json>;
@@ -57,6 +65,7 @@ beforeAll(async () => {
 describe('GET /api/subscriptions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetRemoved.mockResolvedValue([]);
   });
 
   it('returns 401 when user is not authenticated', async () => {
@@ -104,10 +113,56 @@ describe('GET /api/subscriptions', () => {
     expect(mockJsonResponse).toHaveBeenCalledWith(
       expect.objectContaining({
         data: subs,
+        removed: [],
         hasHistory: true,
         count: 1,
       })
     );
+  });
+
+  it('returns the removed ones in their own list, never in `data` or `count`', async () => {
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: jest.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }),
+      },
+    } as unknown as Awaited<ReturnType<typeof createClient>>);
+    const removed = [{ id: 'sub-9', merchant_pattern: 'gym', status: 'dismissed' }];
+    mockGetSubscriptions.mockResolvedValue([]);
+    mockGetRemoved.mockResolvedValue(
+      removed as Awaited<ReturnType<typeof getRemovedSubscriptionsForUser>>
+    );
+    mockHasEnoughHistory.mockResolvedValue(true);
+
+    await GET();
+
+    expect(mockGetRemoved).toHaveBeenCalledWith(expect.anything(), 'user-1');
+    expect(mockJsonResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ data: [], removed, count: 0 })
+    );
+  });
+
+  it('when only the removed list cannot be read: the list and totals load, `removed` is null', async () => {
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: jest.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }),
+      },
+    } as unknown as Awaited<ReturnType<typeof createClient>>);
+    const subs = [{ id: 'sub-1', merchant_pattern: 'netflix', status: 'active' }];
+    mockGetSubscriptions.mockResolvedValue(
+      subs as Awaited<ReturnType<typeof getSubscriptionsForUser>>
+    );
+    mockGetRemoved.mockRejectedValue(new Error('db down'));
+    mockHasEnoughHistory.mockResolvedValue(true);
+
+    await GET();
+
+    // null, never []: an empty list would claim nothing was removed.
+    expect(mockJsonResponse).toHaveBeenCalledWith({
+      data: subs,
+      removed: null,
+      hasHistory: true,
+      count: 1,
+    });
   });
 
   it('returns hasHistory: false when user lacks 3 months of data', async () => {

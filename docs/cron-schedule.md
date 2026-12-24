@@ -137,9 +137,12 @@ The obvious move was to copy `generate-insights`: daily schedule plus an interna
 churn the insights table for no benefit. `subscription-detect` has no equivalent
 reason:
 
-- **It is idempotent.** It upserts on (user_id, merchant_pattern), updates only
-  rows that are `active` or `unused`, and leaves user-dismissed or kept rows
-  alone. A daily run writes the same values.
+- **It is idempotent.** It upserts on (user_id, merchant_pattern). It sets a
+  status only on rows that are `active` or `unused`. A `kept` row gets its
+  figures (amount, currency, frequency, last charge) and never a status, and is
+  written only when a figure changed. A removed (`dismissed`) row is not touched
+  (2026-12-24). Every write is guarded by the status it read. A daily run with
+  nothing new writes the same values or nothing.
 - **Daily is strictly BETTER for `flagUnusedSubscriptions`**, which runs in the
   same handler and marks a subscription unused once its next charge is overdue by
   more than 1.5x the interval. That is a time-based transition: weekly checking

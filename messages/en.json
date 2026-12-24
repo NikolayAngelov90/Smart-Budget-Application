@@ -932,7 +932,7 @@
     "currenciesLine": "Currencies: {currencies}. Amounts in other currencies are converted to {base} at the rate of the day they were entered."
   },
   "subscriptions": {
-    "title": "Subscription Graveyard",
+    "title": "Subscriptions",
     "subtitle": "Recurring charges detected from your transaction history",
     "emptyState": "No recurring charges detected yet",
     "statusActive": "Active",
@@ -944,12 +944,17 @@
     "frequencyQuarterly": "Quarterly",
     "frequencyAnnual": "Annual",
     "lastCharge": "Last charge",
-    "dismiss": "Dismiss",
     "keep": "Keep",
-    "actionDismissed": "Subscription dismissed",
     "actionKept": "Subscription marked as kept",
     "actionError": "Failed to update subscription",
-    "loading": "Loading subscriptions..."
+    "loading": "Loading subscriptions...",
+    "remove": "Remove",
+    "removedToast": "Subscription removed",
+    "undo": "Undo",
+    "removedList": "Removed ({count})",
+    "restore": "Restore",
+    "restoredToast": "Subscription restored",
+    "removeNote": "Removing hides it here only. It doesn't cancel the subscription itself."
   },
   "disclaimer": {
     "compact": "For educational purposes only — not licensed financial advice.",

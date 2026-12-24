@@ -88,7 +88,7 @@ Also on the page: pull to refresh (mobile), a refresh spinner. (The `?action=add
 | Block | Shows | Lets you do | Data | Appears |
 |---|---|---|---|---|
 | Обнови анализите | — | regenerate the insights now | `/api/insights` | always |
-| SubscriptionGraveyard („Гробище на абонаменти“), nested in InsightsPageContent (**17-4: its own page, /insights/subscriptions**) | recurring payments found in the history, amount, frequency, state | expand, keep, dismiss | `/api/subscriptions` | a subscription detected |
+| SubscriptionGraveyard („Абонаменти“ since 2026-12-24, was „Гробище на абонаменти“), nested in InsightsPageContent (**17-4: its own page, /insights/subscriptions**) | recurring payments found in the history, amount, frequency, state | expand, keep, remove (any status) with Undo, restore from a collapsed removed list | `/api/subscriptions` | a subscription detected |
 | InsightsPageContent (AIInsightCard each) | the AI insight feed, newest first | filter by type, show hidden, search, page, dismiss, restore, expand a detail | `/api/insights` | always |
 
 ## /household (171 lines) and its four sub-pages
