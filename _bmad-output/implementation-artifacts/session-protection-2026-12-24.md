@@ -54,6 +54,7 @@ Now:
 - **An open redirect:** `startsWith('/') && !startsWith('//')` accepted `/\evil.example`, which browsers read as `//evil.example`.
 - **An outage hung the page** past 60 s, on main as well. Now there is a 3 s limit.
 - **A regression of my own, caught by the browser check:** the seeder returned early when the owner did not match, so it never wrote the cache version. The first reload after every sign-in that began on /login then wiped the cache. Fixed (the version is tagged on save), with a test.
+- **CI's `Check formatting` failed on the pushed branch** (`src/app/__tests__/providers.test.tsx`, two `jest.fn().mockResolvedValue` calls left unformatted by a scripted edit in the review fixes). My local runs were jest and lint, not `npm run verify`, which also runs the format check. Fixed in 93522dd (formatting only; `Tests: 19 passed, 19 total` for that file).
 
 ## Evidence
 
