@@ -1495,6 +1495,8 @@
       "recoveryNone": "Не е нужен: няма категория над обичайното",
       "subscriptionsNone": "Още не са открити повтарящи се плащания",
       "digestNone": "Обзорът се появява след първата ви пълна седмица"
-    }
+    },
+    "categoriesSubtitle": "{period} · {amount}",
+    "categoryTransactions": "{count, plural, one {# транзакция} other {# транзакции}}"
   }
 }

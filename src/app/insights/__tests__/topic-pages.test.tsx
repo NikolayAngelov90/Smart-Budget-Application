@@ -6,7 +6,14 @@
 import { render, screen } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 
-jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+jest.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+  useLocale: () => 'en',
+}));
+// The categories page reads the period's data for its subtitle (the chart and list are stubs).
+jest.mock('@/lib/hooks/useSpendingByCategory', () => ({
+  useSpendingByCategory: () => ({ data: undefined, error: undefined, isLoading: true }),
+}));
 
 const stub = (name: string) => {
   const Stub = () => <div data-testid="moved">{name}</div>;
@@ -15,6 +22,12 @@ const stub = (name: string) => {
 };
 jest.mock('@/components/dashboard/CategorySpendingChart', () => ({
   CategorySpendingChart: stub('CategorySpendingChart'),
+}));
+jest.mock('@/components/dashboard/PeriodSelector', () => ({
+  PeriodSelector: stub('PeriodSelector'),
+}));
+jest.mock('@/components/insights/CategoryBreakdownList', () => ({
+  CategoryBreakdownList: stub('CategoryBreakdownList'),
 }));
 jest.mock('@/components/ai/BudgetForecast', () => ({ BudgetForecast: stub('BudgetForecast') }));
 jest.mock('@/components/dashboard/MonthOverMonth', () => ({
@@ -73,7 +86,7 @@ jest.mock('@/lib/insightsHub/useInsightsTopics', () => {
 });
 
 const PAGES: [string, string[]][] = [
-  ['categories', ['CategorySpendingChart']],
+  ['categories', ['PeriodSelector', 'CategorySpendingChart', 'CategoryBreakdownList']],
   ['forecast', ['BudgetForecast']],
   ['month-over-month', ['MonthOverMonth']],
   ['heatmap', ['SpendingHeatmap']],

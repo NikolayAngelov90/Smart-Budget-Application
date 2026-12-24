@@ -39,6 +39,9 @@ export interface CategorySpendingChartProps {
   period?: DashboardPeriod;
   chartType?: 'pie' | 'donut'; // Default: 'donut'
   height?: number; // Default: 300
+  /** The page lists the categories and the total itself (Анализи → Категории): no total line,
+   *  no legend, no hidden table, which would only repeat them. */
+  detailsOnPage?: boolean;
 }
 
 /**
@@ -91,6 +94,7 @@ interface ChartDataPoint {
 export function CategorySpendingChart({
   month,
   period,
+  detailsOnPage = false,
   chartType = 'donut',
   height = 300,
 }: CategorySpendingChartProps) {
@@ -255,11 +259,13 @@ export function CategorySpendingChart({
       <VStack align="stretch" spacing={4}>
         {/* No heading here: the page titles this card. Rendering one in both
             places printed it twice, and only the page's was localized. */}
-        <Text fontSize="sm" color="fg.muted">
-          {t('categoryChartTotal', {
-            amount: formatCurrency(data.total, locale, currencyCode),
-          })}
-        </Text>
+        {!detailsOnPage && (
+          <Text fontSize="sm" color="fg.muted">
+            {t('categoryChartTotal', {
+              amount: formatCurrency(data.total, locale, currencyCode),
+            })}
+          </Text>
+        )}
         {pendingNote}
 
         <ResponsiveContainer width="100%" height={height}>
@@ -286,47 +292,51 @@ export function CategorySpendingChart({
             <Tooltip content={<CustomTooltip />} />
             {/* No fixed height: three lines of names ran into the card's border (17-4).
                 recharts measures the legend and gives the donut what is left. */}
-            <Legend
-              verticalAlign="bottom"
-              formatter={(value: string) => (
-                <span style={{ fontSize: '14px', color: chart.tick }}>{value}</span>
-              )}
-            />
+            {!detailsOnPage && (
+              <Legend
+                verticalAlign="bottom"
+                formatter={(value: string) => (
+                  <span style={{ fontSize: '14px', color: chart.tick }}>{value}</span>
+                )}
+              />
+            )}
           </PieChart>
         </ResponsiveContainer>
 
-        {/* Accessible data table (visually hidden) */}
-        <table
-          aria-label={t('categoryTableLabel')}
-          style={{
-            position: 'absolute',
-            width: '1px',
-            height: '1px',
-            padding: 0,
-            margin: '-1px',
-            overflow: 'hidden',
-            clip: 'rect(0, 0, 0, 0)',
-            whiteSpace: 'nowrap',
-            border: 0,
-          }}
-        >
-          <thead>
-            <tr>
-              <th>{t('tableCategory')}</th>
-              <th>{t('tableAmount')}</th>
-              <th>{t('tablePercentage')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data?.categories.map((cat) => (
-              <tr key={cat.category_id}>
-                <td>{shownName(cat, data.categories)}</td>
-                <td>{formatCurrency(cat.total, locale, currencyCode)}</td>
-                <td>{formatPercent(cat.percentage, locale)}</td>
+        {/* Accessible data table (visually hidden); the page's own list replaces it there */}
+        {!detailsOnPage && (
+          <table
+            aria-label={t('categoryTableLabel')}
+            style={{
+              position: 'absolute',
+              width: '1px',
+              height: '1px',
+              padding: 0,
+              margin: '-1px',
+              overflow: 'hidden',
+              clip: 'rect(0, 0, 0, 0)',
+              whiteSpace: 'nowrap',
+              border: 0,
+            }}
+          >
+            <thead>
+              <tr>
+                <th>{t('tableCategory')}</th>
+                <th>{t('tableAmount')}</th>
+                <th>{t('tablePercentage')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data?.categories.map((cat) => (
+                <tr key={cat.category_id}>
+                  <td>{shownName(cat, data.categories)}</td>
+                  <td>{formatCurrency(cat.total, locale, currencyCode)}</td>
+                  <td>{formatPercent(cat.percentage, locale)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </VStack>
     </Box>
   );

@@ -1495,6 +1495,8 @@
       "recoveryNone": "Not needed: no category is over its usual",
       "subscriptionsNone": "No recurring payments found yet",
       "digestNone": "The digest appears after your first full week"
-    }
+    },
+    "categoriesSubtitle": "{period} · {amount}",
+    "categoryTransactions": "{count, plural, one {# transaction} other {# transactions}}"
   }
 }
