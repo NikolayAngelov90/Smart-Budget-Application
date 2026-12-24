@@ -150,7 +150,7 @@ describe('names are in quotes', () => {
     'amount average base baseline budget button categories change color condition count currencies currency current currentAmount date ' +
     'day days daysInMonth daysRemaining device email end level limit ' +
     'longest max maxMb minutes month months newOwner owner page ' +
-    'pct percent percentage preset previous previousAmount progress savings score ' +
+    'pct percent percentage period preset previous previousAmount progress savings score ' +
     'fromCurrency seconds spent start target time toCurrency total txWord typical weeks word ' +
     'weekday year'
   ).split(' ');

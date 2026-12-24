@@ -355,6 +355,7 @@ describe('Translation files', () => {
       'projections.trendDown', // Format pattern: -{percentage}% - numeric, language-agnostic
       'invitations.emailPlaceholder', // Email example (name@email.com) - language-agnostic
       'hub.tile.categoriesValue', // Format pattern: {category} · {amount} - language-agnostic (17-4)
+      'insightsHub.categoriesSubtitle', // Format pattern: {period} · {amount} - language-agnostic
     ]);
 
     const untranslatedKeys = enKeys.filter((key) => {
