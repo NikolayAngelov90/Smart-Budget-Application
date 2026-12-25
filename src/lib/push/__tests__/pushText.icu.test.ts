@@ -156,7 +156,7 @@ test('English', () => {
       ],
       "one badge": [
         "Achievement unlocked!",
-        "You earned a new badge — see it in Settings.",
+        "You earned a new badge.",
       ],
       "over the budget": [
         "Храна spending exceeded your budget",
@@ -180,7 +180,7 @@ test('English', () => {
       ],
       "two badges": [
         "Achievement unlocked!",
-        "You earned 2 new badges — see them in Settings.",
+        "You earned 2 new badges.",
       ],
       "weekly digest": [
         "Your weekly digest is ready",
@@ -223,7 +223,7 @@ test('Bulgarian', () => {
       ],
       "one badge": [
         "Отключено постижение!",
-        "Спечелихте нова значка. Вижте я в настройките.",
+        "Спечелихте нова значка.",
       ],
       "over the budget": [
         "„Храна“: над бюджета",
@@ -247,7 +247,7 @@ test('Bulgarian', () => {
       ],
       "two badges": [
         "Отключено постижение!",
-        "Спечелихте 2 нови значки. Вижте ги в настройките.",
+        "Спечелихте 2 нови значки.",
       ],
       "weekly digest": [
         "Седмичният ви обзор е готов",

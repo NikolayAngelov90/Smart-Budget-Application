@@ -1,6 +1,6 @@
 # Story 17-5: /budgets, Бюджети
 
-Status: in progress
+Status: review (PR open; texts in B-T1..B-T3 wait for Niki)
 
 Epic 17, one topic per page. Spec: `spec-epic-17-one-topic-per-page.md` (section 3, "/budgets";
 section 5, budgets and achievements; the 17-5 row; section 7; D1, D2). Niki 2026-12-25: "START
@@ -8,7 +8,7 @@ section 5, budgets and achievements; the 17-5 row; section 7; D1, D2). Niki 2026
 
 ## Scope
 
-- [ ] `/budgets`, a top-level page (H1 „Бюджети“), reached from the "Още" sheet and the sidebar
+- [x] `/budgets`, a top-level page (H1 „Бюджети“), reached from the "Още" sheet and the sidebar
       (the home tile comes with 17-6). In order:
   1. the score (BudgetScoreRing with its breakdown), when gamification is on;
   2. every budget, most urgent first, each with its progress AND its editor (change, remove):
@@ -16,15 +16,15 @@ section 5, budgets and achievements; the 17-5 row; section 7; D1, D2). Niki 2026
   3. the comeback challenge, when one is active (its permanent home, spec section 4);
   4. the achievements list (D2), moved from Settings → Персонализация. The on/off switch stays
      in Settings.
-- [ ] Primary action **„Задай бюджет“**: choose one of your expense categories that has no budget
+- [x] Primary action **„Задай бюджет“**: choose one of your expense categories that has no budget
       yet, and its monthly amount. `/budgets?set=<category id>` opens it on that category.
-- [ ] D1: the category cards lose the editor. A budgeted card keeps one line, „240 € от 300 €“
+- [x] D1: the category cards lose the editor. A budgeted card keeps one line, „240 € от 300 €“
       with its bar, as a link to /budgets; your own expense card without a budget gets a
       „Задай бюджет“ link to `/budgets?set=<id>`. (17-10 makes the cards compact; this story only
       moves the editor.)
-- [ ] Links: the budgets card on the home page ("Управление на бюджети") opens /budgets; the
+- [x] Links: the budgets card on the home page ("Управление на бюджети") opens /budgets; the
       achievement push opens /budgets (it opened Settings → Персонализация).
-- [ ] The route-map contract: BudgetEditor and AchievementsSection on /budgets only;
+- [x] The route-map contract: BudgetEditor and AchievementsSection on /budgets only;
       BudgetScoreRing, BudgetHealthCard and ComebackChallengeCard on /budgets AND the home page until
       17-6 (D3: 17-6 is the first story that changes what the home page loads, the same rule 17-4
       followed). /budgets reachable from the navigation.
@@ -127,3 +127,82 @@ Triage written before any fix. Severity is mine, after reading the code at each 
 - The budgeted line's link name does not say it opens Бюджети: it is a progress line whose name
   is the usage sentence; low, and the destination is the page named in the navigation.
 - The record lacked evidence: it is filled in after the fixes, below.
+
+## The fixes (after the triage above)
+
+- B-P1: the category list's error is read; a Retry box covers either failure (budgets stay shown
+  when only the categories failed); a `?set=` link waits for the list.
+- B-P2: no „Задай бюджет“ list until THIS visit's answers for both lists are in; a later refetch
+  does not take the list away from an open form.
+- B-P3: `/budgets` in `MORE_PATHS`; the More tab carries `data-active`; a test checks that every
+  page the sheet opens keeps the tab lit, and that the sheet links to /budgets.
+- B-P4: the achievements are refetched after the score's refetch.
+- B-P5: the inventory: a /budgets section, the moved blocks marked, the push's new address.
+- B-P6: `CategoryBudgetLine` takes the category and works the shown name out itself; the guard's
+  per-file exemption for /categories is gone.
+- B-P7: both tests now fail on their mutants (below).
+- B-P8: one colour map, `src/lib/budgets/statusColor.ts` (evergreen, amber, clay), on every page.
+- B-P9: each „Задай бюджет“ link is named with its category in „…“ (hidden).
+- B-P10: a failed removal shows the server's reason, as a failed save does.
+- B-P11: `parseBudgetAmount` unit tests (16 cases).
+- B-P12: `?set=` is removed alone; other parameters and the hash stay.
+- B-P13: the comments say where the components now live.
+- B-T1/B-T2 interim: the push and the batch toast say the first sentence alone; the Personalization
+  row shows its title alone (its old summary key removed).
+
+## Evidence
+
+- Mutants after the fixes (`mutmulti.py`, copies restored; suites: budgets page, BottomNav,
+  categories page, parseBudgetAmount):
+
+```
+### CONTROL (no change)
+     Test Suites: 4 passed, 4 total
+     Tests:       49 passed, 49 total
+### M1 categories half of the both-lists guard removed
+     ● /budgets › `?set=<id>` opens „Задай бюджет“ on that category, once, and drops the parameter
+     ● /budgets › a link that arrives before the categories opens once they are here (unknown is not empty)
+     ● /budgets › `?set=` opens once: a later change of the list does not open it again
+     Tests:       3 failed, 46 passed, 49 total
+### M2 stale-copy guard removed (budgetsFresh)
+     ● /budgets › offers nothing while the budgets shown are a saved copy still being checked
+     Tests:       1 failed, 48 passed, 49 total
+### M3 ?set= once-only guard removed
+     ● /budgets › `?set=` opens once: a later change of the list does not open it again
+     Tests:       1 failed, 48 passed, 49 total
+### M4 achievements refetched alongside the score, not after it
+     ● /budgets › a first budget refetches the achievements after the score (where „Бюджетьор“ unlocks)
+     Tests:       1 failed, 48 passed, 49 total
+### M5 /budgets missing from MORE_PATHS
+     ● BottomNav › every page the More sheet opens keeps the More tab lit (the list and the sheet agree)
+     Tests:       1 failed, 48 passed, 49 total
+### M6 categories failure ignored
+     ● /budgets › a failed category list keeps the budgets shown and offers Retry for it
+     Tests:       1 failed, 48 passed, 49 total
+### M7 budget line shown before budgets are known
+     ● Categories page — Story 16-3 spend caption › shows no budget line until the budgets are known (no "set" over an unseen budget)
+     Tests:       1 failed, 48 passed, 49 total
+### M8 set link without the category name
+     ● Categories page — Story 16-3 spend caption › D1: your own expense card without a budget links to setting one on /budgets
+     Tests:       1 failed, 48 passed, 49 total
+```
+
+- The local look (`scripts/local-only/budgets-look.mjs`, local stack, a seeded person deleted
+  after): screenshots in `AI-First-Development\epic-17\17-5-screens\` (before: /categories,
+  Personalization, the "Още" sheet; after: /budgets, „Задай бюджет“ open, /categories,
+  Personalization, the "Още" sheet; phone and desktop). Checks, before → after: budget editors on
+  /categories 3 → 0; achievements in Personalization 1 → 0; the home card's link `/categories` →
+  `/budgets`; Бюджети in the "Още" sheet 0 → 1; on /budgets three budgets each with „Редактирай“
+  and the achievements.
+
+- `npm run verify` (worktree, at 2a5ef3b): lint `files linted: 868   errors: 0   warnings: 0 (max 0)`,
+  `All matched files use Prettier code style!`, and
+
+```
+Test Suites: 1 failed, 37 skipped, 367 passed, 368 of 405 total
+Tests:       2 failed, 273 skipped, 4675 passed, 4950 total
+```
+
+The one failing suite was `pushText.icu.test.ts`: its inline snapshot still held the push's
+"…see it in Settings" clause that B-T1's interim cuts. Snapshot updated (the diff is exactly that
+clause, EN and BG, one and two badges); the suite then: `Tests:       4 passed, 4 total`.
