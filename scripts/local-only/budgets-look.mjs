@@ -203,7 +203,9 @@ export default async function budgetsLook({ page, base, signIn }) {
         await page.getByRole('button', { name: 'Още', exact: true }).click();
         await page.waitForTimeout(600);
         await shot(`${size}-5-more-sheet`, false);
-        checks.moreSheetBudgets = await page.getByRole('link', { name: 'Бюджети', exact: true }).count();
+        checks.moreSheetBudgets = await page
+          .getByRole('link', { name: 'Бюджети', exact: true })
+          .count();
         await page.keyboard.press('Escape');
       }
     }
