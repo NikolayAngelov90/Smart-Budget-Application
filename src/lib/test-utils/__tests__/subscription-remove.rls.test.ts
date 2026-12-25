@@ -8,6 +8,8 @@
  * - A KEPT subscription's amount and last charge follow its charges; its status never changes.
  * - A removed one is in `removed`, never in `data` (what every total reads).
  * - Undo returns the status it had.
+ * - An overdue kept one (Niki, 2026-12-25) keeps its status and is out of what-if and the
+ *   welcome-back summary; a new charge brings it back in by itself.
  */
 import { NextRequest } from 'next/server';
 import { subMonths } from 'date-fns';
@@ -30,6 +32,8 @@ jest.mock('@/lib/supabase/server', () => ({
 /* eslint-disable import/first */
 import { GET as listRoute } from '@/app/api/subscriptions/route';
 import { PATCH as statusRoute } from '@/app/api/subscriptions/[id]/route';
+import { GET as whatIfRoute } from '@/app/api/what-if/route';
+import { getReengagementSummary } from '@/lib/services/reengagementService';
 import { detectSubscriptions, flagUnusedSubscriptions } from '@/lib/services/subscriptionService';
 import { toLocalISODate } from '@/lib/utils/date';
 /* eslint-enable import/first */
@@ -219,5 +223,61 @@ rlsDescribe('Removing a subscription survives detection', () => {
       { merchant_pattern: 'oldgym', status: 'dismissed' },
       { merchant_pattern: MERCHANT, status: 'kept' },
     ]);
+  });
+  /** What the two server totals count now: what-if, and welcome-back as of 30 days ahead. */
+  const counted = async () => {
+    const whatIf = (await (
+      await whatIfRoute(new NextRequest('http://localhost/api/what-if'))
+    ).json()) as { subscriptions: Array<{ name: string }> };
+    // Welcome-back only shows after 14 days away: asked as of 30 days from now.
+    const later = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const summary = await getReengagementSummary(caller, userId, null, later);
+    return {
+      whatIf: whatIf.subscriptions.map((sub) => sub.name),
+      welcomeBack: summary?.active_subscription_count,
+    };
+  };
+
+  it('an overdue KEPT one keeps its status and is out of what-if and welcome-back', async () => {
+    // From the step above: kept, last charge six months ago (monthly: overdue after 45 days).
+    expect((await rows())[0]!.status).toBe('kept');
+    expect(await counted()).toEqual({ whatIf: [], welcomeBack: 0 });
+    expect((await rows())[0]!.status).toBe('kept');
+  });
+
+  // The row was made overdue by hand above, so the old charges are still in detection's
+  // six-month window and ONE new charge is enough here. After a real long gap detection needs
+  // three charges in that window again (review T7, a question for Niki).
+  it('a new charge brings it back in by itself: still kept, counted again', async () => {
+    await charge(10.49, new Date());
+    // A real run reports the row it really changed (the nightly log's "updated").
+    expect(await detectSubscriptions(userId)).toMatchObject({ updated: 1, failed: 0 });
+    const [row] = await rows();
+    expect(row!.status).toBe('kept');
+    expect(row!.last_seen_at!.slice(0, 10)).toBe(toLocalISODate(new Date()));
+    expect(await counted()).toEqual({ whatIf: [MERCHANT], welcomeBack: 1 });
+  });
+  it('the unused check flags an overdue ACTIVE one, and reports it (the nightly log)', async () => {
+    const { error } = await svc.from('detected_subscriptions').insert({
+      user_id: userId,
+      merchant_pattern: 'oldmagazine',
+      estimated_amount: 4.99,
+      currency: 'EUR',
+      frequency: 'monthly',
+      last_seen_at: subMonths(new Date(), 6).toISOString(),
+      status: 'active',
+    });
+    if (error) throw new Error(error.message);
+
+    expect(await flagUnusedSubscriptions(userId)).toBe(1);
+    const { data } = await svc
+      .from('detected_subscriptions')
+      .select('status')
+      .eq('user_id', userId)
+      .eq('merchant_pattern', 'oldmagazine')
+      .single();
+    expect(data).toEqual({ status: 'unused' });
+    // The kept one is untouched however the check runs.
+    expect((await rows())[0]!.status).toBe('kept');
   });
 });

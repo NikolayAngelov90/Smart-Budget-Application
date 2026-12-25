@@ -16,7 +16,6 @@ jest.mock('next-intl', () => ({
   useLocale: () => 'en',
   useTranslations: () => (key: string, params?: Record<string, unknown>) => {
     const translations: Record<string, string> = {
-      title: 'Subscriptions',
       subtitle: 'Recurring charges detected from your transaction history',
       emptyState: 'No recurring charges detected yet',
       loading: 'Loading subscriptions...',
@@ -25,7 +24,9 @@ jest.mock('next-intl', () => ({
       removedList: 'Removed ({count})',
       restore: 'Restore',
       restoredToast: 'Subscription restored',
-      removeNote: "Removing hides it here only. It doesn't cancel the subscription itself.",
+      removeNote:
+        "Removed subscriptions aren't counted in your totals. The subscription itself isn't cancelled.",
+      noChargeSince: 'No charge since {date}',
       actionKept: 'Subscription marked as kept',
       actionError: 'Failed to update subscription',
       statusActive: 'Active',
@@ -98,19 +99,23 @@ describe('SubscriptionGraveyard', () => {
       mockUseSubscriptions.mockReturnValue({
         subscriptions: [],
         removed: [],
+        removedKnown: true,
         hasHistory: true,
         isLoading: false,
         error: undefined,
         mutate: mockMutate,
       });
       renderWithChakra(<SubscriptionGraveyard />);
-      expect(screen.queryByText('Subscriptions')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Recurring charges detected from your transaction history')
+      ).not.toBeInTheDocument();
     });
 
     it('renders nothing when user has no history and not loading', () => {
       mockUseSubscriptions.mockReturnValue({
         subscriptions: [],
         removed: [],
+        removedKnown: true,
         hasHistory: false,
         isLoading: false,
         error: undefined,
@@ -118,13 +123,16 @@ describe('SubscriptionGraveyard', () => {
       });
 
       renderWithChakra(<SubscriptionGraveyard />);
-      expect(screen.queryByText('Subscriptions')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Recurring charges detected from your transaction history')
+      ).not.toBeInTheDocument();
     });
 
     it('shows loading skeleton while data is loading', () => {
       mockUseSubscriptions.mockReturnValue({
         subscriptions: [],
         removed: [],
+        removedKnown: true,
         hasHistory: false,
         isLoading: true,
         error: undefined,
@@ -143,6 +151,7 @@ describe('SubscriptionGraveyard', () => {
       mockUseSubscriptions.mockReturnValue({
         subscriptions: [],
         removed: [],
+        removedKnown: true,
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -155,7 +164,7 @@ describe('SubscriptionGraveyard', () => {
   });
 
   describe('Subscription list (AC #3)', () => {
-    it('renders title and subtitle', () => {
+    it('has no heading of its own (the page has „Абонаменти“), only the subtitle', () => {
       mockUseSubscriptions.mockReturnValue({
         subscriptions: [
           {
@@ -172,6 +181,7 @@ describe('SubscriptionGraveyard', () => {
           },
         ],
         removed: [],
+        removedKnown: true,
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -179,9 +189,15 @@ describe('SubscriptionGraveyard', () => {
       });
 
       renderWithChakra(<SubscriptionGraveyard />);
-      expect(screen.getByText('Subscriptions')).toBeInTheDocument();
+      expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+      expect(screen.queryByText('title')).not.toBeInTheDocument();
       expect(
         screen.getByText('Recurring charges detected from your transaction history')
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Removed subscriptions aren't counted in your totals. The subscription itself isn't cancelled."
+        )
       ).toBeInTheDocument();
     });
 
@@ -214,6 +230,7 @@ describe('SubscriptionGraveyard', () => {
           },
         ],
         removed: [],
+        removedKnown: true,
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -246,6 +263,7 @@ describe('SubscriptionGraveyard', () => {
       mockUseSubscriptions.mockReturnValue({
         subscriptions,
         removed,
+        removedKnown: true,
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -268,6 +286,10 @@ describe('SubscriptionGraveyard', () => {
       expect(patched()).toEqual([['/api/subscriptions/sub-1', 'dismissed']]);
       expect((global.fetch as jest.Mock).mock.calls[0][1].method).toBe('PATCH');
       expect(mockMutate).toHaveBeenCalled();
+      // The row is gone: focus goes to the card's first line, not to the page's start.
+      expect(document.activeElement).toBe(
+        screen.getByText('Recurring charges detected from your transaction history')
+      );
       renderWithChakra(<>{toasts.find((t) => t.title === 'Subscription removed')!.description}</>);
       expect(screen.getByText('Undo')).toBeInTheDocument();
     });
@@ -284,8 +306,15 @@ describe('SubscriptionGraveyard', () => {
       fireEvent.click(screen.getByText('Remove'));
       await waitFor(() => expect(toastTitles()).toContain('Subscription removed'));
       renderWithChakra(<>{toasts.find((t) => t.title === 'Subscription removed')!.description}</>);
-      fireEvent.click(screen.getByText('Undo'));
+      // A real click focuses the button (fireEvent.click does not): start from there.
+      const undo = screen.getByText('Undo');
+      undo.focus();
+      fireEvent.click(undo);
       await waitFor(() => expect(toastTitles()).toContain('Subscription restored'));
+      // Focus leaves the toast's button for the card's first line.
+      expect(document.activeElement).toBe(
+        screen.getByText('Recurring charges detected from your transaction history')
+      );
       expect(patched()).toEqual([
         ['/api/subscriptions/sub-1', 'dismissed'],
         ['/api/subscriptions/sub-1', 'kept'],
@@ -393,8 +422,13 @@ describe('SubscriptionGraveyard', () => {
       const region = document.getElementById(toggle.getAttribute('aria-controls')!);
       expect(region).toHaveTextContent('Restore');
       await waitFor(() => expect(screen.getByText('Restore')).toBeVisible());
+      screen.getByText('Restore').focus();
       fireEvent.click(screen.getByText('Restore'));
       await waitFor(() => expect(toastTitles()).toContain('Subscription restored'));
+      // The Restore button leaves with its row: focus goes to the card's first line.
+      expect(document.activeElement).toBe(
+        screen.getByText('Recurring charges detected from your transaction history')
+      );
       expect(patched()).toEqual([['/api/subscriptions/sub-9', 'active']]);
     });
 
@@ -403,8 +437,24 @@ describe('SubscriptionGraveyard', () => {
       renderWithChakra(<SubscriptionGraveyard />);
       expect(screen.queryByRole('button', { name: /^Removed/ })).not.toBeInTheDocument();
       expect(
-        screen.getByText("Removing hides it here only. It doesn't cancel the subscription itself.")
+        screen.getByText(
+          "Removed subscriptions aren't counted in your totals. The subscription itself isn't cancelled."
+        )
       ).toBeInTheDocument();
+    });
+
+    it('"none detected yet" is not claimed while the removed list could not be read', () => {
+      mockUseSubscriptions.mockReturnValue({
+        subscriptions: [],
+        removed: [],
+        removedKnown: false,
+        hasHistory: true,
+        isLoading: false,
+        error: undefined,
+        mutate: mockMutate,
+      });
+      renderWithChakra(<SubscriptionGraveyard />);
+      expect(screen.queryByText('No recurring charges detected yet')).not.toBeInTheDocument();
     });
 
     it('Keep still sets "kept" on an active one', async () => {
@@ -421,6 +471,7 @@ describe('SubscriptionGraveyard', () => {
       mockUseSubscriptions.mockReturnValue({
         subscriptions: [],
         removed: [],
+        removedKnown: true,
         hasHistory: true,
         isLoading: false,
         error: new Error('Failed to fetch'),
@@ -428,7 +479,9 @@ describe('SubscriptionGraveyard', () => {
       });
 
       renderWithChakra(<SubscriptionGraveyard />);
-      expect(screen.queryByText('Subscriptions')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Recurring charges detected from your transaction history')
+      ).not.toBeInTheDocument();
     });
   });
 });

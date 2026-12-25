@@ -19,7 +19,6 @@ import {
   Card,
   CardBody,
   CardHeader,
-  Heading,
   Skeleton,
   Text,
   useToast,
@@ -40,7 +39,8 @@ import type { DetectedSubscription, SubscriptionStatus } from '@/types/database.
 export function SubscriptionGraveyard() {
   const t = useTranslations('subscriptions');
   const toast = useToast();
-  const { subscriptions, removed, hasHistory, isLoading, error, mutate } = useSubscriptions();
+  const { subscriptions, removed, removedKnown, hasHistory, isLoading, error, mutate } =
+    useSubscriptions();
   const { isUnlocked } = useFeatureDisclosure();
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -48,7 +48,9 @@ export function SubscriptionGraveyard() {
   const [showRemoved, setShowRemoved] = useState(false);
   // The open rows, by id: a row leaving the list must not open its neighbour.
   const [openIds, setOpenIds] = useState<string[]>([]);
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  // Where focus goes after a row leaves the list: the card's first line. The card has no heading
+  // of its own: the page's „Абонаменти“ is the heading (Niki, 2026-12-25).
+  const topRef = useRef<HTMLParagraphElement>(null);
 
   // The removed list closes when it empties, so the next removal does not find it open.
   useEffect(() => {
@@ -104,7 +106,7 @@ export function SubscriptionGraveyard() {
     async (sub: DetectedSubscription, status: SubscriptionStatus): Promise<boolean> => {
       if (!(await setStatus(sub.id, status))) return false;
       toast({ title: t('restoredToast'), status: 'success', duration: 3000, isClosable: true });
-      headingRef.current?.focus();
+      topRef.current?.focus();
       return true;
     },
     [setStatus, t, toast]
@@ -116,7 +118,7 @@ export function SubscriptionGraveyard() {
       // The status the SERVER had: the screen's copy may be an old cached one.
       const before = await setStatus(sub.id, 'dismissed');
       if (!before) return;
-      headingRef.current?.focus();
+      topRef.current?.focus();
       toastCount.current += 1;
       const toastId = `removed-${sub.id}-${toastCount.current}`;
       // Built outside the toast call: its words come from t(); "xs"/"outline" are props.
@@ -151,8 +153,9 @@ export function SubscriptionGraveyard() {
     return null;
   }
 
-  // Progressive disclosure: don't render if user doesn't have enough history
-  if (!isLoading && !hasHistory) {
+  // Progressive disclosure: nothing to show without enough history. Rows already found (or
+  // removed) are shown whatever the history now says: their Restore must stay reachable.
+  if (!isLoading && !hasHistory && subscriptions.length === 0 && removed.length === 0) {
     return null;
   }
 
@@ -177,17 +180,22 @@ export function SubscriptionGraveyard() {
   return (
     <Card w="full">
       <CardHeader pb={2}>
-        <Heading size="sm" ref={headingRef} tabIndex={-1} _focus={{ outline: 'none' }}>
-          {t('title')}
-        </Heading>
-        <Text fontSize="xs" color="fg.subtle" mt={1}>
+        <Text
+          fontSize="xs"
+          color="fg.subtle"
+          ref={topRef}
+          tabIndex={-1}
+          _focus={{ outline: 'none' }}
+        >
           {t('subtitle')}
         </Text>
       </CardHeader>
       <CardBody pt={0}>
         {subscriptions.length === 0 ? (
-          // "None detected yet" is false once some were detected and removed.
-          removed.length === 0 && (
+          // "None detected yet" is false once some were detected and removed, and unknown when
+          // the removed list could not be read.
+          removed.length === 0 &&
+          removedKnown && (
             <Box py={4}>
               <Text fontSize="sm" color="fg.subtle" textAlign="center">
                 {t('emptyState')}

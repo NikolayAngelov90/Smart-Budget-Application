@@ -214,7 +214,7 @@ describe('GET /api/cron/subscription-detect', () => {
       mockSupabase as unknown as ReturnType<typeof createServiceRoleClient>
     );
     mockHasEnoughHistory.mockResolvedValue(true);
-    mockDetectSubscriptions.mockResolvedValue([]);
+    mockDetectSubscriptions.mockResolvedValue({ found: 0, inserted: 0, updated: 0, failed: 0 });
     mockFlagUnused.mockResolvedValue(0);
 
     const request = createRequest(CRON_SECRET);
@@ -253,22 +253,14 @@ describe('GET /api/cron/subscription-detect', () => {
     );
   });
 
-  it('returns metrics including detected and flagged counts', async () => {
+  it('reports what was really written: found, new, updated, failed, flagged', async () => {
     const mockSupabase = usersDb([{ id: 'user-1' }]);
     mockCreateServiceRoleClient.mockReturnValue(
       mockSupabase as unknown as ReturnType<typeof createServiceRoleClient>
     );
     mockHasEnoughHistory.mockResolvedValue(true);
-    mockDetectSubscriptions.mockResolvedValue([
-      {
-        user_id: 'user-1',
-        merchant_pattern: 'netflix',
-        estimated_amount: 9.99,
-        frequency: 'monthly',
-        last_seen_at: '',
-        status: 'active',
-      },
-    ]);
+    // Five patterns found: one new row, two updated, one failed, one left as it was.
+    mockDetectSubscriptions.mockResolvedValue({ found: 5, inserted: 1, updated: 2, failed: 1 });
     mockFlagUnused.mockResolvedValue(1);
 
     const request = createRequest(CRON_SECRET);
@@ -278,10 +270,53 @@ describe('GET /api/cron/subscription-detect', () => {
       expect.objectContaining({
         success: true,
         usersProcessed: 1,
-        subscriptionsDetected: 1,
+        subscriptionsFound: 5,
+        subscriptionsInserted: 1,
+        subscriptionsUpdated: 2,
+        subscriptionsUnchanged: 1,
+        subscriptionsFailed: 1,
         subscriptionsFlagged: 1,
       }),
       expect.objectContaining({ status: 200 })
+    );
+    // The old key counted patterns found as if each were a new subscription.
+    expect(mockJsonResponse.mock.calls[0]![0]).not.toHaveProperty('subscriptionsDetected');
+    expect(logger.info).toHaveBeenCalledWith(
+      'SubscriptionCron',
+      'User user-1: 5 found, 1 new, 2 updated, 1 unchanged, 1 failed'
+    );
+    expect(logger.info).toHaveBeenCalledWith('SubscriptionCron', 'User user-1: 1 flagged unused');
+    expect(logger.info).toHaveBeenCalledWith(
+      'SubscriptionCron',
+      expect.stringMatching(
+        /^Completed: 1\/1 users, 5 found, 1 new, 2 updated, 1 unchanged, 1 failed, 1 flagged unused, 0 errors, \d+ms$/
+      )
+    );
+  });
+
+  it('what detection wrote is reported even when the unused check then fails', async () => {
+    const mockSupabase = usersDb([{ id: 'user-1' }]);
+    mockCreateServiceRoleClient.mockReturnValue(
+      mockSupabase as unknown as ReturnType<typeof createServiceRoleClient>
+    );
+    mockHasEnoughHistory.mockResolvedValue(true);
+    mockDetectSubscriptions.mockResolvedValue({ found: 2, inserted: 1, updated: 1, failed: 0 });
+    mockFlagUnused.mockRejectedValue(new Error('read failed'));
+
+    await GET(createRequest(CRON_SECRET));
+
+    expect(mockJsonResponse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subscriptionsInserted: 1,
+        subscriptionsUpdated: 1,
+        subscriptionsFlagged: 0,
+        errorCount: 1,
+      }),
+      expect.objectContaining({ status: 200 })
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      'SubscriptionCron',
+      'User user-1: 2 found, 1 new, 1 updated, 0 unchanged, 0 failed'
     );
   });
 
@@ -293,7 +328,7 @@ describe('GET /api/cron/subscription-detect', () => {
     mockHasEnoughHistory.mockResolvedValue(true);
     mockDetectSubscriptions
       .mockRejectedValueOnce(new Error('Database error'))
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce({ found: 0, inserted: 0, updated: 0, failed: 0 });
     mockFlagUnused.mockResolvedValue(0);
 
     const request = createRequest(CRON_SECRET);

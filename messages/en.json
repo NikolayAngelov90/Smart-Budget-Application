@@ -932,7 +932,6 @@
     "currenciesLine": "Currencies: {currencies}. Amounts in other currencies are converted to {base} at the rate of the day they were entered."
   },
   "subscriptions": {
-    "title": "Subscriptions",
     "subtitle": "Recurring charges detected from your transaction history",
     "emptyState": "No recurring charges detected yet",
     "statusActive": "Active",
@@ -944,6 +943,7 @@
     "frequencyQuarterly": "Quarterly",
     "frequencyAnnual": "Annual",
     "lastCharge": "Last charge",
+    "noChargeSince": "No charge since {date}",
     "keep": "Keep",
     "actionKept": "Subscription marked as kept",
     "actionError": "Failed to update subscription",
@@ -954,7 +954,7 @@
     "removedList": "Removed ({count})",
     "restore": "Restore",
     "restoredToast": "Subscription restored",
-    "removeNote": "Removing hides it here only. It doesn't cancel the subscription itself."
+    "removeNote": "Removed subscriptions aren't counted in your totals. The subscription itself isn't cancelled."
   },
   "disclaimer": {
     "compact": "For educational purposes only — not licensed financial advice.",
@@ -1503,6 +1503,7 @@
       "valuesValue": "{value}: {percent} of expenses",
       "recoveryNone": "Not needed: no category is over its usual",
       "subscriptionsNone": "No recurring payments found yet",
+      "subscriptionsAllRemoved": "All subscriptions removed",
       "digestNone": "The digest appears after your first full week",
       "forecastFromFifth": "From the 5th"
     },

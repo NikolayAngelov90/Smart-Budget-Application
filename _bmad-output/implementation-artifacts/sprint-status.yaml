@@ -134,10 +134,14 @@ development_status:
   17-1-household-information-architecture: done
   # 17-2 onwards: spec-epic-17-one-topic-per-page.md, approved by Niki 2026-12-23. 17-2 done (#190).
   17-2-accessibility-first: done
-  17-3-hub-tile-and-hub-row: backlog
-  17-4-insights-hub-and-pages: backlog
+  17-3-hub-tile-and-hub-row: done # #194
+  17-4-insights-hub-and-pages: done # #197
   17-5-budgets-page: backlog
   17-6-slim-home: backlog
+  # Niki 2026-12-25: "after 17-6". Listed here, out of number order, so it is picked next after
+  # 17-6. One story: one row per person and subscription, only the server writes, a currency
+  # move still recognised. Details: deferred-work.md "17-11".
+  17-11-subscriptions-table-integrity: backlog
   17-7-household-hub-and-spending-page: backlog
   17-8-goals-in-three-tabs: backlog
   17-9-transactions-search-add-dense-list: backlog

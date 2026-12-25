@@ -9,12 +9,13 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { ChakraProvider, Accordion } from '@chakra-ui/react';
 import { SubscriptionItem } from '@/components/subscriptions/SubscriptionItem';
 import type { DetectedSubscription } from '@/types/database.types';
+import { calendarDaysAgo } from '@/test-utils/calendarDays';
 
 // Mock next-intl
 jest.mock('next-intl', () => ({
   // The app language, as the formatters require it (Phase B).
   useLocale: () => 'en',
-  useTranslations: () => (key: string) => {
+  useTranslations: () => (key: string, params?: Record<string, unknown>) => {
     const translations: Record<string, string> = {
       statusActive: 'Active',
       statusUnused: 'Potentially Unused',
@@ -27,8 +28,9 @@ jest.mock('next-intl', () => ({
       lastCharge: 'Last charge',
       remove: 'Remove',
       keep: 'Keep',
+      noChargeSince: 'No charge since {date}',
     };
-    return translations[key] || key;
+    return (translations[key] || key).replace(/\{(\w+)\}/g, (_, name) => String(params?.[name]));
   },
 }));
 
@@ -154,5 +156,48 @@ describe('SubscriptionItem', () => {
 
     const button = screen.getByRole('button', { name: /netflix.*9\.99.*Monthly/i });
     expect(button).toBeInTheDocument();
+  });
+});
+
+/*
+ * Niki, 2026-12-25: a kept subscription with no charge for more than 1.5 times its interval keeps
+ * its status, leaves the totals, and says so. (The same rule as `countsInTotals`.)
+ */
+describe('SubscriptionItem — "No charge since"', () => {
+  const daysAgo = (n: number) => calendarDaysAgo(n);
+  const props = { onKeep: jest.fn(), onRemove: jest.fn(), isUpdating: false };
+
+  it('a kept one overdue (monthly, 60 days > 45) says "No charge since {date}"', () => {
+    const last = daysAgo(60);
+    renderWithChakra(
+      <SubscriptionItem
+        {...props}
+        subscription={createSubscription({ status: 'kept', last_seen_at: last })}
+      />
+    );
+    const date = new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    }).format(new Date(last));
+    expect(screen.getByTestId('no-charge-since')).toHaveTextContent(`No charge since ${date}`);
+    // Its status is unchanged: still kept.
+    expect(screen.getByText('Kept')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['a kept one charged recently', 'kept', 10],
+    ['a kept one on the limit (45 days for monthly)', 'kept', 45],
+    ['a possibly unused one (its badge already says so)', 'unused', 60],
+    ['an active one (it counts until the nightly check flags it)', 'active', 60],
+    ['a removed one', 'dismissed', 60],
+  ] as const)('%s has no such line', (_what, status, days) => {
+    renderWithChakra(
+      <SubscriptionItem
+        {...props}
+        subscription={createSubscription({ status, last_seen_at: daysAgo(days) })}
+      />
+    );
+    expect(screen.queryByTestId('no-charge-since')).not.toBeInTheDocument();
   });
 });

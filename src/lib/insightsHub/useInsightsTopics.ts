@@ -38,6 +38,7 @@ import { useWeeklyDigest } from '@/lib/hooks/useWeeklyDigest';
 import { useFeatureDisclosure } from '@/lib/hooks/useFeatureDisclosure';
 import { FEATURE_DISCLOSURE, type FeatureKey } from '@/lib/ai/disclosureCatalog';
 import type { SubscriptionFrequency } from '@/types/database.types';
+import { countsInTotals } from '@/lib/subscriptions/counting';
 
 export type InsightsSection = 'thisMonth' | 'overTime' | 'plans' | 'digest';
 
@@ -132,16 +133,21 @@ export function costliestWeekday(days: { date: string; total: number }[]): Date 
   return best?.date ?? null;
 }
 
-/** The monthly cost of subscriptions, only when they share one currency; null otherwise. */
+/**
+ * The monthly cost of the subscriptions that count (`countsInTotals`: active or kept, not
+ * overdue), only when they share one currency; null otherwise.
+ */
 export function monthlySubscriptions(
   subscriptions: {
     status: string;
     currency: string;
     estimated_amount: number;
     frequency: SubscriptionFrequency;
-  }[]
+    last_seen_at: string;
+  }[],
+  now: Date = new Date()
 ): { count: number; amount: number; currency: string } | null {
-  const active = subscriptions.filter((s) => s.status === 'active' || s.status === 'kept');
+  const active = subscriptions.filter((s) => countsInTotals(s, now));
   const currencies = new Set(active.map((s) => s.currency));
   if (active.length === 0 || currencies.size !== 1) return null;
   return {
@@ -369,21 +375,29 @@ export function useRecoveryTopic(): InsightsTopic {
 
 export function useSubscriptionsTopic(): InsightsTopic {
   const { t, money, make, lockedUntil } = useTopicTools();
-  const { subscriptions, hasHistory, isLoading } = useSubscriptions();
+  const { subscriptions, removed, removedKnown, hasHistory, isLoading, error } = useSubscriptions();
   const { isUnlocked } = useFeatureDisclosure();
   const title = t('insightsHub.tile.subscriptions');
   const locked = lockedUntil('subscriptions', isUnlocked);
   if (locked) return make('subscriptions', title, false, undefined, locked);
-  const active = subscriptions.filter((s) => s.status === 'active' || s.status === 'kept');
   const monthly = monthlySubscriptions(subscriptions);
   const amount = monthly ? money(monthly.amount, monthly.currency) : undefined;
+  // Every one removed: the tile says so, and the page still shows the list, whose "Removed"
+  // part has Restore (an `emptyText` would replace the list on the page).
+  const allRemoved = subscriptions.length === 0 && removed.length > 0;
   const value =
     monthly && amount
       ? t('insightsHub.tile.subscriptionsValue', { count: monthly.count, amount })
-      : undefined;
-  // The block shows nothing without enough history or with none found: say so instead.
+      : allRemoved
+        ? t('insightsHub.tile.subscriptionsAllRemoved')
+        : undefined;
+  // "None found yet" only when nothing is listed and nothing removed (an emptyText replaces the
+  // list on the page, so it must never hide a row or a Restore), and only when that is known:
+  // the removed list was read, or there is not enough history for any to have been found.
+  // Listed ones that are possibly unused or overdue are not "none": the tile shows no figure.
+  const nothing = subscriptions.length === 0 && removed.length === 0;
   const none =
-    !isLoading && (!hasHistory || active.length === 0)
+    !isLoading && !error && nothing && (removedKnown || !hasHistory)
       ? t('insightsHub.tile.subscriptionsNone')
       : undefined;
   return make('subscriptions', title, isLoading, value, undefined, none);

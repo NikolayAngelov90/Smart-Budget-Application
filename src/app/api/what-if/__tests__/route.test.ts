@@ -40,6 +40,7 @@ jest.mock('@/lib/utils/date', () => ({
 import { createClient } from '@/lib/supabase/server';
 import { GET } from '../route';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
+import { calendarDaysAgo } from '@/test-utils/calendarDays';
 
 /**
  * GET now takes the request so it can read `?today=` — the client's local day,
@@ -89,6 +90,9 @@ const CATEGORIES = [
 ];
 
 beforeEach(() => jest.clearAllMocks());
+
+/** A last charge `n` calendar days ago, as stored (an ISO timestamp). */
+const daysAgo = (n: number) => calendarDaysAgo(n);
 
 describe('GET /api/what-if', () => {
   it('returns 401 when unauthenticated', async () => {
@@ -151,6 +155,8 @@ describe('GET /api/what-if', () => {
               estimated_amount: 15,
               currency: 'EUR',
               frequency: 'monthly',
+              status: 'active',
+              last_seen_at: daysAgo(5),
             },
           ],
           error: null,
@@ -167,7 +173,12 @@ describe('GET /api/what-if', () => {
   });
 
   it('MUST-FIND: stored amounts only; subscriptions at the stored rate; the rest counted', async () => {
-    const sub = { merchant_pattern: 'x', frequency: 'monthly' };
+    const sub = {
+      merchant_pattern: 'x',
+      frequency: 'monthly',
+      status: 'active',
+      last_seen_at: daysAgo(5),
+    };
     const db = createSupabaseMock({
       user: { id: 'user-1' },
       tables: {
@@ -201,11 +212,45 @@ describe('GET /api/what-if', () => {
     expect(body.subscriptions).toEqual([{ id: 'usd', name: 'x', monthly_amount: 9.24 }]);
     // Savings only count towards a goal in the same currency.
     expect(db.allCallsTo('goals', 'eq')).toContainEqual(['currency', 'EUR']);
-    // Only this person's ACTIVE subscriptions: a removed ('dismissed') one is never offered.
-    // (A kept one is not offered either today; that is a question for Niki, not changed here.)
-    expect(db.allCallsTo('detected_subscriptions', 'eq')).toEqual([
-      ['user_id', 'user-1'],
-      ['status', 'active'],
+    // Only this person's subscriptions, active or kept (the shared rule then drops overdue ones):
+    // a removed ('dismissed') or possibly unused one is never offered.
+    expect(db.allCallsTo('detected_subscriptions', 'eq')).toEqual([['user_id', 'user-1']]);
+    expect(db.allCallsTo('detected_subscriptions', 'in')).toEqual([['status', ['active', 'kept']]]);
+  });
+
+  it('kept subscriptions are offered too, overdue kept ones are not (the one shared rule)', async () => {
+    const row = (id: string, status: string, last_seen_at: string) => ({
+      id,
+      merchant_pattern: id,
+      estimated_amount: 10,
+      currency: 'EUR',
+      frequency: 'monthly',
+      status,
+      last_seen_at,
+    });
+    mockCreateClient.mockResolvedValue(
+      makeSupabase({
+        transactions: { data: HISTORY, error: null },
+        categories: { data: CATEGORIES, error: null },
+        detected_subscriptions: {
+          data: [
+            row('active-recent', 'active', daysAgo(10)),
+            row('kept-recent', 'kept', daysAgo(10)),
+            // Monthly, no charge for 60 days (> 45): out of every total until a new charge.
+            row('kept-overdue', 'kept', daysAgo(60)),
+            row('active-overdue', 'active', daysAgo(60)),
+          ],
+          error: null,
+        },
+      }) as never
+    );
+
+    const body = await (await GET(getRequest())).json();
+    // An overdue ACTIVE one still counts: the nightly check makes it 'unused' (Niki named kept).
+    expect(body.subscriptions.map((s: { id: string }) => s.id)).toEqual([
+      'active-recent',
+      'kept-recent',
+      'active-overdue',
     ]);
   });
 
@@ -227,6 +272,8 @@ describe('GET /api/what-if', () => {
               estimated_amount: amount,
               currency: 'EUR',
               frequency,
+              status: 'active',
+              last_seen_at: daysAgo(1),
             },
           ],
           error: null,
