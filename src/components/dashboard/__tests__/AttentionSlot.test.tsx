@@ -7,9 +7,9 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
-import { SWRConfig } from 'swr';
+import { SWRConfig, useSWRConfig } from 'swr';
 import type { BudgetSummary } from '@/types/database.types';
 import { asStoredName } from '@/lib/categories/categoryName';
 import { AttentionSlot } from '@/components/dashboard/AttentionSlot';
@@ -61,7 +61,9 @@ jest.mock('@/components/dashboard/FirstTransactionPrompt', () => ({
   ),
 }));
 
-let mockBudgets: { data: { budgets: BudgetSummary[]; baseCurrency: string } | undefined };
+let mockBudgets: {
+  data: { budgets: BudgetSummary[]; baseCurrency: string; pendingCount?: number } | undefined;
+};
 jest.mock('@/lib/hooks/useBudgets', () => ({ useBudgets: () => mockBudgets }));
 
 const budget = (over: Partial<BudgetSummary>): BudgetSummary => ({
@@ -223,5 +225,118 @@ describe('AttentionSlot', () => {
     await waitFor(() => expect(calls).toContain('/api/attention'));
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByTestId('card')).not.toBeInTheDocument();
+  });
+
+  it('5. a budget NEAR its limit (warning) also comes before a feature introduction', async () => {
+    attention = { item: null, disclosure: { pending: ['heatmap'], unlocked: [] } };
+    mockBudgets = {
+      data: {
+        budgets: [budget({ status: 'warning', spent: 180, remaining: 20, pct_used: 90 })],
+        baseCurrency: 'EUR',
+      },
+    };
+    renderSlot();
+    const card = await screen.findByRole('region', { name: 'healthTitle' });
+    expect(card).toHaveTextContent(/remainingThisMonth\(€20\.00\)/);
+    expect(screen.queryByTestId('card')).not.toBeInTheDocument();
+  });
+
+  it('amounts still waiting for conversion: no budget item and no introduction (not known)', async () => {
+    attention = { item: null, disclosure: { pending: ['heatmap'], unlocked: [] } };
+    mockBudgets = {
+      data: { budgets: [budget({ status: 'ok' })], baseCurrency: 'EUR', pendingCount: 2 },
+    };
+    const { rerender } = render(
+      <ChakraProvider>
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+          <AttentionSlot onAddTransaction={jest.fn()} />
+        </SWRConfig>
+      </ChakraProvider>
+    );
+    await waitFor(() => expect(calls).toContain('/api/attention'));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(screen.queryByTestId('card')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'healthTitle' })).not.toBeInTheDocument();
+    // Control: once the amounts are converted, the same answer shows the introduction, so the
+    // silence above was the waiting amounts and not a slow render.
+    mockBudgets = { data: { budgets: [budget({ status: 'ok' })], baseCurrency: 'EUR' } };
+    rerender(
+      <ChakraProvider>
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+          <AttentionSlot onAddTransaction={jest.fn()} />
+        </SWRConfig>
+      </ChakraProvider>
+    );
+    expect(await screen.findByTestId('card')).toHaveTextContent('intro heatmap');
+  });
+
+  it("a saved answer from an earlier visit is not shown or written: only this visit's answer", async () => {
+    // The localStorage cache holds an old answer with a notice dismissed since; the server now
+    // has none.
+    const saved = new Map<string, unknown>([
+      [
+        '/api/attention',
+        {
+          data: {
+            item: {
+              kind: 'notices',
+              notices: [
+                {
+                  id: 'old',
+                  created_at: '2026-01-01T00:00:00Z',
+                  kind: 'household_transferred',
+                  cause: 'account_deleted',
+                  household_id: 'h',
+                  params: {},
+                },
+              ],
+            },
+          },
+        },
+      ],
+    ]);
+    attention = { item: null, disclosure: { pending: [], unlocked: [] } };
+    render(
+      <ChakraProvider>
+        <SWRConfig value={{ provider: () => saved as never, dedupingInterval: 0 }}>
+          <AttentionSlot onAddTransaction={jest.fn()} />
+        </SWRConfig>
+      </ChakraProvider>
+    );
+    await waitFor(() => expect(calls).toContain('/api/attention'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId('card')).not.toBeInTheDocument();
+    expect(saved.has('/api/notices')).toBe(false);
+  });
+
+  it('a newer answer for the same item is written into the card again', async () => {
+    const comeback = (id: string, loggedCount: number) => ({
+      item: {
+        kind: 'comeback',
+        comeback: { challenge: { id, status: 'active', expires_at: future }, loggedCount },
+      },
+    });
+    attention = comeback('ch1', 1);
+    let refetch: (key: string) => Promise<unknown> = async () => undefined;
+    function Grab() {
+      const { mutate } = useSWRConfig();
+      refetch = (key) => mutate(key);
+      return null;
+    }
+    render(
+      <ChakraProvider>
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+          <Grab />
+          <AttentionSlot onAddTransaction={jest.fn()} />
+        </SWRConfig>
+      </ChakraProvider>
+    );
+    expect(await screen.findByTestId('card')).toHaveTextContent('comeback ch1');
+    // The server's next answer (a pull to refresh, a focus): same kind, new data.
+    attention = comeback('ch2', 2);
+    await act(async () => {
+      await refetch('/api/attention');
+    });
+    await waitFor(() => expect(screen.getByTestId('card')).toHaveTextContent('comeback ch2'));
   });
 });

@@ -132,4 +132,11 @@ describe('RecentTransactions', () => {
     expect(screen.getByText('Recent Transactions')).toBeInTheDocument();
     expect(screen.queryByText('Groceries')).not.toBeInTheDocument();
   });
+
+  it('asks for the last 3 transactions (17-6: the slim home shows 3, then „Всички“)', () => {
+    mockUseSWR.mockReturnValue(swrResult({ data: { data: sampleTransactions, count: 2 } }));
+    renderWithChakra(<RecentTransactions />);
+    const key = mockUseSWR.mock.calls[0]![0] as string;
+    expect(new URL(key, 'http://x').searchParams.get('limit')).toBe('3');
+  });
 });

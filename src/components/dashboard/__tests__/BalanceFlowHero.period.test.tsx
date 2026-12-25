@@ -229,4 +229,11 @@ describe('BalanceFlowHero period selector', () => {
     expect(within(group).getByRole('radio', { name: 'periodQuarter' })).toBeChecked();
     expect(within(group).getByRole('radio', { name: 'periodMonth' })).not.toBeChecked();
   });
+
+  it('renders what the page puts in its top row, beside the greeting (17-6: the streak)', () => {
+    render(<BalanceFlowHero topRight={<span data-testid="top-right">pill</span>} />, {
+      wrapper: ChakraProvider,
+    });
+    expect(screen.getByTestId('top-right')).toHaveTextContent('pill');
+  });
 });

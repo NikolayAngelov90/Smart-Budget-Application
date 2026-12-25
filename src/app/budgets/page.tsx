@@ -180,9 +180,11 @@ export default function BudgetsPage() {
           />
         )}
         {(budgetsFailed || categoriesFailed) && (
-          <Box data-testid="budgets-error" role="status">
+          // `alert`: announced as it appears (a `status` that mounts with its text is not).
+          <Box data-testid="budgets-error" role="alert">
             <Text color="fg.muted" mb={2}>
-              {t('budgets.loadFailed')}
+              {/* Only what failed: with the budgets shown, the categories' own text. */}
+              {budgetsFailed ? t('budgets.loadFailed') : t('transactions.failedToLoadCategories')}
             </Text>
             <Button
               variant="outline"

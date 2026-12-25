@@ -76,11 +76,22 @@ describe('useAchievementToast — gamification gate', () => {
       expect(mockToast).toHaveBeenCalledTimes(2);
       for (const [options] of mockToast.mock.calls) {
         expect(options.position).toBe(position);
-        if (phone) {
-          // Above the bottom navigation and the iPhone's home indicator.
-          expect(options.containerStyle.marginBottom).toMatch(/88px.*safe-area-inset-bottom/);
-        }
+        // No per-toast margin: a stack of three would be spaced 88 px apart (the theme lifts
+        // the bottom toast area once).
+        expect(options.containerStyle).toBeUndefined();
       }
     });
+  });
+
+  it('the theme lifts the bottom toast area above the navigation bar, on a phone only', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const theme = require('@/theme').default as { styles: { global: Record<string, unknown> } };
+    const phone = theme.styles.global['@media (max-width: 47.99em)'] as Record<
+      string,
+      { paddingBottom: string }
+    >;
+    expect(phone['#chakra-toast-manager-bottom']!.paddingBottom).toMatch(
+      /88px.*safe-area-inset-bottom/
+    );
   });
 });

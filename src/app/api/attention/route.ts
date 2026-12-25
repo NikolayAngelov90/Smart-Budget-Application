@@ -10,9 +10,11 @@
  * Step 5 is decided on the client, from the budgets the home page loads for its tile; so when
  * none of 1-4 applies, the answer carries the feature introductions for step 6.
  *
- * All sources are read in parallel, as the home page read them before: the comeback challenge is
- * created on read when a return qualifies, whether or not a notice outranks it today, so nothing
- * is lost by waiting (it is still there on a later visit, and on /budgets).
+ * The reads that need nothing (the notices, the transactions count, the feature state) start at
+ * once, alongside the preferences; welcome back and the comeback challenge need the preferences,
+ * so they start when those are in. Every source is read whatever outranks it, as the home page
+ * read them before: the comeback challenge is created on read when a return qualifies, so it is
+ * there on a later visit, and on /budgets at once (its clock runs from creation).
  *
  * Degradation (docs/api-conventions.md#Error-Handling): the slot cannot say what is most
  * important without every source, so any read failure is a 500, never an empty slot cached as if
@@ -24,11 +26,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import { logger } from '@/lib/utils/logger';
 import {
+  disclosureFrom,
   loadComeback,
-  loadDisclosure,
   loadNotices,
   loadReengagement,
 } from '@/lib/attention/sources';
+import { getFeatureState } from '@/lib/services/featureStateService';
 import type { AttentionItem, AttentionResponse } from '@/lib/attention/types';
 import type { UserPreferences } from '@/types/user.types';
 
@@ -47,10 +50,9 @@ export async function GET() {
     }
     const db = supabase as unknown as SupabaseClient;
 
-    // The notices and the transactions count need nothing else: they start at once, alongside
-    // the preferences, which the other three need (17-6, measured: the preferences read used to
-    // run alone first).
+    // Measured (17-6): the preferences read ran alone first; these three need nothing from it.
     const noticesRead = loadNotices(db, user.id);
+    const featureStateRead = getFeatureState(user.id);
     // A query builder runs only when something awaits it: Promise.resolve starts it now.
     const countRead = Promise.resolve(
       supabase
@@ -59,8 +61,16 @@ export async function GET() {
         .eq('user_id', user.id)
     );
     // Both are awaited below; until then a rejection must not count as unhandled.
-    noticesRead.catch(() => undefined);
-    countRead.catch(() => undefined);
+    noticesRead.catch(() => {
+      // swallow-ok: only marks the rejection handled until Promise.all below awaits it and
+      // turns it into the 500.
+    });
+    countRead.catch(() => {
+      // swallow-ok: as above; the count's error is read from its result below.
+    });
+    featureStateRead.catch(() => {
+      // swallow-ok: as above; Promise.all below turns a failure into the 500.
+    });
 
     const { data: profile, error: prefsError } = await supabase
       .from('user_profiles')
@@ -73,16 +83,21 @@ export async function GET() {
     // The opt-out's default is ON (useGamification: `?? true`).
     const gamification = prefs.gamification_enabled ?? true;
 
-    const [notices, transactions, reengagement, comeback, disclosure] = await Promise.all([
+    const [notices, transactions, reengagement, comeback, featureState] = await Promise.all([
       noticesRead,
       countRead,
       loadReengagement(db, user.id, prefs),
       gamification ? loadComeback(user.id) : Promise.resolve(null),
-      loadDisclosure(user.id, prefs),
+      featureStateRead,
     ]);
     if (transactions.error) {
       throw new Error(`transactions count failed: ${transactions.error.message}`);
     }
+    // No count is not zero: it would show the first-transaction prompt to someone with many.
+    if (transactions.count === null || transactions.count === undefined) {
+      throw new Error('transactions count unknown');
+    }
+    const disclosure = disclosureFrom(featureState, prefs);
 
     const challenge = comeback?.challenge;
     const comebackActive =
@@ -92,7 +107,7 @@ export async function GET() {
 
     let item: AttentionItem | null = null;
     if (notices.length > 0) item = { kind: 'notices', notices };
-    else if ((transactions.count ?? 0) === 0) item = { kind: 'firstTransaction' };
+    else if (transactions.count === 0) item = { kind: 'firstTransaction' };
     else if (reengagement.summary) item = { kind: 'welcomeBack', reengagement };
     else if (comebackActive && comeback) item = { kind: 'comeback', comeback };
 

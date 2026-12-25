@@ -70,7 +70,14 @@ export async function loadDisclosure(
   userId: string,
   prefs: Record<string, unknown>
 ): Promise<DisclosureResponse> {
-  const state = await getFeatureState(userId);
+  return disclosureFrom(await getFeatureState(userId), prefs);
+}
+
+/** The answer from a feature state already read (17-6: read alongside the preferences). */
+export function disclosureFrom(
+  state: Awaited<ReturnType<typeof getFeatureState>>,
+  prefs: Record<string, unknown>
+): DisclosureResponse {
   const { unlocked, pending } = computeDisclosure(state, prefs.disclosure_show_all === true);
   return {
     transactionsCount: state.transactions_count,

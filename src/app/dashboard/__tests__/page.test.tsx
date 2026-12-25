@@ -35,8 +35,17 @@ jest.mock('@/components/dashboard/RecentTransactions', () => ({
 }));
 jest.mock('@/components/transactions/TransactionEntryModal', () => ({
   __esModule: true,
-  default: ({ isOpen }: { isOpen: boolean }) =>
-    isOpen ? <div data-testid="transaction-form-open" /> : null,
+  default: ({ isOpen, onSuccess }: { isOpen: boolean; onSuccess: () => Promise<void> }) => (
+    <>
+      {isOpen ? <div data-testid="transaction-form-open" /> : null}
+      <button data-testid="saved-a-transaction" onClick={() => void onSuccess()} />
+    </>
+  ),
+}));
+const mockMutate = jest.fn((..._args: unknown[]) => Promise.resolve());
+jest.mock('swr', () => ({
+  ...jest.requireActual('swr'),
+  useSWRConfig: () => ({ mutate: mockMutate }),
 }));
 jest.mock('@/hooks/usePullToRefresh', () => ({
   usePullToRefresh: () => ({ containerRef: { current: null }, isRefreshing: false }),
@@ -48,7 +57,8 @@ jest.mock('@/lib/hooks/useStreak', () => ({
       streak: {
         current_streak: 5,
         longest_streak: 5,
-        weekly_streak: 1,
+        // Above 1, so the full badge would show the weeks: home must not (17-6).
+        weekly_streak: 3,
         last_log_date: new Date().toLocaleDateString('en-CA'),
       },
     },
@@ -98,6 +108,8 @@ describe('the slim home (17-6)', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByTestId('balance-hero')).toBeInTheDocument();
     expect(screen.getByTestId('hero-top-right')).toHaveTextContent(/5/);
+    // The day streak alone on home: the weeks are on /budgets.
+    expect(screen.getByTestId('hero-top-right')).not.toHaveTextContent(/weekStreak|3 weeks/);
     // The order of the blocks on the page.
     const order = ['balance-hero', 'attention-slot', 'home-tiles', 'recent-transactions'].map(
       (id) =>
@@ -127,6 +139,31 @@ describe('the slim home (17-6)', () => {
     expect(window.location.search).toBe('?utm=x');
     expect(window.location.hash).toBe('#top');
   });
+});
+
+describe('after a transaction (17-6)', () => {
+  const matched = (key: string) =>
+    mockMutate.mock.calls.some(
+      ([matcher]) => typeof matcher === 'function' && (matcher as (k: string) => boolean)(key)
+    );
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    'gamification %s: the slot and the tiles refresh; the score and comeback only when on',
+    async (on, gamified) => {
+      mockUsePrefs.mockReturnValue(prefs(on));
+      renderPage();
+      screen.getByTestId('saved-a-transaction').click();
+      await waitFor(() => expect(matched('/api/attention')).toBe(true));
+      // The first transaction leaves the slot; the tiles' data moves with it.
+      expect(matched('/api/budgets?today=2026-12-25')).toBe(true);
+      expect(matched('/api/transactions?limit=3&offset=0')).toBe(true);
+      expect(matched('/api/gamification/score?today=2026-12-25')).toBe(gamified);
+      expect(matched('/api/comeback')).toBe(gamified);
+    }
+  );
 });
 
 describe('Dashboard performance marks (silent-catch story)', () => {

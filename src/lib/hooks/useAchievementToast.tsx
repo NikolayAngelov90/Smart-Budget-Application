@@ -36,24 +36,17 @@ const MAX_INDIVIDUAL_TOASTS = 3;
 
 /**
  * Where the toasts go (17-6). At the top right they covered a phone page's title and its primary
- * action (/budgets: „Задай бюджет“). On a phone they sit at the bottom, above the navigation bar
- * and the iPhone's home indicator; from `md` up (the sidebar layout) they stay top right.
- * Chakra renders every toast in a `role="status"` region, so they are announced either way.
+ * action (/budgets: „Задай бюджет“). On a phone they sit at the bottom; the theme keeps the bottom
+ * toast area above the navigation bar (`#chakra-toast-manager-bottom`, once for the whole
+ * stack). From `md` up (the sidebar layout) they stay top right. Chakra renders every toast in a
+ * `role="status"` region, as before.
  */
-export function achievementToastPlacement(): {
-  position: 'bottom' | 'top-right';
-  containerStyle?: Record<string, string>;
-} {
+export function achievementToastPlacement(): { position: 'bottom' | 'top-right' } {
   const phone =
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(max-width: 47.99em)').matches;
-  return phone
-    ? {
-        position: 'bottom',
-        containerStyle: { marginBottom: 'calc(88px + env(safe-area-inset-bottom, 0px))' },
-      }
-    : { position: 'top-right' };
+  return { position: phone ? 'bottom' : 'top-right' };
 }
 
 export function useAchievementToast(): (keys: AchievementKey[] | undefined) => void {

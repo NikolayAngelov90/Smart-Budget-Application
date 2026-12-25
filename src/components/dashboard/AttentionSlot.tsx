@@ -9,10 +9,10 @@
  * The server decides steps 1-4 and sends step 6's data (`/api/attention`, one call instead of
  * four); step 5 comes from the budgets the home page already loads for its tile.
  *
- * Each item is its existing card, unchanged. The card reads its own SWR key, so the slot first
- * writes the server's answer into that key (once per key per visit, before the card mounts: never
- * over a request in flight) and mounts the card with `revalidateOnMount: false`, so showing it
- * costs no second request. The card's own actions (dismiss) work on that key as before.
+ * Each item is its existing card, unchanged. The card reads its own SWR key, so the slot writes
+ * this visit's answer into that key (before the card mounts, and again when the answer changes)
+ * and mounts the card with `revalidateOnMount: false`, so showing it costs no second request.
+ * The card's own actions (dismiss) work on that key as before.
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -84,6 +84,7 @@ function BudgetAttentionCard({
         bg={over ? 'expense' : 'warning.fg'}
       />
       <Box minW={0} flex={1}>
+        {/* One line, as Niki set: a long name is shortened first; the amounts stay whole. */}
         <Flex fontWeight={600} color="fg" gap={1} minW={0} whiteSpace="nowrap">
           <Text as="span" noOfLines={1} wordBreak="break-all">
             {t('attentionName', { name })}
@@ -126,15 +127,22 @@ type Shown =
 
 export function AttentionSlot({ onAddTransaction }: { onAddTransaction: () => void }) {
   const { mutate } = useSWRConfig();
-  const { data } = useSWR<AttentionResponse>(ATTENTION_KEY, fetchAttention, {
+  const { data, isValidating } = useSWR<AttentionResponse>(ATTENTION_KEY, fetchAttention, {
     dedupingInterval: 5000,
     revalidateOnFocus: true,
     keepPreviousData: true,
   });
   const { data: budgets } = useBudgets();
 
+  // Only THIS visit's answer decides the slot: a saved answer from an earlier visit could carry
+  // a notice dismissed since, and writing it into the notices' key would bring it back.
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    if (data && !isValidating) setFresh(true);
+  }, [data, isValidating]);
+
   const shown = useMemo<Shown>(() => {
-    if (!data) return null;
+    if (!data || !fresh) return null;
     const item = data.item;
     if (item?.kind === 'notices') {
       return { key: ACCOUNT_NOTICES_KEY, data: item.notices, card: <AccountNoticesCard /> };
@@ -168,6 +176,9 @@ export function AttentionSlot({ onAddTransaction }: { onAddTransaction: () => vo
     // introduction that a budget would replace a moment later. A failed budgets read leaves
     // `budgets` undefined too: the slot then stays empty (it cannot know the order).
     if (!budgets) return null;
+    // Amounts still waiting for conversion: the statuses are computed without them, so which
+    // budget is over is not known (degradation policy: partial is suppressed, never guessed).
+    if ((budgets.pendingCount ?? 0) > 0) return null;
     const urgent = budgets.budgets.find((b) => b.status === 'over' || b.status === 'warning');
     if (urgent) {
       return {
@@ -186,28 +197,29 @@ export function AttentionSlot({ onAddTransaction }: { onAddTransaction: () => vo
       return { key: DISCLOSURE_KEY, data: data.disclosure, card: <FeatureIntroCard /> };
     }
     return null;
-  }, [data, budgets, onAddTransaction]);
+  }, [data, fresh, budgets, onAddTransaction]);
 
-  // Write the answer into the card's key before the card mounts, once per key per visit.
-  const [seeded, setSeeded] = useState<ReadonlySet<string>>(() => new Set());
+  // Write the answer into the card's key before the card first mounts, and again whenever a
+  // newer answer comes (pull to refresh, focus, a transaction): what was written last, per key.
+  const [written, setWritten] = useState<ReadonlyMap<string, unknown>>(() => new Map());
   const seedKey = shown?.key ?? null;
   const seedData = shown?.data;
   useEffect(() => {
-    if (!seedKey || seeded.has(seedKey)) return;
+    if (!seedKey || written.get(seedKey) === seedData) return;
     let live = true;
     mutate(seedKey, seedData, { revalidate: false })
       .catch(() => {
         // swallow-ok: writing a value into the cache does not fetch; the card then reads it.
       })
       .finally(() => {
-        if (live) setSeeded((prev) => new Set(prev).add(seedKey));
+        if (live) setWritten((prev) => new Map(prev).set(seedKey, seedData));
       });
     return () => {
       live = false;
     };
-  }, [seedKey, seedData, seeded, mutate]);
+  }, [seedKey, seedData, written, mutate]);
 
   if (!shown) return null;
-  if (shown.key && !seeded.has(shown.key)) return null;
+  if (shown.key && !written.has(shown.key)) return null;
   return <SWRConfig value={{ revalidateOnMount: false }}>{shown.card}</SWRConfig>;
 }

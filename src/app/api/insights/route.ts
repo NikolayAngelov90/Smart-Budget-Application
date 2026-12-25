@@ -65,9 +65,13 @@ export async function GET(request: NextRequest) {
     const typeParam = searchParams.get('type');
     const searchQuery = searchParams.get('search');
     // 17-6: the home page's Анализи tile counts the insights of the last days ("3 нови").
-    // A day (yyyy-MM-dd); anything else is ignored rather than guessed at.
+    // An instant (the person's own midnight, from the client); anything else is ignored rather
+    // than guessed at.
     const sinceParam = searchParams.get('since');
-    const since = sinceParam && /^\d{4}-\d{2}-\d{2}$/.test(sinceParam) ? sinceParam : null;
+    const since =
+      sinceParam && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(sinceParam)
+        ? sinceParam
+        : null;
 
     // Validate and parse limit (default: 20, max: 100)
     let limit = 20;

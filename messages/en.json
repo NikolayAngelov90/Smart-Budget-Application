@@ -782,7 +782,8 @@
     "dateFormatIso": "YYYY-MM-DD (ISO)",
     "currencyChangeConfirm": "Change your base currency to {currency}? Amounts you have already entered will be converted once, at today's rate. The original amounts are kept as you entered them, and goals keep their own currency.",
     "currencyChangeRefused": "Today's exchange rates are not available, so your currency was not changed. Please try again later.",
-    "personalizationSummary": "Features and achievements"
+    "personalizationSummary": "Features and achievements",
+    "accountNotices": "Account notices"
   },
   "onboarding": {
     "welcome": "Welcome to Smart Budget!",

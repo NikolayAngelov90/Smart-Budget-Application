@@ -18,25 +18,29 @@ jest.mock('@/lib/attention/sources', () => ({
   loadNotices: jest.fn(),
   loadReengagement: jest.fn(),
   loadComeback: jest.fn(),
-  loadDisclosure: jest.fn(),
+  disclosureFrom: jest.fn(),
 }));
+jest.mock('@/lib/services/featureStateService', () => ({ getFeatureState: jest.fn() }));
 jest.mock('@/lib/utils/logger', () => ({ logger: { info: jest.fn(), error: jest.fn() } }));
 
 import { createClient } from '@/lib/supabase/server';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import {
+  disclosureFrom,
   loadComeback,
-  loadDisclosure,
   loadNotices,
   loadReengagement,
 } from '@/lib/attention/sources';
+import { getFeatureState } from '@/lib/services/featureStateService';
 import { GET } from '../route';
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>;
 const notices = loadNotices as jest.Mock;
 const reengagement = loadReengagement as jest.Mock;
 const comeback = loadComeback as jest.Mock;
-const disclosure = loadDisclosure as jest.Mock;
+const disclosure = disclosureFrom as jest.Mock;
+const featureState = getFeatureState as jest.Mock;
+const STATE = { transactions_count: 9, days_active: 4 };
 
 const future = new Date(Date.now() + 3 * 86_400_000).toISOString();
 const past = new Date(Date.now() - 86_400_000).toISOString();
@@ -70,7 +74,8 @@ beforeEach(() => {
   notices.mockResolvedValue([]);
   reengagement.mockResolvedValue({ summary: null });
   comeback.mockResolvedValue({ challenge: null, loggedCount: 0 });
-  disclosure.mockResolvedValue(DISCLOSURE);
+  featureState.mockResolvedValue(STATE);
+  disclosure.mockReturnValue(DISCLOSURE);
 });
 
 async function body() {
@@ -149,7 +154,8 @@ describe('GET /api/attention', () => {
     const db = setup({ prefs: { disclosure_show_all: true } });
     await GET();
     expect(db.callsTo('user_profiles', 'eq')).toContainEqual(['id', 'u1']);
-    expect(disclosure).toHaveBeenCalledWith('u1', { disclosure_show_all: true });
+    expect(featureState).toHaveBeenCalledWith('u1');
+    expect(disclosure).toHaveBeenCalledWith(STATE, { disclosure_show_all: true });
     expect(reengagement).toHaveBeenCalledWith(expect.anything(), 'u1', {
       disclosure_show_all: true,
     });
@@ -159,7 +165,7 @@ describe('GET /api/attention', () => {
     ['the notices', () => notices.mockRejectedValue(new Error('x'))],
     ['welcome back', () => reengagement.mockRejectedValue(new Error('x'))],
     ['the comeback challenge', () => comeback.mockRejectedValue(new Error('x'))],
-    ['the feature introductions', () => disclosure.mockRejectedValue(new Error('x'))],
+    ['the feature state', () => featureState.mockRejectedValue(new Error('x'))],
   ])('500 when %s cannot be read (never an empty slot)', async (_what, fail) => {
     setup();
     fail();
@@ -171,5 +177,37 @@ describe('GET /api/attention', () => {
     expect((await GET()).status).toBe(500);
     setup({ prefsError: { message: 'x' } });
     expect((await GET()).status).toBe(500);
+  });
+
+  it('500 when the count comes back empty (no count is not zero: never the first-transaction prompt)', async () => {
+    setup({ count: null as unknown as number });
+    expect((await GET()).status).toBe(500);
+  });
+
+  it('the notices, the count and the feature state start before the preferences answer', async () => {
+    const db = setup();
+    let answerPrefs: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      answerPrefs = resolve;
+    });
+    // Hold the preferences read: whatever starts before it answers does not wait for it.
+    const realFrom = db.client.from.bind(db.client);
+    (db.client as unknown as { from: (t: string) => unknown }).from = (table: string) => {
+      const chain = realFrom(table) as { maybeSingle?: () => Promise<unknown> };
+      if (table === 'user_profiles' && chain.maybeSingle) {
+        const original = chain.maybeSingle.bind(chain);
+        chain.maybeSingle = () => held.then(original);
+      }
+      return chain;
+    };
+    const pending = GET();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(notices).toHaveBeenCalled();
+    expect(featureState).toHaveBeenCalled();
+    expect(db.callsTo('transactions', 'select')).toHaveLength(1);
+    expect(reengagement).not.toHaveBeenCalled();
+    answerPrefs();
+    expect((await pending).status).toBe(200);
+    expect(reengagement).toHaveBeenCalled();
   });
 });

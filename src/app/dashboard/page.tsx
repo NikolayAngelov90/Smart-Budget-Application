@@ -214,8 +214,9 @@ export default function DashboardPage() {
             // recorded the transaction server-side, and the next focus/refresh refetches.
           });
           // The first transaction leaves the attention slot; the score and the comeback
-          // challenge move with each log (15.2 AC #4, 15.4).
-          await revalidate([...HOME_KEYS, SCORE_KEY, COMEBACK_KEY]);
+          // challenge move with each log (15.2 AC #4, 15.4), only with gamification on (15.6:
+          // their GETs evaluate achievements and create challenges on the server).
+          await revalidate(gamification ? [...HOME_KEYS, SCORE_KEY, COMEBACK_KEY] : HOME_KEYS);
         }}
       />
     </Box>

@@ -30,7 +30,11 @@ jest.mock('@/lib/insightsHub/useInsightsTopics', () => ({
     value: 'hub.tile.forecastValue(~1358 €)',
   }),
 }));
-let mockBudgets: { data?: { budgets: { status: string }[] }; isLoading: boolean };
+let mockBudgets: {
+  data?: { budgets: { status: string }[]; pendingCount?: number };
+  isLoading: boolean;
+  error?: Error;
+};
 jest.mock('@/lib/hooks/useBudgets', () => ({ useBudgets: () => mockBudgets }));
 let mockGamification = true;
 jest.mock('@/lib/hooks/useGamification', () => ({
@@ -42,9 +46,11 @@ jest.mock('@/lib/hooks/useBudgetScore', () => ({
 jest.mock('@/lib/hooks/useClientToday', () => ({ useClientToday: () => '2026-12-25' }));
 
 let insightsTotal = 3;
+let insightsFail = false;
 beforeEach(() => {
   mockGamification = true;
   insightsTotal = 3;
+  insightsFail = false;
   mockCategories = {
     id: 'categories',
     href: '/insights/categories',
@@ -54,10 +60,11 @@ beforeEach(() => {
     parts: { category: 'Транспорт', amount: '183,00 €' },
   };
   mockBudgets = { data: { budgets: [{ status: 'over' }, { status: 'ok' }] }, isLoading: false };
-  global.fetch = jest.fn(async () => ({
-    ok: true,
-    json: async () => ({ total: insightsTotal }),
-  })) as unknown as typeof fetch;
+  global.fetch = jest.fn(async () =>
+    insightsFail
+      ? { ok: false, status: 500, json: async () => ({}) }
+      : { ok: true, json: async () => ({ total: insightsTotal }) }
+  ) as unknown as typeof fetch;
 });
 
 function renderTiles() {
@@ -113,8 +120,10 @@ describe('HomeTiles', () => {
     renderTiles();
     await waitFor(() => expect(tile('/insights')).toHaveTextContent('hub.tile.insightsNew(3)'));
     expect(global.fetch).toHaveBeenCalledWith(newInsightsKey('2026-12-25'));
+    // 7 calendar days including today: from the person's own midnight six days ago, as an instant.
+    const since = new Date('2026-12-19T00:00:00').toISOString();
     expect(newInsightsKey('2026-12-25')).toBe(
-      '/api/insights?limit=1&dismissed=false&since=2026-12-18'
+      `/api/insights?limit=1&dismissed=false&since=${encodeURIComponent(since)}`
     );
   });
 
@@ -123,5 +132,28 @@ describe('HomeTiles', () => {
     renderTiles();
     await waitFor(() => expect(tile('/insights')).toHaveTextContent('hub.tile.insightsNone'));
     expect(screen.queryByText(/insightsNew/)).not.toBeInTheDocument();
+  });
+
+  it('Бюджети: amounts waiting for conversion: how many wait, never a guessed status', () => {
+    mockBudgets = { data: { budgets: [{ status: 'ok' }], pendingCount: 2 }, isLoading: false };
+    renderTiles();
+    expect(tile('/budgets')).toHaveTextContent('common.notYetConverted(2)');
+    expect(tile('/budgets')).not.toHaveTextContent('hub.tile.budgetsOk');
+  });
+
+  it('a failed read says so, never an empty tile (principle 4)', async () => {
+    mockBudgets = { data: undefined, isLoading: false, error: new Error('500') };
+    insightsFail = true;
+    render(
+      <ChakraProvider>
+        <SWRConfig
+          value={{ provider: () => new Map(), dedupingInterval: 0, shouldRetryOnError: false }}
+        >
+          <HomeTiles />
+        </SWRConfig>
+      </ChakraProvider>
+    );
+    expect(tile('/budgets')).toHaveTextContent('budgets.loadFailed');
+    await waitFor(() => expect(tile('/insights')).toHaveTextContent('insights.failedToLoad'));
   });
 });

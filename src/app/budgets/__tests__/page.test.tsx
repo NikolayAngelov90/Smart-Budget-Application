@@ -326,6 +326,11 @@ describe('/budgets', () => {
     expect(await screen.findByTestId('budgets-error')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Food' })).toBeInTheDocument();
     expect(setBudgetButton()).toBeDisabled();
+    // It says what failed: the categories, not the budgets (which are on the screen).
+    expect(screen.getByTestId('budgets-error')).toHaveTextContent(
+      'transactions.failedToLoadCategories'
+    );
+    expect(screen.getByTestId('budgets-error')).not.toHaveTextContent('budgets.loadFailed');
     const before = fetchCalls.filter((c) => c.url === '/api/categories').length;
     mockCategories = [cat({ id: 'travel', name: asStoredName('Travel') })];
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
@@ -377,7 +382,7 @@ describe('/budgets', () => {
     mockBudgets = { ...mockBudgets, data: undefined, error: new Error('500') };
     renderPage();
     const box = screen.getByTestId('budgets-error');
-    expect(box).toHaveAttribute('role', 'status');
+    expect(box).toHaveAttribute('role', 'alert');
     expect(box).toHaveTextContent('budgets.loadFailed');
     expect(screen.queryByTestId('budgets-empty')).not.toBeInTheDocument();
   });

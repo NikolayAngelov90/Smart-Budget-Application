@@ -36,6 +36,9 @@ jest.mock('next/link', () => {
 jest.mock('@/components/dashboard/AccountNoticesCard', () => ({
   AccountNoticesCard: () => <div data-testid="account-notices" />,
 }));
+jest.mock('@/lib/hooks/useAccountNotices', () => ({
+  useAccountNotices: () => ({ notices: [], isLoading: false, dismiss: jest.fn() }),
+}));
 jest.mock('@/components/settings/sections/AccountSection', () => ({
   AccountSection: () => <div data-testid="section-account" />,
 }));

@@ -21,15 +21,18 @@ import { useBudgets } from '@/lib/hooks/useBudgets';
 import { useBudgetScore } from '@/lib/hooks/useBudgetScore';
 import { useGamification } from '@/lib/hooks/useGamification';
 import { useClientToday } from '@/lib/hooks/useClientToday';
-import { toLocalISODate } from '@/lib/utils/date';
 
 /** "New" for the Анализи tile: created in the last 7 days, not dismissed. */
 export const NEW_INSIGHTS_DAYS = 7;
 
-/** The request the Анализи tile makes: only the count (`total`) is read. */
+/**
+ * The request the Анализи tile makes: only the count (`total`) is read. The window is 7 calendar
+ * days including today, from the person's OWN midnight six days ago, sent as an instant (the
+ * stored time is a timestamp; a bare date would be the server's midnight).
+ */
 export function newInsightsKey(today: string): string {
-  const since = toLocalISODate(subDays(new Date(`${today}T12:00:00`), NEW_INSIGHTS_DAYS));
-  return `/api/insights?limit=1&dismissed=false&since=${since}`;
+  const since = subDays(new Date(`${today}T00:00:00`), NEW_INSIGHTS_DAYS - 1).toISOString();
+  return `/api/insights?limit=1&dismissed=false&since=${encodeURIComponent(since)}`;
 }
 
 async function fetchTotal(url: string): Promise<{ total: number }> {
@@ -42,12 +45,18 @@ type Tile = HubTopic & { key: string };
 
 function useBudgetsTile(): Tile {
   const t = useTranslations();
-  const { data, isLoading } = useBudgets();
+  const { data, isLoading, error } = useBudgets();
   const { enabled } = useGamification();
   const { data: score } = useBudgetScore();
   const base = { key: 'budgets', href: '/budgets', title: t('hub.tile.budgets') };
-  if (!data) return { ...base, isLoading };
+  // A failed read is said, never an empty tile (principle 4).
+  if (!data) return error ? { ...base, value: t('budgets.loadFailed') } : { ...base, isLoading };
   if (data.budgets.length === 0) return { ...base, value: t('budgets.setBudget') };
+  // Statuses computed without amounts still waiting for conversion are not known (degradation
+  // policy: a partial figure is suppressed): the tile says how many wait instead.
+  if ((data.pendingCount ?? 0) > 0) {
+    return { ...base, value: t('common.notYetConverted', { count: data.pendingCount }) };
+  }
   const over = data.budgets.filter((b) => b.status === 'over').length;
   const s = enabled ? score?.budgetScore : undefined;
   return {
@@ -61,7 +70,7 @@ function useBudgetsTile(): Tile {
 function useInsightsTile(): Tile {
   const t = useTranslations();
   const today = useClientToday();
-  const { data, isLoading } = useSWR(newInsightsKey(today), fetchTotal, {
+  const { data, isLoading, error } = useSWR(newInsightsKey(today), fetchTotal, {
     dedupingInterval: 5000,
     revalidateOnFocus: true,
     keepPreviousData: true,
@@ -75,7 +84,9 @@ function useInsightsTile(): Tile {
       ? data.total > 0
         ? t('hub.tile.insightsNew', { count: data.total })
         : t('hub.tile.insightsNone')
-      : undefined,
+      : error
+        ? t('insights.failedToLoad')
+        : undefined,
   };
 }
 
