@@ -42,7 +42,7 @@ jest.mock('@/components/transactions/TransactionEntryModal', () => ({
     </>
   ),
 }));
-const mockMutate = jest.fn((..._args: unknown[]) => Promise.resolve());
+const mockMutate = jest.fn((...args: unknown[]) => Promise.resolve(args.length));
 jest.mock('swr', () => ({
   ...jest.requireActual('swr'),
   useSWRConfig: () => ({ mutate: mockMutate }),
