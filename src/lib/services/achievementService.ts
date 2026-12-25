@@ -80,9 +80,8 @@ export async function unlockAchievements(
     await dispatchCategorizedPush(userId, 'milestones', {
       type: 'achievement',
       message: { event: 'achievements', count: inserted.length },
-      // Story 16.8 moved achievements off the settings index and onto the
-      // Personalization sub-page; '/settings' now lands on a bare menu.
-      data: { url: '/settings/personalization' },
+      // The achievements list lives on /budgets, next to the score (17-5, D2).
+      data: { url: '/budgets' },
     });
   }
 

@@ -149,7 +149,7 @@ describe('BudgetHealthCard', () => {
     expect(screen.getByText(/Over budget by/)).toBeInTheDocument();
   });
 
-  it('links to the categories page for budget management', () => {
+  it('links to /budgets, where budgets are set (17-5, D1)', () => {
     mockUseBudgets.mockReturnValue(
       hookResult({
         data: { budgets: [makeBudget()], month: '2026-07', baseCurrency: 'EUR', pendingCount: 0 },
@@ -158,7 +158,26 @@ describe('BudgetHealthCard', () => {
     renderWithChakra(<BudgetHealthCard />);
 
     const link = screen.getByRole('link', { name: 'Manage budgets' });
-    expect(link).toHaveAttribute('href', '/categories');
+    expect(link).toHaveAttribute('href', '/budgets');
+  });
+
+  it('on /budgets: each budget carries its editor, in a group named by its category, and no link to itself', () => {
+    mockUseBudgets.mockReturnValue(
+      hookResult({
+        data: { budgets: [makeBudget()], month: '2026-07', baseCurrency: 'EUR', pendingCount: 0 },
+      })
+    );
+    const renderEditor = jest.fn((_budget, name: string) => <button>edit {name}</button>);
+    renderWithChakra(<BudgetHealthCard renderEditor={renderEditor} />);
+
+    expect(screen.queryByRole('link', { name: 'Manage budgets' })).not.toBeInTheDocument();
+    const name = renderEditor.mock.calls[0]![1];
+    const group = screen.getByRole('group', { name });
+    expect(group).toContainElement(screen.getByRole('button', { name: `edit ${name}` }));
+    expect(renderEditor).toHaveBeenCalledWith(
+      expect.objectContaining({ id: makeBudget().id }),
+      name
+    );
   });
 
   it('MUST-FIND: the currency the server named, and how many amounts are waiting (T10)', () => {

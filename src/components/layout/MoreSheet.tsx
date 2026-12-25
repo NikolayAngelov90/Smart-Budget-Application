@@ -4,7 +4,7 @@
  * MoreSheet — mobile "More" overflow.
  *
  * The bottom tab bar only fits a few primary destinations + the centre Add, so
- * the secondary ones (Categories, Goals, Household, Settings) used to be
+ * the secondary ones (Categories, Budgets, Goals, Household, Settings) used to be
  * reachable on mobile ONLY via avatar -> Settings -> "Manage" list (3-4 taps).
  * This thumb-reachable sheet — opened from a "More" tab — surfaces them in one
  * tap, and the management rows carry an inline "+" so adding a category/goal is
@@ -31,6 +31,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { HouseholdIcon } from '@/components/icons/HouseholdIcon';
+import { BudgetIcon } from '@/components/icons/BudgetIcon';
 
 interface MoreSheetProps {
   isOpen: boolean;
@@ -56,6 +57,7 @@ export function MoreSheet({ isOpen, onClose }: MoreSheetProps) {
       icon: AtSignIcon,
       add: { href: '/categories?new=1', label: t('addCategory') },
     },
+    { href: '/budgets', label: t('budgets'), icon: BudgetIcon },
     {
       href: '/goals',
       label: t('goals'),

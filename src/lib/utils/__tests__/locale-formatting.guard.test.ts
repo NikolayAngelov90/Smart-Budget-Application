@@ -119,7 +119,7 @@ const ALLOWED: Record<string, string> = {
     "en-CA only to produce yyyy-mm-dd (a machine date in the person's time zone)",
   "src/lib/services/pushService.ts  Intl.DateTimeFormat('en-US') - no app locale":
     'reads the local HOUR as a number for quiet hours; nothing is shown',
-  'src/components/categories/BudgetEditor.tsx  budget.limit_amount.toFixed()':
+  'src/components/budgets/BudgetEditor.tsx  budget.limit_amount.toFixed()':
     'the value of an input, which reads both a comma and a point',
   'src/components/transactions/TransactionEntryModal.tsx  parsed.toFixed()':
     'the value of an input, which reads both a comma and a point',

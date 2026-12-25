@@ -33,6 +33,7 @@ const PUBLIC = [
 /** Need a session (the middleware sends the person to /login and back). */
 const PROTECTED = [
   '/analytics',
+  '/budgets',
   '/categories',
   '/dashboard',
   '/goals',

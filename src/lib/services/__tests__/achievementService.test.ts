@@ -115,7 +115,7 @@ describe('unlockAchievements — batch push (Story 15.5)', () => {
     expect(mockGate).toHaveBeenCalledWith('u-1', 'milestones', {
       type: 'achievement',
       message: { event: 'achievements', count: 1 },
-      data: { url: '/settings/personalization' },
+      data: { url: '/budgets' },
     });
   });
 

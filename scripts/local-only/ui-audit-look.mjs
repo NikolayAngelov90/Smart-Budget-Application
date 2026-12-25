@@ -48,6 +48,7 @@ export const SIGNED_IN = [
   '/dashboard',
   '/transactions',
   '/categories',
+  '/budgets',
   '/goals',
   '/insights',
   '/insights/all',

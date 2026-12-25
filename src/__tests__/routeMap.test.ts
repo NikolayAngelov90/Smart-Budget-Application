@@ -67,6 +67,8 @@ const INSIGHTS_SUB = [
 ];
 /** 17-4 gave each Анализи topic its page; the dashboard keeps them until 17-6, the slim home. */
 const until176 = (topic: string) => ['/dashboard', `/insights/${topic}`];
+/** 17-5 gave budgets, the score and the comeback challenge /budgets; the same rule until 17-6. */
+const budgetsUntil176 = ['/budgets', '/dashboard'];
 
 const CONTRACT: Block[] = [
   // Navigation, on every signed-in page
@@ -94,9 +96,9 @@ const CONTRACT: Block[] = [
   { block: 'FeatureIntroCard', routes: ['/dashboard'] },
   { block: 'AccountNoticesCard', routes: ['/dashboard'] },
   { block: 'FirstTransactionPrompt', routes: ['/dashboard'] },
-  { block: 'ComebackChallengeCard', routes: ['/dashboard'] },
-  { block: 'BudgetScoreRing', routes: ['/dashboard'] },
-  { block: 'BudgetHealthCard', routes: ['/dashboard'] },
+  { block: 'ComebackChallengeCard', routes: budgetsUntil176 },
+  { block: 'BudgetScoreRing', routes: budgetsUntil176 },
+  { block: 'BudgetHealthCard', routes: budgetsUntil176 },
   { block: 'AIBudgetCoach', routes: ['/dashboard'] },
   { block: 'CategorySpendingChart', routes: until176('categories') },
   { block: 'SpendingTrendsChart', routes: until176('trends') },
@@ -147,7 +149,14 @@ const CONTRACT: Block[] = [
     routes: ['/categories'],
   },
   { block: 'CategoryModal', routes: ['/categories'] },
-  { block: 'BudgetEditor', routes: ['/categories'] },
+  // /budgets (17-5): D1, budgets are set here; each category card keeps a line linking here.
+  { block: 'BudgetEditor', routes: ['/budgets'] },
+  { block: 'SetBudgetButton', routes: ['/budgets'] },
+  {
+    block: 'Categories: the budget line, a link to /budgets',
+    marker: jsx('CategoryBudgetLine'),
+    routes: ['/categories'],
+  },
   // /goals
   { block: 'GoalCard', routes: ['/goals'] },
   { block: 'GoalForm', routes: ['/goals'] },
@@ -196,7 +205,8 @@ const CONTRACT: Block[] = [
   },
   // The values plan editor moved next to what it shapes (17-4; spec principle 7).
   { block: 'ValuesPlanSection', routes: ['/insights/values'] },
-  { block: 'AchievementsSection', routes: ['/settings/personalization'] },
+  // D2 (17-5): the achievements next to the score; the switch stays in Personalization.
+  { block: 'AchievementsSection', routes: ['/budgets'] },
   { block: 'DataSection', routes: ['/settings/data'] },
   { block: 'SecuritySection', routes: ['/settings/security'] },
   { block: 'PrivacyCard', routes: ['/settings/security'] },

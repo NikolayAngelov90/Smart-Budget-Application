@@ -1,15 +1,16 @@
 /**
  * Categories page — Story 16-3 caption logic (code-review coverage).
  *
- * Locks in the review patches on `src/app/categories/page.tsx` +
- * `src/components/categories/BudgetEditor.tsx`:
+ * Locks in the review patches on `src/app/categories/page.tsx`:
  *  - the per-category "spent this month" caption renders ONLY when spend is
  *    actually known (endpoint omits zero-spend categories) — never zero-fills
  *    "€0.00" for absent/loading/errored spend (degradation policy);
  *  - the caption is suppressed on categories owned by another household member
  *    (`isOwn === false`), whose spend figure would be the CURRENT user's ~0;
- *  - a budgeted expense card shows BudgetEditor spend-vs-budget (on-brand
- *    tokens) instead of the plain caption — no double display.
+ *  - a budgeted expense card shows its budget line (spend-vs-budget, a link to
+ *    /budgets since 17-5) instead of the plain caption — no double display;
+ *  - the editor is gone from the cards (D1): your own expense card without a
+ *    budget links to /budgets?set=<id>, and no card sets or edits one itself.
  *
  * The real SWR fetcher runs against a mocked `fetch` (branch by URL); the three
  * non-lazy TabPanels each mount the list, so every card's text appears more than
@@ -158,7 +159,7 @@ describe('Categories page — Story 16-3 spend caption', () => {
     expect(screen.queryAllByText('€99.99')).toHaveLength(0);
   });
 
-  it('shows BudgetEditor spend-vs-budget (not the plain caption) for a budgeted expense category', async () => {
+  it('shows the budget line (not the plain caption) for a budgeted expense category, as a link to /budgets', async () => {
     mockCategories = [cat({ id: 'c5', name: asStoredName('Dining'), type: 'expense' })];
     mockBudgets = {
       data: {
@@ -183,11 +184,43 @@ describe('Categories page — Story 16-3 spend caption', () => {
     renderPage();
 
     await screen.findAllByText('Dining');
-    // Budgeted card renders BudgetEditor's spend-of-limit + over-by lines…
-    expect(screen.getAllByText('spentOfLimit').length).toBeGreaterThan(0);
+    // Budgeted card renders its spend-of-limit + over-by lines, inside a link to /budgets…
+    const spent = screen.getAllByText('spentOfLimit');
+    expect(spent.length).toBeGreaterThan(0);
     expect(screen.getAllByText('overBy').length).toBeGreaterThan(0);
-    // …and the plain "spent this month" caption is suppressed (no double display).
+    expect(spent[0]!.closest('a')).toHaveAttribute('href', '/budgets');
+    // …the plain "spent this month" caption is suppressed (no double display)…
     expect(screen.queryAllByText('spentThisMonth')).toHaveLength(0);
+    // …and the card no longer edits the budget itself (D1: that is /budgets).
+    expect(screen.queryAllByText('edit')).toHaveLength(0);
+  });
+
+  it('D1: your own expense card without a budget links to setting one on /budgets', async () => {
+    mockCategories = [
+      cat({ id: 'c6', name: asStoredName('Travel'), type: 'expense' }),
+      cat({ id: 'c7', name: asStoredName('Salary'), type: 'income' }),
+      cat({ id: 'c8', name: asStoredName('Theirs'), type: 'expense', isOwn: false }),
+    ];
+    mockBudgets = { data: { budgets: [] }, mutate: jest.fn() };
+
+    renderPage();
+
+    await screen.findAllByText('Travel');
+    const links = screen.getAllByText('setBudget').map((el) => el.closest('a'));
+    // One per mounted list (three tab panels), all for Travel; none for income or a shared one.
+    expect(new Set(links.map((a) => a?.getAttribute('href')))).toEqual(
+      new Set(['/budgets?set=c6'])
+    );
+  });
+
+  it('shows no budget line until the budgets are known (no "set" over an unseen budget)', async () => {
+    mockCategories = [cat({ id: 'c6', name: asStoredName('Travel'), type: 'expense' })];
+    mockBudgets = { data: undefined, mutate: jest.fn() };
+
+    renderPage();
+
+    await screen.findAllByText('Travel');
+    expect(screen.queryAllByText('setBudget')).toHaveLength(0);
   });
 });
 
