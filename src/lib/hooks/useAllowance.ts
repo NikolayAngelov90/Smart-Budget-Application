@@ -20,9 +20,15 @@ export interface UseAllowanceResult {
   mutate: KeyedMutator<AllowanceResponse>;
 }
 
-export function useAllowance(): UseAllowanceResult {
+export const ALLOWANCE_KEY = '/api/allowance';
+
+/**
+ * `enabled: false` reads nothing (17-6): the transaction form is mounted closed on every page,
+ * and its allowance tag is only needed once it is open (spec section 3, "Data on load").
+ */
+export function useAllowance({ enabled = true }: { enabled?: boolean } = {}): UseAllowanceResult {
   const { data, error, isLoading, mutate } = useSWR<AllowanceResponse>(
-    '/api/allowance',
+    enabled ? ALLOWANCE_KEY : null,
     async (url: string) => {
       const response = await fetch(url);
       if (!response.ok) {

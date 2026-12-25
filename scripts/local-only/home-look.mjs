@@ -184,6 +184,7 @@ export default async function homeLook({ page, context, base, signIn }) {
             visitPage.off('request', onRequest);
             const api = seen.filter((u) => new URL(u).pathname.startsWith('/api/'));
             const routes = [...new Set(api.map((u) => new URL(u).pathname))].sort();
+            into.calls ??= api.map((u) => new URL(u).pathname + new URL(u).search).sort();
             into.requests.push(seen.length);
             into.api.push(api.length);
             into.routes.push(routes.length);
@@ -196,10 +197,20 @@ export default async function homeLook({ page, context, base, signIn }) {
           await visit(repeat);
           if (run === 0) {
             await visitPage.waitForTimeout(800);
-            await visitPage.screenshot({
-              path: path.join(out, `${prefix}-${who}-${profile}.png`),
-              fullPage: true,
+            // The app scrolls inside its own container, so a "full page" shot stops at the
+            // viewport: make the viewport as tall as the tallest scrolling content, then shoot.
+            const tall = await visitPage.evaluate(() =>
+              Math.max(
+                document.documentElement.scrollHeight,
+                ...[...document.querySelectorAll('*')].map((el) => el.scrollHeight + 140)
+              )
+            );
+            await visitPage.setViewportSize({
+              width: options.viewport.width,
+              height: Math.min(tall, 6000),
             });
+            await visitPage.waitForTimeout(500);
+            await visitPage.screenshot({ path: path.join(out, `${prefix}-${who}-${profile}.png`) });
           }
           await local.context.close();
         }
@@ -209,7 +220,10 @@ export default async function homeLook({ page, context, base, signIn }) {
           apiRoutes: stats(v.routes),
           readyMs: stats(v.ready),
         });
-        result.people[who][profile] = { first: summarise(first), repeat: summarise(repeat) };
+        result.people[who][profile] = {
+          first: { ...summarise(first), calls: first.calls },
+          repeat: { ...summarise(repeat), calls: repeat.calls },
+        };
       }
     }
     writeFileSync(path.join(out, `${prefix}-home-load.json`), JSON.stringify(result, null, 1));

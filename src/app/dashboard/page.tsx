@@ -44,6 +44,7 @@ import type { DashboardPeriod } from '@/lib/utils/dashboardPeriod';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import TransactionEntryModal from '@/components/transactions/TransactionEntryModal';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
+import { logger } from '@/lib/utils/logger';
 
 /** What the home page shows, by key prefix (each key carries the client's `?today=` or more). */
 const HOME_KEYS = [
@@ -75,6 +76,49 @@ export default function DashboardPage() {
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     }
   }, []);
+
+  // Story 7.2: performance marks around the first render.
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.performance) {
+      performance.mark('dashboard-render-start');
+    }
+  }, []);
+
+  // Performance monitoring: Mark dashboard render end and measure
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.performance) {
+      // Wait for next tick to ensure DOM is rendered
+      const timeoutId = setTimeout(() => {
+        performance.mark('dashboard-render-end');
+
+        // Measure the time between start and end
+        try {
+          performance.measure('dashboard-render', 'dashboard-render-start', 'dashboard-render-end');
+
+          // Get the measurement
+          const measurements = performance.getEntriesByName('dashboard-render');
+          const lastMeasurement = measurements[measurements.length - 1];
+          if (lastMeasurement) {
+            const renderTime = lastMeasurement.duration;
+            console.log(`📊 Dashboard render time: ${Math.round(renderTime)}ms`);
+
+            // Vercel Analytics automatically captures these performance marks
+            // Check if it exceeds 2s threshold
+            if (renderTime > 2000) {
+              console.warn(
+                `⚠️ Dashboard render time exceeds 2s threshold: ${Math.round(renderTime)}ms`
+              );
+            }
+          }
+        } catch (error) {
+          // The marks may not exist (e.g. a remount). Dev-only diagnostics.
+          logger.debug('Dashboard', '[PERF_MARK_FAILED]', error);
+        }
+      }, 0);
+
+      return () => clearTimeout(timeoutId);
+    }
+  });
 
   const revalidate = useCallback(
     (prefixes: string[]) =>
