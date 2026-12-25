@@ -1075,6 +1075,7 @@
     "overBudget": "Over budget",
     "estimate": "~{amount}",
     "usuallyLater": "Usually spent later in the month",
+    "usuallyPaidByNow": "Usually paid by now",
     "fromTheFifth": "Categories with little earlier spending get a forecast from the 5th of the month."
   },
   "budgets": {

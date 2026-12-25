@@ -287,6 +287,35 @@ describe('BudgetForecast', () => {
       expect(screen.queryByTestId('forecast-usually-later')).toBeNull();
     });
 
+    it('a late bill within its week of grace shows the usuallyPaidByNow line, and only that one (Niki, 2026-12-25)', () => {
+      show([
+        makeForecast({
+          spent_so_far: 0,
+          projected_eom: 650,
+          is_at_risk: false,
+          // Both set (a malformed payload): "paid by now" wins, the two never show together.
+          usually_later: true,
+          usually_paid_by_now: true,
+        }),
+      ]);
+      expect(screen.getByTestId('forecast-usually-paid-by-now')).toHaveTextContent(
+        'usuallyPaidByNow'
+      );
+      expect(screen.queryByTestId('forecast-usually-later')).toBeNull();
+    });
+
+    it.each([
+      ['something is spent', { spent_so_far: 100, projected_eom: 650 }],
+      ['there is no forecast', { spent_so_far: 0, projected_eom: null }],
+      [
+        'a response cached by an older build (no field)',
+        { spent_so_far: 0, projected_eom: 650, usually_paid_by_now: undefined },
+      ],
+    ])('no "usually paid by now" line when %s', (_what, fields) => {
+      show([makeForecast({ is_at_risk: false, usually_paid_by_now: true, ...fields })]);
+      expect(screen.queryByTestId('forecast-usually-paid-by-now')).toBeNull();
+    });
+
     it('no forecast and a budget: no „В рамките“ and no budget line (nothing is known to be on track)', () => {
       show([
         makeForecast({

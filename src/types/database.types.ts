@@ -1408,6 +1408,8 @@ export interface CategoryForecast {
   spent_waiting?: boolean;
   /** The expected spending usually comes after today (F5 is true for the row); optional */
   usually_later?: boolean;
+  /** A bill not paid yet, past its usual day, within its week of grace; optional */
+  usually_paid_by_now?: boolean;
   /** 3-month rolling average monthly spend (0 if no history) */
   historical_avg: number;
   /** An explicit budget already exceeded by what was spent. Only a budget the person set: an

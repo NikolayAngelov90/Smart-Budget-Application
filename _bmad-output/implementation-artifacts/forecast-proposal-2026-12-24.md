@@ -1,6 +1,6 @@
 # The end-of-month forecast: what is wrong, and a proposed method (2026-12-24)
 
-Status (2026-12-24): **C2 DECIDED by Niki and built** (section 10). B was approved as the base; the texts F1, F2, F4 and F5 are approved as drafted, F3 is in Niki's wording, and Q1 and Q2 are yes. Variant C lost on production; C2 is C with a week of grace.
+Status (2026-12-24): **C2 DECIDED by Niki and built** (section 10). (2026-12-25: D1 and D2 decided, the late-bill line built: see "Niki's answers to D1 and D2" at the end.) B was approved as the base; the texts F1, F2, F4 and F5 are approved as drafted, F3 is in Niki's wording, and Q1 and Q2 are yes. Variant C lost on production; C2 is C with a week of grace.
 
 ## 1. What is wrong today
 
@@ -220,7 +220,7 @@ Four layers ran on the code diff of commit 12712c0: blind hunter, edge case hunt
 | #   | Severity | Source                 | Finding                                                                                                                                                                                                                                                                                                                                                                                                                          | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --- | -------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P1  | high     | auditor + edge         | A row with **no forecast** (before the 5th, or waiting for conversion) still showed the green „В рамките“ badge and „спрямо вашия бюджет от …“ whenever it had a budget or an average. That claims "on track" with nothing behind it (UI copy rule; section 8's state "none").                                                                                                                                                   | „В рамките“ and the budget line only with a forecast. „Над бюджета“ stays: spending already past the budget is a fact, and a waiting amount can only add to it.                                                                                                                                                                                                                                                                                                                                                           |
-| P2  | high     | blind                  | **F5 was false for a late bill.** A bill usually paid on the 1st and unpaid on the 5th read „Обикновено се харчи по-късно през месеца“, but it is usually paid earlier. The card could not tell the cases apart.                                                                                                                                                                                                                 | The engine marks a row `usually_later` only when its expected spending usually comes after today (rule 3: spending after today's day; rule 2: a usual payment day after today). F5 shows only then. A late bill shows 0 spent and its forecast with no line. A text for it would need Niki (D2).                                                                                                                                                                                                                          |
+| P2  | high     | blind                  | **F5 was false for a late bill.** A bill usually paid on the 1st and unpaid on the 5th read „Обикновено се харчи по-късно през месеца“, but it is usually paid earlier. The card could not tell the cases apart.                                                                                                                                                                                                                 | The engine marks a row `usually_later` only when its expected spending usually comes after today (rule 3: spending after today's day; rule 2: a usual payment day after today). F5 shows only then. A late bill shows 0 spent and its forecast with no line. A text for it would need Niki (D2). *(2026-12-25: decided and built, see the end.)*                                                                                                                                                                                                                          |
 | P3  | high     | auditor + blind + edge | **An amount waiting for conversion in the 3 months before silently dropped a bill.** `knownHistory` removes such a category's history, so an unpaid bill falls to rule 4 and vanishes. `waitingInComparison` counts that history row only for a category with spending this month, so the hub showed a total missing the bill with no note. The old method never forecast 0-spent categories, so that filter is now out of date. | A category with a waiting amount this month **or in the 3 months before** gets no forecast (`pending_conversion`). The forecast route counts every waiting history row in `pendingCount`, so the hub total has no value and the card shows the note. This deviates from section 5 bullet 2 ("treated as no history"). The degradation policy (partial: suppress, never zero-fill) governs, and bullet 2 would produce exactly a silent partial. `waitingInComparison` itself is unchanged; the score route still uses it. |
 | P4  | medium   | blind                  | A row whose amount this month is waiting showed „Изразходвано 0,00 €“ (or the converted part), a zero-fill. „Над бюджета с …“ would likewise be computed from a partial sum.                                                                                                                                                                                                                                                     | For a row waiting this month: no spent figure and no over-by amount. The badge stays if the converted part alone already exceeds the budget.                                                                                                                                                                                                                                                                                                                                                                              |
 | P5  | medium   | blind + edge           | **Expenses entered ahead for a later day were counted twice.** Rule 3 added the usual after-today spending on top of them, and rule 4 counted their days as spending days.                                                                                                                                                                                                                                                       | Rule 3: spent up to today + the larger of what is already entered for later days and the usual after-today amount. Rule 4: the spending days and the daily rate come from days up to today, and the forecast is never below everything entered this month. Rule 2 keeps max(all spent, usual).                                                                                                                                                                                                                            |
@@ -232,7 +232,7 @@ Four layers ran on the code diff of commit 12712c0: blind hunter, edge case hunt
 | P11 | low      | blind                  | Test title and engine header quoted 10,075 and 876 without saying those are for a 31-day month (the test runs in June). The header's rule 4 sentence did not parse. Neither the type nor the header said why an average never reads as exceeded.                                                                                                                                                                                 | Fix the wording, and comment that the average is not a limit the person set.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | P12 | low      | auditor                | Mutant results were not recorded in this document.                                                                                                                                                                                                                                                                                                                                                                               | Recorded below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
-### Decision needed (for Niki; nothing changed for these)
+### Decision needed (for Niki; nothing changed for these) (decided 2026-12-25: see the end)
 
 - **D1, before the first expense of the month.** The route and card hide the forecast until the month has an expense (unchanged: progressive disclosure, „Ще се появи след първите разходи“). So on the 1st with nothing entered yet, the rent due on the 28th is not shown. C2 could show it. My default: keep the gate as it is.
 - **D2, a text for a late bill.** A bill past its usual day but within its week of grace shows 0 spent and its forecast with no explanation, since F5 would be false (P2). A line such as „Обикновено вече е платено“ (EN: "Usually paid by now") needs Niki's approval.
@@ -306,3 +306,105 @@ Run with `$TEMP/mutmulti.py`, which restores files from copies, on the forecast 
   - R20, waiting history not counted;
   - R21, waiting-history categories not named.
 - **R2 survived and the guard was removed.** `!isExceeded` in the budget-line condition could never change the output: the over-by line already takes that place on an exceeded row with a forecast, and a waiting row has no forecast.
+
+## Niki's answers to D1 and D2 (2026-12-25), and the build
+
+- **D1: keep the card hidden on the 1st until the first expense.** No code change: the gate stays
+  (`computeEndOfMonthForecasts` returns `[]` for a month with no expense, pinned by "returns []
+  when the month has no expenses at all").
+- **D2: the line, slightly reworded:** EN "Usually paid by now" / BG „Обикновено вече е платено
+  по това време“. Built on branch `feat/forecast-late-bill`:
+  - the engine's estimate gains `usuallyPaidByNow`: rule 2 (a bill), nothing paid in the category
+    this month, its latest usual day is BEFORE today (on the day itself neither line: the day is
+    not over), and it is still expected (within the week of grace). Everything else: false;
+  - the API row carries `usually_paid_by_now` (optional: a response cached by an older build has
+    none, and then no line);
+  - the card shows the line when nothing is spent and there is a forecast, under the figures,
+    like F5. Writing the card's test found that the box holding these lines only rendered when
+    one of the other lines did: the new line was never visible. Fixed (the box now includes it).
+
+### Evidence
+
+- Engine and card suites: `Tests:       75 passed, 75 total` (engine: the day before / on / after
+  the usual day, the last day of grace, past grace, partly or fully paid, a bill paid twice a
+  month, not a bill; through `computeEndOfMonthForecasts`; card: shown, and not when something
+  is spent, there is no forecast, or an older cached response has no field).
+- Mutants, restored from copies, each red on the test named for it (control
+  `Tests:       75 passed, 75 total`): F1 the line on the usual day itself
+  `Tests:       1 failed, 74 passed, 75 total`; F2 although something is paid (1); F3 the flag not
+  passed to the card (1); F4 the card line although something is spent (1); F5 the line box
+  without the new line, the bug above (1); F6 the line without a forecast (1). These were renamed
+  L1-L6 in the review (F1-F5 are the texts); verbatim lines below.
+- Screenshots, `epic-17/forecast-late-bill-screens/` (`scripts/local-only/forecast-late-bill-look.mjs`,
+  local stack, Bulgarian; rent 650 € paid on the 22nd of each of the last three months, not yet
+  this month; today the 25th): before (main at 2f9a848) `"Наем В РАМКИТЕ Изразходвано 0,00 €
+  Прогноза ~650 €"`; after `"… Прогноза ~650 € Обикновено вече е платено по това време"`.
+
+### Review triage (2026-12-25, four layers: BH, EC, VG, AA), written before any fix
+
+VG found no verification gap. Mutants of this change are named L1-L8 below (F1-F5 are the texts).
+
+| # | sev | source | finding | route / action |
+|---|---|---|---|---|
+| L-T1 | medium | EC+BH+AA | "Its usual day" is the LATEST payment day of the 3 months (as F5 has always used it). One late month (days 1, 1, 28) makes a bill due on the 1st read "usually spent later" until the 28th and never "usually paid by now"; a bill paid on the 1st and 15th with the first part missed reads "usually later" on day 10. | **decision needed (Niki):** proposal: the usual day is the median of the three months' last payment days, for both lines (the week of grace still counts from the latest). It changes F5's approved behaviour too, so not changed without him. |
+| L-T2 | low | EC+BH | On the last day of the month rule 1 runs first: an unpaid bill still within its week of grace leaves the card, with its line. | **defer:** C2's rule 1, not this change (written under the method's limits). |
+| L-T3 | low | EC+BH | The two lines exclude each other only inside the engine: a malformed payload would show both; the card test that "usually later" is absent could not fail (it passed `usually_later: false`). | **patch:** the card shows at most one, "paid by now" winning; the test passes both true. |
+| L-T4 | low | EC+BH | The look script runs on the last day (where rule 1 hides the row) and asserts nothing, so a wrong "after" passes; its header does not say how "before" was taken. | **patch:** refuses the last day, fails an "after" without exactly one line; header completed. |
+| L-T5 | low | BH+AA | The record: mutant lines not verbatim; mutant names clash with the texts F1-F5; F3's label is wrong (the engine row, not the card); the header, section 11 P2 and "Decision needed" still read D1/D2 as open. | **patch (record).** |
+| L-T6 | low | BH | No mutant for the other returns (rules 1, 3, 4, waiting) turning the flag on. | **patch:** mutants L7, L8. |
+| L-T7 | low | BH | No full gate result recorded (types, lint, format, en/bg parity). | **patch:** `npm run verify`. |
+| L-T8 | low | BH | An entry dated ahead (rent entered today for a later day) hides the line: right (it is handled), but not pinned. | **patch:** a test. |
+| L-T9 | low | BH | The card test title quotes the Bulgarian text while it checks the key. | **patch:** the title says what it checks. |
+
+**For Niki (information, no change):** on the usual day itself neither line shows (the day is not over); a late bill with no budget can read „В рамките“ next to the new line (the badge compares the forecast, which includes the bill, with the usual amount); the line has the same quiet colour as F5 and no date (proposal, if wanted: "Usually paid by the 22nd").
+
+**Dismissed (3):** "today" in UTC (the route uses the person's own date, `resolveClientToday`); a saved response carries the day's flags until it is fetched again (as every row of the card, by design of the cache); groceries on fixed days could read as a bill (the "after" check found exactly one such line, on the rent row).
+
+### Fixes after the review
+
+L-T3 the card shows at most one of the two lines ("paid by now" wins), and its test passes both
+flags; L-T4 the look script refuses the month's last day, fails an "after" without exactly one
+line, and its header says how "before" is taken; L-T5 the header, section 11 P2 and "Decision
+needed" point here, mutants renamed L1-L8; L-T6 mutants L7, L8; L-T8 an entry dated ahead is
+pinned; L-T9 the card test's title says what it checks. (The screenshots above were taken before
+the script's new assertion; their checks then showed the line on exactly one row.)
+
+Mutants after the fixes, verbatim (control `Tests:       75 passed, 75 total`):
+```
+       Tests:       75 passed, 75 total
+  ### L1 "paid by now" on the usual day itself
+       ● the forecast (method C2) › the review of 2026-12-24 › "usually paid by now": a bill not paid yet, past its usual day, within grace › on its usual da
+       Tests:       1 failed, 74 passed, 75 total
+  ### L2 although something is paid (or entered ahead)
+       ● the forecast (method C2) › the review of 2026-12-24 › "usually paid by now": a bill not paid yet, past its usual day, within grace › not once someth
+       Tests:       1 failed, 74 passed, 75 total
+  ### L3 the engine row drops the flag
+       ● the forecast (method C2) › Niki's cases › rent usually on the 1st, not paid by the 5th: listed as expected, "usually paid by now" (Niki, 2026-12-25)
+       Tests:       1 failed, 74 passed, 75 total
+  ### L4 the card line although something is spent
+       ● BudgetForecast › forecast C2 states › no "usually paid by now" line when something is spent
+       Tests:       1 failed, 74 passed, 75 total
+  ### L5 the line box without the new line
+       ● BudgetForecast › forecast C2 states › a late bill within its week of grace shows the usuallyPaidByNow line, and only that one (Niki, 2026-12-25)
+       Tests:       1 failed, 74 passed, 75 total
+  ### L6 the line without a forecast
+       ● BudgetForecast › forecast C2 states › no "usually paid by now" line when there is no forecast
+       Tests:       1 failed, 74 passed, 75 total
+  ### L7 rule 3 (not a bill) turns the flag on
+       ● the forecast (method C2) › the review of 2026-12-24 › "usually paid by now": a bill not paid yet, past its usual day, within grace › past its week o
+       ● the forecast (method C2) › the review of 2026-12-24 › "usually paid by now": a bill not paid yet, past its usual day, within grace › never for spend
+       Tests:       2 failed, 73 passed, 75 total
+  ### L8 both lines at once (no exclusion)
+       ● BudgetForecast › forecast C2 states › a late bill within its week of grace shows the usuallyPaidByNow line, and only that one (Niki, 2026-12-25)
+       Tests:       1 failed, 74 passed, 75 total
+```
+
+`npm run verify` (worktree, `TZ=UTC` as CI runs: before #204 the cache test fails locally between
+local and UTC midnight):
+```
+files linted: 857   errors: 0   warnings: 0 (max 0)
+All matched files use Prettier code style!
+Test Suites: 37 skipped, 363 passed, 363 of 400 total
+Tests:       270 skipped, 4581 passed, 4851 total
+verify: OK for the CI test job ONLY - the RLS suite did NOT run (see the banner above)
+```

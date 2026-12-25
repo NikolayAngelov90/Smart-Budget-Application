@@ -98,6 +98,20 @@ const rentHistory = (day: number) => [3, 4, 5].map((m) => tx(CAT_RENT, 650, m, d
 
 describe('the forecast (method C2)', () => {
   describe("Niki's cases", () => {
+    it('rent usually on the 1st, not paid by the 5th: listed as expected, "usually paid by now" (Niki, 2026-12-25)', () => {
+      const other = [tx(CAT_FOOD, 20, 6, 3)]; // the month has an expense: the card shows
+      const row = forecastOf(CAT_RENT, on(6, 5), other, rentHistory(1))!;
+      expect(row).toMatchObject({
+        spent_so_far: 0,
+        projected_eom: 650,
+        usually_later: false,
+        usually_paid_by_now: true,
+      });
+      // Before its usual day it is "usually later" instead.
+      const early = forecastOf(CAT_RENT, on(6, 5), other, rentHistory(28))!;
+      expect(early).toMatchObject({ usually_later: true, usually_paid_by_now: false });
+    });
+
     it('rent paid on day 1: on day 2 and on day 23 the forecast is 650 (the old method: 9750 and 847.83 in June)', () => {
       const paid = [tx(CAT_RENT, 650, 6, 1)];
       expect(forecastOf(CAT_RENT, on(6, 2), paid, rentHistory(1))!.projected_eom).toBe(650);
@@ -278,13 +292,51 @@ describe('the forecast (method C2)', () => {
       expect(one([[pay(28, 650)], [pay(28, 650)], [pay(28, 650)]], 15)).toEqual({
         projected: 650,
         usuallyLater: true,
+        usuallyPaidByNow: false,
       });
     });
 
-    it('a late bill (usually the 1st, unpaid on day 5) is expected, but not "usually later"', () => {
+    it('a late bill (usually the 1st, unpaid on day 5) is expected, and "usually paid by now"', () => {
       expect(one([[pay(1, 650)], [pay(1, 650)], [pay(1, 650)]], 5)).toEqual({
         projected: 650,
         usuallyLater: false,
+        usuallyPaidByNow: true,
+      });
+    });
+
+    // Niki, 2026-12-25: „Обикновено вече е платено по това време“ for a late bill within grace.
+    describe('"usually paid by now": a bill not paid yet, past its usual day, within grace', () => {
+      const rent = [[pay(10, 650)], [pay(10, 650)], [pay(10, 650)]];
+      it.each([
+        ['the day before its usual day', 9, false],
+        ['on its usual day (the day is not over)', 10, false],
+        ['the day after', 11, true],
+        ['the last day of its week of grace', 17, true],
+        ['past its week of grace (no longer expected)', 18, false],
+      ])('%s (day %i): %s', (_what, day, paidByNow) => {
+        expect(one(rent, day).usuallyPaidByNow).toBe(paidByNow);
+      });
+
+      it('not once something is paid in the category this month', () => {
+        expect(one(rent, 12, [pay(11, 650)]).usuallyPaidByNow).toBe(false);
+        expect(one(rent, 12, [pay(11, 100)]).usuallyPaidByNow).toBe(false);
+        // Entered ahead for a later day: it is handled, so it is not "late".
+        expect(one(rent, 12, [pay(20, 650)]).usuallyPaidByNow).toBe(false);
+      });
+
+      it('a bill paid twice a month: by the later of its usual days', () => {
+        const twice = [
+          [pay(1, 300), pay(15, 300)],
+          [pay(1, 300), pay(15, 300)],
+          [pay(1, 300), pay(15, 300)],
+        ];
+        expect(one(twice, 10)).toMatchObject({ usuallyLater: true, usuallyPaidByNow: false });
+        expect(one(twice, 16)).toMatchObject({ usuallyLater: false, usuallyPaidByNow: true });
+      });
+
+      it('never for spending that is not a bill (rule 3)', () => {
+        const month = [pay(3, 20), pay(8, 10), pay(20, 40)]; // 3 payments: not a bill
+        expect(one([month, month, month], 25).usuallyPaidByNow).toBe(false);
       });
     });
 
