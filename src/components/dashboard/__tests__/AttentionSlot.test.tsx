@@ -15,7 +15,9 @@ import { asStoredName } from '@/lib/categories/categoryName';
 import { AttentionSlot } from '@/components/dashboard/AttentionSlot';
 
 jest.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
+  // The key, and the values it was given, so a test sees what reached the text.
+  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
+    values ? `${key}(${Object.values(values).join('|')})` : key,
   useLocale: () => 'en',
 }));
 jest.mock('@/lib/hooks/useGamification', () => ({
@@ -172,9 +174,13 @@ describe('AttentionSlot', () => {
       },
     };
     renderSlot();
-    expect(await screen.findByRole('region', { name: 'healthTitle' })).toHaveTextContent('Food');
+    const card = await screen.findByRole('region', { name: 'healthTitle' });
+    // The compact form: what is wrong, by how much, one link.
+    expect(card).toHaveTextContent('attentionName(Food)');
+    expect(card).toHaveTextContent(/spentOfLimit\(€240\.00\|€200\.00\)/);
+    expect(card).toHaveTextContent(/overBy\(€40\.00\)/);
     expect(screen.queryByTestId('card')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'manageBudgets' })).toHaveAttribute('href', '/budgets');
+    expect(screen.getByRole('link', { name: 'toBudgets' })).toHaveAttribute('href', '/budgets');
   });
 
   it('6. a feature introduction when no budget needs attention', async () => {

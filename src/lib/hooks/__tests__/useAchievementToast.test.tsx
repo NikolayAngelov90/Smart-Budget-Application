@@ -54,4 +54,33 @@ describe('useAchievementToast — gamification gate', () => {
     result.current([] as never);
     expect(mockToast).not.toHaveBeenCalled();
   });
+
+  describe('placement (17-6: on a phone the toasts covered the title and „Задай бюджет“)', () => {
+    const setPhone = (phone: boolean) => {
+      window.matchMedia = jest.fn((query: string) => ({
+        matches: phone && query.includes('max-width'),
+        media: query,
+      })) as never;
+    };
+
+    it.each([
+      ['a phone', true, 'bottom'],
+      ['a wider screen', false, 'top-right'],
+    ])('on %s: %s', (_what, phone, position) => {
+      setPhone(phone);
+      mockUseGamification.mockReturnValue({ enabled: true, isLoading: false });
+      const { result } = renderHook(() => useAchievementToast());
+      // One key (a single toast) and four (the batch): both placed the same way.
+      result.current(['week_streak'] as never);
+      result.current(['a', 'b', 'c', 'd'] as never);
+      expect(mockToast).toHaveBeenCalledTimes(2);
+      for (const [options] of mockToast.mock.calls) {
+        expect(options.position).toBe(position);
+        if (phone) {
+          // Above the bottom navigation and the iPhone's home indicator.
+          expect(options.containerStyle.marginBottom).toMatch(/88px.*safe-area-inset-bottom/);
+        }
+      }
+    });
+  });
 });

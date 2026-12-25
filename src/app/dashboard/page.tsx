@@ -17,7 +17,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { Box, Flex, Heading, VisuallyHidden } from '@chakra-ui/react';
+import { Box, Flex, Grid, GridItem, Heading, VisuallyHidden } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 // useSWRConfig().mutate is scoped to the app's localStorage cache provider —
 // the module-level `mutate` export binds to SWR's DEFAULT cache and never
@@ -155,21 +155,42 @@ export default function DashboardPage() {
         </Flex>
       )}
 
-      {/* 1. The hero, the streak in its top row (spec section 2). */}
-      <Box mb={{ base: 4, md: 5 }}>
-        <BalanceFlowHero period={period} onPeriodChange={setPeriod} topRight={<StreakBadge />} />
-      </Box>
+      {/* The approved wireframe: on a phone one column in reading order (hero, attention,
+          tiles, transactions); from lg up two columns, the hero on the left and the attention
+          item and the last transactions on the right, the four tiles below both. */}
+      <Grid
+        templateAreas={{
+          base: '"hero" "attention" "tiles" "recent"',
+          lg: '"hero attention" "hero recent" "tiles tiles"',
+        }}
+        templateColumns={{ base: 'minmax(0, 1fr)', lg: 'minmax(0, 1.4fr) minmax(0, 1fr)' }}
+        templateRows={{ lg: 'auto 1fr auto' }}
+        columnGap={{ lg: 6 }}
+      >
+        {/* 1. The hero, the day streak beside the greeting (spec section 2). */}
+        <GridItem area="hero" mb={{ base: 4, md: 5, lg: 6 }}>
+          <BalanceFlowHero
+            period={period}
+            onPeriodChange={setPeriod}
+            topRight={<StreakBadge variant="days" />}
+          />
+        </GridItem>
 
-      {/* 2. One item that needs attention, or nothing. */}
-      <AttentionSlot onAddTransaction={() => setIsTransactionModalOpen(true)} />
+        {/* 2. One item that needs attention, or nothing. */}
+        <GridItem area="attention">
+          <AttentionSlot onAddTransaction={() => setIsTransactionModalOpen(true)} />
+        </GridItem>
 
-      {/* 3. Four tiles, each one tap from its page. */}
-      <HomeTiles />
+        {/* 3. Four tiles, each one tap from its page. */}
+        <GridItem area="tiles">
+          <HomeTiles />
+        </GridItem>
 
-      {/* 4. The last 3 transactions → „Всички“. */}
-      <Box mb={{ base: 6, md: 8 }}>
-        <RecentTransactions />
-      </Box>
+        {/* 4. The last 3 transactions → „Всички“. */}
+        <GridItem area="recent" mb={{ base: 6, md: 8 }}>
+          <RecentTransactions />
+        </GridItem>
+      </Grid>
 
       {/* The first-transaction prompt and the installed app's shortcut open this form. */}
       <TransactionEntryModal

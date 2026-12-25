@@ -10,7 +10,9 @@
       "budgetsOver": "{count, plural, one {# over budget} other {# over budget}}",
       "budgetsOk": "All within budget",
       "insights": "Insights",
-      "insightsNew": "{count, plural, one {# new} other {# new}}"
+      "insightsNew": "{count, plural, one {# new} other {# new}}",
+      "score": "Score: {score}",
+      "insightsNone": "Nothing new"
     },
     "condition": {
       "firstSpending": "your first expenses",
@@ -779,7 +781,8 @@
     "dateFormatEu": "DD/MM/YYYY (European)",
     "dateFormatIso": "YYYY-MM-DD (ISO)",
     "currencyChangeConfirm": "Change your base currency to {currency}? Amounts you have already entered will be converted once, at today's rate. The original amounts are kept as you entered them, and goals keep their own currency.",
-    "currencyChangeRefused": "Today's exchange rates are not available, so your currency was not changed. Please try again later."
+    "currencyChangeRefused": "Today's exchange rates are not available, so your currency was not changed. Please try again later.",
+    "personalizationSummary": "Features and achievements"
   },
   "onboarding": {
     "welcome": "Welcome to Smart Budget!",
@@ -1101,7 +1104,12 @@
     "remainingThisMonth": "{amount} left this month",
     "overBy": "Over budget by {amount}",
     "overBudgetWarning": "{count, plural, one {1 category is over budget this month} other {# categories are over budget this month}}",
-    "progressAriaLabel": "{name} budget usage: {pct}%"
+    "progressAriaLabel": "{name} budget usage: {pct}%",
+    "attentionName": "{name}:",
+    "toBudgets": "Go to budgets",
+    "empty": "No budgets yet. Set a monthly amount for a category to see what is left of it.",
+    "loadFailed": "Couldn't load your budgets. Try again.",
+    "allSet": "Every expense category has a budget."
   },
   "wishlist": {
     "title": "Wishlist",
@@ -1173,7 +1181,7 @@
   "achievements": {
     "heading": "Achievements",
     "toastTitle": "Achievement unlocked!",
-    "toastBatch": "{count} achievements unlocked!",
+    "toastBatch": "{count} achievements unlocked! See them all in Budgets.",
     "unlockedOn": "Unlocked {date}",
     "locked": "Locked",
     "names": {
@@ -1468,7 +1476,7 @@
     "milestoneBody": "\"{goal}\" has reached {percent}% of its target.",
     "welcomeBackTitle": "Your streak is waiting",
     "welcomeBackBody": "We saved your progress — log a transaction to pick up where you left off.",
-    "achievementsBody": "{count, plural, one {You earned a new badge.} other {You earned # new badges.}}",
+    "achievementsBody": "{count, plural, one {You earned a new badge. See it in Budgets.} other {You earned # new badges. See them in Budgets.}}",
     "digestTitle": "Your weekly digest is ready",
     "digestBody": "See how last week went and what to watch this week.",
     "invitedTitle": "Household invitation",

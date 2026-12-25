@@ -126,6 +126,17 @@ describe('StreakBadge', () => {
     ).toBeInTheDocument();
   });
 
+  it('the home page variant shows the day streak alone, and still tells screen readers all of it (17-6)', () => {
+    mockUseStreak.mockReturnValue(hookResult({ data: { streak: makeStreak() } }));
+    renderWithChakra(<StreakBadge variant="days" />);
+
+    expect(screen.getByText('7-day streak')).toBeInTheDocument();
+    expect(screen.queryByText('3 weeks')).not.toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/Logging streak: 7 days; 3 weeks; longest 12/)
+    ).toBeInTheDocument();
+  });
+
   it('hides the weekly count when it is not yet meaningful (1 week)', () => {
     mockUseStreak.mockReturnValue(
       hookResult({ data: { streak: makeStreak({ weekly_streak: 1 }) } })

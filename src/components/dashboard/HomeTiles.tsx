@@ -11,7 +11,7 @@
  */
 
 import useSWR from 'swr';
-import { SimpleGrid } from '@chakra-ui/react';
+import { SimpleGrid, Text } from '@chakra-ui/react';
 import { subDays } from 'date-fns';
 import { useTranslations } from 'next-intl';
 import { HubTile } from '@/components/layout/HubTile';
@@ -53,9 +53,8 @@ function useBudgetsTile(): Tile {
   return {
     ...base,
     value: over > 0 ? t('hub.tile.budgetsOver', { count: over }) : t('hub.tile.budgetsOk'),
-    description: s
-      ? t('score.ariaLabel', { score: s.score, level: t(`score.levels.${s.level}`) })
-      : undefined,
+    // „Резултат: 55“ (Niki, 2026-12-25): the full sentence was cut off on a tile.
+    description: s ? t('hub.tile.score', { score: s.score }) : undefined,
   };
 }
 
@@ -72,7 +71,11 @@ function useInsightsTile(): Tile {
     href: '/insights',
     title: t('hub.tile.insights'),
     isLoading: isLoading && !data,
-    value: data ? t('hub.tile.insightsNew', { count: data.total }) : undefined,
+    value: data
+      ? data.total > 0
+        ? t('hub.tile.insightsNew', { count: data.total })
+        : t('hub.tile.insightsNone')
+      : undefined,
   };
 }
 
@@ -82,7 +85,23 @@ export function HomeTiles() {
   const budgets = useBudgetsTile();
   const insights = useInsightsTile();
   const tiles: Tile[] = [
-    { key: 'categories', ...categories, value: categories.value ?? categories.emptyText },
+    {
+      key: 'categories',
+      ...categories,
+      // The amount on its own line (17-6): „Транспорт ·“ broke after the dot at 360 px.
+      value: categories.parts ? (
+        <>
+          <Text as="span" display="block">
+            {categories.parts.category}
+          </Text>
+          <Text as="span" display="block">
+            {categories.parts.amount}
+          </Text>
+        </>
+      ) : (
+        (categories.value ?? categories.emptyText)
+      ),
+    },
     budgets,
     { key: 'forecast', ...forecast, value: forecast.value ?? forecast.emptyText },
     insights,

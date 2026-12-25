@@ -18,16 +18,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import useSWR, { SWRConfig, useSWRConfig } from 'swr';
 import NextLink from 'next/link';
-import {
-  Box,
-  Card,
-  CardBody,
-  Flex,
-  Heading,
-  Link as ChakraLink,
-  Progress,
-  Text,
-} from '@chakra-ui/react';
+import { Box, Flex, Link as ChakraLink, Text } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { AccountNoticesCard } from '@/components/dashboard/AccountNoticesCard';
 import { FirstTransactionPrompt } from '@/components/dashboard/FirstTransactionPrompt';
@@ -42,7 +33,6 @@ import { useBudgets } from '@/lib/hooks/useBudgets';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { formatCurrency } from '@/lib/utils/currency';
-import { BUDGET_STATUS_COLOR } from '@/lib/budgets/statusColor';
 import { ATTENTION_KEY, type AttentionResponse } from '@/lib/attention/types';
 import type { BudgetSummary } from '@/types/database.types';
 
@@ -52,7 +42,11 @@ async function fetchAttention(url: string): Promise<AttentionResponse> {
   return res.json();
 }
 
-/** Step 5: the most urgent budget over or near its limit, with a link to /budgets. */
+/**
+ * Step 5: the most urgent budget over or near its limit, in the compact form of the approved
+ * wireframe: what is wrong, by how much, one link. The first line never wraps: a long name is
+ * shortened, the amounts stay whole.
+ */
 function BudgetAttentionCard({
   budget,
   among,
@@ -65,61 +59,63 @@ function BudgetAttentionCard({
   const t = useTranslations('budgets');
   const locale = useAppLocale();
   const name = useCategoryName()(budget, among);
+  const over = budget.status === 'over';
   return (
-    <Box as="section" aria-label={t('healthTitle')} mb={{ base: 6, md: 8 }}>
-      <Card>
-        <CardBody>
-          <Flex justify="space-between" align="baseline" mb={3} gap={2}>
-            <Heading as="h2" fontSize="1.125rem" color="fg">
-              {t('healthTitle')}
-            </Heading>
-            <ChakraLink
-              as={NextLink}
-              href="/budgets"
-              color="accent"
-              fontWeight="medium"
-              fontSize="sm"
-              display="inline-flex"
-              alignItems="center"
-              minH="44px"
-            >
-              {t('manageBudgets')}
-            </ChakraLink>
-          </Flex>
-          <Flex justify="space-between" align="center" mb={1} gap={2}>
-            <Text fontSize="sm" fontWeight="medium" noOfLines={1}>
-              {name}
-            </Text>
-            <Text
-              fontSize="sm"
-              color={budget.status === 'over' ? 'expense' : 'fg.muted'}
-              whiteSpace="nowrap"
-            >
-              {t('spentOfLimit', {
-                spent: formatCurrency(budget.spent, locale, currency),
-                limit: formatCurrency(budget.limit_amount, locale, currency),
-              })}
-            </Text>
-          </Flex>
-          <Progress
-            value={Math.min(budget.pct_used, 100)}
-            size="sm"
-            borderRadius="full"
-            colorScheme={BUDGET_STATUS_COLOR[budget.status]}
-            aria-label={t('progressAriaLabel', { name, pct: budget.pct_used })}
-          />
-          <Text fontSize="xs" color={budget.status === 'over' ? 'expense' : 'fg.subtle'} mt={1}>
-            {budget.status === 'over'
-              ? t('overBy', {
-                  amount: formatCurrency(Math.abs(budget.remaining), locale, currency),
-                })
-              : t('remainingThisMonth', {
-                  amount: formatCurrency(budget.remaining, locale, currency),
-                })}
+    <Flex
+      as="section"
+      aria-label={t('healthTitle')}
+      mb={{ base: 6, md: 8 }}
+      gap={3}
+      align="flex-start"
+      px={{ base: 4, md: 5 }}
+      py={4}
+      borderRadius="xl"
+      borderWidth="1px"
+      borderColor="warning.fg"
+      bg="warning.subtle"
+    >
+      <Box
+        aria-hidden
+        flexShrink={0}
+        mt={1}
+        w={3}
+        h={3}
+        borderRadius="full"
+        bg={over ? 'expense' : 'warning.fg'}
+      />
+      <Box minW={0} flex={1}>
+        <Flex fontWeight={600} color="fg" gap={1} minW={0} whiteSpace="nowrap">
+          <Text as="span" noOfLines={1} wordBreak="break-all">
+            {t('attentionName', { name })}
           </Text>
-        </CardBody>
-      </Card>
-    </Box>
+          <Text as="span" flexShrink={0} className="tnum">
+            {t('spentOfLimit', {
+              spent: formatCurrency(budget.spent, locale, currency),
+              limit: formatCurrency(budget.limit_amount, locale, currency),
+            })}
+          </Text>
+        </Flex>
+        <Text fontSize="sm" color="fg.muted" mt={1}>
+          {over
+            ? t('overBy', { amount: formatCurrency(Math.abs(budget.remaining), locale, currency) })
+            : t('remainingThisMonth', {
+                amount: formatCurrency(budget.remaining, locale, currency),
+              })}
+          {'. '}
+          <ChakraLink
+            as={NextLink}
+            href="/budgets"
+            color="accent"
+            fontWeight="medium"
+            display="inline-flex"
+            alignItems="center"
+            minH="44px"
+          >
+            {t('toBudgets')}
+          </ChakraLink>
+        </Text>
+      </Box>
+    </Flex>
   );
 }
 

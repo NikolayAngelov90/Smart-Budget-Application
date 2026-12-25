@@ -10,10 +10,22 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
-import { Box, Button, Container, Flex, Heading, Skeleton, VStack } from '@chakra-ui/react';
+import {
+  Box,
+  Button,
+  Card,
+  CardBody,
+  Container,
+  Flex,
+  Heading,
+  Skeleton,
+  Text,
+  VStack,
+} from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { BudgetHealthCard } from '@/components/dashboard/BudgetHealthCard';
 import { BudgetScoreRing } from '@/components/dashboard/BudgetScoreRing';
+import { StreakBadge } from '@/components/dashboard/StreakBadge';
 import { ComebackChallengeCard } from '@/components/dashboard/ComebackChallengeCard';
 import { AchievementsSection } from '@/components/settings/AchievementsSection';
 import {
@@ -130,9 +142,19 @@ export default function BudgetsPage() {
           </Heading>
           <SetBudgetButton choices={choices} openWith={openWith} onChanged={handleChanged} />
         </Flex>
+        {/* Why „Задай бюджет“ is disabled, when it is because nothing is left to set. */}
+        {choices?.length === 0 && !!budgets?.budgets.length && (
+          <Text color="fg.muted" mt={-3} data-testid="budgets-all-set">
+            {t('budgets.allSet')}
+          </Text>
+        )}
 
-        {/* The score and its breakdown (gamification on, scoreable data). */}
-        <BudgetScoreRing />
+        {/* The score and its breakdown, and the logging streak with its weeks (17-6: the home
+            page shows the day streak alone). Both gate themselves on gamification. */}
+        <Flex gap={4} align="center" wrap="wrap">
+          <BudgetScoreRing />
+          <StreakBadge />
+        </Flex>
 
         {/* Every budget, most urgent first, each with its editor. A failed load is not "no
             budgets" (unknowable is not zero): it offers Retry instead. A failed category list
@@ -142,7 +164,15 @@ export default function BudgetsPage() {
             <Skeleton height="56px" borderRadius="md" />
             <Skeleton height="56px" borderRadius="md" />
           </VStack>
-        ) : budgetsFailed ? null : (
+        ) : budgetsFailed ? null : budgets && budgets.budgets.length === 0 ? (
+          <Card>
+            <CardBody>
+              <Text color="fg.muted" data-testid="budgets-empty">
+                {t('budgets.empty')}
+              </Text>
+            </CardBody>
+          </Card>
+        ) : (
           <BudgetHealthCard
             renderEditor={(budget, name) => (
               <BudgetEditor budget={budget} categoryName={name} onChanged={handleChanged} />
@@ -150,7 +180,10 @@ export default function BudgetsPage() {
           />
         )}
         {(budgetsFailed || categoriesFailed) && (
-          <Box data-testid="budgets-error">
+          <Box data-testid="budgets-error" role="status">
+            <Text color="fg.muted" mb={2}>
+              {t('budgets.loadFailed')}
+            </Text>
             <Button
               variant="outline"
               minH="44px"

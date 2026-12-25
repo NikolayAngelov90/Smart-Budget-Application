@@ -34,8 +34,7 @@ interface SettingsGroup {
   href: string;
   /** i18n keys (settings namespace) */
   labelKey: string;
-  /** Absent while a row's description waits for an approved text (17-5: Personalization). */
-  descriptionKey?: string;
+  descriptionKey: string;
   icon: ComponentType;
 }
 
@@ -72,8 +71,8 @@ const GROUPS: SettingsGroup[] = [
   {
     href: '/settings/personalization',
     labelKey: 'personalizationHeading',
-    // „Функции и постижения“ became false when the achievements moved to /budgets (17-5); the
-    // new summary waits for Niki's approval, and until then the row shows its title alone.
+    // Niki 2026-12-25: keep „Функции и постижения“ (the achievements switch is still here).
+    descriptionKey: 'personalizationSummary',
     icon: StarIcon,
   },
   {
@@ -114,7 +113,7 @@ export default function SettingsPage() {
                 href={group.href}
                 icon={group.icon}
                 title={t(group.labelKey)}
-                description={group.descriptionKey ? t(group.descriptionKey) : undefined}
+                description={t(group.descriptionKey)}
               />
             ))}
           </HubRowGroup>

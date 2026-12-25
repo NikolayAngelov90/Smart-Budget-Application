@@ -122,12 +122,14 @@ describe('BalanceFlowHero period selector', () => {
     renderHero();
     const user = userEvent.setup();
 
-    expect(screen.getByText('netThisMonth')).toBeInTheDocument();
+    expect(screen.getByText('moneyLeft · netThisMonth')).toBeInTheDocument();
+    // What is left shows ONCE, labelled (17-6): the flow no longer repeats it as „Остават“.
+    expect(screen.getAllByText(/moneyLeft/)).toHaveLength(1);
     expect(screen.getByText('vsLastMonth')).toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: 'periodWeek' }));
 
-    expect(screen.getByText('netThisWeek')).toBeInTheDocument();
+    expect(screen.getByText('moneyLeft · netThisWeek')).toBeInTheDocument();
     expect(screen.getByText('vsLastWeek')).toBeInTheDocument();
     // "Total Balance" was never true — it has always been a period net.
     expect(screen.queryByText('totalBalance')).not.toBeInTheDocument();
@@ -159,8 +161,8 @@ describe('BalanceFlowHero period selector', () => {
 
     await user.click(screen.getByRole('radio', { name: 'periodYear' }));
 
-    expect(screen.getByText('netThisMonth')).toBeInTheDocument();
-    expect(screen.queryByText('netThisYear')).not.toBeInTheDocument();
+    expect(screen.getByText('moneyLeft · netThisMonth')).toBeInTheDocument();
+    expect(screen.queryByText('moneyLeft · netThisYear')).not.toBeInTheDocument();
     // The selection itself still moved — only the figures' label lags.
     expect(screen.getByRole('radio', { name: 'periodYear' })).toBeChecked();
   });

@@ -47,6 +47,21 @@ export async function GET() {
     }
     const db = supabase as unknown as SupabaseClient;
 
+    // The notices and the transactions count need nothing else: they start at once, alongside
+    // the preferences, which the other three need (17-6, measured: the preferences read used to
+    // run alone first).
+    const noticesRead = loadNotices(db, user.id);
+    // A query builder runs only when something awaits it: Promise.resolve starts it now.
+    const countRead = Promise.resolve(
+      supabase
+        .from('transactions')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+    );
+    // Both are awaited below; until then a rejection must not count as unhandled.
+    noticesRead.catch(() => undefined);
+    countRead.catch(() => undefined);
+
     const { data: profile, error: prefsError } = await supabase
       .from('user_profiles')
       .select('preferences')
@@ -59,11 +74,8 @@ export async function GET() {
     const gamification = prefs.gamification_enabled ?? true;
 
     const [notices, transactions, reengagement, comeback, disclosure] = await Promise.all([
-      loadNotices(db, user.id),
-      supabase
-        .from('transactions')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id),
+      noticesRead,
+      countRead,
       loadReengagement(db, user.id, prefs),
       gamification ? loadComeback(user.id) : Promise.resolve(null),
       loadDisclosure(user.id, prefs),

@@ -53,6 +53,61 @@ const stats = (xs) => ({
   runs: xs,
 });
 
+const PHONE360 = {
+  viewport: { width: 360, height: 780 },
+  deviceScaleFactor: 3,
+  isMobile: true,
+  hasTouch: true,
+};
+
+/**
+ * A whole-page capture at the page's OWN height. The app scrolls inside its own container, so a
+ * "full page" screenshot stops at the viewport; the viewport is made as tall as that container's
+ * content (its top, plus what it scrolls, plus the bottom navigation on a phone), then captured.
+ */
+async function shoot({ base, context, cookies, out, file, options, lang }) {
+  const local = await newLocalContext(context.browser(), {
+    ...options,
+    locale: lang === 'en' ? 'en-GB' : 'bg-BG',
+  });
+  try {
+    await local.context.addCookies([
+      ...cookies.filter((c) => c.name !== 'NEXT_LOCALE'),
+      { name: 'NEXT_LOCALE', value: lang, url: base },
+    ]);
+    const page = await local.context.newPage();
+    await page.goto(new URL('/dashboard', base).href);
+    await page.waitForFunction(
+      () =>
+        !!document.querySelector('h1') &&
+        document.querySelectorAll('.chakra-skeleton').length === 0,
+      null,
+      { timeout: 60_000 }
+    );
+    await page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => {});
+    await page.waitForTimeout(800);
+    const height = await page.evaluate(() => {
+      const scrollers = [...document.querySelectorAll('*')].filter((el) => {
+        const y = getComputedStyle(el).overflowY;
+        return (y === 'auto' || y === 'scroll') && el.scrollHeight > el.clientHeight;
+      });
+      const main = scrollers.sort((a, b) => b.clientHeight - a.clientHeight)[0];
+      const below = window.innerWidth < 768 ? 96 : 24;
+      return main
+        ? Math.ceil(main.getBoundingClientRect().top + main.scrollHeight + below)
+        : document.documentElement.scrollHeight;
+    });
+    await page.setViewportSize({
+      width: options.viewport.width,
+      height: Math.max(options.viewport.height, Math.min(height, 8000)),
+    });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: path.join(out, file) });
+  } finally {
+    await local.context.close();
+  }
+}
+
 const PROFILES = {
   phone: {
     viewport: { width: 430, height: 932 },
@@ -62,6 +117,13 @@ const PROFILES = {
   },
   desktop: { viewport: { width: 1440, height: 900 } },
 };
+
+const SHOTS = [
+  ['phone', null, 'bg'],
+  ['desktop', null, 'bg'],
+  ['phone360-bg', PHONE360, 'bg'],
+  ['phone360-en', PHONE360, 'en'],
+].map(([label, options, lang]) => [label, options ?? PROFILES[label], lang]);
 
 /** The light person: 56 transactions over the last three months, the system categories. */
 async function seedLight(admin, password, created) {
@@ -156,6 +218,19 @@ export default async function homeLook({ page, context, base, signIn }) {
       const cookies = await context.cookies();
       result.people[who] = {};
 
+      // Screenshots, Bulgarian at both measured sizes, and 360 px wide in both languages.
+      for (const [label, options, lang] of SHOTS) {
+        await shoot({
+          base,
+          context,
+          cookies,
+          out,
+          file: `${prefix}-${who}-${label}.png`,
+          options,
+          lang,
+        });
+      }
+
       for (const [profile, options] of Object.entries(PROFILES)) {
         const first = { requests: [], api: [], routes: [], ready: [] };
         const repeat = { requests: [], api: [], routes: [], ready: [] };
@@ -195,23 +270,6 @@ export default async function homeLook({ page, context, base, signIn }) {
           if (run === 0 && who === 'light') result.people.light[`${profile}Routes`] = routeNames;
           if (run === 0 && who === 'heavy') result.people.heavy[`${profile}Routes`] = routeNames;
           await visit(repeat);
-          if (run === 0) {
-            await visitPage.waitForTimeout(800);
-            // The app scrolls inside its own container, so a "full page" shot stops at the
-            // viewport: make the viewport as tall as the tallest scrolling content, then shoot.
-            const tall = await visitPage.evaluate(() =>
-              Math.max(
-                document.documentElement.scrollHeight,
-                ...[...document.querySelectorAll('*')].map((el) => el.scrollHeight + 140)
-              )
-            );
-            await visitPage.setViewportSize({
-              width: options.viewport.width,
-              height: Math.min(tall, 6000),
-            });
-            await visitPage.waitForTimeout(500);
-            await visitPage.screenshot({ path: path.join(out, `${prefix}-${who}-${profile}.png`) });
-          }
           await local.context.close();
         }
         const summarise = (v) => ({

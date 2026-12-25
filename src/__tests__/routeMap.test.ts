@@ -90,7 +90,8 @@ const CONTRACT: Block[] = [
   // /dashboard, the slim home (17-6), in render order: the hero with the streak, ONE attention
   // slot, four tiles, the last 3 transactions.
   { block: 'BalanceFlowHero', routes: ['/dashboard'] },
-  { block: 'StreakBadge', routes: ['/dashboard'] },
+  // The day streak in the hero; the full badge (with its weeks) next to the achievements.
+  { block: 'StreakBadge', routes: ['/budgets', '/dashboard'] },
   { block: 'AttentionSlot', routes: ['/dashboard'] },
   // The slot's items (spec section 4). Each also has a permanent home where it has one:
   // notices in Settings → Акаунт, the comeback challenge on /budgets. Welcome back is

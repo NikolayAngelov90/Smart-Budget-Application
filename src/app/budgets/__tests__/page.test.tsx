@@ -46,6 +46,9 @@ jest.mock('@/lib/hooks/useBudgets', () => ({
 jest.mock('@/components/dashboard/BudgetScoreRing', () => ({
   BudgetScoreRing: () => <div>stub: score</div>,
 }));
+jest.mock('@/components/dashboard/StreakBadge', () => ({
+  StreakBadge: ({ variant = 'full' }: { variant?: string }) => <div>stub: streak {variant}</div>,
+}));
 jest.mock('@/components/dashboard/ComebackChallengeCard', () => ({
   ComebackChallengeCard: () => <div>stub: comeback</div>,
 }));
@@ -361,5 +364,33 @@ describe('/budgets', () => {
       order.indexOf('end /api/gamification/score?x')
     );
     mockMutate.mockImplementation(() => Promise.resolve());
+  });
+  it('no budgets yet: says so, and offers „Задай бюджет“', async () => {
+    mockBudgets = { ...mockBudgets, data: { budgets: [], baseCurrency: 'EUR', pendingCount: 0 } };
+    renderPage();
+    expect(screen.getByTestId('budgets-empty')).toHaveTextContent('budgets.empty');
+    await waitFor(() => expect(setBudgetButton()).toBeEnabled());
+    expect(screen.queryByTestId('budgets-all-set')).not.toBeInTheDocument();
+  });
+
+  it('a failed load says what failed, as a status, next to Retry', async () => {
+    mockBudgets = { ...mockBudgets, data: undefined, error: new Error('500') };
+    renderPage();
+    const box = screen.getByTestId('budgets-error');
+    expect(box).toHaveAttribute('role', 'status');
+    expect(box).toHaveTextContent('budgets.loadFailed');
+    expect(screen.queryByTestId('budgets-empty')).not.toBeInTheDocument();
+  });
+
+  it('every expense category has a budget: says why „Задай бюджет“ is disabled', async () => {
+    mockCategories = [cat({ id: 'food', name: asStoredName('Food') })];
+    renderPage();
+    expect(await screen.findByTestId('budgets-all-set')).toHaveTextContent('budgets.allSet');
+    expect(setBudgetButton()).toBeDisabled();
+  });
+
+  it('the logging streak with its weeks sits next to the score (17-6)', () => {
+    renderPage();
+    expect(screen.getByText('stub: streak full')).toBeInTheDocument();
   });
 });
