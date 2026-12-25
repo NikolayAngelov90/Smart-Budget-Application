@@ -286,3 +286,17 @@ introduction); then:
 
 The screenshots and load numbers above were taken at 3f3f969, before these fixes; none of them
 changes the home page's layout or what it requests on load.
+
+## Verify
+
+`npm run verify` (worktree, at the review's fixes): lint `files linted: 875   errors: 0   warnings: 0
+(max 0)`, `All matched files use Prettier code style!`, and
+
+```
+Test Suites: 1 failed, 37 skipped, 370 passed, 371 of 408 total
+Tests:       2 failed, 273 skipped, 4729 passed, 5004 total
+```
+
+The one failing suite was `pushText.icu.test.ts`: its stored copy held #207's interim push text.
+Updated to Niki's approved wording (the diff is exactly „Вижте я/ги в „Бюджети““ and its English,
+one and two badges); the suite then: `Tests:       4 passed, 4 total`.
