@@ -28,7 +28,7 @@ jest.mock('next-intl', () => ({
   useTranslations: () => (key: string) => {
     const map: Record<string, string> = {
       recentTransactions: 'Recent Transactions',
-      viewAllTransactions: 'View all',
+      'home.recent.all': 'All',
       noRecentTransactions: 'Your latest transactions will appear here.',
       failedToLoadTransactions: 'Unable to load recent transactions.',
     };
@@ -92,7 +92,7 @@ describe('RecentTransactions', () => {
     renderWithChakra(<RecentTransactions />);
 
     expect(screen.getByText('Recent Transactions')).toBeInTheDocument();
-    const link = screen.getByRole('link', { name: 'View all' });
+    const link = screen.getByRole('link', { name: 'All' });
     expect(link).toHaveAttribute('href', '/transactions');
   });
 
