@@ -1,0 +1,221 @@
+/**
+ * The attention slot (17-6; spec section 4): ONE item, in the fixed order, from ONE request.
+ *
+ * The item cards are stand-ins that read their REAL data hooks, so the test sees what matters
+ * here: the card shows the server's answer (written into its key by the slot), and showing it
+ * makes no second request to the card's own endpoint.
+ */
+
+import React from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import { ChakraProvider } from '@chakra-ui/react';
+import { SWRConfig } from 'swr';
+import type { BudgetSummary } from '@/types/database.types';
+import { asStoredName } from '@/lib/categories/categoryName';
+import { AttentionSlot } from '@/components/dashboard/AttentionSlot';
+
+jest.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+  useLocale: () => 'en',
+}));
+jest.mock('@/lib/hooks/useGamification', () => ({
+  useGamification: () => ({ enabled: true, isLoading: false }),
+}));
+jest.mock('@/components/dashboard/AccountNoticesCard', () => ({
+  AccountNoticesCard: () => {
+    const { useAccountNotices } = jest.requireActual('@/lib/hooks/useAccountNotices');
+    const { notices } = useAccountNotices();
+    return (
+      <div data-testid="card">notices {notices.map((n: { id: string }) => n.id).join(',')}</div>
+    );
+  },
+}));
+jest.mock('@/components/ai/ReengagementSummary', () => ({
+  ReengagementSummary: () => {
+    const { useReengagement } = jest.requireActual('@/lib/hooks/useReengagement');
+    const { summary } = useReengagement();
+    return <div data-testid="card">welcome back {summary?.lapsed_days}</div>;
+  },
+}));
+jest.mock('@/components/dashboard/ComebackChallengeCard', () => ({
+  ComebackChallengeCard: () => {
+    const { useComeback } = jest.requireActual('@/lib/hooks/useComeback');
+    const { data } = useComeback();
+    return <div data-testid="card">comeback {data?.challenge?.id}</div>;
+  },
+}));
+jest.mock('@/components/dashboard/FeatureIntroCard', () => ({
+  FeatureIntroCard: () => {
+    const { useFeatureDisclosure } = jest.requireActual('@/lib/hooks/useFeatureDisclosure');
+    const { pending } = useFeatureDisclosure();
+    return <div data-testid="card">intro {pending.join(',')}</div>;
+  },
+}));
+jest.mock('@/components/dashboard/FirstTransactionPrompt', () => ({
+  FirstTransactionPrompt: ({ onAddTransaction }: { onAddTransaction: () => void }) => (
+    <button data-testid="card" onClick={onAddTransaction}>
+      first transaction
+    </button>
+  ),
+}));
+
+let mockBudgets: { data: { budgets: BudgetSummary[]; baseCurrency: string } | undefined };
+jest.mock('@/lib/hooks/useBudgets', () => ({ useBudgets: () => mockBudgets }));
+
+const budget = (over: Partial<BudgetSummary>): BudgetSummary => ({
+  id: 'b1',
+  category_id: 'food',
+  category_name: asStoredName('Food'),
+  category_color: '#48BB78',
+  limit_amount: 200,
+  spent: 100,
+  remaining: 100,
+  pct_used: 50,
+  status: 'ok',
+  ...over,
+});
+
+let attention: unknown;
+let attentionStatus = 200;
+let calls: string[];
+beforeEach(() => {
+  calls = [];
+  attentionStatus = 200;
+  mockBudgets = { data: { budgets: [], baseCurrency: 'EUR' } };
+  global.fetch = jest.fn(async (url: string) => {
+    calls.push(url);
+    if (url === '/api/attention') {
+      return { ok: attentionStatus === 200, status: attentionStatus, json: async () => attention };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  }) as unknown as typeof fetch;
+});
+
+const future = new Date(Date.now() + 3 * 86_400_000).toISOString();
+
+function renderSlot(onAdd = jest.fn()) {
+  render(
+    <ChakraProvider>
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <AttentionSlot onAddTransaction={onAdd} />
+      </SWRConfig>
+    </ChakraProvider>
+  );
+  return onAdd;
+}
+
+/** The slot made one request, /api/attention, and no other to the cards' endpoints. */
+async function expectOneRequest() {
+  await new Promise((r) => setTimeout(r, 50));
+  expect(calls).toEqual(['/api/attention']);
+}
+
+describe('AttentionSlot', () => {
+  it('notices: the card shows the server answer, with no request of its own', async () => {
+    const notice = (id: string, created_at: string) => ({
+      id,
+      kind: 'household_transferred',
+      cause: 'account_deleted',
+      household_id: 'h',
+      params: {},
+      created_at,
+    });
+    attention = {
+      item: {
+        kind: 'notices',
+        notices: [notice('n1', '2026-12-01T10:00:00Z'), notice('n2', '2026-12-02T10:00:00Z')],
+      },
+    };
+    renderSlot();
+    expect(await screen.findByTestId('card')).toHaveTextContent('notices n1,n2');
+    await expectOneRequest();
+  });
+
+  it('welcome back and the comeback challenge: the same', async () => {
+    attention = { item: { kind: 'welcomeBack', reengagement: { summary: { lapsed_days: 30 } } } };
+    renderSlot();
+    expect(await screen.findByTestId('card')).toHaveTextContent('welcome back 30');
+    await expectOneRequest();
+  });
+
+  it('the comeback challenge: the same', async () => {
+    attention = {
+      item: {
+        kind: 'comeback',
+        comeback: {
+          challenge: { id: 'ch1', status: 'active', expires_at: future },
+          loggedCount: 1,
+        },
+      },
+    };
+    renderSlot();
+    expect(await screen.findByTestId('card')).toHaveTextContent('comeback ch1');
+    await expectOneRequest();
+  });
+
+  it('the first transaction: the prompt opens the form', async () => {
+    attention = { item: { kind: 'firstTransaction' } };
+    const onAdd = renderSlot();
+    (await screen.findByTestId('card')).click();
+    expect(onAdd).toHaveBeenCalled();
+  });
+
+  it('5. a budget over or near its limit comes before a feature introduction', async () => {
+    attention = { item: null, disclosure: { pending: ['heatmap'], unlocked: [] } };
+    mockBudgets = {
+      data: {
+        budgets: [
+          budget({ id: 'b1', status: 'over', spent: 240, remaining: -40, pct_used: 120 }),
+          budget({ id: 'b2' }),
+        ],
+        baseCurrency: 'EUR',
+      },
+    };
+    renderSlot();
+    expect(await screen.findByRole('region', { name: 'healthTitle' })).toHaveTextContent('Food');
+    expect(screen.queryByTestId('card')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'manageBudgets' })).toHaveAttribute('href', '/budgets');
+  });
+
+  it('6. a feature introduction when no budget needs attention', async () => {
+    attention = { item: null, disclosure: { pending: ['heatmap'], unlocked: [] } };
+    mockBudgets = { data: { budgets: [budget({ status: 'ok' })], baseCurrency: 'EUR' } };
+    renderSlot();
+    expect(await screen.findByTestId('card')).toHaveTextContent('intro heatmap');
+    await expectOneRequest();
+  });
+
+  it('nothing at all when nothing needs attention', async () => {
+    attention = { item: null, disclosure: { pending: [], unlocked: [] } };
+    const { container } = render(
+      <ChakraProvider>
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+          <div data-testid="slot">
+            <AttentionSlot onAddTransaction={jest.fn()} />
+          </div>
+        </SWRConfig>
+      </ChakraProvider>
+    );
+    await waitFor(() => expect(calls).toContain('/api/attention'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(container.querySelector('[data-testid="slot"]')).toBeEmptyDOMElement();
+  });
+
+  it('while the budgets are unknown, no feature introduction (it could be the wrong item)', async () => {
+    attention = { item: null, disclosure: { pending: ['heatmap'], unlocked: [] } };
+    mockBudgets = { data: undefined };
+    renderSlot();
+    await waitFor(() => expect(calls).toContain('/api/attention'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId('card')).not.toBeInTheDocument();
+  });
+
+  it('a failed /api/attention shows nothing (it cannot know what matters most)', async () => {
+    attentionStatus = 500;
+    attention = {};
+    renderSlot();
+    await waitFor(() => expect(calls).toContain('/api/attention'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId('card')).not.toBeInTheDocument();
+  });
+});
