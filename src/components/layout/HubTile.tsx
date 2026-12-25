@@ -85,7 +85,8 @@ export function HubTile({
             </Box>
           ) : null}
           {description ? (
-            <Text fontSize="xs" color="fg.muted" noOfLines={1}>
+            // Wraps, never cut off (17-6: the score was cut at 360 px).
+            <Text fontSize="xs" color="fg.muted">
               {description}
             </Text>
           ) : null}

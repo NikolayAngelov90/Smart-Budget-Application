@@ -85,10 +85,9 @@ const pageTree = (route: string): string => {
 };
 
 /** Known exceptions, each with its reason: a link that does not do what it says. */
-const KNOWN_BROKEN: Record<string, string> = {
-  'action@/dashboard':
-    'the installed app\'s "add a transaction" shortcut: no code has ever read action=add-transaction (since story 8.5); found 2026-12-23, reported to Niki',
-};
+// The installed app's "add a transaction" shortcut was one until 17-6 (no code read
+// action=add-transaction since story 8.5); the slim home reads it now.
+const KNOWN_BROKEN: Record<string, string> = {};
 
 describe('links into the app keep working', () => {
   it('MUST-FIND: the links are collected from the code (push, catalog, shortcuts, quick adds)', () => {

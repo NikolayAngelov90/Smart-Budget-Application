@@ -17,6 +17,8 @@ export interface UseReengagementResult {
   dismiss: () => Promise<void>;
 }
 
+export const REENGAGEMENT_KEY = '/api/reengagement';
+
 export function useReengagement(): UseReengagementResult {
   // SCOPED mutate. The global `mutate` from 'swr' binds to SWR's own default
   // cache while every hook here reads the localStorage provider, so these
@@ -24,7 +26,7 @@ export function useReengagement(): UseReengagementResult {
   const { mutate: globalMutate } = useSWRConfig();
 
   const { data, error, isLoading, mutate } = useSWR<ReengagementResponse>(
-    '/api/reengagement',
+    REENGAGEMENT_KEY,
     async (url: string) => {
       const response = await fetch(url);
       if (!response.ok) {

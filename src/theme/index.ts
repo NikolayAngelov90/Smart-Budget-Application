@@ -181,6 +181,14 @@ const theme = extendTheme({
       '::selection': {
         background: 'rgba(11,94,74,0.18)',
       },
+      // Toasts at the bottom of a phone (17-6, the achievement toasts) sit above the bottom
+      // navigation: its 56 px bar, the raised add button above it, a small gap, and the iPhone's
+      // home indicator. Once, on the whole bottom area: per toast it would space a stack apart.
+      '@media (max-width: 47.99em)': {
+        '#chakra-toast-manager-bottom': {
+          paddingBottom: 'calc(88px + env(safe-area-inset-bottom, 0px)) !important',
+        },
+      },
       // Quiet, consistent scrollbars.
       '*::-webkit-scrollbar': { width: '10px', height: '10px' },
       '*::-webkit-scrollbar-thumb': {

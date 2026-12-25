@@ -64,6 +64,14 @@ export async function GET(request: NextRequest) {
     const orderByParam = searchParams.get('orderBy');
     const typeParam = searchParams.get('type');
     const searchQuery = searchParams.get('search');
+    // 17-6: the home page's Анализи tile counts the insights of the last days ("3 нови").
+    // An instant (the person's own midnight, from the client); anything else is ignored rather
+    // than guessed at.
+    const sinceParam = searchParams.get('since');
+    const since =
+      sinceParam && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(sinceParam)
+        ? sinceParam
+        : null;
 
     // Validate and parse limit (default: 20, max: 100)
     let limit = 20;
@@ -95,11 +103,15 @@ export async function GET(request: NextRequest) {
     // a latent default into a live one — a caller that forgets the param would
     // start showing insights the user has explicitly dismissed.
     //
-    // Both current callers pass it (AIBudgetCoach hardcodes `dismissed=false`;
-    // InsightsPageContent appends it unconditionally), so this changes no
-    // existing behaviour. It closes the door before the room fills up.
+    // Every caller passes it (the Анализи hub and the home tile hardcode
+    // `dismissed=false`; InsightsPageContent appends it unconditionally). It
+    // closes the door before the room fills up.
     const isDismissed = dismissedParam === 'true';
     query = query.eq('is_dismissed', isDismissed);
+
+    if (since) {
+      query = query.gte('created_at', since);
+    }
 
     // Filter by type
     if (typeParam && isValidInsightType(typeParam)) {

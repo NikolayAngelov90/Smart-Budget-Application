@@ -179,6 +179,28 @@ describe('amounts still waiting for conversion: no value, never a partial figure
       isLoading: false,
     };
     expect(value(useCategoriesTopic)).toBeUndefined();
+    // The home tile's two lines too (17-6): no partial figure there either.
+    expect(renderHook(useCategoriesTopic).result.current.parts).toBeUndefined();
+  });
+
+  it('categories: with nothing waiting, the parts the home tile shows on two lines (17-6)', () => {
+    state.categories = {
+      data: {
+        total: 290,
+        baseCurrency: 'EUR',
+        pendingCount: 0,
+        categories: [
+          { category_name: 'Food', total: 50 },
+          { category_name: 'Rent', total: 240 },
+        ],
+      },
+      isLoading: false,
+    };
+    const { parts, value: shown } = renderHook(useCategoriesTopic).result.current;
+    expect(parts?.category).toBe('Rent');
+    expect(parts?.amount).toMatch(/240/);
+    // The one-line value is the same two parts.
+    expect(shown).toContain(parts!.category);
   });
 
   it('categories: all expenses waiting is not "no expenses" (no "not yet")', () => {

@@ -12,7 +12,8 @@
 
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { getReengagementSummary } from '@/lib/services/reengagementService';
+import { loadReengagement } from '@/lib/attention/sources';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/utils/logger';
 import type { UserPreferences } from '@/types/user.types';
 
@@ -40,8 +41,9 @@ export async function GET() {
 
     const prefs = (profile?.preferences ?? null) as Partial<UserPreferences> | null;
 
-    const summary = await getReengagementSummary(supabase, user.id, prefs);
-    return NextResponse.json({ summary });
+    return NextResponse.json(
+      await loadReengagement(supabase as unknown as SupabaseClient, user.id, prefs)
+    );
   } catch (error) {
     logger.error('ReengagementAPI', 'Error computing re-engagement summary:', error);
     return NextResponse.json(

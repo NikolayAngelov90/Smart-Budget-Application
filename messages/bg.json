@@ -5,7 +5,14 @@
       "categories": "Категории",
       "categoriesValue": "{category} · {amount}",
       "forecast": "Прогноза",
-      "forecastValue": "~{amount} до края на месеца"
+      "forecastValue": "~{amount} до края на месеца",
+      "budgets": "Бюджети",
+      "budgetsOver": "{count, plural, one {# над бюджета} other {# над бюджета}}",
+      "budgetsOk": "Всички в рамките на бюджета",
+      "insights": "Анализи",
+      "insightsNew": "{count, plural, one {# нов} other {# нови}}",
+      "score": "Резултат: {score}",
+      "insightsNone": "Няма нови"
     },
     "condition": {
       "firstSpending": "първите разходи",
@@ -774,7 +781,9 @@
     "dateFormatEu": "ДД/ММ/ГГГГ (европейски)",
     "dateFormatIso": "ГГГГ-ММ-ДД (ISO)",
     "currencyChangeConfirm": "Да смените ли основната си валута на {currency}? Вече въведените суми ще бъдат преизчислени еднократно по днешния курс. Оригиналните суми се запазват така, както сте ги въвели, а целите запазват своята валута.",
-    "currencyChangeRefused": "Днешните обменни курсове не са налични, затова валутата ви не беше сменена. Опитайте отново по-късно."
+    "currencyChangeRefused": "Днешните обменни курсове не са налични, затова валутата ви не беше сменена. Опитайте отново по-късно.",
+    "personalizationSummary": "Функции и постижения",
+    "accountNotices": "Известия за акаунта"
   },
   "onboarding": {
     "welcome": "Добре дошли в Smart Budget!",
@@ -1096,7 +1105,12 @@
     "remainingThisMonth": "Остават {amount} този месец",
     "overBy": "Над бюджета с {amount}",
     "overBudgetWarning": "{count, plural, one {1 категория е над бюджета този месец} other {# категории са над бюджета този месец}}",
-    "progressAriaLabel": "Използване на бюджета за „{name}“: {pct}%"
+    "progressAriaLabel": "Използване на бюджета за „{name}“: {pct}%",
+    "attentionName": "„{name}“:",
+    "toBudgets": "Към бюджетите",
+    "empty": "Още няма бюджети. Задайте месечна сума за категория, за да виждате колко остава от нея.",
+    "loadFailed": "Бюджетите не можаха да се заредят. Опитайте отново.",
+    "allSet": "Всяка категория за разходи има бюджет."
   },
   "wishlist": {
     "title": "Списък с желания",
@@ -1168,7 +1182,7 @@
   "achievements": {
     "heading": "Постижения",
     "toastTitle": "Отключено постижение!",
-    "toastBatch": "{count} отключени постижения!",
+    "toastBatch": "{count} отключени постижения! Вижте ги всички в „Бюджети“.",
     "unlockedOn": "Отключено на {date}",
     "locked": "Заключено",
     "names": {
@@ -1463,7 +1477,7 @@
     "milestoneBody": "Целта „{goal}“ достигна {percent}% от целевата сума.",
     "welcomeBackTitle": "Серията ви чака",
     "welcomeBackBody": "Запазихме напредъка ви. Запишете транзакция, за да продължите оттам, докъдето стигнахте.",
-    "achievementsBody": "{count, plural, one {Спечелихте нова значка.} other {Спечелихте # нови значки.}}",
+    "achievementsBody": "{count, plural, one {Спечелихте нова значка. Вижте я в „Бюджети“.} other {Спечелихте # нови значки. Вижте ги в „Бюджети“.}}",
     "digestTitle": "Седмичният ви обзор е готов",
     "digestBody": "Вижте как мина миналата седмица и какво да следите тази.",
     "invitedTitle": "Покана за домакинство",
@@ -1511,5 +1525,10 @@
     },
     "categoriesSubtitle": "{period} · {amount}",
     "categoryTransactions": "{count, plural, one {# транзакция} other {# транзакции}}"
+  },
+  "home": {
+    "recent": {
+      "all": "Всички"
+    }
   }
 }

@@ -157,6 +157,26 @@ describe('Insights API Integration Tests (AC-10.9.5)', () => {
       expect(response.status).toBe(401);
     });
 
+    test('since=<instant> counts only insights created from then (17-6, the home tile)', async () => {
+      const since = '2026-12-18T22:00:00.000Z'; // the person's midnight in Sofia, as an instant
+      const request = createMockRequest(
+        `http://localhost:3000/api/insights?limit=1&dismissed=false&since=${encodeURIComponent(since)}`
+      );
+      expect((await GET(request)).status).toBe(200);
+      expect(calls('gte')).toEqual([['created_at', since]]);
+    });
+
+    test.each([['2026-12-18'], ['yesterday'], ["2026-12-18T00:00:00Z' or 1=1"]])(
+      'since=%p (not an instant) is ignored, never guessed at',
+      async (since) => {
+        const request = createMockRequest(
+          `http://localhost:3000/api/insights?since=${encodeURIComponent(since)}`
+        );
+        expect((await GET(request)).status).toBe(200);
+        expect(calls('gte')).toEqual([]);
+      }
+    );
+
     test('filters by type=spending_increase', async () => {
       const filteredInsights = mockInsights.filter((i) => i.type === 'spending_increase');
       insightsReturn({
