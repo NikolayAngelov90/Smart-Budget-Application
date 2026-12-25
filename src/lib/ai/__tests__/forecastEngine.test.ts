@@ -324,14 +324,31 @@ describe('the forecast (method C2)', () => {
         expect(one(rent, 12, [pay(20, 650)]).usuallyPaidByNow).toBe(false);
       });
 
-      it('a bill paid twice a month: by the later of its usual days', () => {
+      it('a bill paid twice a month: "later" only before both days, "paid by now" only after both, none between (Niki, 2026-12-25)', () => {
         const twice = [
-          [pay(1, 300), pay(15, 300)],
-          [pay(1, 300), pay(15, 300)],
-          [pay(1, 300), pay(15, 300)],
+          [pay(5, 300), pay(20, 300)],
+          [pay(5, 300), pay(20, 300)],
+          [pay(5, 300), pay(20, 300)],
         ];
-        expect(one(twice, 10)).toMatchObject({ usuallyLater: true, usuallyPaidByNow: false });
-        expect(one(twice, 16)).toMatchObject({ usuallyLater: false, usuallyPaidByNow: true });
+        expect(one(twice, 3)).toMatchObject({ usuallyLater: true, usuallyPaidByNow: false });
+        expect(one(twice, 10)).toMatchObject({ usuallyLater: false, usuallyPaidByNow: false });
+        expect(one(twice, 21)).toMatchObject({ usuallyLater: false, usuallyPaidByNow: true });
+      });
+
+      it('the text lines use the MIDDLE of the three days: one late month no longer moves them (Niki, 2026-12-25)', () => {
+        // Rent paid on the 1st, the 1st and the 28th: the usual day is the 1st, not the 28th.
+        const rent = [[pay(1, 650)], [pay(1, 650)], [pay(28, 650)]];
+        const day10 = one(rent, 10);
+        expect(day10).toMatchObject({ usuallyLater: false, usuallyPaidByNow: true });
+        // Still EXPECTED by the latest day + 7 (the forecast amount keeps its rule).
+        expect(day10.projected).toBe(650);
+        expect(one([[pay(3, 650)], [pay(9, 650)], [pay(6, 650)]], 5).usuallyLater).toBe(true);
+        expect(one([[pay(3, 650)], [pay(9, 650)], [pay(6, 650)]], 7).usuallyPaidByNow).toBe(true);
+        // On the middle day itself neither line (the day is not over).
+        expect(one([[pay(3, 650)], [pay(9, 650)], [pay(6, 650)]], 6)).toMatchObject({
+          usuallyLater: false,
+          usuallyPaidByNow: false,
+        });
       });
 
       it('never for spending that is not a bill (rule 3)', () => {

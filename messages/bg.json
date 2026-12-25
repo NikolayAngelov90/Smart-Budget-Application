@@ -954,7 +954,9 @@
     "removedList": "Премахнати ({count})",
     "restore": "Върни",
     "restoredToast": "Абонаментът е върнат",
-    "removeNote": "Премахнатите абонаменти не се броят в сумите. Самият абонамент не се прекратява."
+    "removeNote": "Премахнатите абонаменти не се броят в сумите. Самият абонамент не се прекратява.",
+    "loadFailed": "Абонаментите не можаха да се заредят. Опитайте отново.",
+    "removedLoadFailed": "Премахнатите абонаменти не можаха да се заредят. Опитайте отново."
   },
   "disclaimer": {
     "compact": "Само с образователна цел — не е лицензиран финансов съвет.",
@@ -1507,7 +1509,8 @@
       "subscriptionsNone": "Още не са открити повтарящи се плащания",
       "subscriptionsAllRemoved": "Всички абонаменти са премахнати",
       "digestNone": "Обзорът се появява след първата ви пълна седмица",
-      "forecastFromFifth": "От 5-о число"
+      "forecastFromFifth": "От 5-о число",
+      "subscriptionsToCheck": "{count, plural, one {# за проверка} other {# за проверка}}"
     },
     "categoriesSubtitle": "{period} · {amount}",
     "categoryTransactions": "{count, plural, one {# транзакция} other {# транзакции}}"

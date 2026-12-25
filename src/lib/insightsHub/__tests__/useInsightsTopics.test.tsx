@@ -137,6 +137,7 @@ describe('the helpers', () => {
   });
 
   it('monthlySubscriptions: weekly, monthly, quarterly and annual as monthly; kept counts', () => {
+    const YESTERDAY = calendarDaysAgo(1).slice(0, 10);
     const sub = (
       estimated_amount: number,
       frequency: 'weekly' | 'monthly' | 'quarterly' | 'annual',
@@ -145,25 +146,43 @@ describe('the helpers', () => {
       last_seen_at = new Date().toISOString()
     ) => ({ estimated_amount, frequency, currency, status, last_seen_at });
     expect(
-      monthlySubscriptions([
-        sub(12, 'monthly'),
-        sub(120, 'annual'),
-        sub(30, 'quarterly'),
-        sub(3, 'weekly', 'EUR', 'kept'),
-      ])
+      monthlySubscriptions(
+        [
+          sub(12, 'monthly'),
+          sub(120, 'annual'),
+          sub(30, 'quarterly'),
+          sub(3, 'weekly', 'EUR', 'kept'),
+        ],
+        YESTERDAY
+      )
     ).toEqual({ count: 4, amount: 12 + 10 + 10 + 3 * (52 / 12), currency: 'EUR' });
-    expect(monthlySubscriptions([sub(12, 'monthly'), sub(5, 'monthly', 'USD')])).toBeNull();
-    expect(monthlySubscriptions([sub(12, 'monthly', 'EUR', 'dismissed')])).toBeNull();
-    expect(monthlySubscriptions([sub(12, 'monthly', 'EUR', 'unused')])).toBeNull();
-    // Overdue (a monthly one with no charge for 60 days > 45): out of the total, kept or not.
+    expect(
+      monthlySubscriptions([sub(12, 'monthly'), sub(5, 'monthly', 'USD')], YESTERDAY)
+    ).toBeNull();
+    expect(monthlySubscriptions([sub(12, 'monthly', 'EUR', 'dismissed')], YESTERDAY)).toBeNull();
+    expect(monthlySubscriptions([sub(12, 'monthly', 'EUR', 'unused')], YESTERDAY)).toBeNull();
+    // Overdue (a monthly one with no charge for 60 days > 45, and expenses recorded since): out.
     const sixtyDaysAgo = calendarDaysAgo(60);
     expect(
-      monthlySubscriptions([sub(12, 'monthly'), sub(99, 'monthly', 'EUR', 'kept', sixtyDaysAgo)])
+      monthlySubscriptions(
+        [sub(12, 'monthly'), sub(99, 'monthly', 'EUR', 'kept', sixtyDaysAgo)],
+        YESTERDAY
+      )
     ).toEqual({ count: 1, amount: 12, currency: 'EUR' });
     // An overdue one in another currency does not block the total either.
     expect(
-      monthlySubscriptions([sub(12, 'monthly'), sub(5, 'monthly', 'USD', 'kept', sixtyDaysAgo)])
+      monthlySubscriptions(
+        [sub(12, 'monthly'), sub(5, 'monthly', 'USD', 'kept', sixtyDaysAgo)],
+        YESTERDAY
+      )
     ).toEqual({ count: 1, amount: 12, currency: 'EUR' });
+    // Nothing recorded since its due day: it has not shown it stopped, so it still counts.
+    expect(
+      monthlySubscriptions(
+        [sub(12, 'monthly'), sub(99, 'monthly', 'EUR', 'kept', sixtyDaysAgo)],
+        null
+      )
+    ).toEqual({ count: 2, amount: 111, currency: 'EUR' });
   });
 });
 
@@ -486,10 +505,16 @@ describe('the topics', () => {
         last_seen_at: sixtyDaysAgo,
       },
     ]) {
-      state.subscriptions = { ...loaded, subscriptions: [listed] };
+      state.subscriptions = {
+        ...loaded,
+        subscriptions: [listed],
+        // Expenses recorded yesterday: the kept one has shown it stopped (it is overdue).
+        lastExpenseOn: calendarDaysAgo(1).slice(0, 10),
+      };
       const topic = renderHook(useSubscriptionsTopic).result.current;
       expect(topic.emptyText).toBeUndefined();
-      expect(topic.value).toBeUndefined();
+      // None counts, so the tile says how many there are to check (Niki, 2026-12-25).
+      expect(topic.value).toBe('insightsHub.tile.subscriptionsToCheck({"count":1})');
     }
     // The removed list could not be read: whether any were removed is unknown.
     state.subscriptions = { ...loaded, subscriptions: [], removedKnown: false };

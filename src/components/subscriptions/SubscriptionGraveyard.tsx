@@ -38,9 +38,19 @@ import type { DetectedSubscription, SubscriptionStatus } from '@/types/database.
  */
 export function SubscriptionGraveyard() {
   const t = useTranslations('subscriptions');
+  const tCommon = useTranslations('common');
   const toast = useToast();
-  const { subscriptions, removed, removedKnown, hasHistory, isLoading, error, mutate } =
-    useSubscriptions();
+  const {
+    subscriptions,
+    removed,
+    removedKnown,
+    removedFailed,
+    hasHistory,
+    isLoading,
+    error,
+    mutate,
+    lastExpenseOn,
+  } = useSubscriptions();
   const { isUnlocked } = useFeatureDisclosure();
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -173,8 +183,20 @@ export function SubscriptionGraveyard() {
     );
   }
 
+  // The list could not be read: say so, with Retry (it used to show nothing at all).
   if (error) {
-    return null;
+    return (
+      <Card w="full">
+        <CardBody>
+          <Text fontSize="sm" color="fg.muted" data-testid="subscriptions-load-failed">
+            {t('loadFailed')}
+          </Text>
+          <Button mt={3} size="sm" variant="outline" minH="44px" onClick={() => void mutate()}>
+            {tCommon('retry')}
+          </Button>
+        </CardBody>
+      </Card>
+    );
   }
 
   return (
@@ -219,6 +241,7 @@ export function SubscriptionGraveyard() {
                 onKeep={handleKeep}
                 onRemove={handleRemove}
                 isUpdating={busy}
+                lastExpenseOn={lastExpenseOn}
               />
             ))}
           </Accordion>
@@ -262,6 +285,18 @@ export function SubscriptionGraveyard() {
                 ))}
               </VStack>
             </Collapse>
+          </Box>
+        )}
+
+        {/* Only the removed list could not be read: the list above still works. */}
+        {removedFailed && (
+          <Box mt={4} data-testid="subscriptions-removed-load-failed">
+            <Text fontSize="sm" color="fg.muted">
+              {t('removedLoadFailed')}
+            </Text>
+            <Button mt={2} size="sm" variant="outline" minH="44px" onClick={() => void mutate()}>
+              {tCommon('retry')}
+            </Button>
           </Box>
         )}
 

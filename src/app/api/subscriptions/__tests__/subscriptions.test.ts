@@ -9,6 +9,12 @@
  * @jest-environment node
  */
 
+// The day of the person's latest expense (Niki, 2026-12-25: what tells a kept subscription that
+// stopped from a person who recorded nothing). Yesterday by default.
+const mockLatestExpenseOn = jest.fn();
+jest.mock('@/lib/subscriptions/latestExpense', () => ({
+  getLatestExpenseOn: (...args: unknown[]) => mockLatestExpenseOn(...args),
+}));
 jest.mock('next/server', () => ({
   NextResponse: {
     json: jest.fn((body: unknown, init?: { status?: number }) => ({
@@ -60,6 +66,12 @@ let GET: () => Promise<unknown>;
 beforeAll(async () => {
   const mod = await import('../route');
   GET = mod.GET as unknown as () => Promise<unknown>;
+});
+
+beforeEach(() => {
+  mockLatestExpenseOn.mockResolvedValue(
+    new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  );
 });
 
 describe('GET /api/subscriptions', () => {
@@ -161,8 +173,33 @@ describe('GET /api/subscriptions', () => {
       data: subs,
       removed: null,
       hasHistory: true,
+      lastExpenseOn: expect.any(String),
       count: 1,
     });
+  });
+
+  it('sends the day of the latest expense (the one rule needs it); a failed read is a 500', async () => {
+    const mockUser = { id: 'user-1', email: 'test@example.com' };
+    const client = {
+      auth: {
+        getUser: jest.fn().mockResolvedValue({ data: { user: mockUser }, error: null }),
+      },
+    } as unknown as Awaited<ReturnType<typeof createClient>>;
+    mockCreateClient.mockResolvedValue(client);
+    mockGetSubscriptions.mockResolvedValue([]);
+    mockGetRemoved.mockResolvedValue([]);
+    mockHasEnoughHistory.mockResolvedValue(true);
+    mockLatestExpenseOn.mockResolvedValue('2026-12-20');
+
+    await GET();
+    expect(mockLatestExpenseOn).toHaveBeenCalledWith(client, 'user-1');
+    expect(mockJsonResponse).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lastExpenseOn: '2026-12-20' })
+    );
+
+    mockLatestExpenseOn.mockRejectedValue(new Error('db down'));
+    await GET();
+    expect(mockJsonResponse).toHaveBeenLastCalledWith(expect.anything(), { status: 500 });
   });
 
   it('returns hasHistory: false when user lacks 3 months of data', async () => {

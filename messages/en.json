@@ -954,7 +954,9 @@
     "removedList": "Removed ({count})",
     "restore": "Restore",
     "restoredToast": "Subscription restored",
-    "removeNote": "Removed subscriptions aren't counted in your totals. The subscription itself isn't cancelled."
+    "removeNote": "Removed subscriptions aren't counted in your totals. The subscription itself isn't cancelled.",
+    "loadFailed": "Couldn't load your subscriptions. Try again.",
+    "removedLoadFailed": "Couldn't load the removed subscriptions. Try again."
   },
   "disclaimer": {
     "compact": "For educational purposes only — not licensed financial advice.",
@@ -1507,7 +1509,8 @@
       "subscriptionsNone": "No recurring payments found yet",
       "subscriptionsAllRemoved": "All subscriptions removed",
       "digestNone": "The digest appears after your first full week",
-      "forecastFromFifth": "From the 5th"
+      "forecastFromFifth": "From the 5th",
+      "subscriptionsToCheck": "{count, plural, one {# to check} other {# to check}}"
     },
     "categoriesSubtitle": "{period} · {amount}",
     "categoryTransactions": "{count, plural, one {# transaction} other {# transactions}}"

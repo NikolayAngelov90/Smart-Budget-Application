@@ -8,6 +8,12 @@
  * nearest-goal pick, and honest degradation paths.
  */
 
+// The day of the person's latest expense (Niki, 2026-12-25: what tells a kept subscription that
+// stopped from a person who recorded nothing). Yesterday by default.
+const mockLatestExpenseOn = jest.fn();
+jest.mock('@/lib/subscriptions/latestExpense', () => ({
+  getLatestExpenseOn: (...args: unknown[]) => mockLatestExpenseOn(...args),
+}));
 jest.mock('next/server', () => ({
   NextResponse: {
     json: jest.fn((body: unknown, init?: { status?: number }) => ({
@@ -93,6 +99,12 @@ beforeEach(() => jest.clearAllMocks());
 
 /** A last charge `n` calendar days ago, as stored (an ISO timestamp). */
 const daysAgo = (n: number) => calendarDaysAgo(n);
+
+beforeEach(() => {
+  mockLatestExpenseOn.mockResolvedValue(
+    new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  );
+});
 
 describe('GET /api/what-if', () => {
   it('returns 401 when unauthenticated', async () => {
@@ -252,6 +264,11 @@ describe('GET /api/what-if', () => {
       'kept-recent',
       'active-overdue',
     ]);
+
+    // Nothing recorded since its due day: it has not shown it stopped, so it is offered.
+    mockLatestExpenseOn.mockResolvedValue(null);
+    const again = await (await GET(getRequest())).json();
+    expect(again.subscriptions.map((s: { id: string }) => s.id)).toContain('kept-overdue');
   });
 
   it.each([

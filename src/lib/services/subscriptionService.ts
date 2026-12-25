@@ -12,7 +12,11 @@ import { createServiceRoleClient } from '@/lib/supabase/server';
 import { differenceInDays, subMonths } from 'date-fns';
 import { logger } from '@/lib/utils/logger';
 import { toLocalISODate } from '@/lib/utils/date';
-import { FREQUENCY_NOMINAL_DAYS, UNUSED_MULTIPLIER, isOverdue } from '@/lib/subscriptions/counting';
+import {
+  FREQUENCY_NOMINAL_DAYS,
+  UNUSED_MULTIPLIER,
+  isChargeLate,
+} from '@/lib/subscriptions/counting';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   DetectedSubscription,
@@ -62,6 +66,39 @@ export function normalizeMerchant(notes: string): string {
     .replace(/\.(com|net|org|io)\b/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+// ============================================================================
+// A KEPT SUBSCRIPTION'S NEWER CHARGE (Niki, 2026-12-25)
+// ============================================================================
+
+/**
+ * A kept subscription counts again after ANY newer charge from the same merchant: its last
+ * charge moves to that day at once. Detection needs three charges in six months and was the only
+ * thing moving it, so one charge after a long gap left a paid subscription out of the totals for
+ * months. Only `last_seen_at` moves here: the amount and the frequency still change only through
+ * detection. One guarded update (kept, same merchant, an OLDER last charge), so a replay or an
+ * older charge changes nothing. Returns how many rows moved.
+ */
+export async function moveKeptLastCharge(
+  supabase: Pick<SupabaseClient, 'from'>,
+  userId: string,
+  notes: string | null | undefined,
+  date: string
+): Promise<number> {
+  const merchant = normalizeMerchant(notes ?? '');
+  if (!merchant) return 0;
+  const charged = new Date(date).toISOString();
+  const { data, error } = await supabase
+    .from('detected_subscriptions')
+    .update({ last_seen_at: charged })
+    .eq('user_id', userId)
+    .eq('merchant_pattern', merchant)
+    .eq('status', 'kept')
+    .lt('last_seen_at', charged)
+    .select('id');
+  if (error) throw new Error(`kept last charge not moved: ${error.message}`);
+  return data?.length ?? 0;
 }
 
 // ============================================================================
@@ -331,13 +368,37 @@ export async function detectSubscriptions(userId: string): Promise<DetectionOutc
     }
   }
 
+  // A kept one's newer charge counts at once, however few charges there are (the nightly pass
+  // for charges that did not come through the transaction form: edits, imports). After the
+  // detection writes: it only moves what detection left behind.
+  // Only the person's kept ones are looked at (a few rows), not every merchant.
+  const { data: kept, error: keptError } = await supabase
+    .from('detected_subscriptions')
+    .select('merchant_pattern, last_seen_at')
+    .eq('user_id', userId)
+    .eq('status', 'kept');
+  if (keptError) {
+    logger.warn('SubscriptionService', '[SUBS_KEPT] kept ones not read', keptError);
+  }
+  for (const sub of kept ?? []) {
+    const group = merchantGroups.get(sub.merchant_pattern);
+    const latest = group?.transactions.reduce((d, t) => (t.date > d ? t.date : d), '') ?? '';
+    if (!latest || latest <= sub.last_seen_at.slice(0, 10)) continue;
+    await moveKeptLastCharge(supabase, userId, sub.merchant_pattern, latest).catch(
+      (failure: unknown) => {
+        logger.warn('SubscriptionService', '[SUBS_KEPT] last charge not moved', failure);
+      }
+    );
+  }
+
   return outcome;
 }
 
 /**
- * Flag subscriptions as unused if their expected next charge is overdue
- * by more than 1.5x the frequency interval (`isOverdue`: the same rule that takes an overdue
- * kept subscription out of the totals). Returns how many rows were really changed.
+ * Flag subscriptions as unused if their expected next charge is late by more than 1.5x the
+ * frequency interval (`isChargeLate`). Unchanged by the kept rule of 2026-12-25 (a late charge
+ * counts only when the person recorded other expenses after it was due): Niki asked for this
+ * check to be reported first. Returns how many rows were really changed.
  */
 export async function flagUnusedSubscriptions(userId: string): Promise<number> {
   const supabase = createServiceRoleClient();
@@ -361,7 +422,7 @@ export async function flagUnusedSubscriptions(userId: string): Promise<number> {
   let flaggedCount = 0;
 
   for (const sub of subscriptions) {
-    if (isOverdue(sub, now)) {
+    if (isChargeLate(sub, now)) {
       const { data, error: updateError } = await supabase
         .from('detected_subscriptions')
         .update({ status: 'unused' as SubscriptionStatus })

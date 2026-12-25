@@ -3,6 +3,12 @@
  */
 
 const mockBuild = jest.fn();
+// The day of the person's latest expense (Niki, 2026-12-25: what tells a kept subscription that
+// stopped from a person who recorded nothing). Yesterday by default.
+const mockLatestExpenseOn = jest.fn();
+jest.mock('@/lib/subscriptions/latestExpense', () => ({
+  getLatestExpenseOn: (...args: unknown[]) => mockLatestExpenseOn(...args),
+}));
 jest.mock('@/lib/ai/reengagementAnalysis', () => ({
   buildReengagementSummary: (...args: unknown[]) => mockBuild(...args),
 }));
@@ -52,6 +58,12 @@ function makeSupabase(opts: { lastTxRow?: object | null }) {
     },
   });
 }
+
+beforeEach(() => {
+  mockLatestExpenseOn.mockResolvedValue(
+    new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  );
+});
 
 describe('getReengagementSummary', () => {
   beforeEach(() => {
@@ -156,28 +168,42 @@ describe('getReengagementSummary', () => {
       estimated_amount: 10,
       currency: 'EUR',
     });
-    const db = createSupabaseMock({
-      tables: {
-        transactions: [
-          { data: { created_at: '2026-05-01T00:00:00Z' }, error: null },
-          { data: [], error: null },
-        ],
-        detected_subscriptions: {
-          data: [
-            row('active', 'active', '2026-06-01T00:00:00Z'),
-            row('kept', 'kept', '2026-06-01T00:00:00Z'),
-            // 2026-04-01 -> 2026-06-15: 75 days, more than 45 for a monthly one.
-            row('kept-overdue', 'kept', '2026-04-01T00:00:00Z'),
+    const makeDb = () =>
+      createSupabaseMock({
+        tables: {
+          transactions: [
+            { data: { created_at: '2026-05-01T00:00:00Z' }, error: null },
+            { data: [], error: null },
           ],
-          error: null,
+          detected_subscriptions: {
+            data: [
+              row('active', 'active', '2026-06-01T00:00:00Z'),
+              row('kept', 'kept', '2026-06-01T00:00:00Z'),
+              // 2026-04-01 -> 2026-06-15: 75 days, more than 45 for a monthly one.
+              row('kept-overdue', 'kept', '2026-04-01T00:00:00Z'),
+            ],
+            error: null,
+          },
+          user_profiles: { data: { preferences: { currency_format: 'EUR' } }, error: null },
         },
-        user_profiles: { data: { preferences: { currency_format: 'EUR' } }, error: null },
-      },
-    });
+      });
+    const db = makeDb();
 
     const result = await getReengagementSummary(db.client, 'u1', null, TODAY);
     const { subscriptions } = mockBuild.mock.calls[0]![0];
     expect(subscriptions.map((s: { id: string }) => s.id)).toEqual(['active', 'kept']);
     expect(result).toMatchObject({ active_subscription_count: 2 });
+    expect(mockLatestExpenseOn).toHaveBeenCalledWith(db.client, 'u1');
+
+    // Someone back after a long absence who recorded nothing since its due day: it has not
+    // shown it stopped, so it still counts (Niki, 2026-12-25, instead of a welcome-back exception).
+    mockBuild.mockClear();
+    mockLatestExpenseOn.mockResolvedValue(null);
+    await getReengagementSummary(makeDb().client, 'u1', null, TODAY);
+    expect(mockBuild.mock.calls[0]![0].subscriptions.map((s: { id: string }) => s.id)).toEqual([
+      'active',
+      'kept',
+      'kept-overdue',
+    ]);
   });
 });

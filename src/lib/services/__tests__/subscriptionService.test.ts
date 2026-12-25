@@ -9,6 +9,7 @@
 
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import {
+  moveKeptLastCharge,
   normalizeMerchant,
   classifyFrequency,
   amountsMatch,
@@ -917,3 +918,109 @@ describe('FREQUENCY_RANGES', () => {
 // ============================================================================
 // HELPERS
 // ============================================================================
+
+describe('a kept subscription counts again after any newer charge from the same merchant (Niki, 2026-12-25)', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('moves the last charge of a KEPT row of that merchant, only if older; nothing else', async () => {
+    const db = createSupabaseMock({
+      tables: { detected_subscriptions: { data: [{ id: 's1' }], error: null } },
+    });
+    const moved = await moveKeptLastCharge(
+      db.client as never,
+      'user-1',
+      'Netflix Inc.',
+      '2026-12-20'
+    );
+    expect(moved).toBe(1);
+    expect(db.callsTo('detected_subscriptions', 'update')).toEqual([
+      [{ last_seen_at: '2026-12-20T00:00:00.000Z' }],
+    ]);
+    const eq = db.callsTo('detected_subscriptions', 'eq');
+    expect(eq).toContainEqual(['user_id', 'user-1']);
+    expect(eq).toContainEqual(['merchant_pattern', 'netflix']);
+    expect(eq).toContainEqual(['status', 'kept']);
+    expect(db.callsTo('detected_subscriptions', 'lt')).toEqual([
+      ['last_seen_at', '2026-12-20T00:00:00.000Z'],
+    ]);
+  });
+
+  it('a charge with no merchant (no notes) moves nothing and asks nothing', async () => {
+    const db = createSupabaseMock({ tables: {} });
+    expect(await moveKeptLastCharge(db.client as never, 'user-1', '', '2026-12-20')).toBe(0);
+    expect(await moveKeptLastCharge(db.client as never, 'user-1', null, '2026-12-20')).toBe(0);
+    expect(db.client.from).not.toHaveBeenCalled();
+  });
+
+  it('a failed write throws (the caller decides: a transaction never fails for it)', async () => {
+    const db = createSupabaseMock({
+      tables: { detected_subscriptions: { data: null, error: { message: 'x' } } },
+    });
+    await expect(
+      moveKeptLastCharge(db.client as never, 'user-1', 'Netflix', '2026-12-20')
+    ).rejects.toThrow('kept last charge not moved');
+  });
+
+  it('the nightly run moves a kept one whose merchant has a newer charge, even one charge only', async () => {
+    const db = createSupabaseMock({
+      tables: {
+        // One charge only: too few for detection, enough to move a kept one.
+        transactions: {
+          data: [
+            {
+              id: 't1',
+              user_id: 'user-1',
+              amount: 9.99,
+              type: 'expense',
+              date: '2026-12-20',
+              notes: 'Netflix',
+              currency: 'EUR',
+            },
+          ],
+          error: null,
+        },
+        detected_subscriptions: [
+          // The kept rows read (after the detection writes), then the move.
+          {
+            data: [{ merchant_pattern: 'netflix', last_seen_at: '2026-09-01T00:00:00.000Z' }],
+            error: null,
+          },
+          { data: [{ id: 's1' }], error: null },
+        ],
+      },
+    });
+    mockCreateServiceRoleClient.mockReturnValue(db.client as never);
+    await detectSubscriptions('user-1');
+    expect(db.allCallsTo('detected_subscriptions', 'update')).toEqual([
+      [{ last_seen_at: '2026-12-20T00:00:00.000Z' }],
+    ]);
+  });
+
+  it('the nightly run leaves a kept one alone when its merchant has nothing newer', async () => {
+    const db = createSupabaseMock({
+      tables: {
+        transactions: {
+          data: [
+            {
+              id: 't1',
+              user_id: 'user-1',
+              amount: 9.99,
+              type: 'expense',
+              date: '2026-08-20',
+              notes: 'Netflix',
+              currency: 'EUR',
+            },
+          ],
+          error: null,
+        },
+        detected_subscriptions: {
+          data: [{ merchant_pattern: 'netflix', last_seen_at: '2026-09-01T00:00:00.000Z' }],
+          error: null,
+        },
+      },
+    });
+    mockCreateServiceRoleClient.mockReturnValue(db.client as never);
+    await detectSubscriptions('user-1');
+    expect(db.allCallsTo('detected_subscriptions', 'update')).toEqual([]);
+  });
+});

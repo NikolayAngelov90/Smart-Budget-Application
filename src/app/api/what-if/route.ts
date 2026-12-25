@@ -26,6 +26,7 @@ import { periodTotals, storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money
 import { newestStoredRates, subscriptionsInBase } from '@/lib/money/storedRates';
 import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { COUNTABLE_STATUSES, countsInTotals } from '@/lib/subscriptions/counting';
+import { getLatestExpenseOn } from '@/lib/subscriptions/latestExpense';
 
 export const dynamic = 'force-dynamic';
 
@@ -157,7 +158,8 @@ export async function GET(request: NextRequest) {
       // Each is charged in its own currency; the simulator adds them up in one.
       // The one rule for what counts: kept ones too, not overdue ones (Niki, 2026-12-25).
       const now = new Date();
-      const charged = subscriptionsResult.data.filter((s) => countsInTotals(s, now));
+      const lastExpenseOn = await getLatestExpenseOn(supabase, user.id);
+      const charged = subscriptionsResult.data.filter((s) => countsInTotals(s, now, lastExpenseOn));
       const rates = await newestStoredRates(
         supabase,
         user.id,
