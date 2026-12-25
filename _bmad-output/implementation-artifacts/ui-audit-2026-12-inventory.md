@@ -32,9 +32,9 @@ In render order. The last seven sit behind **Покажи още**.
 | 4 | FeatureIntroCard | one introduction to a feature just unlocked | open it / dismiss | `/api/feature-disclosure` | a threshold first crossed |
 | 5 | AccountNoticesCard | what an account deletion or a removal changed for you | dismiss each | `/api/notices` | a notice is waiting |
 | 6 | FirstTransactionPrompt | a call to add the first transaction | open the transaction form | dashboard stats | 0 transactions |
-| 7 | ComebackChallengeCard | the active comeback challenge and its progress | dismiss | `/api/comeback` | a challenge is active, gamification on |
-| 8 | BudgetScoreRing | score 0–100 and level; breakdown of 3 factors | open the breakdown | `/api/gamification/score` | gamification on, a score exists |
-| 9 | BudgetHealthCard | budgets most urgent first (over/near/ok), T10 | link to manage budgets | `/api/budgets` | at least one budget |
+| 7 | ComebackChallengeCard (**17-5: also on /budgets, its permanent home; leaves home in 17-6**) | the active comeback challenge and its progress | dismiss | `/api/comeback` | a challenge is active, gamification on |
+| 8 | BudgetScoreRing (**17-5: also on /budgets; leaves home in 17-6**) | score 0–100 and level; breakdown of 3 factors | open the breakdown | `/api/gamification/score` | gamification on, a score exists |
+| 9 | BudgetHealthCard (**17-5: also on /budgets, with each budget's editor; leaves home in 17-6**) | budgets most urgent first (over/near/ok), T10 | link to manage budgets (**/budgets since 17-5**; was /categories) | `/api/budgets` | at least one budget |
 | 10 | AIBudgetCoach | the top AI insights | open, dismiss; → all insights | `/api/insights` | always (empty: "keep tracking") |
 | 11 | CategorySpendingChart | donut of spending by category, total, T10 | tap a slice → transactions filtered | `/api/dashboard/spending-by-category` | always |
 | 12 | SpendingTrendsChart | income vs expenses, 6 months, table for screen readers | — | `/api/dashboard/trends` | always |
@@ -71,8 +71,19 @@ Also on the page: pull to refresh (mobile), a refresh spinner. (The `?action=add
 | Title + **Добави категория** | — | open CategoryModal (`?new=1` too) | — | always |
 | Tabs: Всички / Разходи / Приходи | category cards: colour, name, shared badge, spent this month, T10 | — | `/api/categories`, `/api/dashboard/spending-by-category` | always |
 | Card actions | — | edit, delete (with reassign), share with / stop sharing with the household | `/api/categories/[id]` | own categories |
-| BudgetEditor (in each expense card) | progress against the monthly limit, or "set budget" | set, change, remove a budget | `/api/budgets` | expense categories |
+| ~~BudgetEditor (in each expense card)~~ (**17-5, D1: moved to /budgets**) | progress against the monthly limit, or "set budget" | set, change, remove a budget | `/api/budgets` | expense categories |
+| CategoryBudgetLine (**17-5**) | one line: spent of the limit and its bar, or „Задай бюджет“ | a link to /budgets (`?set=<id>` without a budget) | `/api/budgets` | your own expense categories, once budgets are known |
 | CategoryModal | name, type, colour, household sharing | create, edit | `/api/categories` | on demand |
+
+## /budgets (17-5, new: D1, D2)
+
+| Block | What it shows | Actions | Data | Appears when |
+|---|---|---|---|---|
+| SetBudgetButton | „Задай бюджет“, the primary action | choose an expense category without a budget, its monthly amount; `?set=<id>` opens it on that category | `/api/categories`, `/api/budgets` | always (disabled until both lists are known) |
+| BudgetScoreRing | as on home | open the breakdown | `/api/gamification/score` | gamification on, a score exists |
+| BudgetHealthCard, with BudgetEditor per budget | every budget most urgent first | change the amount, remove | `/api/budgets` | at least one budget |
+| ComebackChallengeCard | as on home | dismiss | `/api/comeback` | a challenge is active, gamification on |
+| AchievementsSection | every achievement, locked or with its date | — | `/api/achievements` | gamification on |
 
 ## /goals (124 lines)
 
@@ -116,7 +127,7 @@ The model for the epic: a hub of rows, each to one sub-page inside SubPageShell.
 | /settings/appearance | theme: light, dark, system |
 | /settings/preferences | base currency (with the conversion confirmation and the ECB rates line), date format, language |
 | /settings/notifications | push on/off; per kind (nudges, milestones, digest, household, welcome back); quiet hours; test push; iOS and blocked help |
-| /settings/personalization | gamification on/off; ~~ValuesPlanSection~~ (**17-4: moved to /insights/values**, next to what it shapes); AchievementsSection; feature disclosure (show all) |
+| /settings/personalization | gamification on/off; ~~ValuesPlanSection~~ (**17-4: moved to /insights/values**, next to what it shapes); ~~AchievementsSection~~ (**17-5, D2: moved to /budgets**, next to the score); feature disclosure (show all) |
 | /settings/data | CSV and PDF export |
 | /settings/security | active devices (sign one out), the privacy notice |
 | /settings/about | version and links |
@@ -136,7 +147,7 @@ The model for the epic: a hub of rows, each to one sub-page inside SubPageShell.
 |---|---|
 | Push: spending nudge, welcome back, account notice | `/dashboard` |
 | Push: weekly digest | `/insights/digest` (17-4; was `/insights`) |
-| Push: achievement | `/settings/personalization` |
+| Push: achievement | `/budgets` (17-5; was `/settings/personalization`) |
 | Push: removed from a household | `/settings` |
 | Push: invitation, shared-goal milestone | `/household` |
 | Push: test | `/settings/notifications` |

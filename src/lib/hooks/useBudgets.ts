@@ -38,6 +38,8 @@ export interface UseBudgetsResult {
   data: BudgetsResponse | undefined;
   error: Error | undefined;
   isLoading: boolean;
+  /** A request is in flight: the data shown may still be the cached copy from an earlier visit. */
+  isValidating: boolean;
   mutate: () => void;
 }
 
@@ -50,12 +52,16 @@ export interface UseBudgetsResult {
  */
 export function useBudgets(): UseBudgetsResult {
   const dated = useDatedParams();
-  const { data, error, isLoading, mutate } = useSWR<BudgetsResponse>(budgetsUrl(dated), fetcher, {
-    dedupingInterval: 5000,
-    revalidateOnFocus: true,
-    revalidateOnReconnect: true,
-    keepPreviousData: true,
-  });
+  const { data, error, isLoading, isValidating, mutate } = useSWR<BudgetsResponse>(
+    budgetsUrl(dated),
+    fetcher,
+    {
+      dedupingInterval: 5000,
+      revalidateOnFocus: true,
+      revalidateOnReconnect: true,
+      keepPreviousData: true,
+    }
+  );
 
-  return { data, error, isLoading, mutate };
+  return { data, error, isLoading, isValidating, mutate };
 }

@@ -74,6 +74,7 @@ import { useErrorText } from '@/lib/errors/useErrorText';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import { sortByCategoryName } from '@/lib/categories/categoryName';
 import { readResponseJson } from '@/lib/http/readResponseJson';
+import { BUDGET_STATUS_COLOR } from '@/lib/budgets/statusColor';
 
 // Throws on HTTP errors so SWR surfaces the error state instead of treating
 // an error payload as a successful (empty) categories response.
@@ -567,7 +568,6 @@ function CategoryCard({
 }: CategoryCardProps) {
   const locale = useAppLocale();
   const t = useTranslations('categories');
-  const shownName = useCategoryName();
   const isShared = !!category.household_id;
   // You can share/un-share your OWN categories (predefined included) when in a household.
   const showShareToggle = canShare && category.isOwn !== false;
@@ -697,8 +697,8 @@ function CategoryCard({
           a link there; your own expense card without one links to setting it. */}
       {canBudget && (
         <CategoryBudgetLine
-          categoryId={category.id}
-          categoryName={shownName(category, among)}
+          category={category}
+          among={among}
           budget={budget}
           currencyCode={currencyCode}
         />
@@ -707,37 +707,32 @@ function CategoryCard({
   );
 }
 
-// Quiet Ledger: budget health on-brand: evergreen (on track), amber (warning), clay (over).
-const BUDGET_COLOR: Record<BudgetSummary['status'], string> = {
-  ok: 'evergreen',
-  warning: 'amber',
-  over: 'clay',
-};
-
 /**
  * D1 (17-5): the budget line of a category card. Budgets are set and changed on /budgets; a
  * budgeted card shows its progress in one line, as a link there, and your own expense card
  * without a budget links to setting one for it.
  */
 function CategoryBudgetLine({
-  categoryId,
-  categoryName,
+  category,
+  among,
   budget,
   currencyCode,
 }: {
-  categoryId: string;
-  categoryName: string;
+  category: Category;
+  /** The list it is shown in (for the shown name). */
+  among: Category[];
   budget: BudgetSummary | null;
   currencyCode: string;
 }) {
   const locale = useAppLocale();
   const t = useTranslations('budgets');
+  const categoryName = useCategoryName()(category, among);
 
   if (!budget) {
     return (
       <ChakraLink
         as={NextLink}
-        href={`/budgets?set=${encodeURIComponent(categoryId)}`}
+        href={`/budgets?set=${encodeURIComponent(category.id)}`}
         color="accent"
         fontSize="sm"
         fontWeight="medium"
@@ -747,6 +742,9 @@ function CategoryBudgetLine({
         mt={1}
       >
         {t('setBudget')}
+        {/* Each card's link has its own name (WCAG 2.4.4): a card is not a context a screen
+            reader gives. The name only, in „…“ as names are written. */}
+        <VisuallyHidden> „{categoryName}“</VisuallyHidden>
       </ChakraLink>
     );
   }
@@ -785,7 +783,7 @@ function CategoryBudgetLine({
         value={Math.min(budget.pct_used, 100)}
         size="sm"
         borderRadius="full"
-        colorScheme={BUDGET_COLOR[budget.status]}
+        colorScheme={BUDGET_STATUS_COLOR[budget.status]}
       />
     </ChakraLink>
   );

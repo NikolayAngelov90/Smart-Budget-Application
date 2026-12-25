@@ -106,7 +106,7 @@ function useBudgetActions(onDone: () => void) {
       const response = await fetch(`/api/budgets/${budgetId}`, { method: 'DELETE' });
       // 404 = already removed elsewhere (other tab/device) — desired state holds
       if (!response.ok && response.status !== 404) {
-        throw new Error('Failed to clear budget');
+        throw await apiErrorFrom(response);
       }
       toast({
         title: t('clearedSuccess', { name }),
@@ -115,8 +115,15 @@ function useBudgetActions(onDone: () => void) {
         isClosable: true,
       });
       onDone();
-    } catch {
-      toast({ title: t('clearFailed'), status: 'error', duration: 4000, isClosable: true });
+    } catch (error) {
+      // The server's reason, as a failed save shows it.
+      toast({
+        title: t('clearFailed'),
+        description: errorText(error),
+        status: 'error',
+        duration: 4000,
+        isClosable: true,
+      });
     } finally {
       setIsSaving(false);
     }

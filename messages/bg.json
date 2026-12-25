@@ -767,7 +767,6 @@
     "appearanceSummary": "Светла, тъмна или системна",
     "preferencesSummary": "Валута, формат на датата и език",
     "notificationsSummary": "Седмичен обзор и push известия",
-    "personalizationSummary": "Функции и постижения",
     "dataSummary": "Експорт на данни и синхронизация",
     "securitySummary": "Устройства, сесии и поверителност",
     "aboutSummary": "Отказ от отговорност и правни",
@@ -1169,7 +1168,7 @@
   "achievements": {
     "heading": "Постижения",
     "toastTitle": "Отключено постижение!",
-    "toastBatch": "{count} отключени постижения! Вижте ги всички в Настройки.",
+    "toastBatch": "{count} отключени постижения!",
     "unlockedOn": "Отключено на {date}",
     "locked": "Заключено",
     "names": {
@@ -1464,7 +1463,7 @@
     "milestoneBody": "Целта „{goal}“ достигна {percent}% от целевата сума.",
     "welcomeBackTitle": "Серията ви чака",
     "welcomeBackBody": "Запазихме напредъка ви. Запишете транзакция, за да продължите оттам, докъдето стигнахте.",
-    "achievementsBody": "{count, plural, one {Спечелихте нова значка. Вижте я в настройките.} other {Спечелихте # нови значки. Вижте ги в настройките.}}",
+    "achievementsBody": "{count, plural, one {Спечелихте нова значка.} other {Спечелихте # нови значки.}}",
     "digestTitle": "Седмичният ви обзор е готов",
     "digestBody": "Вижте как мина миналата седмица и какво да следите тази.",
     "invitedTitle": "Покана за домакинство",

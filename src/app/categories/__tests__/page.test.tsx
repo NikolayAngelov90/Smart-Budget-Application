@@ -207,6 +207,8 @@ describe('Categories page — Story 16-3 spend caption', () => {
 
     await screen.findAllByText('Travel');
     const links = screen.getAllByText('setBudget').map((el) => el.closest('a'));
+    // Each link is named with its category (WCAG 2.4.4), in „…“.
+    expect(links[0]).toHaveTextContent('setBudget „Travel“');
     // One per mounted list (three tab panels), all for Travel; none for income or a shared one.
     expect(new Set(links.map((a) => a?.getAttribute('href')))).toEqual(
       new Set(['/budgets?set=c6'])

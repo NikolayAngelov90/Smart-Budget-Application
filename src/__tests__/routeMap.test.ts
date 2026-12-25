@@ -152,11 +152,7 @@ const CONTRACT: Block[] = [
   // /budgets (17-5): D1, budgets are set here; each category card keeps a line linking here.
   { block: 'BudgetEditor', routes: ['/budgets'] },
   { block: 'SetBudgetButton', routes: ['/budgets'] },
-  {
-    block: 'Categories: the budget line, a link to /budgets',
-    marker: jsx('CategoryBudgetLine'),
-    routes: ['/categories'],
-  },
+  { block: 'CategoryBudgetLine', routes: ['/categories'] },
   // /goals
   { block: 'GoalCard', routes: ['/goals'] },
   { block: 'GoalForm', routes: ['/goals'] },

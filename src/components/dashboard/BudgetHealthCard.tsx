@@ -28,17 +28,12 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useBudgets } from '@/lib/hooks/useBudgets';
+import { BUDGET_STATUS_COLOR } from '@/lib/budgets/statusColor';
 import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { BudgetSummary } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
-
-const STATUS_COLOR: Record<BudgetSummary['status'], string> = {
-  ok: 'green',
-  warning: 'orange',
-  over: 'red',
-};
 
 interface BudgetHealthCardProps {
   /** On /budgets: the editor of one budget, given its name as shown. */
@@ -129,7 +124,7 @@ export function BudgetHealthCard({ renderEditor }: BudgetHealthCardProps = {}) {
                   value={Math.min(budget.pct_used, 100)}
                   size="sm"
                   borderRadius="full"
-                  colorScheme={STATUS_COLOR[budget.status]}
+                  colorScheme={BUDGET_STATUS_COLOR[budget.status]}
                   aria-label={t('progressAriaLabel', {
                     name: shownName(budget, data.budgets),
                     pct: budget.pct_used,

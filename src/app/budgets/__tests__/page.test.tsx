@@ -36,6 +36,7 @@ let mockBudgets: {
   data: { budgets: BudgetSummary[]; baseCurrency: string; pendingCount: number } | undefined;
   error: Error | undefined;
   isLoading: boolean;
+  isValidating: boolean;
   mutate: jest.Mock;
 };
 jest.mock('@/lib/hooks/useBudgets', () => ({
@@ -83,17 +84,20 @@ const budget = (over: Partial<BudgetSummary> = {}): BudgetSummary => ({
   ...over,
 });
 
-let mockCategories: Category[] | 'fail' | 'pending';
+let mockCategories: Category[] | 'fail' | 'pending' | 'later';
+let releaseCategories: () => void = () => {};
 let fetchCalls: Array<{ url: string; init?: RequestInit }>;
 
 beforeEach(() => {
   mockMutate.mockClear();
+  mockMutate.mockImplementation(() => Promise.resolve());
   mockToast.mockClear();
   fetchCalls = [];
   mockBudgets = {
     data: { budgets: [budget()], baseCurrency: 'EUR', pendingCount: 0 },
     error: undefined,
     isLoading: false,
+    isValidating: false,
     mutate: jest.fn(),
   };
   mockCategories = [
@@ -107,6 +111,16 @@ beforeEach(() => {
     fetchCalls.push({ url, init });
     if (url === '/api/categories') {
       if (mockCategories === 'pending') return new Promise(() => {});
+      if (mockCategories === 'later') {
+        // Held until the test releases it: the categories arrive after the budgets.
+        return new Promise((resolve) => {
+          releaseCategories = () =>
+            resolve({
+              ok: true,
+              json: async () => ({ data: [cat({ id: 'travel', name: asStoredName('Travel') })] }),
+            });
+        });
+      }
       if (mockCategories === 'fail') return Promise.resolve({ ok: false, status: 500 });
       return Promise.resolve({ ok: true, json: async () => ({ data: mockCategories }) });
     }
@@ -175,7 +189,7 @@ describe('/budgets', () => {
     fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '12,50' } });
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
-    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(4));
     const put = fetchCalls.find((c) => c.init?.method === 'PUT')!;
     expect(put.url).toBe('/api/budgets');
     expect(JSON.parse(put.init!.body as string)).toEqual({
@@ -242,5 +256,110 @@ describe('/budgets', () => {
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
     expect(mockBudgets.mutate).toHaveBeenCalled();
     expect(setBudgetButton()).toBeDisabled();
+  });
+  it('a link that arrives before the categories opens once they are here (unknown is not empty)', async () => {
+    mockCategories = 'later';
+    window.history.replaceState(null, '', '/budgets?set=travel');
+    renderPage();
+    await waitFor(() => expect(fetchCalls.some((c) => c.url === '/api/categories')).toBe(true));
+    expect(screen.queryByLabelText('transactions.category')).not.toBeInTheDocument();
+    releaseCategories();
+    const select = (await screen.findByLabelText('transactions.category')) as HTMLSelectElement;
+    expect(select.value).toBe('travel');
+  });
+
+  it('`?set=` opens once: a later change of the list does not open it again', async () => {
+    window.history.replaceState(null, '', '/budgets?set=travel');
+    const { rerender } = renderPage();
+    await screen.findByLabelText('transactions.category');
+    fireEvent.keyDown(screen.getByLabelText('transactions.category'), { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.queryByLabelText('transactions.category')).not.toBeInTheDocument()
+    );
+    // Bills gets a budget (a save elsewhere): a new list, Travel still in it.
+    mockBudgets = {
+      ...mockBudgets,
+      data: {
+        budgets: [
+          budget(),
+          budget({ id: 'b2', category_id: 'bills', category_name: asStoredName('Bills') }),
+        ],
+        baseCurrency: 'EUR',
+        pendingCount: 0,
+      },
+    };
+    rerender(
+      <ChakraProvider>
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+          <BudgetsPage />
+        </SWRConfig>
+      </ChakraProvider>
+    );
+    await screen.findByRole('group', { name: 'Bills' });
+    expect(screen.queryByLabelText('transactions.category')).not.toBeInTheDocument();
+  });
+
+  it('offers nothing while the budgets shown are a saved copy still being checked', async () => {
+    mockBudgets = { ...mockBudgets, isValidating: true };
+    const { rerender } = renderPage();
+    await waitFor(() => expect(fetchCalls.some((c) => c.url === '/api/categories')).toBe(true));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(setBudgetButton()).toBeDisabled();
+    // This visit's answer is in: now the list can be offered.
+    mockBudgets = { ...mockBudgets, isValidating: false };
+    rerender(
+      <ChakraProvider>
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+          <BudgetsPage />
+        </SWRConfig>
+      </ChakraProvider>
+    );
+    await waitFor(() => expect(setBudgetButton()).toBeEnabled());
+  });
+
+  it('a failed category list keeps the budgets shown and offers Retry for it', async () => {
+    mockCategories = 'fail';
+    renderPage();
+    expect(await screen.findByTestId('budgets-error')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Food' })).toBeInTheDocument();
+    expect(setBudgetButton()).toBeDisabled();
+    const before = fetchCalls.filter((c) => c.url === '/api/categories').length;
+    mockCategories = [cat({ id: 'travel', name: asStoredName('Travel') })];
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    await waitFor(() => expect(setBudgetButton()).toBeEnabled());
+    expect(fetchCalls.filter((c) => c.url === '/api/categories').length).toBeGreaterThan(before);
+    expect(mockBudgets.mutate).not.toHaveBeenCalled();
+  });
+
+  it('a first budget refetches the achievements after the score (where „Бюджетьор“ unlocks)', async () => {
+    const order: string[] = [];
+    mockMutate.mockImplementation(((matcher: (k: string) => boolean) => {
+      const key = [
+        '/api/budgets?x',
+        '/api/dashboard/budget-forecast?x',
+        '/api/gamification/score?x',
+        '/api/achievements',
+      ].find((k) => matcher(k))!;
+      order.push(`start ${key}`);
+      return new Promise<void>((resolve) =>
+        setTimeout(() => {
+          order.push(`end ${key}`);
+          resolve();
+        }, 5)
+      );
+    }) as never);
+    renderPage();
+    await waitFor(() => expect(setBudgetButton()).toBeEnabled());
+    fireEvent.click(setBudgetButton());
+    fireEvent.change(await screen.findByLabelText('transactions.category'), {
+      target: { value: 'travel' },
+    });
+    fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '40' } });
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() => expect(order).toContain('start /api/achievements'));
+    expect(order.indexOf('start /api/achievements')).toBeGreaterThan(
+      order.indexOf('end /api/gamification/score?x')
+    );
+    mockMutate.mockImplementation(() => Promise.resolve());
   });
 });

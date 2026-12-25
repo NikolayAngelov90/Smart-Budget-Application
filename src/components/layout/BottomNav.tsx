@@ -38,7 +38,7 @@ const NAV_TABS: NavTab[] = [
 ];
 
 // Paths that live inside the "More" sheet — keep the More tab highlighted while on them.
-const MORE_PATHS = ['/categories', '/goals', '/household', '/settings'];
+const MORE_PATHS = ['/categories', '/budgets', '/goals', '/household', '/settings'];
 
 interface BottomNavProps {
   /** Called when the center "Add" tab is tapped — opens the transaction modal. */
@@ -210,6 +210,7 @@ export function BottomNav({ onAddClick }: BottomNavProps) {
           aria-haspopup="dialog"
           aria-expanded={isMoreOpen}
           aria-label={t('more')}
+          data-active={isMoreActive || undefined}
         >
           <VStack spacing={1}>
             <Box as={HamburgerIcon} boxSize={5} />

@@ -4,7 +4,7 @@
  * AC-10.8.11: Unit/component tests for bottom nav rendering, Add tab modal trigger, touch target sizes
  */
 
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import * as nextNavigation from 'next/navigation';
 import { BottomNav } from '../BottomNav';
@@ -72,6 +72,31 @@ describe('BottomNav', () => {
       '/categories?new=1'
     );
     expect(screen.getByRole('link', { name: /add goal/i })).toHaveAttribute('href', '/goals?new=1');
+    // Budgets (17-5): on a phone the sheet is the only way to /budgets.
+    expect(screen.getByRole('link', { name: /^budgets$/i })).toHaveAttribute('href', '/budgets');
+  });
+
+  it('every page the More sheet opens keeps the More tab lit (the list and the sheet agree)', () => {
+    renderWithChakra(<BottomNav onAddClick={onAddClick} />);
+    fireEvent.click(screen.getByRole('button', { name: /^more$/i }));
+    const sheetPages = screen
+      .getAllByRole('link')
+      .map((a) => a.getAttribute('href') ?? '')
+      .filter((href) => href.startsWith('/') && !href.includes('?'))
+      .filter((href) => !['/dashboard', '/transactions', '/insights'].includes(href));
+    expect(sheetPages).toEqual(
+      expect.arrayContaining(['/categories', '/budgets', '/goals', '/household', '/settings'])
+    );
+    cleanup();
+    for (const page of sheetPages) {
+      mockUsePathname.mockReturnValue(`${page}/sub`);
+      const { unmount } = renderWithChakra(<BottomNav onAddClick={onAddClick} />);
+      expect([page, screen.getByRole('button', { name: /^more$/i }).dataset.active]).toEqual([
+        page,
+        'true',
+      ]);
+      unmount();
+    }
   });
 
   it('calls onAddClick when the Add button is tapped', () => {

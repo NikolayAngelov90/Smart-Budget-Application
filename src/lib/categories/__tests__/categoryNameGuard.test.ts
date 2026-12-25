@@ -32,7 +32,6 @@ const MAY_CAST: Record<string, string> = {
 const SHOWN: Record<string, string> = {
   'src/app/api/categories/[id]/route.ts': 'the new name, to be stored',
   'src/components/budgets/BudgetEditor.tsx': 'the page passes the shown name',
-  'src/app/categories/page.tsx': 'the card passes the shown name to its budget line',
   'src/types/export.types.ts': 'the rows of the PDF',
   'src/components/dashboard/CategorySpendingChart.tsx': 'the points of the chart',
 };
