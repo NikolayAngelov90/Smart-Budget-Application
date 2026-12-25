@@ -13,7 +13,7 @@
  * of what came in was kept.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Box, Flex, HStack, Skeleton, Text, VStack } from '@chakra-ui/react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { format } from 'date-fns';
@@ -162,11 +162,19 @@ const COPY: Record<
  * compiled and produced a selector whose every click wrote to dead internal
  * state: it rendered, highlighted nothing new, and did nothing.
  */
-export type BalanceFlowHeroProps =
+export type BalanceFlowHeroProps = (
   | { period: DashboardPeriod; onPeriodChange: (period: DashboardPeriod) => void }
-  | { period?: undefined; onPeriodChange?: undefined };
+  | { period?: undefined; onPeriodChange?: undefined }
+) & {
+  /** In the top row, next to the date: the streak (17-6; spec section 2). */
+  topRight?: ReactNode;
+};
 
-export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceFlowHeroProps = {}) {
+export function BalanceFlowHero({
+  period: periodProp,
+  onPeriodChange,
+  topRight,
+}: BalanceFlowHeroProps = {}) {
   const t = useTranslations('dashboard');
   const tCommon = useTranslations('common');
   const [internalPeriod, setInternalPeriod] = useState<DashboardPeriod>('month');
@@ -312,9 +320,12 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
         >
           {name ? `${greeting}, ${name}` : greeting}
         </Text>
-        <Text fontSize="xs" color="fg.subtle" fontWeight="medium">
-          {format(new Date(), 'EEE, d MMM', dateLocale ? { locale: dateLocale } : undefined)}
-        </Text>
+        <HStack spacing={3} align="center">
+          <Text fontSize="xs" color="fg.subtle" fontWeight="medium">
+            {format(new Date(), 'EEE, d MMM', dateLocale ? { locale: dateLocale } : undefined)}
+          </Text>
+          {topRight}
+        </HStack>
       </Flex>
 
       {/* Story 16.6: the period this whole hero describes. Above the figure,

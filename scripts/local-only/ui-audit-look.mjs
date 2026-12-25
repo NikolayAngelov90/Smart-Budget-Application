@@ -116,7 +116,7 @@ export async function pool(tasks, limit) {
   return results;
 }
 
-const SYSTEM_NAMES = {
+export const SYSTEM_NAMES = {
   salary: 'Salary',
   freelance: 'Freelance',
   rent: 'Rent',
@@ -134,7 +134,7 @@ const must = ({ data, error }) => {
 };
 const day = (d) => d.toISOString().slice(0, 10);
 
-async function seed(admin, password, created) {
+export async function seed(admin, password, created) {
   const make = async (email, name) =>
     must(
       await admin.auth.admin.createUser({

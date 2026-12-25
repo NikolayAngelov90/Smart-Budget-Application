@@ -5,7 +5,12 @@
       "categories": "Категории",
       "categoriesValue": "{category} · {amount}",
       "forecast": "Прогноза",
-      "forecastValue": "~{amount} до края на месеца"
+      "forecastValue": "~{amount} до края на месеца",
+      "budgets": "Бюджети",
+      "budgetsOver": "{count, plural, one {# над бюджета} other {# над бюджета}}",
+      "budgetsOk": "Всички в рамките на бюджета",
+      "insights": "Анализи",
+      "insightsNew": "{count, plural, one {# нов} other {# нови}}"
     },
     "condition": {
       "firstSpending": "първите разходи",
@@ -1511,5 +1516,10 @@
     },
     "categoriesSubtitle": "{period} · {amount}",
     "categoryTransactions": "{count, plural, one {# транзакция} other {# транзакции}}"
+  },
+  "home": {
+    "recent": {
+      "all": "Всички"
+    }
   }
 }

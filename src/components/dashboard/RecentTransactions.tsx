@@ -34,7 +34,8 @@ import { useAppLocale } from '@/i18n/useAppLocale';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
-export const RECENT_TRANSACTIONS_KEY = '/api/transactions?limit=5&offset=0';
+// The home page shows the last 3 (17-6; spec section 3), then „Всички“.
+export const RECENT_TRANSACTIONS_KEY = '/api/transactions?limit=3&offset=0';
 
 interface RecentTransaction {
   id: string;
@@ -69,6 +70,7 @@ async function fetcher(url: string): Promise<TransactionsResponse> {
 export function RecentTransactions() {
   const locale = useAppLocale();
   const t = useTranslations('dashboard');
+  const tRoot = useTranslations();
   const { preferences } = useUserPreferences();
   const dateFormat = preferences?.date_format || 'MM/DD/YYYY';
   const currencyCode = preferences?.currency_format || 'EUR';
@@ -107,7 +109,7 @@ export function RecentTransactions() {
           minH="44px"
           _hover={{ color: 'accent', textDecoration: 'underline' }}
         >
-          {t('viewAllTransactions')}
+          {tRoot('home.recent.all')}
         </ChakraLink>
       </Flex>
 

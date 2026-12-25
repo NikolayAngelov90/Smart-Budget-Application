@@ -65,10 +65,8 @@ const INSIGHTS_SUB = [
   'subscriptions',
   'digest',
 ];
-/** 17-4 gave each Анализи topic its page; the dashboard keeps them until 17-6, the slim home. */
-const until176 = (topic: string) => ['/dashboard', `/insights/${topic}`];
-/** 17-5 gave budgets, the score and the comeback challenge /budgets; the same rule until 17-6. */
-const budgetsUntil176 = ['/budgets', '/dashboard'];
+/** Each Анализи topic on its page (17-4); the slim home (17-6) shows a tile instead. */
+const topic = (id: string) => [`/insights/${id}`];
 
 const CONTRACT: Block[] = [
   // Navigation, on every signed-in page
@@ -89,28 +87,36 @@ const CONTRACT: Block[] = [
       ...INSIGHTS_SUB.map((s) => `/insights/${s}`),
     ],
   },
-  // /dashboard, in render order
+  // /dashboard, the slim home (17-6), in render order: the hero with the streak, ONE attention
+  // slot, four tiles, the last 3 transactions.
   { block: 'BalanceFlowHero', routes: ['/dashboard'] },
   { block: 'StreakBadge', routes: ['/dashboard'] },
-  { block: 'ReengagementSummary', routes: ['/dashboard'] },
-  { block: 'FeatureIntroCard', routes: ['/dashboard'] },
-  { block: 'AccountNoticesCard', routes: ['/dashboard'] },
+  { block: 'AttentionSlot', routes: ['/dashboard'] },
+  // The slot's items (spec section 4). Each also has a permanent home where it has one:
+  // notices in Settings → Акаунт, the comeback challenge on /budgets. Welcome back is
+  // transient by nature, and a feature introduction points to the feature's own page.
+  { block: 'AccountNoticesCard', routes: ['/dashboard', '/settings/account'] },
   { block: 'FirstTransactionPrompt', routes: ['/dashboard'] },
-  { block: 'ComebackChallengeCard', routes: budgetsUntil176 },
-  { block: 'BudgetScoreRing', routes: budgetsUntil176 },
-  { block: 'BudgetHealthCard', routes: budgetsUntil176 },
-  { block: 'AIBudgetCoach', routes: ['/dashboard'] },
-  { block: 'CategorySpendingChart', routes: until176('categories') },
-  { block: 'SpendingTrendsChart', routes: until176('trends') },
+  { block: 'ReengagementSummary', routes: ['/dashboard'] },
+  { block: 'ComebackChallengeCard', routes: ['/budgets', '/dashboard'] },
+  { block: 'BudgetAttentionCard', routes: ['/dashboard'] },
+  { block: 'FeatureIntroCard', routes: ['/dashboard'] },
+  { block: 'HomeTiles', routes: ['/dashboard'] },
   { block: 'RecentTransactions', routes: ['/dashboard'] },
-  { block: 'MonthOverMonth', routes: until176('month-over-month') },
-  { block: 'ValuesSpendingCard', routes: until176('values') },
-  { block: 'SpendingHeatmap', routes: until176('heatmap') },
-  { block: 'AnnualizedProjections', routes: until176('projections') },
-  { block: 'BudgetForecast', routes: until176('forecast') },
-  { block: 'RecoveryPlan', routes: until176('recovery') },
-  { block: 'SeasonalAwareness', routes: until176('seasonal') },
-  { block: 'WeeklyDigestCard', routes: until176('digest') },
+  // /budgets (17-5): the score and every budget.
+  { block: 'BudgetScoreRing', routes: ['/budgets'] },
+  { block: 'BudgetHealthCard', routes: ['/budgets'] },
+  // The Анализи pages (17-4).
+  { block: 'CategorySpendingChart', routes: topic('categories') },
+  { block: 'SpendingTrendsChart', routes: topic('trends') },
+  { block: 'MonthOverMonth', routes: topic('month-over-month') },
+  { block: 'ValuesSpendingCard', routes: topic('values') },
+  { block: 'SpendingHeatmap', routes: topic('heatmap') },
+  { block: 'AnnualizedProjections', routes: topic('projections') },
+  { block: 'BudgetForecast', routes: topic('forecast') },
+  { block: 'RecoveryPlan', routes: topic('recovery') },
+  { block: 'SeasonalAwareness', routes: topic('seasonal') },
+  { block: 'WeeklyDigestCard', routes: topic('digest') },
   // /transactions
   {
     block: 'Transactions: CSV export of the (filtered) list',
@@ -216,7 +222,7 @@ const CONTRACT: Block[] = [
  * it names must be in CONTRACT.
  */
 const NOT_A_BLOCK: Record<string, string> = {
-  AIInsightCard: 'the card inside AIBudgetCoach and InsightsPageContent',
+  AIInsightCard: 'the card inside InsightsPageContent',
   AppLayout: 'the shell itself',
 };
 

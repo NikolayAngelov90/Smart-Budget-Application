@@ -9,6 +9,8 @@ import { useSWRConfig } from 'swr';
 import { STREAK_KEY } from '@/lib/hooks/useStreak';
 import { SCORE_KEY } from '@/lib/hooks/useBudgetScore';
 import { COMEBACK_KEY } from '@/lib/hooks/useComeback';
+import { BUDGETS_KEY } from '@/lib/hooks/useBudgets';
+import { ATTENTION_KEY } from '@/lib/attention/types';
 import { useGamification } from '@/lib/hooks/useGamification';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
@@ -89,6 +91,18 @@ export function AppLayout({ children }: AppLayoutProps) {
         (key.startsWith('/api/dashboard/stats') ||
           key.startsWith('/api/dashboard/spending-by-category') ||
           key.startsWith('/api/dashboard/trends')),
+      undefined,
+      { revalidate: true }
+    );
+
+    // The slim home (17-6): the attention slot (a first transaction leaves it), and the
+    // Бюджети and Прогноза tiles. PREFIX matches: the budget keys carry `?today=`.
+    await mutate(
+      (key) =>
+        typeof key === 'string' &&
+        (key === ATTENTION_KEY ||
+          key.startsWith(BUDGETS_KEY) ||
+          key.startsWith('/api/dashboard/budget-forecast')),
       undefined,
       { revalidate: true }
     );

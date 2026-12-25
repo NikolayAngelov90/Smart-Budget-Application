@@ -5,7 +5,12 @@
       "categories": "Categories",
       "categoriesValue": "{category} · {amount}",
       "forecast": "Forecast",
-      "forecastValue": "~{amount} by the end of the month"
+      "forecastValue": "~{amount} by the end of the month",
+      "budgets": "Budgets",
+      "budgetsOver": "{count, plural, one {# over budget} other {# over budget}}",
+      "budgetsOk": "All within budget",
+      "insights": "Insights",
+      "insightsNew": "{count, plural, one {# new} other {# new}}"
     },
     "condition": {
       "firstSpending": "your first expenses",
@@ -1511,5 +1516,10 @@
     },
     "categoriesSubtitle": "{period} · {amount}",
     "categoryTransactions": "{count, plural, one {# transaction} other {# transactions}}"
+  },
+  "home": {
+    "recent": {
+      "all": "All"
+    }
   }
 }
