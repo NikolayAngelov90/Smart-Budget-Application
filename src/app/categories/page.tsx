@@ -46,14 +46,18 @@ import {
   AlertDialogHeader,
   AlertDialogContent,
   AlertDialogOverlay,
+  Flex,
+  Link as ChakraLink,
+  Progress,
+  VisuallyHidden,
 } from '@chakra-ui/react';
+import NextLink from 'next/link';
 import { AddIcon, EditIcon, DeleteIcon } from '@chakra-ui/icons';
-import useSWR, { useSWRConfig } from 'swr';
+import useSWR from 'swr';
 import { useTranslations } from 'next-intl';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { CategoryModal } from '@/components/categories/CategoryModal';
 import { CategoryBadge } from '@/components/categories/CategoryBadge';
-import { BudgetEditor } from '@/components/categories/BudgetEditor';
 import { useHousehold } from '@/lib/hooks/useHousehold';
 import { useBudgets } from '@/lib/hooks/useBudgets';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
@@ -70,6 +74,7 @@ import { useErrorText } from '@/lib/errors/useErrorText';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import { sortByCategoryName } from '@/lib/categories/categoryName';
 import { readResponseJson } from '@/lib/http/readResponseJson';
+import { BUDGET_STATUS_COLOR } from '@/lib/budgets/statusColor';
 
 // Throws on HTTP errors so SWR surfaces the error state instead of treating
 // an error payload as a successful (empty) categories response.
@@ -82,11 +87,6 @@ const fetcher = async (url: string) => {
 };
 
 export default function CategoriesPage() {
-  // SCOPED mutate. The global `mutate` from 'swr' binds to SWR's own default
-  // cache while every hook here reads the localStorage provider, so these
-  // revalidations were no-ops (15-1).
-  const { mutate: globalMutate } = useSWRConfig();
-
   const t = useTranslations('categories');
   const locale = useAppLocale();
   const shownName = useCategoryName();
@@ -146,19 +146,9 @@ export default function CategoriesPage() {
       : []
     ).map((c) => [c.category_id, c.total])
   );
-  // Until budgets load, hide the editor: a "Set budget" affordance over an unseen
-  // existing limit invites a silent overwrite.
+  // Until budgets load, show no budget line: a "Set a budget" link over an unseen
+  // existing limit would invite a silent overwrite.
   const budgetsReady = budgetsData !== undefined;
-  // Budget changes move the forecast's at-risk baseline — revalidate both.
-  const handleBudgetChanged = () => {
-    mutateBudgets();
-    // PREFIX match — the key now carries the client's local `?today=`.
-    globalMutate(
-      (key) => typeof key === 'string' && key.startsWith('/api/dashboard/budget-forecast'),
-      undefined,
-      { revalidate: true }
-    );
-  };
 
   // Defensive: the `/api/categories` SWR key is shared and was historically
   // cached in two shapes (bare array vs `{ data }`). Tolerate both so a stale
@@ -384,7 +374,6 @@ export default function CategoriesPage() {
                   spentByCategory={spentByCategory}
                   budgetsReady={budgetsReady}
                   currencyCode={currencyCode}
-                  onBudgetChanged={handleBudgetChanged}
                 />
               </TabPanel>
               <TabPanel px={0}>
@@ -400,7 +389,6 @@ export default function CategoriesPage() {
                   spentByCategory={spentByCategory}
                   budgetsReady={budgetsReady}
                   currencyCode={currencyCode}
-                  onBudgetChanged={handleBudgetChanged}
                 />
               </TabPanel>
               <TabPanel px={0}>
@@ -416,7 +404,6 @@ export default function CategoriesPage() {
                   spentByCategory={spentByCategory}
                   budgetsReady={budgetsReady}
                   currencyCode={currencyCode}
-                  onBudgetChanged={handleBudgetChanged}
                 />
               </TabPanel>
             </TabPanels>
@@ -472,7 +459,6 @@ interface CategoryListProps {
   spentByCategory: Map<string, number>;
   budgetsReady: boolean;
   currencyCode: string;
-  onBudgetChanged: () => void;
 }
 
 function CategoryList({
@@ -487,7 +473,6 @@ function CategoryList({
   spentByCategory,
   budgetsReady,
   currencyCode,
-  onBudgetChanged,
 }: CategoryListProps) {
   const t = useTranslations('categories');
 
@@ -549,7 +534,6 @@ function CategoryList({
           spent={spentByCategory.get(category.id)}
           budgetsReady={budgetsReady}
           currencyCode={currencyCode}
-          onBudgetChanged={onBudgetChanged}
         />
       ))}
     </Grid>
@@ -568,7 +552,6 @@ interface CategoryCardProps {
   spent?: number;
   budgetsReady: boolean;
   currencyCode: string;
-  onBudgetChanged: () => void;
 }
 
 function CategoryCard({
@@ -582,11 +565,9 @@ function CategoryCard({
   spent,
   budgetsReady,
   currencyCode,
-  onBudgetChanged,
 }: CategoryCardProps) {
   const locale = useAppLocale();
   const t = useTranslations('categories');
-  const shownName = useCategoryName();
   const isShared = !!category.household_id;
   // You can share/un-share your OWN categories (predefined included) when in a household.
   const showShareToggle = canShare && category.isOwn !== false;
@@ -679,7 +660,7 @@ function CategoryCard({
       </HStack>
 
       {/* Story 16.3: current-month spend on OWN expense cards without a set budget
-          (budgeted cards show spend-vs-budget via BudgetEditor below). Only render
+          (budgeted cards show spend-vs-budget in their budget line below). Only render
           when spend is actually known — the endpoint omits categories with no spend,
           so `undefined` means "loading / errored / nothing spent"; showing €0.00
           there would zero-fill an unknowable value (degradation policy). */}
@@ -712,17 +693,99 @@ function CategoryCard({
           </HStack>
         )}
 
-      {/* ADR-025: monthly budget progress + set/edit/clear (own expense categories) */}
+      {/* D1 (17-5): budgets are set on /budgets. A budgeted card keeps one line of progress,
+          a link there; your own expense card without one links to setting it. */}
       {canBudget && (
-        <BudgetEditor
-          categoryId={category.id}
-          categoryName={shownName(category, among)}
+        <CategoryBudgetLine
+          category={category}
+          among={among}
           budget={budget}
           currencyCode={currencyCode}
-          onChanged={onBudgetChanged}
         />
       )}
     </Box>
+  );
+}
+
+/**
+ * D1 (17-5): the budget line of a category card. Budgets are set and changed on /budgets; a
+ * budgeted card shows its progress in one line, as a link there, and your own expense card
+ * without a budget links to setting one for it.
+ */
+function CategoryBudgetLine({
+  category,
+  among,
+  budget,
+  currencyCode,
+}: {
+  category: Category;
+  /** The list it is shown in (for the shown name). */
+  among: Category[];
+  budget: BudgetSummary | null;
+  currencyCode: string;
+}) {
+  const locale = useAppLocale();
+  const t = useTranslations('budgets');
+  const categoryName = useCategoryName()(category, among);
+
+  if (!budget) {
+    return (
+      <ChakraLink
+        as={NextLink}
+        href={`/budgets?set=${encodeURIComponent(category.id)}`}
+        color="accent"
+        fontSize="sm"
+        fontWeight="medium"
+        display="inline-flex"
+        alignItems="center"
+        minH="44px"
+        mt={1}
+      >
+        {t('setBudget')}
+        {/* Each card's link has its own name (WCAG 2.4.4): a card is not a context a screen
+            reader gives. The name only, in „…“ as names are written. */}
+        <VisuallyHidden> „{categoryName}“</VisuallyHidden>
+      </ChakraLink>
+    );
+  }
+
+  return (
+    <ChakraLink
+      as={NextLink}
+      href="/budgets"
+      display="block"
+      mt={3}
+      py={1}
+      minH="44px"
+      _hover={{ textDecoration: 'none' }}
+    >
+      {/* The name of the link starts with the usage sentence; the bar is that sentence drawn. */}
+      <VisuallyHidden>
+        {t('progressAriaLabel', { name: categoryName, pct: budget.pct_used })}
+      </VisuallyHidden>
+      <Flex justify="space-between" align="center" mb={1} gap={2}>
+        <Text fontSize="xs" color="fg.muted">
+          {t('spentOfLimit', {
+            spent: formatCurrency(budget.spent, locale, currencyCode),
+            limit: formatCurrency(budget.limit_amount, locale, currencyCode),
+          })}
+        </Text>
+        {budget.status === 'over' && (
+          <Text fontSize="xs" color="expense">
+            {t('overBy', {
+              amount: formatCurrency(Math.abs(budget.remaining), locale, currencyCode),
+            })}
+          </Text>
+        )}
+      </Flex>
+      <Progress
+        aria-hidden
+        value={Math.min(budget.pct_used, 100)}
+        size="sm"
+        borderRadius="full"
+        colorScheme={BUDGET_STATUS_COLOR[budget.status]}
+      />
+    </ChakraLink>
   );
 }
 

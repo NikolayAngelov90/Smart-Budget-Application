@@ -3,8 +3,8 @@
 /**
  * AchievementsSection — Story 15.3 (FR30)
  *
- * Badge gallery in Settings (UX: "Profile/settings section", responsive
- * 4/3/2-column grid, no new top-level nav). ALL catalog entries are always
+ * Badge gallery, on /budgets next to the score since 17-5 (D2; it was in Settings →
+ * Персонализация, where the on/off switch stays). Responsive 4/3/2-column grid. ALL catalog entries are always
  * visible — locked tiles show the condition as motivation (deliberately NO
  * progressive-disclosure null gate, unlike StreakBadge/BudgetScoreRing).
  * Unlocked: gold badge + unlock date. Gold = UX token #D69E2E.

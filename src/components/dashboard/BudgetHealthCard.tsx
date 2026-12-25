@@ -3,8 +3,9 @@
 /**
  * BudgetHealthCard Component — ADR-025
  *
- * Dashboard module showing month-to-date progress against the user's set
- * category budgets, most urgent first (over → warning → ok).
+ * Month-to-date progress against the user's set category budgets, most urgent first
+ * (over → warning → ok). On /budgets (17-5) each budget also carries its editor, passed in as
+ * `renderEditor`; on the home page (until 17-6) it links to /budgets instead.
  *
  * Progressive disclosure: renders null while the user has no budgets —
  * zero-config users never see it (same pattern as AnnualizedProjections).
@@ -24,21 +25,22 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useBudgets } from '@/lib/hooks/useBudgets';
+import { BUDGET_STATUS_COLOR } from '@/lib/budgets/statusColor';
 import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { BudgetSummary } from '@/types/database.types';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 
-const STATUS_COLOR: Record<BudgetSummary['status'], string> = {
-  ok: 'green',
-  warning: 'orange',
-  over: 'red',
-};
+interface BudgetHealthCardProps {
+  /** On /budgets: the editor of one budget, given its name as shown. */
+  renderEditor?: (budget: BudgetSummary, shownName: string) => ReactNode;
+}
 
-export function BudgetHealthCard() {
+export function BudgetHealthCard({ renderEditor }: BudgetHealthCardProps = {}) {
   const locale = useAppLocale();
   const t = useTranslations('budgets');
   const shownName = useCategoryName();
@@ -59,19 +61,21 @@ export function BudgetHealthCard() {
         <Heading as="h2" fontSize={{ base: '1.25rem', lg: '1.5rem' }} color="fg">
           {t('healthTitle')}
         </Heading>
-        <ChakraLink
-          as={Link}
-          href="/categories"
-          color="accent"
-          fontWeight="medium"
-          fontSize={{ base: 'sm', md: 'md' }}
-          display="inline-flex"
-          alignItems="center"
-          minH="44px"
-          _hover={{ color: 'accent', textDecoration: 'underline' }}
-        >
-          {t('manageBudgets')}
-        </ChakraLink>
+        {!renderEditor && (
+          <ChakraLink
+            as={Link}
+            href="/budgets"
+            color="accent"
+            fontWeight="medium"
+            fontSize={{ base: 'sm', md: 'md' }}
+            display="inline-flex"
+            alignItems="center"
+            minH="44px"
+            _hover={{ color: 'accent', textDecoration: 'underline' }}
+          >
+            {t('manageBudgets')}
+          </ChakraLink>
+        )}
       </Flex>
 
       <Card>
@@ -85,7 +89,12 @@ export function BudgetHealthCard() {
             )}
 
             {data.budgets.map((budget) => (
-              <Box key={budget.id}>
+              // A group named by the category, so each „Редактирай“ is heard with its budget.
+              <Box
+                key={budget.id}
+                role={renderEditor ? 'group' : undefined}
+                aria-label={renderEditor ? shownName(budget, data.budgets) : undefined}
+              >
                 <Flex justify="space-between" align="center" mb={1} gap={2}>
                   <Flex align="center" gap={2} minW={0}>
                     <Box
@@ -115,25 +124,28 @@ export function BudgetHealthCard() {
                   value={Math.min(budget.pct_used, 100)}
                   size="sm"
                   borderRadius="full"
-                  colorScheme={STATUS_COLOR[budget.status]}
+                  colorScheme={BUDGET_STATUS_COLOR[budget.status]}
                   aria-label={t('progressAriaLabel', {
                     name: shownName(budget, data.budgets),
                     pct: budget.pct_used,
                   })}
                 />
-                {budget.status === 'over' ? (
-                  <Text fontSize="xs" color="expense" mt={1}>
-                    {t('overBy', {
-                      amount: formatCurrency(Math.abs(budget.remaining), locale, currencyCode),
-                    })}
-                  </Text>
-                ) : (
-                  <Text fontSize="xs" color="fg.subtle" mt={1}>
-                    {t('remainingThisMonth', {
-                      amount: formatCurrency(budget.remaining, locale, currencyCode),
-                    })}
-                  </Text>
-                )}
+                <Flex justify="space-between" align="center" gap={2}>
+                  {budget.status === 'over' ? (
+                    <Text fontSize="xs" color="expense" mt={1}>
+                      {t('overBy', {
+                        amount: formatCurrency(Math.abs(budget.remaining), locale, currencyCode),
+                      })}
+                    </Text>
+                  ) : (
+                    <Text fontSize="xs" color="fg.subtle" mt={1}>
+                      {t('remainingThisMonth', {
+                        amount: formatCurrency(budget.remaining, locale, currencyCode),
+                      })}
+                    </Text>
+                  )}
+                  {renderEditor?.(budget, shownName(budget, data.budgets))}
+                </Flex>
               </Box>
             ))}
             <NotYetConverted count={data.pendingCount} mt={0} />

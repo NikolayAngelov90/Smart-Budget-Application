@@ -25,6 +25,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { HouseholdIcon } from '@/components/icons/HouseholdIcon';
+import { BudgetIcon } from '@/components/icons/BudgetIcon';
 
 // Primary destinations, then Settings pinned to the foot as a utility — the rail
 // itself encodes what matters most vs. what's housekeeping.
@@ -33,6 +34,7 @@ const primaryNav = [
   { key: 'transactions' as const, href: '/transactions', icon: EditIcon },
   { key: 'insights' as const, href: '/insights', icon: InfoIcon },
   { key: 'categories' as const, href: '/categories', icon: AtSignIcon },
+  { key: 'budgets' as const, href: '/budgets', icon: BudgetIcon },
   { key: 'goals' as const, href: '/goals', icon: StarIcon },
   { key: 'household' as const, href: '/household', icon: HouseholdIcon },
 ];

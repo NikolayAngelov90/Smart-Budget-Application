@@ -245,6 +245,7 @@
     "dashboard": "Dashboard",
     "transactions": "Transactions",
     "categories": "Categories",
+    "budgets": "Budgets",
     "goals": "Goals",
     "household": "Household",
     "insights": "Insights",
@@ -766,7 +767,6 @@
     "appearanceSummary": "Light, dark or system",
     "preferencesSummary": "Currency, date format and language",
     "notificationsSummary": "Weekly digest and push alerts",
-    "personalizationSummary": "Features and achievements",
     "dataSummary": "Export your data and check sync",
     "securitySummary": "Devices, sessions and privacy",
     "aboutSummary": "Disclaimer and legal",
@@ -1079,9 +1079,10 @@
     "fromTheFifth": "Categories with little earlier spending get a forecast from the 5th of the month."
   },
   "budgets": {
+    "title": "Budgets",
     "healthTitle": "Budget Health",
     "manageBudgets": "Manage budgets",
-    "setBudget": "Set budget",
+    "setBudget": "Set a budget",
     "edit": "Edit",
     "save": "Save",
     "clear": "Clear",
@@ -1167,7 +1168,7 @@
   "achievements": {
     "heading": "Achievements",
     "toastTitle": "Achievement unlocked!",
-    "toastBatch": "{count} achievements unlocked! See them all in Settings.",
+    "toastBatch": "{count} achievements unlocked!",
     "unlockedOn": "Unlocked {date}",
     "locked": "Locked",
     "names": {
@@ -1462,7 +1463,7 @@
     "milestoneBody": "\"{goal}\" has reached {percent}% of its target.",
     "welcomeBackTitle": "Your streak is waiting",
     "welcomeBackBody": "We saved your progress — log a transaction to pick up where you left off.",
-    "achievementsBody": "{count, plural, one {You earned a new badge — see it in Settings.} other {You earned # new badges — see them in Settings.}}",
+    "achievementsBody": "{count, plural, one {You earned a new badge.} other {You earned # new badges.}}",
     "digestTitle": "Your weekly digest is ready",
     "digestBody": "See how last week went and what to watch this week.",
     "invitedTitle": "Household invitation",

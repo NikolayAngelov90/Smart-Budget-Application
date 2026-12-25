@@ -3,10 +3,9 @@
 /**
  * Personalization — Story 16.8
  *
- * How the app tailors itself: the gamification opt-out, the progressive-
- * disclosure escape hatch, the values plan and achievements. The Values and
- * Achievements cards used to sit ABOVE the user's own account info on the old
- * page; they are feature content, so they belong here.
+ * How the app tailors itself: the gamification opt-out and the progressive-disclosure escape
+ * hatch. The values plan editor moved to Анализи → Ценности (17-4) and the achievements list to
+ * /budgets, next to the score (17-5, D2): each next to what it is about. The switches stay here.
  */
 
 import {
@@ -22,7 +21,6 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
-import { AchievementsSection } from '@/components/settings/AchievementsSection';
 import { useSettingsProfile } from '@/lib/hooks/useSettingsProfile';
 import { SettingsSectionGate } from '@/components/settings/SettingsSectionGate';
 
@@ -83,9 +81,6 @@ export function PersonalizationSection() {
             </VStack>
           </CardBody>
         </Card>
-
-        {/* The values plan editor moved to Анализи → Ценности, next to what it shapes (17-4). */}
-        <AchievementsSection />
       </VStack>
     </SettingsSectionGate>
   );

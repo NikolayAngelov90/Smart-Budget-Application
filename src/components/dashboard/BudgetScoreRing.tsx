@@ -5,8 +5,8 @@
  *
  * Circular Budget Score (0-100) visualization with level tier and a tap/click
  * breakdown of the three factors (helping / hurting / neutral / unscored).
- * Single mount point by design: Story 15.6's gamification opt-out will gate
- * exactly this component (StreakBadge precedent).
+ * The gamification opt-out (15.6) gates this component itself, so every page that mounts it
+ * honours it: /budgets, and the home page until 17-6.
  *
  * Progressive disclosure: renders null until the score exists (hasData) —
  * no skeleton flash (BudgetHealthCard precedent). Ring color steps by level,

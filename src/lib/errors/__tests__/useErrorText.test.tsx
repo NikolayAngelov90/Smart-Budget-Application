@@ -28,7 +28,7 @@ jest.mock('@/lib/supabase/client', () => ({
 import JoinPage from '@/app/join/page';
 import { CategoryModal } from '@/components/categories/CategoryModal';
 import { GoalForm } from '@/components/goals/GoalForm';
-import { BudgetEditor } from '@/components/categories/BudgetEditor';
+import { SetBudgetButton } from '@/components/budgets/BudgetEditor';
 import { asStoredName } from '@/lib/categories/categoryName';
 /* eslint-enable import/first */
 
@@ -175,17 +175,13 @@ describe('on screen, in Bulgarian', () => {
     ['a platform error page', 502, 'not json', bg.errors.generic],
   ])('the budget editor: %s', async (_what, status, body, text) => {
     refuse(status, body);
-    render(
-      <BudgetEditor
-        categoryId="c1"
-        categoryName="Храна"
-        budget={null}
-        currencyCode="EUR"
-        onChanged={jest.fn()}
-      />,
-      { wrapper: Bg }
-    );
+    render(<SetBudgetButton choices={[{ id: 'c1', name: 'Храна' }]} onChanged={jest.fn()} />, {
+      wrapper: Bg,
+    });
     fireEvent.click(screen.getByText(bg.budgets.setBudget));
+    fireEvent.change(await screen.findByLabelText(bg.transactions.category), {
+      target: { value: 'c1' },
+    });
     fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '50' } });
     fireEvent.click(screen.getByText(bg.budgets.save));
     await waitFor(() => expect(toasts).toHaveLength(1));
