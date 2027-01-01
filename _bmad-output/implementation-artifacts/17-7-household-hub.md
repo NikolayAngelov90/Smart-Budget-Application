@@ -8,12 +8,13 @@ Spec: spec-epic-17-one-topic-per-page.md section 3 "Домакинство", sec
 ## What was built
 
 - `/household` is a hub: a summary card (name, your role in a sentence, members, this month's
-  shared total) and five HubRows. On a phone the summary is first and the rows have no description;
-  on desktop (from 992 px) the rows are on the left with descriptions, the summary on the right.
+  shared total) and five HubRows. On a phone the summary is first and the rows have no description.
+  From 768 px the rows have descriptions; from 992 px they are on the left and the summary is on the
+  right (between the two: one column, with descriptions).
 - `/household/spending` holds CombinedSpendingCard and HouseholdInsightsCard, moved unchanged.
-- HubRow got one option, `valuePosition="wrap"`: the value stands at the right when it fits next to
-  the title, else on a line under it. At 360 px „Споделяне и прозрачност“ and „Съквартиранти“ do not
-  fit on one line, and the existing row cut the title off.
+- HubRow got one option, `valuePosition="wrap"`: the value stands at the right; on a phone, when it
+  does not fit next to the title, on a line under it (at 360 px most rows; at 430 px only „Споделяне
+  и прозрачност“). A long title or description may take two lines. The existing row cut them off.
 - A figure that could not be read, or is not there, is left out, never 0. Amounts waiting for
   conversion are said under the total, as on the spending page.
 - Found while building: when the household could not be read, the page offered a member to create a
@@ -21,22 +22,23 @@ Spec: spec-epic-17-one-topic-per-page.md section 3 "Домакинство", sec
 
 ## Every function: old place, new place
 
-| Function                                                                        | Before                                                      | Now                                                          |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------ |
-| The household's name                                                            | /household                                                  | /household (summary)                                         |
-| Your role                                                                       | /household: a badge; the text said "member" to an admin too | /household (summary): a sentence that says which             |
-| Combined spending per shared category this month, "total only", waiting amounts | /household                                                  | /household/spending                                          |
-| Household insights                                                              | /household                                                  | /household/spending                                          |
-| Open the four pages                                                             | /household, rows                                            | /household, rows (now with a live value), plus the new fifth |
-| The members and their roles                                                     | /household/members                                          | the same; the count also on /household                       |
-| Invite by email, copy an invitation's link, revoke it (admin)                   | /household/members                                          | the same                                                     |
-| Remove a member (admin)                                                         | /household/members                                          | the same                                                     |
-| Your transparency preset, and the link to a single category's visibility        | /household/sharing                                          | the same; the preset's name also on /household               |
-| Your private allowance: see, set, edit                                          | /household/money                                            | the same; its amount also on /household                      |
-| The contribution split, and your percentage                                     | /household/money                                            | the same                                                     |
-| Shared goals: see, create, contribute                                           | /household/goals                                            | the same; their number also on /household                    |
-| Create a household; accept an invitation (in no household)                      | /household                                                  | the same                                                     |
-| This month's shared total in one figure                                         | nowhere                                                     | /household (summary), new                                    |
+| Function                                                                        | Before                                                      | Now                                                                           |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| The household's name                                                            | /household                                                  | /household (summary)                                                          |
+| Your role                                                                       | /household: a badge; the text said "member" to an admin too | /household (summary): a sentence that says which                              |
+| Combined spending per shared category this month, "total only", waiting amounts | /household                                                  | /household/spending                                                           |
+| Household insights                                                              | /household                                                  | /household/spending                                                           |
+| Open the four pages                                                             | /household, rows                                            | /household, rows (now with a live value), plus the new fifth                  |
+| The members and their roles                                                     | /household/members                                          | the same; the count also on /household                                        |
+| Invite by email, copy an invitation's link, revoke it (admin)                   | /household/members                                          | the same                                                                      |
+| Remove a member (admin)                                                         | /household/members                                          | the same                                                                      |
+| Your transparency preset, and the link to a single category's visibility        | /household/sharing                                          | the same; the preset's name also on /household                                |
+| Your private allowance: see, set, edit                                          | /household/money                                            | the same; its amount also on /household                                       |
+| The contribution split, and your percentage                                     | /household/money                                            | the same                                                                      |
+| Shared goals: see, create, contribute                                           | /household/goals                                            | the same; their number also on /household                                     |
+| Create a household; accept an invitation (in no household)                      | /household                                                  | the same                                                                      |
+| This month's shared total in one figure                                         | nowhere                                                     | /household (summary), new                                                     |
+| The page's subtitle „Общи разходи, вноски и цели за вашето домакинство.“        | /household, always                                          | /household, for someone in no household (the wireframe has none for a member) |
 
 (The inventory said "leave" under members; there is no such button, before or now.)
 
@@ -45,49 +47,100 @@ its hub.
 
 ## What one member sees of another's data
 
-`household-hub-visibility.rls.test.ts` (new) reads everything the household pages read, through the
-real routes and the real policies, as the owner, an ordinary member and a stranger, and compares
-the member's answers in full. The owner's private category, transaction note, single amounts of a
-totals-only category, allowance and preset are searched for and not found; a control shows that the
-owner's own answers do contain them. **The same file passes on main's code (287f909):**
+`household-hub-visibility.rls.test.ts` (new) makes the nine reads of the household pages through the
+real routes and policies and compares each answer WHOLE (ids and times by name). Both directions: the
+member against the owner's private things and the admin against the member's (a private category
+inside the household, its spending, notes, allowance, preset, personal goal); then someone in no
+household, someone invited, and the admin of another household. A control shows that each person
+reads every one of their own secrets, by the same words. **The same file passes on the code from
+before the story:**
 
 ```
-main:        Tests:       3 passed, 3 total
-this branch: Tests:       3 passed, 3 total
+before (wt-b, app code of 287f909): Tests:       7 passed, 7 total
+this branch:                        Tests:       7 passed, 7 total
+```
+
+It can fail. Leaks made on purpose (the first three in the local database, restored after):
+
+```
+###CONTROL
+     Tests:       7 passed, 7 total
+###V household_category_totals: private categories counted (local database)
+     × the admin of ANOTHER household: their own, and nothing when they ask for this one (487 ms)
+     Tests:       1 failed, 6 passed, 7 total
+###V household_category_period_totals: private categories counted (local database)
+     × the member: these facts, whole, and no secret of the owner (766 ms)
+     × the owner: these facts, whole, and no secret of the member (879 ms)
+     × the admin of ANOTHER household: their own, and nothing when they ask for this one (802 ms)
+     Tests:       3 failed, 4 passed, 7 total
+###V household_contributions: private categories counted (local database)
+     × the member: these facts, whole, and no secret of the owner (722 ms)
+     × the owner: these facts, whole, and no secret of the member (848 ms)
+     Tests:       2 failed, 5 passed, 7 total
+###V any member may list the invitations
+     × the member: these facts, whole, and no secret of the owner (766 ms)
+     × someone in no household: empty answers, each a real one (not an error) (886 ms)
+     × someone invited: the same, and the household by its name only (711 ms)
+     Tests:       3 failed, 4 passed, 7 total
+###V the members' answer gets a new field
+     × the member: these facts, whole, and no secret of the owner (700 ms)
+     × the owner: these facts, whole, and no secret of the member (669 ms)
+     Tests:       2 failed, 5 passed, 7 total
+###CONTROL after
+     Tests:       7 passed, 7 total
 ```
 
 No API route, service or policy changed in this story (`git diff --stat origin/main -- src/app/api
-src/lib/services supabase` is empty). `household-look.mjs` also compares, in the browser, what each
-of the three people was sent by both builds.
+src/lib/services supabase` is empty), so the two runs above read the same server code; what the PAGES
+ask for is compared in the browser: `household-look.mjs` keeps every answer of the household,
+allowance and invitation routes for the three people, and both builds were sent the same.
 
 ## Measured
 
 `scripts/local-only/household-look.mjs`, production builds of both versions on the local stack, the
-same three people. Height of the page's own content in px, main -> this branch:
+same three people. Height of the page's own content in px, before -> now:
 
-| /household      | phone (430) | 360 px bg  | 360 px en  | desktop    | API calls |
-| --------------- | ----------- | ---------- | ---------- | ---------- | --------- |
-| owner           | 819 -> 586  | 923 -> 638 | 839 -> 595 | 813 -> 477 | 4 -> 6    |
-| ordinary member | 799 -> 582  | 903 -> 598 | 839 -> 591 | 813 -> 477 | 4 -> 6    |
-| no household    | 370 -> 370  | 411 -> 411 | 391 -> 391 | 316 -> 316 | 3 -> 3    |
+| /household                       | phone (430) | 360 px bg  | 360 px en  | desktop 1440 | desktop 1024 | API calls |
+| -------------------------------- | ----------- | ---------- | ---------- | ------------ | ------------ | --------- |
+| owner                            | 819 -> 586  | 923 -> 638 | 839 -> 595 | 813 -> 477   | 833 -> 517   | 4 -> 6    |
+| ordinary member                  | 799 -> 582  | 903 -> 598 | 839 -> 591 | 813 -> 477   | 833 -> 497   | 4 -> 6    |
+| no household, with an invitation | 501 -> 501  | 541 -> 541 | 521 -> 521 | 392 -> 392   | 412 -> 412   | 3 -> 3    |
 
-`/household/spending` (new): 458, 546, 482 and 474 px, 4 API calls.
+`/household/spending` (new): 458, 546, 482, 474 and 474 px, 4 API calls.
 
-The two extra calls on /household are the price of live values: the members, the allowance and the
-goals are now read there, the insights no longer are. What each person was sent is the same in both
-builds (`sameAsBefore: true` for all three).
+The two extra calls on /household are the price of the live values: members, allowance and goals are
+now read there, the insights no longer are. The goals' read makes one database call per shared goal.
 
-Screenshots: `epic-17\17-7-screens`, before and after, for the owner, the member and no household.
-The first set showed „Споделяне и…“ cut off at 360 px (as on main); the title may now take two
-lines, and every screenshot was taken again after that.
+The script fails on a cut-off text, a page wider than the screen, a value under its title on a
+desktop, or a difference in what a person was sent; this run passed. Screenshots
+(`epic-17\17-7-screens`): before and after, /household and /household/spending, for the owner, the
+member and someone in no household, all taken after the last visible change. The other four pages were opened (what
+they were sent is compared) but not photographed: nothing in them changed.
 
 ## Texts for Niki (not in the approved list, section 9)
 
+Seen in the approved wireframes, but not in the list:
+
 - „Общи разходи този месец“ / "Shared spending this month"
-- „Общите разходи по категории и анализите“ (the new row's description and the page's subtitle)
-- „{n} член/члена“, „{n} цел/цели“, „Джобни: {amount}“ (row values)
-- short preset names „Младоженци“, „Съквартиранти“, „Партньори“
-- the wireframe's „Стандартно“ is not a preset that exists, so without a preset nothing is shown
+- „Общите разходи по категории и анализите“ / "Shared spending by category, and the insights" (the new
+  row's description and the page's subtitle)
+- „Джобни: {amount}“ / "Allowance: {amount}"; „{n} цел/цели“ / "{n} goal/goals"
+
+New:
+
+- the preset as a value: „Младоженци“, „Съквартиранти“, „Партньори“ / "Newlyweds", "Roommates", "Partners"
+  (the first word of the existing names), and the existing „По избор“ / "Custom"
+
+The wireframe and the app differ (the existing text was kept):
+
+| Row                     | Wireframe                               | Now                                              |
+| ----------------------- | --------------------------------------- | ------------------------------------------------ |
+| Членове и покани        | „Кой е в домакинството и кой е поканен“ | „Кой е в това домакинство и кой е поканен“       |
+| Споделяне и прозрачност | „Какво виждат другите членове“          | „Какво виждат другите членове от вашите разходи“ |
+| Джобни и вноски         | „…как се разпределят вноските“          | „…как се разпределят разходите“                  |
+| Общи цели               | „Цели, за които спестявате заедно“      | „Спестявайте заедно за нещо“                     |
+
+And its „Стандартно“ is not a preset that exists: with no preset chosen the row shows no value.
 
 ## Evidence
 
@@ -146,12 +199,62 @@ after the two-line title:
      Tests:       1 failed, 170 passed, 171 total
 ```
 
-For the board, once #212 (which adds to the same place on it) is merged: CombinedSpendingCard and HouseholdInsightsCard say "nothing yet" when their read FAILS
+After the review (K1 to K14, with a control):
+
+```
+### CONTROL
+     Tests:       64 passed, 64 total
+### K1 a failed refresh takes the form away
+     ● everyone else › known to be in no household, and a refresh fails: the form stays, with what was typed
+     Tests:       1 failed, 63 passed, 64 total
+### K2 the hook forgets what it knew
+     ● in no household: known, and still known when a refresh fails
+     Tests:       1 failed, 63 passed, 64 total
+### K3 loading before the error
+     ● everyone else › could not be read, and is being tried again: says so, and does not offer a member to create a household
+     Tests:       1 failed, 63 passed, 64 total
+### K4 a row blinks while retrying
+     ● the summary › a failed read being retried: still left out, no blinking skeleton
+     Tests:       1 failed, 63 passed, 64 total
+### K5 the summary blinks while retrying
+     ● the summary › a failed read being retried: still left out, no blinking skeleton
+     Tests:       1 failed, 63 passed, 64 total
+### K6 an empty list stays
+     ● the summary › a figure that could not be read is left out, and the row still opens its page
+     Tests:       1 failed, 63 passed, 64 total
+### K7 a failed read says 0 members
+     ● the summary › a figure that could not be read is left out, and the row still opens its page
+     Tests:       1 failed, 63 passed, 64 total
+### K8 the page without wrap
+     ● the hub for a member › every row may take two lines on a phone, so nothing is cut off at 360 px
+     Tests:       1 failed, 63 passed, 64 total
+### K9 every row wraps
+     ● HubRow › by default a row stays on one line: the title is clamped, the value does not wrap
+     Tests:       1 failed, 63 passed, 64 total
+### K10 presets swapped
+     ● an ordinary member, and more than one
+     ● the hub for a member › the sharing row says the preset you chose: newlyweds
+     Tests:       2 failed, 62 passed, 64 total
+### K11 Bulgarian roles swapped
+     ● the admin, with one of each
+     Tests:       1 failed, 63 passed, 64 total
+### K12 the allowance always in euro
+     ● the hub for a member › an allowance with cents keeps them, in its own currency
+     Tests:       1 failed, 63 passed, 64 total
+### K13 no skeleton in the allowance row
+     ● the hub for a member › while the values load: a skeleton in their rows, and none where no read is made
+     Tests:       1 failed, 63 passed, 64 total
+### K14 the subtitle for everyone
+     ● the hub for a member › the page title, then the summary, then the rows; no subtitle
+     Tests:       1 failed, 63 passed, 64 total
+```
+
+On the board: CombinedSpendingCard and HouseholdInsightsCard say "nothing yet" when their read FAILS
 (older than this story, moved as is).
 
 ## Shared with the quieter-warnings PR (#212)
 
-`messages/bg.json` and `messages/en.json`, in different sections. Not stacked; both orders merge
+`messages/bg.json`, `messages/en.json` and the board (`deferred-work.md`), in different sections. Not stacked; both orders merge
 cleanly (checked with `git merge-tree`).
 
 ## Review (four layers) and triage, written before any fix
