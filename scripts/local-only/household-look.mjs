@@ -59,7 +59,11 @@ async function open(context, url) {
     if (!pathname.startsWith('/api/')) return;
     calls.push(pathname + search);
     if (PERSONAL.test(pathname)) {
-      bodies[pathname] = await response.json().catch(() => `status ${response.status()}`);
+      // An invitation's link names the app that answered: the two differ by their port only.
+      bodies[pathname] = await response
+        .text()
+        .then((text) => text.replaceAll(new URL(response.url()).origin, ''))
+        .catch(() => `status ${response.status()}`);
     }
   });
   await page.goto(url);
@@ -220,7 +224,11 @@ export default async function householdLook({ page, context, base, signIn }) {
       }
       // Sorted, so only the content counts.
       const canon = (v) => JSON.stringify(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)));
+      const differs = Object.keys(sent.after).filter(
+        (route) => before && sent.before[route] !== sent.after[route]
+      );
       result[who].sent = {
+        ...(differs.length ? { differs } : {}),
         routes: Object.keys(sent.after).sort(),
         ...(before ? { sameAsBefore: canon(sent.before) === canon(sent.after) } : {}),
       };

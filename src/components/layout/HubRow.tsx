@@ -34,8 +34,8 @@ export interface HubRowProps extends HubTopic {
    * 'end' (default): a short value at the right ("2 члена"). 'below': the value on its own line
    * under the title, for values that are sentences ("~1240 € до края на месеца"), which would
    * squeeze the title at 430 px (the Анализи hub on a phone, 17-4). 'wrap': at the right; on a
-   * phone, when it does not fit next to the title, on a line under it. A long title takes two
-   * lines, so neither is cut off at 360 px (17-7).
+   * phone, when it does not fit next to the title, on a line under it. A long title or
+   * description takes two lines, so nothing is cut off at 360 px or on a small desktop (17-7).
    */
   valuePosition?: 'end' | 'below' | 'wrap';
 }
@@ -82,8 +82,8 @@ export function HubRow({
         <Text
           fontSize="sm"
           color="fg.muted"
-          noOfLines={1}
-          // -webkit-box, not block: the one-line clamp (noOfLines) needs it.
+          noOfLines={wraps ? 2 : 1}
+          // -webkit-box, not block: the clamp (noOfLines) needs it.
           display={descriptionOnPhone ? '-webkit-box' : { base: 'none', md: '-webkit-box' }}
         >
           {description}

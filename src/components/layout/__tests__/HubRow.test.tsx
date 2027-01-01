@@ -79,7 +79,13 @@ describe('HubRow', () => {
 
   it("valuePosition='wrap': beside the title, or under it when both do not fit (360 px, 17-7)", () => {
     wrap(
-      <HubRow href="/x" title="Sharing & transparency" value="Roommates" valuePosition="wrap" />
+      <HubRow
+        href="/x"
+        title="Sharing & transparency"
+        description="What the others see"
+        value="Roommates"
+        valuePosition="wrap"
+      />
     );
     const line = screen.getByText('Roommates').parentElement!;
     expect(line).toHaveStyle({ 'flex-wrap': 'wrap' });
@@ -87,10 +93,13 @@ describe('HubRow', () => {
     expect(line).toContainElement(title);
     // A long title takes a second line („Споделяне и…“ was cut off at 360 px).
     expect(title).toHaveStyle({ '--chakra-line-clamp': '2' });
+    // …and so does a description, next to a value at 1024 px.
+    expect(screen.getByText('What the others see')).toHaveStyle({ '--chakra-line-clamp': '2' });
   });
 
   it('by default a row stays on one line: the title is clamped, the value does not wrap', () => {
-    wrap(<HubRow href="/x" title="Notifications" value="On" />);
+    wrap(<HubRow href="/x" title="Notifications" description="Push" value="On" />);
+    expect(screen.getByText('Push')).toHaveStyle({ '--chakra-line-clamp': '1' });
     expect(screen.getByText('Notifications')).toHaveStyle({ '--chakra-line-clamp': '1' });
     expect(screen.getByText('On').parentElement).not.toHaveStyle({ 'flex-wrap': 'wrap' });
   });
