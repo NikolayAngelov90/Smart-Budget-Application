@@ -221,7 +221,8 @@ export default function TransactionEntryModal({
   const [exchangeRate, setExchangeRate] = useState<number | null>(null);
 
   // Story 13.6: optional tagging to the private personal allowance (create + expense only).
-  const { status: allowanceStatus } = useAllowance();
+  // Only once the form is open: closed, it is mounted on every page (17-6).
+  const { status: allowanceStatus } = useAllowance({ enabled: isOpen });
   const [useAllowanceTag, setUseAllowanceTag] = useState(false);
 
   // Story 16.2: secondary fields (date/notes) collapse behind "More details".

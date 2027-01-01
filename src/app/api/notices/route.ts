@@ -15,8 +15,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/utils/logger';
-import type { AccountNotice } from '@/lib/accountNotices/noticeMessage';
-import { withCategoryKeys } from '@/lib/accountNotices/noticeCategories';
+import { loadNotices } from '@/lib/attention/sources';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,21 +30,11 @@ export async function GET() {
   }
 
   // account_notices is not in the generated Database types: the generic client.
-  const { data, error } = await (supabase as unknown as SupabaseClient)
-    .from('account_notices')
-    .select('id, kind, cause, household_id, params, created_at')
-    .eq('recipient_id', user.id)
-    .is('dismissed_at', null)
-    .order('created_at', { ascending: true });
-  if (error) {
-    logger.error('Notices', `GET failed: ${error.message}`);
+  try {
+    const notices = await loadNotices(supabase as unknown as SupabaseClient, user.id);
+    return NextResponse.json({ data: notices });
+  } catch (error) {
+    logger.error('Notices', `GET failed: ${(error as Error).message}`);
     return NextResponse.json({ error: { message: 'Failed to load notices' } }, { status: 500 });
   }
-
-  const notices = await withCategoryKeys(
-    supabase as unknown as SupabaseClient,
-    (data ?? []) as AccountNotice[],
-    () => user.id
-  );
-  return NextResponse.json({ data: notices });
 }

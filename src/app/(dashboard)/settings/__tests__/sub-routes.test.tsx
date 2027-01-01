@@ -32,6 +32,13 @@ jest.mock('next/link', () => {
 
 // Inlined rather than a shared `stub()` helper: jest.mock is hoisted above
 // every const in the module, so a helper would not exist yet when it runs.
+// The notices' permanent home is /settings/account (17-6); the card has its own suite.
+jest.mock('@/components/dashboard/AccountNoticesCard', () => ({
+  AccountNoticesCard: () => <div data-testid="account-notices" />,
+}));
+jest.mock('@/lib/hooks/useAccountNotices', () => ({
+  useAccountNotices: () => ({ notices: [], isLoading: false, dismiss: jest.fn() }),
+}));
 jest.mock('@/components/settings/sections/AccountSection', () => ({
   AccountSection: () => <div data-testid="section-account" />,
 }));

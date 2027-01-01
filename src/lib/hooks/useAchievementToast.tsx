@@ -34,6 +34,21 @@ const ACHIEVEMENT_TEXT = '#85561A';
 const INK = '#1A1C1A';
 const MAX_INDIVIDUAL_TOASTS = 3;
 
+/**
+ * Where the toasts go (17-6). At the top right they covered a phone page's title and its primary
+ * action (/budgets: „Задай бюджет“). On a phone they sit at the bottom; the theme keeps the bottom
+ * toast area above the navigation bar (`#chakra-toast-manager-bottom`, once for the whole
+ * stack). From `md` up (the sidebar layout) they stay top right. Chakra renders every toast in a
+ * `role="status"` region, as before.
+ */
+export function achievementToastPlacement(): { position: 'bottom' | 'top-right' } {
+  const phone =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 47.99em)').matches;
+  return { position: phone ? 'bottom' : 'top-right' };
+}
+
 export function useAchievementToast(): (keys: AchievementKey[] | undefined) => void {
   const toast = useToast();
   const t = useTranslations('achievements');
@@ -50,7 +65,7 @@ export function useAchievementToast(): (keys: AchievementKey[] | undefined) => v
         toast({
           duration: 5000,
           isClosable: true,
-          position: 'top-right',
+          ...achievementToastPlacement(),
           render: ({ onClose }) => (
             <Box
               bg="white"
@@ -86,7 +101,7 @@ export function useAchievementToast(): (keys: AchievementKey[] | undefined) => v
         toast({
           duration: 5000,
           isClosable: true,
-          position: 'top-right',
+          ...achievementToastPlacement(),
           render: ({ onClose }) => (
             <Box
               bg="white"

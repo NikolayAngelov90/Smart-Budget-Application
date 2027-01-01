@@ -13,7 +13,7 @@
  * of what came in was kept.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Box, Flex, HStack, Skeleton, Text, VStack } from '@chakra-ui/react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { format } from 'date-fns';
@@ -162,11 +162,19 @@ const COPY: Record<
  * compiled and produced a selector whose every click wrote to dead internal
  * state: it rendered, highlighted nothing new, and did nothing.
  */
-export type BalanceFlowHeroProps =
+export type BalanceFlowHeroProps = (
   | { period: DashboardPeriod; onPeriodChange: (period: DashboardPeriod) => void }
-  | { period?: undefined; onPeriodChange?: undefined };
+  | { period?: undefined; onPeriodChange?: undefined }
+) & {
+  /** In the top row, next to the date: the streak (17-6; spec section 2). */
+  topRight?: ReactNode;
+};
 
-export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceFlowHeroProps = {}) {
+export function BalanceFlowHero({
+  period: periodProp,
+  onPeriodChange,
+  topRight,
+}: BalanceFlowHeroProps = {}) {
   const t = useTranslations('dashboard');
   const tCommon = useTranslations('common');
   const [internalPeriod, setInternalPeriod] = useState<DashboardPeriod>('month');
@@ -248,8 +256,7 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
   const formattedBalance = formatCurrency(balance, locale, currencyCode);
   const formattedIn = formatCurrency(income, locale, currencyCode);
   const formattedOut = formatCurrency(expenses, locale, currencyCode);
-  const formattedLeft = formatCurrency(remaining, locale, currencyCode);
-  const flowCompact = Math.max(formattedIn.length, formattedOut.length, formattedLeft.length) > 12;
+  const flowCompact = Math.max(formattedIn.length, formattedOut.length) > 12;
 
   const balanceFontSize =
     formattedBalance.length > 12
@@ -295,26 +302,37 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
       overflow="hidden"
       position="relative"
     >
-      {/* Greeting eyebrow */}
-      <Flex
-        justify="space-between"
-        align="baseline"
-        gap={3}
-        flexWrap="wrap"
-        mb={{ base: 5, md: 6 }}
-      >
-        <Text
-          fontSize={{ base: 'md', md: 'lg' }}
-          fontWeight={600}
-          color="fg"
-          letterSpacing="tight"
-          fontFamily="heading"
-        >
-          {name ? `${greeting}, ${name}` : greeting}
+      {/* Greeting and date, the streak beside them (17-6: on a phone too, not a row of its own;
+          the text wraps under itself before the pill moves). */}
+      <Flex justify="space-between" align="center" gap={3} mb={{ base: 5, md: 6 }}>
+        <Text minW={0} lineHeight={1.3}>
+          <Text
+            as="span"
+            fontSize={{ base: 'md', md: 'lg' }}
+            fontWeight={600}
+            color="fg"
+            letterSpacing="tight"
+            fontFamily="heading"
+          >
+            {name ? `${greeting}, ${name}` : greeting}
+          </Text>
+          {/* On a phone the date is a line of its own (a wrapped „· пет, 25 дек“ began with a
+              dot); from md up it follows the greeting after a dot. */}
+          <Text
+            as="span"
+            display={{ base: 'block', md: 'inline' }}
+            fontSize="xs"
+            color="fg.subtle"
+            fontWeight="medium"
+            whiteSpace="nowrap"
+          >
+            <Text as="span" display={{ base: 'none', md: 'inline' }} aria-hidden>
+              {' · '}
+            </Text>
+            {format(new Date(), 'EEE, d MMM', dateLocale ? { locale: dateLocale } : undefined)}
+          </Text>
         </Text>
-        <Text fontSize="xs" color="fg.subtle" fontWeight="medium">
-          {format(new Date(), 'EEE, d MMM', dateLocale ? { locale: dateLocale } : undefined)}
-        </Text>
+        {topRight && <Box flexShrink={0}>{topRight}</Box>}
       </Flex>
 
       {/* Story 16.6: the period this whole hero describes. Above the figure,
@@ -338,7 +356,9 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
             textTransform="uppercase"
             color="fg.muted"
           >
-            {t(copy.net)}
+            {/* What the figure IS, once (17-6): what is left, for the period shown. The flow
+                below used to repeat the same amount as „Остават“. */}
+            {`${t('moneyLeft')} · ${t(copy.net)}`}
           </Text>
           {isLoading ? (
             <Skeleton
@@ -377,12 +397,8 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
                       ? '999+%'
                       : formatPercent(Math.abs(balanceTrend), locale)}
                   </Text>
-                  <Text
-                    fontSize="xs"
-                    fontWeight={500}
-                    lineHeight={1}
-                    display={{ base: 'none', sm: 'block' }}
-                  >
+                  {/* On a phone too (17-6): a bare „↑ 41,0%“ says nothing of what it compares. */}
+                  <Text fontSize="xs" fontWeight={500} lineHeight={1}>
                     {t(copy.vsPrevious)}
                   </Text>
                 </HStack>
@@ -434,20 +450,12 @@ export function BalanceFlowHero({ period: periodProp, onPeriodChange }: BalanceF
             </Box>
           )}
 
-          {/* In / Out / Left */}
+          {/* In / Out (what is left is the figure above) */}
           <Flex justify="space-between" align="flex-start" gap={{ base: 2, sm: 4 }}>
             <FlowStat
               label={t('moneyIn')}
               amount={formattedIn}
               color="income"
-              compact={flowCompact}
-            />
-            <FlowStat
-              label={t('moneyLeft')}
-              amount={formattedLeft}
-              color={remaining >= 0 ? 'income' : 'expense'}
-              align="center"
-              emphasis
               compact={flowCompact}
             />
             <FlowStat

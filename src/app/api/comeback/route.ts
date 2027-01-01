@@ -21,20 +21,10 @@ import { invalidJsonResponse, readJsonBody } from '@/lib/http/readJsonBody';
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import { isEligibleForChallenge } from '@/lib/ai/comebackEngine';
-import { localDayKey } from '@/lib/ai/streakEngine';
-import { getStreak } from '@/lib/services/streakService';
-import { unlockAchievements } from '@/lib/services/achievementService';
-import {
-  completeChallengeIfEarned,
-  countLogsSince,
-  createChallenge,
-  getActiveChallenge,
-  getLatestChallenge,
-  markStatus,
-} from '@/lib/services/comebackService';
+import { getActiveChallenge, markStatus } from '@/lib/services/comebackService';
+import { loadComeback } from '@/lib/attention/sources';
 import { logger } from '@/lib/utils/logger';
-import type { ComebackChallenge, ComebackResponse } from '@/types/database.types';
+import type { ComebackResponse } from '@/types/database.types';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -53,61 +43,7 @@ export async function GET() {
       return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
     }
 
-    const now = new Date();
-    const [streak, latest] = await Promise.all([
-      // Streak is the eligibility SIGNAL, not this endpoint's core — a broken
-      // streaks read means "can't offer a challenge", never a 500
-      getStreak(user.id).catch((error) => {
-        logger.warn('ComebackAPI', 'streaks unavailable, no challenge offer:', error);
-        return null;
-      }),
-      getLatestChallenge(user.id),
-    ]);
-
-    let challenge: ComebackChallenge | null = null;
-    let expiryFailed = false;
-
-    if (latest?.status === 'active') {
-      if (new Date(latest.expires_at).getTime() <= now.getTime()) {
-        // Lazy expiry — on failure, DON'T create a replacement this request:
-        // the 23505 re-read would hand back this expired-but-active row (15-4)
-        await markStatus(user.id, latest.id, 'expired').catch((error) => {
-          expiryFailed = true;
-          logger.warn('ComebackAPI', 'lazy expiry failed (non-fatal):', error);
-        });
-      } else {
-        challenge = latest;
-      }
-    }
-
-    if (!challenge && !expiryFailed && isEligibleForChallenge(streak, latest, localDayKey(now))) {
-      challenge = await createChallenge(user.id, streak!.current_streak);
-    }
-
-    const loggedCount = challenge ? await countLogsSince(user.id, challenge.started_at) : 0;
-
-    // Self-heal: target reached through a path that never evaluated completion
-    if (challenge && loggedCount >= challenge.target_count) {
-      const completion = await completeChallengeIfEarned(
-        user.id,
-        challenge,
-        streak?.current_streak ?? 0
-      ).catch((error) => {
-        logger.warn('ComebackAPI', 'self-heal completion failed (non-fatal):', error);
-        return null;
-      });
-      if (completion) {
-        // Award Phoenix idempotently (no toast here — GET responses are
-        // cacheable state; the badge appears in the gallery, and the next
-        // POST's latest-completed repair signal covers the toast path)
-        await unlockAchievements(user.id, ['comeback']).catch((error) => {
-          logger.warn('ComebackAPI', 'Phoenix unlock failed (retryable):', error);
-        });
-        challenge = { ...challenge, status: 'completed' };
-      }
-    }
-
-    const response: ComebackResponse = { challenge, loggedCount };
+    const response: ComebackResponse = await loadComeback(user.id);
     return NextResponse.json(response);
   } catch (error) {
     logger.error('ComebackAPI', 'Error loading comeback challenge:', error);

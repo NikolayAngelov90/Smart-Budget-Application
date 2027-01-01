@@ -28,7 +28,7 @@ jest.mock('next-intl', () => ({
   useTranslations: () => (key: string) => {
     const map: Record<string, string> = {
       recentTransactions: 'Recent Transactions',
-      viewAllTransactions: 'View all',
+      'home.recent.all': 'All',
       noRecentTransactions: 'Your latest transactions will appear here.',
       failedToLoadTransactions: 'Unable to load recent transactions.',
     };
@@ -92,7 +92,7 @@ describe('RecentTransactions', () => {
     renderWithChakra(<RecentTransactions />);
 
     expect(screen.getByText('Recent Transactions')).toBeInTheDocument();
-    const link = screen.getByRole('link', { name: 'View all' });
+    const link = screen.getByRole('link', { name: 'All' });
     expect(link).toHaveAttribute('href', '/transactions');
   });
 
@@ -131,5 +131,12 @@ describe('RecentTransactions', () => {
 
     expect(screen.getByText('Recent Transactions')).toBeInTheDocument();
     expect(screen.queryByText('Groceries')).not.toBeInTheDocument();
+  });
+
+  it('asks for the last 3 transactions (17-6: the slim home shows 3, then „Всички“)', () => {
+    mockUseSWR.mockReturnValue(swrResult({ data: { data: sampleTransactions, count: 2 } }));
+    renderWithChakra(<RecentTransactions />);
+    const key = mockUseSWR.mock.calls[0]![0] as string;
+    expect(new URL(key, 'http://x').searchParams.get('limit')).toBe('3');
   });
 });

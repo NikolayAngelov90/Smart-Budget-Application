@@ -196,9 +196,10 @@ export default async function budgetsLook({ page, base, signIn }) {
         checks.personalizationAchievements = await page
           .getByRole('heading', { name: 'Постижения' })
           .count();
-        await go('/dashboard', 'Състояние на бюджета');
+        // 17-6: the home page's attention slot links to /budgets („Към бюджетите“).
+        await go('/dashboard', 'Последни транзакции');
         checks.dashboardManageHref = await page
-          .getByRole('link', { name: 'Управление на бюджети' })
+          .getByRole('link', { name: 'Към бюджетите' })
           .getAttribute('href');
         await page.getByRole('button', { name: 'Още', exact: true }).click();
         await page.waitForTimeout(600);

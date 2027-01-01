@@ -22,7 +22,12 @@ import {
   wasJustFrozen,
 } from '@/lib/ai/streakEngine';
 
-export function StreakBadge() {
+/**
+ * `days` (17-6, the home page): the day streak alone, so it fits beside the greeting and does not
+ * read as one count („Серия от 6 дни 3 седмици“). The weekly streak shows in the full badge on
+ * /budgets, next to the achievements. Screen readers hear the full summary in both.
+ */
+export function StreakBadge({ variant = 'full' }: { variant?: 'full' | 'days' } = {}) {
   const t = useTranslations('streaks');
   const { enabled } = useGamification();
   const { data } = useStreak();
@@ -91,7 +96,7 @@ export function StreakBadge() {
             <Text fontSize="sm" fontWeight="semibold" color="warning.fg" whiteSpace="nowrap">
               {t('dayStreak', { days: streak.current_streak })}
             </Text>
-            {streak.weekly_streak > 1 && (
+            {variant === 'full' && streak.weekly_streak > 1 && (
               <Text fontSize="xs" color="warning.fg" whiteSpace="nowrap">
                 {t('weekStreak', { weeks: streak.weekly_streak })}
               </Text>

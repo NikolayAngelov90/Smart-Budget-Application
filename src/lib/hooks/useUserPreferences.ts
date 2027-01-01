@@ -7,7 +7,7 @@
  */
 
 import useSWR from 'swr';
-import { PROFILE_KEY } from '@/hooks/useUserProfile';
+import { PROFILE_KEY, fetchProfile } from '@/hooks/useUserProfile';
 import type { UserProfile, UserPreferences } from '@/types/user.types';
 
 interface UseUserPreferencesResult {
@@ -38,13 +38,8 @@ const DEFAULT_PREFERENCES: UserPreferences = {
  * person on USD was shown with a euro sign (found 2026-12-19, currencies step 5).
  */
 export function useUserPreferences(): UseUserPreferencesResult {
-  const { data, error, isLoading } = useSWR<UserProfile>(PROFILE_KEY, async (url: string) => {
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error('Failed to fetch profile');
-    }
-    return (await response.json()).data;
-  });
+  // The one fetcher of the key (17-6), so the header, the hero and this share one request.
+  const { data, error, isLoading } = useSWR<UserProfile | null>(PROFILE_KEY, fetchProfile);
 
   return {
     preferences: data?.preferences || DEFAULT_PREFERENCES,

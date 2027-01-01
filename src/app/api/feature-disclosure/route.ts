@@ -10,8 +10,7 @@
 
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { getFeatureState } from '@/lib/services/featureStateService';
-import { computeDisclosure } from '@/lib/ai/disclosureEngine';
+import { loadDisclosure } from '@/lib/attention/sources';
 import { logger } from '@/lib/utils/logger';
 import type { DisclosureResponse } from '@/types/database.types';
 
@@ -31,8 +30,6 @@ export async function GET() {
     // Core inputs: usage state + the show-all escape-hatch pref. A read failure
     // must 500 (degradation policy: error-as-empty would poison the SWR cache
     // AND wrongly lock features the user earned).
-    const state = await getFeatureState(user.id);
-
     // The show-all pref is a core input too: a swallowed error here would let
     // showAll default to false and return an all-locked state as a cacheable
     // 200 — the exact cache-poisoning the degradation policy forbids. 500 on
@@ -46,16 +43,7 @@ export async function GET() {
       throw new Error(`preferences read failed: ${prefsError.message}`);
     }
     const prefs = (profile?.preferences ?? {}) as Record<string, unknown>;
-    const showAll = prefs.disclosure_show_all === true;
-
-    const { unlocked, pending } = computeDisclosure(state, showAll);
-
-    const response: DisclosureResponse = {
-      transactionsCount: state.transactions_count,
-      daysActive: state.days_active,
-      unlocked,
-      pending,
-    };
+    const response: DisclosureResponse = await loadDisclosure(user.id, prefs);
     return NextResponse.json(response);
   } catch (error) {
     logger.error('FeatureDisclosure', 'GET failed:', error);

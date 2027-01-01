@@ -66,6 +66,8 @@ export interface InsightsTopic {
   notYet?: string;
   /** No data and nothing to wait for: what the page says instead of its component. */
   emptyText?: string;
+  /** The categories topic's value in its parts, for a layout that puts them on two lines. */
+  parts?: { category: string; amount: string };
   /**
    * The VALUE needs more history than the page does (trends: the chart works with a month or
    * two, its 3-month change needs 6 complete months): the hub says when the value appears, the
@@ -214,11 +216,12 @@ export function useCategoriesTopic(): InsightsTopic {
     ? [...data.categories].sort((a, b) => b.total - a.total)[0]
     : undefined;
   const amount = top ? money(top.total, data?.baseCurrency) : undefined;
-  const value =
+  const parts =
     top && amount && !(data?.pendingCount ?? 0)
-      ? t('hub.tile.categoriesValue', { category: nameOf(top, data!.categories), amount })
+      ? { category: nameOf(top, data!.categories), amount }
       : undefined;
-  return make('categories', title, isLoading, value);
+  const value = parts ? t('hub.tile.categoriesValue', parts) : undefined;
+  return { ...make('categories', title, isLoading, value), parts };
 }
 
 export function useForecastTopic(): InsightsTopic {

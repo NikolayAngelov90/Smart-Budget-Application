@@ -91,9 +91,12 @@ export const SIGNED_OUT = [
 ];
 /** The opened states the run shoots besides each route as it loads. */
 export const OPENED = [
-  ['/dashboard', 'more'], // "Покажи още": the blocks below the fold
+  // 17-6: "Покажи още" left with the slim home; the installed app's shortcut opens the form.
+  ['/dashboard', 'add'], // /dashboard?action=add-transaction: the transaction form
   ['/categories', 'new'], // /categories?new=1: the category modal, its colour picker
 ];
+/** The page's own deep link to each opened state. */
+const OPEN_WITH = { add: '?action=add-transaction', new: '?new=1' };
 /** Every measurement a full run must hold: `route (extra)` -> sizes. */
 export function expectedRuns() {
   const runs = {};
@@ -116,7 +119,7 @@ export async function pool(tasks, limit) {
   return results;
 }
 
-const SYSTEM_NAMES = {
+export const SYSTEM_NAMES = {
   salary: 'Salary',
   freelance: 'Freelance',
   rent: 'Rent',
@@ -134,7 +137,7 @@ const must = ({ data, error }) => {
 };
 const day = (d) => d.toISOString().slice(0, 10);
 
-async function seed(admin, password, created) {
+export async function seed(admin, password, created) {
   const make = async (email, name) =>
     must(
       await admin.auth.admin.createUser({
@@ -593,23 +596,13 @@ export default async function uiAudit({ page, context, base, signIn }) {
       }
     };
     const shootOn = async (p, size, route, extra) => {
-      // 'new' is the page's own deep link to its creation modal (?new=1).
-      const href = new URL(extra === 'new' ? `${route}?new=1` : route, base).href;
+      const href = new URL(`${route}${OPEN_WITH[extra] ?? ''}`, base).href;
       // Compiled already (the warm-up below): one visit is enough.
       const res = await p.goto(href, { waitUntil: 'load', timeout: 120_000 });
       await settle(p);
       await p.waitForTimeout(800);
       let opened;
-      if (extra === 'more') {
-        const more = p.getByRole('button', { name: 'Покажи още' });
-        opened = (await more.count()) > 0;
-        if (opened) {
-          await more.first().click();
-          await settle(p);
-          await p.waitForTimeout(1000);
-        }
-      }
-      if (extra === 'new') {
+      if (OPEN_WITH[extra]) {
         opened = await p
           .getByRole('dialog')
           .first()
@@ -688,7 +681,7 @@ export default async function uiAudit({ page, context, base, signIn }) {
       limit
     );
     lap('signed-in pages');
-    // 3. The opened states, after every page as it loads ("Покажи още" is remembered).
+    // 3. The opened states, after every page as it loads.
     await pool(
       OPENED.filter(([route]) => !only || route === `/${only}`).flatMap(([route, extra]) => [
         () => shoot('mobile', route, extra),
