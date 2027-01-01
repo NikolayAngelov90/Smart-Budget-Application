@@ -1150,3 +1150,11 @@ Deferred from the review of the subscriptions Remove PR (#203): its record's "De
 - source_spec: `_bmad-output/implementation-artifacts/subscriptions-forecast-followup-2026-12-25.md` (defer, 2027-01-01)
   summary: **A deleted charge is not taken back.** A newer charge moves a kept subscription's last charge at once (`moveKeptLastCharge`, forward only). If that charge is then deleted or edited away, the last charge stays, and the subscription counts until it is late again (at most 1.5 intervals). Also for the "only the server writes" item above: `moveKeptLastCharge` writes through the person's own session (the create and edit routes), so it has to move to the service role with the rest.
   status: OPEN, story 17-11.
+
+## ON THE BOARD: the watchdog says "last passed: never" when it does not know (found 2027-01-01, #209)
+
+- source_spec: `.github/actions/scheduled-failure-watchdog/watchdog.sh` (the issue body, `- last passed: ${LAST_PASSED:-never}`)
+  summary: **A new issue claims the check never passed.** The date is read back from the issue's own earlier body, so the first failure that opens an issue has nothing to read and writes "never". It means "not recorded in this issue".
+  evidence: #209 (Schema Drift, opened 2026-12-30) says "last passed: never"; `gh run list` shows scheduled passes on 2026-12-25, 26, 27, 28 and 29. The run of 2026-12-29 (52546176751) passed the day before the issue was opened.
+  proposal: on a new issue, take the date of the last successful scheduled run (the script already calls `gh`), and write "not recorded" when that cannot be read; never "never". With a test in the watchdog's suite.
+  status: OPEN. Not part of the version PR (Niki, 2027-01-01).
