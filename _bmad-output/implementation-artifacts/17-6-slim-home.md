@@ -300,3 +300,11 @@ Tests:       2 failed, 273 skipped, 4729 passed, 5004 total
 The one failing suite was `pushText.icu.test.ts`: its stored copy held #207's interim push text.
 Updated to Niki's approved wording (the diff is exactly „Вижте я/ги в „Бюджети““ and its English,
 one and two badges); the suite then: `Tests:       4 passed, 4 total`.
+
+## The accessibility gate (2027-01-01)
+
+CI's first run failed with two lines, `GATE /dashboard (more) [desktop] did not open` and the same
+for mobile: the audit still opened "Покажи още", which this story removed; no page had a finding. The
+opened home state is now the transaction form, through the installed app's own shortcut
+(`/dashboard?action=add-transaction`), so the shortcut is also proved in a real browser. Local run as
+CI does it (a production build, `AUDIT_GATE=1`): `accessibility gate: 42 routes, 0 failure(s)`.

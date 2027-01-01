@@ -71,9 +71,9 @@ describe('the accessibility gate', () => {
         {
           routes: {
             '/dashboard': { mobile: clean('/dashboard'), desktop: clean('/dashboard') },
-            '/dashboard (more)': {
-              mobile: clean('/dashboard (more)', { opened: true }),
-              desktop: clean('/dashboard (more)', { opened: true }),
+            '/dashboard (add)': {
+              mobile: clean('/dashboard (add)', { opened: true }),
+              desktop: clean('/dashboard (add)', { opened: true }),
             },
             '/login': {
               mobile: clean('/login', { headings: ['H1 Добре дошли отново'] }),
@@ -83,7 +83,7 @@ describe('the accessibility gate', () => {
         },
         {
           '/dashboard': ['mobile', 'desktop'],
-          '/dashboard (more)': ['mobile', 'desktop'],
+          '/dashboard (add)': ['mobile', 'desktop'],
           '/login': ['mobile', 'desktop'],
         }
       )
@@ -119,15 +119,15 @@ describe('the accessibility gate', () => {
     const failures = gate({
       routes: {
         '/categories': { desktop: clean('/categories', { headings: ['H2 Категории'] }) },
-        '/dashboard (more)': {
-          mobile: clean('/dashboard (more)', { headings: ['H1 Smart Budget', 'H1 Табло'] }),
+        '/dashboard (add)': {
+          mobile: clean('/dashboard (add)', { headings: ['H1 Smart Budget', 'H1 Табло'] }),
         },
         '/login': { mobile: clean('/login', { headings: [] }) },
       },
     });
     expect(failures).toEqual([
       '/categories [desktop] has 0 H1 headings, not 1',
-      '/dashboard (more) [mobile] has 2 H1 headings, not 1',
+      '/dashboard (add) [mobile] has 2 H1 headings, not 1',
       '/login [mobile] has 0 H1 headings, not 1',
     ]);
   });
@@ -208,12 +208,12 @@ describe('the accessibility gate', () => {
     const failures = gate({
       routes: {
         '/settings/security': { desktop: clean('/settings/security', { loaded: false }) },
-        '/dashboard (more)': { mobile: clean('/dashboard (more)', { opened: false }) },
+        '/dashboard (add)': { mobile: clean('/dashboard (add)', { opened: false }) },
       },
     });
     expect(failures).toEqual([
       '/settings/security [desktop] was still loading after 45 s',
-      '/dashboard (more) [mobile] did not open',
+      '/dashboard (add) [mobile] did not open',
     ]);
   });
 
@@ -253,9 +253,9 @@ describe('what a full run covers', () => {
     for (const sizes of Object.values(runs)) expect(sizes).toEqual(['mobile', 'desktop']);
   });
 
-  it('the opened states are in the run: the dashboard opened and the category modal', () => {
+  it('the opened states are in the run: the transaction form on home and the category modal', () => {
     const runs = call<Record<string, string[]>>('audit.expectedRuns()');
-    expect(runs['/dashboard (more)']).toEqual(['mobile', 'desktop']);
+    expect(runs['/dashboard (add)']).toEqual(['mobile', 'desktop']);
     expect(runs['/categories (new)']).toEqual(['mobile', 'desktop']);
   });
 });
