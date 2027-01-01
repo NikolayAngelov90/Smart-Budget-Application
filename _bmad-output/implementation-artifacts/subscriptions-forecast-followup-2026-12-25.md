@@ -213,3 +213,18 @@ merchant as saved. RLS suites after them (subscriptions and transaction edits, l
      ● useSubscriptions › hands the day of the latest expense through; missing in an older answer is null
      Tests:       1 failed, 8 passed, 9 total
 ```
+
+## Verify, and the texts in a browser (2027-01-01)
+
+`npm run verify` (this worktree, at eb26d74; only the board line, this record and the look script
+came after): exit 0, lint `files linted: 871   errors: 0   warnings: 0 (max 0)`, `All matched files use
+Prettier code style!`, and
+
+```
+Test Suites: 37 skipped, 370 passed, 370 of 407 total
+Tests:       274 skipped, 4717 passed, 4991 total
+```
+
+`scripts/local-only/subscriptions-texts-look.mjs` (local stack, the list's answer made to fail in the
+browser): the three Bulgarian texts are on the screen at 430 px and Retry asks again. Screens:
+`AI-First-Development\epic-17\subscriptions-texts-screens\`.
