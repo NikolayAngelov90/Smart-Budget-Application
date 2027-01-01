@@ -122,10 +122,12 @@ describe('the running stack against the versions file', () => {
 describe('the command CI runs in the drift workflow', () => {
   let server: Server;
   let url: string;
+  /** The Auth version the stand-in production reports. */
+  let authAnswer = PRODUCTION.auth;
   beforeAll(async () => {
     server = http.createServer((req, res) => {
       res.setHeader('content-type', 'application/json');
-      if (req.url === '/auth/v1/health') return res.end(JSON.stringify({ version: 'v2.199.0' }));
+      if (req.url === '/auth/v1/health') return res.end(JSON.stringify({ version: authAnswer }));
       res.statusCode = 401;
       res.end('{}');
     });
@@ -157,10 +159,15 @@ describe('the command CI runs in the drift workflow', () => {
       });
     });
 
-  test('CONTROL: the repo file passes against production as it is', async () => {
-    const { code, out } = await run(JSON.parse(fs.readFileSync(REPO_FILE, 'utf8')));
-    expect(out).toContain('production: Auth v2.199.0, PostgreSQL 17.6');
-    expect(out).toContain("PostgREST:  pinned at v14.5; production's is compared by hand");
+  // Production here runs what the file pins, read from the file: a version bump is then the ONE
+  // line the drift check names (this test used to hold a second copy of the versions).
+  test('CONTROL: the repo file passes against a production on those versions', async () => {
+    const pinned = JSON.parse(fs.readFileSync(REPO_FILE, 'utf8'));
+    authAnswer = pinned.gotrue;
+    const { code, out } = await run(pinned);
+    authAnswer = PRODUCTION.auth;
+    expect(out).toContain(`production: Auth ${pinned.gotrue}, PostgreSQL 17.6`);
+    expect(out).toContain(`PostgREST:  pinned at ${pinned.rest}; production's is compared by hand`);
     expect(code).toBe(0);
   });
 
@@ -174,7 +181,14 @@ describe('the command CI runs in the drift workflow', () => {
 });
 
 test('the repo file has all four services', () => {
-  expect(call('readVersions', fs.readFileSync(REPO_FILE, 'utf8'))).toEqual(SAME);
+  // Exact tags (the images are pulled by them); which ones is the file's business, and the drift
+  // check compares them with production every night.
+  expect(call('readVersions', fs.readFileSync(REPO_FILE, 'utf8'))).toEqual({
+    gotrue: expect.stringMatching(/^v\d+\.\d+\.\d+$/),
+    postgres: expect.stringMatching(/^\d+\.\d+\.\d+\.\d+$/),
+    rest: expect.stringMatching(/^v\d+\.\d+(\.\d+)?$/),
+    storage: expect.stringMatching(/^v\d+\.\d+\.\d+$/),
+  });
 });
 
 test('the version check takes no privileged key: the secret key does not go into checks', () => {

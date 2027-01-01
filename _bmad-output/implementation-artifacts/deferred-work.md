@@ -1168,3 +1168,11 @@ Deferred from the review of the subscriptions Remove PR (#203): its record's "De
 - source_spec: `_bmad-output/implementation-artifacts/quieter-warnings-2027-01-01.md` (review, E10)
   summary: **The home Прогноза tile is its title alone** when the read failed or amounts wait for conversion: it does not say why. Older than this change.
   status: OPEN, low, with a look at all four tiles.
+
+## ON THE BOARD: the watchdog says "last passed: never" when it does not know (found 2027-01-01, #209)
+
+- source_spec: `.github/actions/scheduled-failure-watchdog/watchdog.sh` (the issue body, `- last passed: ${LAST_PASSED:-never}`)
+  summary: **A new issue claims the check never passed.** The date is read back from the issue's own earlier body, so the first failure that opens an issue has nothing to read and writes "never". It means "not recorded in this issue".
+  evidence: #209 (Schema Drift, opened 2026-12-30) says "last passed: never"; `gh run list` shows scheduled passes on 2026-12-25, 26, 27, 28 and 29. The run of 2026-12-29 (52546176751) passed the day before the issue was opened.
+  proposal: on a new issue, take the date of the last successful scheduled run (the script already calls `gh`), and write "not recorded" when that cannot be read; never "never". With a test in the watchdog's suite.
+  status: OPEN. Not part of the version PR (Niki, 2027-01-01).
