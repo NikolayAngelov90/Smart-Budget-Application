@@ -64,6 +64,7 @@ export const SIGNED_IN = [
   '/insights/subscriptions',
   '/insights/digest',
   '/household',
+  '/household/spending',
   '/household/members',
   '/household/sharing',
   '/household/money',

@@ -77,6 +77,18 @@ describe('HubRow', () => {
     ).not.toBeInTheDocument();
   });
 
+  it("valuePosition='wrap': beside the title, or under it when both do not fit (360 px, 17-7)", () => {
+    wrap(
+      <HubRow href="/x" title="Sharing & transparency" value="Roommates" valuePosition="wrap" />
+    );
+    const line = screen.getByText('Roommates').parentElement!;
+    expect(line).toHaveStyle({ 'flex-wrap': 'wrap' });
+    const title = screen.getByText('Sharing & transparency');
+    expect(line).toContainElement(title);
+    // A long title takes a second line („Споделяне и…“ was cut off at 360 px).
+    expect(title).toHaveStyle({ '--chakra-line-clamp': '2' });
+  });
+
   it('while its value loads, shows a skeleton line instead of the value', () => {
     wrap(<HubRow href="/x" icon={StarIcon} title="Forecast" value="~1240 €" isLoading />);
     const link = screen.getByRole('link', { name: /Forecast/ });

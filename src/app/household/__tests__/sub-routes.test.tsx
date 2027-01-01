@@ -1,7 +1,7 @@
 /**
  * Household sub-routes — Story 17.1.
  *
- * Four thin route files wrap a group in `HouseholdSubPage`. They look too
+ * Five thin route files wrap a group in `HouseholdSubPage`. They look too
  * trivial to test, but the risk in this refactor is exactly at that seam: a
  * route that imports the wrong module, forgets its title, or loses the way back.
  * Mounting each one proves the group is genuinely reachable — the same reasoning
@@ -40,6 +40,12 @@ jest.mock('next/link', () => {
 
 // Inlined rather than a shared `stub()` helper: jest.mock is hoisted above every
 // const in the module, so a helper would not exist yet when it runs.
+jest.mock('@/components/household/CombinedSpendingCard', () => ({
+  CombinedSpendingCard: () => <div data-testid="section-spending" />,
+}));
+jest.mock('@/components/household/HouseholdInsightsCard', () => ({
+  HouseholdInsightsCard: () => <div data-testid="section-insights" />,
+}));
 jest.mock('@/components/household/HouseholdInvites', () => ({
   HouseholdInvites: () => <div data-testid="section-invites" />,
 }));
@@ -59,6 +65,7 @@ jest.mock('@/components/household/SharedGoalsCard', () => ({
   SharedGoalsCard: () => <div data-testid="section-goals" />,
 }));
 
+import SpendingPage from '../spending/page';
 import MembersPage from '../members/page';
 import SharingPage from '../sharing/page';
 import MoneyPage from '../money/page';
@@ -79,6 +86,14 @@ const renderIt = (ui: React.ReactElement) => render(<ChakraProvider>{ui}</Chakra
 beforeEach(() => jest.clearAllMocks());
 
 describe('each sub-route renders its own group', () => {
+  it('/household/spending — the combined spending and the insights (17-7)', () => {
+    asMember();
+    renderIt(<SpendingPage />);
+    expect(screen.getByTestId('section-spending')).toBeInTheDocument();
+    expect(screen.getByTestId('section-insights')).toBeInTheDocument();
+    expect(screen.queryByTestId('section-members')).not.toBeInTheDocument();
+  });
+
   it('/household/members — invitations and the roster', () => {
     asMember();
     renderIt(<MembersPage />);
@@ -112,6 +127,7 @@ describe('each sub-route renders its own group', () => {
 
 describe('every sub-route offers a way back', () => {
   it.each([
+    ['spending', <SpendingPage key="p" />],
     ['members', <MembersPage key="m" />],
     ['sharing', <SharingPage key="s" />],
     ['money', <MoneyPage key="o" />],
@@ -126,6 +142,7 @@ describe('every sub-route offers a way back', () => {
 
 describe('membership gate', () => {
   it.each([
+    ['spending', <SpendingPage key="p" />],
     ['members', <MembersPage key="m" />],
     ['sharing', <SharingPage key="s" />],
     ['money', <MoneyPage key="o" />],
@@ -142,6 +159,7 @@ describe('membership gate', () => {
 
     expect(mockReplace).toHaveBeenCalledWith('/household');
     // …and shows no group content on the way out.
+    expect(screen.queryByTestId('section-spending')).not.toBeInTheDocument();
     expect(screen.queryByTestId('section-members')).not.toBeInTheDocument();
     expect(screen.queryByTestId('section-allowance')).not.toBeInTheDocument();
   });

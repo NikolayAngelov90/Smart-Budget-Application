@@ -42,6 +42,7 @@ const PROTECTED = [
   '/household/members',
   '/household/money',
   '/household/sharing',
+  '/household/spending',
   '/insights',
   '/insights/all',
   '/insights/categories',

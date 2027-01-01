@@ -50,7 +50,7 @@ const SETTINGS_SUB = [
   'security',
   'about',
 ];
-const HOUSEHOLD_SUB = ['members', 'sharing', 'money', 'goals'];
+const HOUSEHOLD_SUB = ['spending', 'members', 'sharing', 'money', 'goals'];
 const INSIGHTS_SUB = [
   'all',
   'categories',
@@ -176,10 +176,10 @@ const CONTRACT: Block[] = [
   { block: 'InsightsPageContent', routes: ['/insights/all'] },
   { block: 'RefreshInsightsButton', routes: ['/insights/all'] },
   { block: 'SubscriptionGraveyard', routes: ['/insights/subscriptions'] },
-  // /household and its four sub-pages
+  // /household, the hub, and its five pages (17-7)
   { block: 'HouseholdSummaryCard', routes: ['/household'] },
-  { block: 'HouseholdInsightsCard', routes: ['/household'] },
-  { block: 'CombinedSpendingCard', routes: ['/household'] },
+  { block: 'HouseholdInsightsCard', routes: ['/household/spending'] },
+  { block: 'CombinedSpendingCard', routes: ['/household/spending'] },
   { block: 'HouseholdCreateCard', routes: ['/household'] },
   { block: 'PendingInviteBanner', routes: ['/household'] },
   { block: 'HouseholdInvites', routes: ['/household/members'] },
