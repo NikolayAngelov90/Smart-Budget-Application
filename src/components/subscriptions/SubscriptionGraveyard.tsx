@@ -38,9 +38,19 @@ import type { DetectedSubscription, SubscriptionStatus } from '@/types/database.
  */
 export function SubscriptionGraveyard() {
   const t = useTranslations('subscriptions');
+  const tCommon = useTranslations('common');
   const toast = useToast();
-  const { subscriptions, removed, removedKnown, hasHistory, isLoading, error, mutate } =
-    useSubscriptions();
+  const {
+    subscriptions,
+    removed,
+    removedKnown,
+    removedFailed,
+    hasHistory,
+    isLoading,
+    error,
+    mutate,
+    lastExpenseOn,
+  } = useSubscriptions();
   const { isUnlocked } = useFeatureDisclosure();
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -155,7 +165,9 @@ export function SubscriptionGraveyard() {
 
   // Progressive disclosure: nothing to show without enough history. Rows already found (or
   // removed) are shown whatever the history now says: their Restore must stay reachable.
-  if (!isLoading && !hasHistory && subscriptions.length === 0 && removed.length === 0) {
+  // A list that could not be read is not "nothing": a failed first load has no history either.
+  const nothingHere = subscriptions.length === 0 && removed.length === 0;
+  if (!isLoading && !error && !removedFailed && !hasHistory && nothingHere) {
     return null;
   }
 
@@ -173,8 +185,21 @@ export function SubscriptionGraveyard() {
     );
   }
 
-  if (error) {
-    return null;
+  // The list could not be read: say so, with Retry (it used to show nothing at all). Only with
+  // nothing to show: a failed refresh leaves the list that is already on the screen.
+  if (error && nothingHere) {
+    return (
+      <Card w="full" role="alert">
+        <CardBody>
+          <Text fontSize="sm" color="fg.muted" data-testid="subscriptions-load-failed">
+            {t('loadFailed')}
+          </Text>
+          <Button mt={3} size="sm" variant="outline" minH="44px" onClick={() => void mutate()}>
+            {tCommon('retry')}
+          </Button>
+        </CardBody>
+      </Card>
+    );
   }
 
   return (
@@ -219,6 +244,7 @@ export function SubscriptionGraveyard() {
                 onKeep={handleKeep}
                 onRemove={handleRemove}
                 isUpdating={busy}
+                lastExpenseOn={lastExpenseOn}
               />
             ))}
           </Accordion>
@@ -262,6 +288,18 @@ export function SubscriptionGraveyard() {
                 ))}
               </VStack>
             </Collapse>
+          </Box>
+        )}
+
+        {/* Only the removed list could not be read: the list above still works. */}
+        {removedFailed && (
+          <Box mt={4} role="alert" data-testid="subscriptions-removed-load-failed">
+            <Text fontSize="sm" color="fg.muted">
+              {t('removedLoadFailed')}
+            </Text>
+            <Button mt={2} size="sm" variant="outline" minH="44px" onClick={() => void mutate()}>
+              {tCommon('retry')}
+            </Button>
           </Box>
         )}
 

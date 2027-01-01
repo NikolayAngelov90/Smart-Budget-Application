@@ -14,6 +14,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildReengagementSummary } from '@/lib/ai/reengagementAnalysis';
 import { toLocalISODate } from '@/lib/utils/date';
 import { COUNTABLE_STATUSES, countsInTotals } from '@/lib/subscriptions/counting';
+import { getLatestExpenseOn } from '@/lib/subscriptions/latestExpense';
 import type {
   DetectedSubscription,
   Goal,
@@ -83,8 +84,9 @@ export async function getReengagementSummary(
   const history = historyResult.data as Transaction[];
   const historicalTransactions = convertedRows(history);
   // The one rule for what counts (an overdue kept one is out until a new charge comes).
+  const lastExpenseOn = await getLatestExpenseOn(supabase, userId);
   const charged = (subsResult.data as DetectedSubscription[]).filter((s) =>
-    countsInTotals(s, today)
+    countsInTotals(s, today, lastExpenseOn)
   );
   const rates = await newestStoredRates(
     supabase,

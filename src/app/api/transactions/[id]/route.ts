@@ -24,6 +24,7 @@ import { logger } from '@/lib/utils/logger';
 import { flatErrorBody } from '@/lib/errors/errorCodes';
 import { isSelectableCurrency } from '@/lib/config/currencies';
 import { convertAfterWrite } from '@/lib/services/transactionConversion';
+import { moveKeptLastCharge } from '@/lib/services/subscriptionService';
 
 // Type definitions
 interface UpdateTransactionRequest {
@@ -278,6 +279,21 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json(flatErrorBody('INTERNAL_ERROR', 'Failed to update transaction'), {
         status: 500,
       });
+    }
+
+    // An edit can make a charge newer, or give it the merchant: a kept subscription of that
+    // merchant counts again at once, as after a new expense (Niki, 2026-12-25). Best-effort:
+    // the nightly run moves it too.
+    if (transaction.type === 'expense' && transaction.notes) {
+      await moveKeptLastCharge(supabase, user.id, transaction.notes, transaction.date).catch(
+        (failure: unknown) => {
+          logger.warn(
+            'Transactions',
+            '[SUBS_KEPT] kept last charge not moved (non-fatal):',
+            failure
+          );
+        }
+      );
     }
 
     // An edited currency leaves the row pending until it has an ECB rate.

@@ -16,6 +16,7 @@ import {
   hasEnoughHistory,
   getRemovedSubscriptionsForUser,
 } from '@/lib/services/subscriptionService';
+import { getLatestExpenseOn } from '@/lib/subscriptions/latestExpense';
 import { logger } from '@/lib/utils/logger';
 
 /**
@@ -35,7 +36,7 @@ export async function GET() {
       return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
     }
 
-    const [subscriptions, removed, eligible] = await Promise.all([
+    const [subscriptions, removed, eligible, lastExpenseOn] = await Promise.all([
       getSubscriptionsForUser(supabase, user.id),
       // Enrichment (docs/api-conventions.md#Error-Handling): if only the removed list cannot
       // be read, the list and every total still load; `removed: null` hides the "Removed"
@@ -45,6 +46,8 @@ export async function GET() {
         return null;
       }),
       hasEnoughHistory(user.id),
+      // Core: without it no total can tell an overdue kept subscription (a 500, never a guess).
+      getLatestExpenseOn(supabase, user.id),
     ]);
 
     // The removed ones in their own list: `data` (what every total reads) never holds them.
@@ -52,6 +55,7 @@ export async function GET() {
       data: subscriptions,
       removed,
       hasHistory: eligible,
+      lastExpenseOn,
       count: subscriptions.length,
     });
   } catch (error) {

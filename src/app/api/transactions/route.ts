@@ -54,6 +54,7 @@ import { localeFromCookieHeader } from '@/lib/auth/emailLocale';
 import { DEFAULT_LOCALE, ENGLISH_SERVER_COPY } from '@/i18n/config';
 import type { Category } from '@/types/database.types';
 import { convertedRows, knownHistory } from '@/lib/money/periodTotals';
+import { moveKeptLastCharge } from '@/lib/services/subscriptionService';
 import { logger } from '@/lib/utils/logger';
 
 /** Rows per request when everything is read. At most the API's own limit (max_rows). */
@@ -567,6 +568,15 @@ export async function POST(request: NextRequest) {
           data: { url: '/dashboard' },
         });
       }
+    }
+
+    // A kept subscription's newer charge from the same merchant counts it again at once (Niki,
+    // 2026-12-25). Best-effort and awaited (Vercel can freeze a promise left in flight); the
+    // nightly detection run moves it too if this fails.
+    if (body.type === 'expense' && body.notes) {
+      await moveKeptLastCharge(supabase, user.id, body.notes, body.date).catch((err) => {
+        logger.warn('Transactions', '[SUBS_KEPT] kept last charge not moved (non-fatal):', err);
+      });
     }
 
     const streakResult = await streakPromise;

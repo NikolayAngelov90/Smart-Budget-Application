@@ -86,6 +86,21 @@ export interface CategoryEstimate {
   usuallyPaidByNow: boolean;
 }
 
+/** The middle of three numbers (the median). */
+const middle = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+
+/**
+ * A bill's usual days, for its text lines: the middle of the months' earliest payment days and
+ * the middle of their latest ones. Paid once a month, both are the middle of the three days.
+ */
+export function usualDays(history: { payments: Payment[] }[]): { first: number; last: number } {
+  const days = history.map((h) => h.payments.map((p) => p.day));
+  return {
+    first: middle(days.map((d) => Math.min(...d))),
+    last: middle(days.map((d) => Math.max(...d))),
+  };
+}
+
 /** The forecast of one category (rules 1 to 4 above). */
 export function forecastCategory(input: {
   /** This month's payments in the category (one entered ahead for a later day included) */
@@ -111,13 +126,19 @@ export function forecastCategory(input: {
     history.every((h) => h.payments.length >= 1 && h.payments.length <= BILL_MAX_PAYMENTS) &&
     totals.every((t) => Math.abs(t - usual) <= BILL_SPREAD * usual + 1e-9);
   if (isBill) {
+    // Whether an unpaid bill is still expected: until GRACE_DAYS after its LATEST day (Niki's
+    // rule, unchanged).
     const lastDay = Math.max(...history.flatMap((h) => h.payments.map((p) => p.day)));
     if (spent > 0 || day <= lastDay + GRACE_DAYS) {
-      // rule 2
+      // rule 2. The two TEXT lines use the middle of the three months' days (Niki, 2026-12-25):
+      // one late month no longer moves the usual day. For a bill paid twice a month, each
+      // month's first and last day: "usually later" only before both, "paid by now" only after
+      // both, and no line between them.
+      const { first, last } = usualDays(history);
       return {
         projected: Math.max(spent, usual),
-        usuallyLater: spent === 0 && lastDay > day,
-        usuallyPaidByNow: spent === 0 && lastDay < day,
+        usuallyLater: spent === 0 && day < first,
+        usuallyPaidByNow: spent === 0 && day > last,
       };
     }
   }

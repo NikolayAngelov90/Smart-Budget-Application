@@ -8,6 +8,12 @@
  * nearest-goal pick, and honest degradation paths.
  */
 
+// The day of the person's latest expense (Niki, 2026-12-25: what tells a kept subscription that
+// stopped from a person who recorded nothing). Yesterday by default.
+const mockLatestExpenseOn = jest.fn();
+jest.mock('@/lib/subscriptions/latestExpense', () => ({
+  getLatestExpenseOn: (...args: unknown[]) => mockLatestExpenseOn(...args),
+}));
 jest.mock('next/server', () => ({
   NextResponse: {
     json: jest.fn((body: unknown, init?: { status?: number }) => ({
@@ -40,7 +46,7 @@ jest.mock('@/lib/utils/date', () => ({
 import { createClient } from '@/lib/supabase/server';
 import { GET } from '../route';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
-import { calendarDaysAgo } from '@/test-utils/calendarDays';
+import { calendarDaysAgo, localDayAgo } from '@/test-utils/calendarDays';
 
 /**
  * GET now takes the request so it can read `?today=` — the client's local day,
@@ -93,6 +99,10 @@ beforeEach(() => jest.clearAllMocks());
 
 /** A last charge `n` calendar days ago, as stored (an ISO timestamp). */
 const daysAgo = (n: number) => calendarDaysAgo(n);
+
+beforeEach(() => {
+  mockLatestExpenseOn.mockResolvedValue(localDayAgo(1));
+});
 
 describe('GET /api/what-if', () => {
   it('returns 401 when unauthenticated', async () => {
@@ -252,6 +262,11 @@ describe('GET /api/what-if', () => {
       'kept-recent',
       'active-overdue',
     ]);
+
+    // Nothing recorded since its due day: it has not shown it stopped, so it is offered.
+    mockLatestExpenseOn.mockResolvedValue(null);
+    const again = await (await GET(getRequest())).json();
+    expect(again.subscriptions.map((s: { id: string }) => s.id)).toContain('kept-overdue');
   });
 
   it.each([

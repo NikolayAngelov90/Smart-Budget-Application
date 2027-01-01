@@ -34,7 +34,11 @@ import { GET as listRoute } from '@/app/api/subscriptions/route';
 import { PATCH as statusRoute } from '@/app/api/subscriptions/[id]/route';
 import { GET as whatIfRoute } from '@/app/api/what-if/route';
 import { getReengagementSummary } from '@/lib/services/reengagementService';
-import { detectSubscriptions, flagUnusedSubscriptions } from '@/lib/services/subscriptionService';
+import {
+  moveKeptLastCharge,
+  detectSubscriptions,
+  flagUnusedSubscriptions,
+} from '@/lib/services/subscriptionService';
 import { toLocalISODate } from '@/lib/utils/date';
 /* eslint-enable import/first */
 
@@ -257,6 +261,46 @@ rlsDescribe('Removing a subscription survives detection', () => {
     expect(row!.last_seen_at!.slice(0, 10)).toBe(toLocalISODate(new Date()));
     expect(await counted()).toEqual({ whatIf: [MERCHANT], welcomeBack: 1 });
   });
+  // Niki, 2026-12-25: any newer charge from the same merchant counts a kept one again at once,
+  // however few charges detection would need. Through the person's OWN session (the transaction
+  // POST's client), so RLS has to allow the write.
+  it("ONE newer charge counts a kept one again at once, through the person's own session", async () => {
+    const { error } = await svc.from('detected_subscriptions').insert({
+      user_id: userId,
+      merchant_pattern: 'oldradio',
+      estimated_amount: 5,
+      currency: 'EUR',
+      frequency: 'monthly',
+      last_seen_at: subMonths(new Date(), 6).toISOString(),
+      status: 'kept',
+    });
+    if (error) throw new Error(error.message);
+    try {
+      // Overdue: late, and the person recorded an expense since (the charge of the step above).
+      expect((await counted()).whatIf).not.toContain('oldradio');
+
+      const moved = await moveKeptLastCharge(
+        caller,
+        userId,
+        'Oldradio',
+        toLocalISODate(new Date())
+      );
+      expect(moved).toBe(1);
+      const after = await counted();
+      expect(after.whatIf).toEqual(expect.arrayContaining([MERCHANT, 'oldradio']));
+      expect(after.welcomeBack).toBe(2);
+
+      // An older charge than the one it has moves nothing.
+      expect(await moveKeptLastCharge(caller, userId, 'Oldradio', '2020-01-01')).toBe(0);
+    } finally {
+      await svc
+        .from('detected_subscriptions')
+        .delete()
+        .eq('user_id', userId)
+        .eq('merchant_pattern', 'oldradio');
+    }
+  });
+
   it('the unused check flags an overdue ACTIVE one, and reports it (the nightly log)', async () => {
     const { error } = await svc.from('detected_subscriptions').insert({
       user_id: userId,

@@ -33,6 +33,8 @@ interface SubscriptionItemProps {
   onKeep: (subscription: DetectedSubscription) => void;
   onRemove: (subscription: DetectedSubscription) => void;
   isUpdating: boolean;
+  /** The day of the person's latest expense, for the overdue rule (`countsInTotals`). */
+  lastExpenseOn: string | null;
 }
 
 const STATUS_COLORS: Record<SubscriptionStatus, string> = {
@@ -47,6 +49,7 @@ export function SubscriptionItem({
   onKeep,
   onRemove,
   isUpdating,
+  lastExpenseOn,
 }: SubscriptionItemProps) {
   const locale = useAppLocale();
   const t = useTranslations('subscriptions');
@@ -85,7 +88,7 @@ export function SubscriptionItem({
   }).format(new Date(subscription.last_seen_at));
 
   const canKeep = subscription.status === 'active' || subscription.status === 'unused';
-  const overdue = leftTotalsAsOverdue(subscription);
+  const overdue = leftTotalsAsOverdue(subscription, new Date(), lastExpenseOn);
 
   return (
     <AccordionItem border="1px" borderColor="border" borderRadius="md" mb={2}>

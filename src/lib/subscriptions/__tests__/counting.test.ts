@@ -12,28 +12,54 @@ import {
   FREQUENCY_NOMINAL_DAYS,
   UNUSED_MULTIPLIER,
   countsInTotals,
+  dueOn,
+  isChargeLate,
   isOverdue,
   leftTotalsAsOverdue,
+  needsChecking,
 } from '../counting';
 import { calendarDaysAgo } from '@/test-utils/calendarDays';
 
 const NOW = new Date('2026-12-25T12:00:00Z');
 const daysAgo = (n: number) => calendarDaysAgo(n, NOW);
 
-describe('isOverdue: no charge for more than 1.5 times the interval', () => {
+describe('isChargeLate: no charge for more than 1.5 times the interval (the nightly unused check)', () => {
   it.each([
     ['weekly', 10, 11],
     ['monthly', 45, 46],
     ['quarterly', 135, 136],
     ['annual', 547, 548],
-  ] as const)('%s: %i days is not overdue, %i is', (frequency, onTheLimit, past) => {
-    expect(isOverdue({ frequency, last_seen_at: daysAgo(onTheLimit) }, NOW)).toBe(false);
-    expect(isOverdue({ frequency, last_seen_at: daysAgo(past) }, NOW)).toBe(true);
+  ] as const)('%s: %i days is not late, %i is', (frequency, onTheLimit, past) => {
+    expect(isChargeLate({ frequency, last_seen_at: daysAgo(onTheLimit) }, NOW)).toBe(false);
+    expect(isChargeLate({ frequency, last_seen_at: daysAgo(past) }, NOW)).toBe(true);
   });
 
-  it('is the nightly unused rule: 1.5 times the nominal interval', () => {
+  it('is 1.5 times the nominal interval', () => {
     expect(UNUSED_MULTIPLIER).toBe(1.5);
     expect(FREQUENCY_NOMINAL_DAYS).toEqual({ weekly: 7, monthly: 30, quarterly: 90, annual: 365 });
+  });
+});
+
+describe('isOverdue (a kept one): late AND other expenses recorded after it was due (Niki, 2026-12-25)', () => {
+  // A monthly one last charged on 2026-10-26: due 2026-11-25; 60 days ago, so late.
+  const late = { frequency: 'monthly' as const, last_seen_at: '2026-10-26T00:00:00.000Z' };
+
+  it('the due day is the last charge plus one interval, read as a day', () => {
+    expect(dueOn(late)).toBe('2026-11-25');
+  });
+
+  it.each([
+    ['nothing recorded at all', null, false],
+    ['the latest expense before the due day', '2026-11-20', false],
+    ['the latest expense ON the due day', '2026-11-25', false],
+    ['an expense the day after the due day', '2026-11-26', true],
+    ['an expense yesterday', '2026-12-24', true],
+  ])('%s → overdue %s', (_what, lastExpenseOn, overdue) => {
+    expect(isOverdue(late, NOW, lastExpenseOn)).toBe(overdue);
+  });
+
+  it('a charge that is not late is never overdue, whatever was recorded', () => {
+    expect(isOverdue({ ...late, last_seen_at: daysAgo(20) }, NOW, '2026-12-24')).toBe(false);
   });
 });
 
@@ -43,6 +69,7 @@ describe('countsInTotals', () => {
     frequency: 'monthly' as const,
     last_seen_at: daysAgo(days),
   });
+  const YESTERDAY = '2026-12-24';
 
   it.each([
     ['active, charged recently', 'active', 10, true],
@@ -53,21 +80,35 @@ describe('countsInTotals', () => {
     ['possibly unused', 'unused', 10, false],
     ['removed', 'dismissed', 10, false],
   ])('%s → %s', (_what, status, days, counted) => {
-    expect(countsInTotals(row(status, days), NOW)).toBe(counted);
+    expect(countsInTotals(row(status, days), NOW, YESTERDAY)).toBe(counted);
+  });
+
+  it('a kept one with a late charge still counts when the person recorded nothing since', () => {
+    expect(countsInTotals(row('kept', 60), NOW, null)).toBe(true);
+    expect(countsInTotals(row('kept', 60), NOW, daysAgo(40).slice(0, 10))).toBe(true);
   });
 
   it('a kept one counts again once a new charge moves its last charge', () => {
     const kept = row('kept', 60);
-    expect(countsInTotals(kept, NOW)).toBe(false);
-    expect(countsInTotals({ ...kept, last_seen_at: daysAgo(3) }, NOW)).toBe(true);
+    expect(countsInTotals(kept, NOW, YESTERDAY)).toBe(false);
+    expect(countsInTotals({ ...kept, last_seen_at: daysAgo(3) }, NOW, YESTERDAY)).toBe(true);
   });
 
   it('"No charge since" exactly when a kept one is out because it is overdue', () => {
-    expect(leftTotalsAsOverdue(row('kept', 60), NOW)).toBe(true);
-    expect(leftTotalsAsOverdue(row('active', 60), NOW)).toBe(false);
-    expect(leftTotalsAsOverdue(row('kept', 10), NOW)).toBe(false);
-    expect(leftTotalsAsOverdue(row('unused', 60), NOW)).toBe(false);
-    expect(leftTotalsAsOverdue(row('dismissed', 60), NOW)).toBe(false);
+    expect(leftTotalsAsOverdue(row('kept', 60), NOW, YESTERDAY)).toBe(true);
+    expect(leftTotalsAsOverdue(row('kept', 60), NOW, null)).toBe(false);
+    expect(leftTotalsAsOverdue(row('active', 60), NOW, YESTERDAY)).toBe(false);
+    expect(leftTotalsAsOverdue(row('kept', 10), NOW, YESTERDAY)).toBe(false);
+    expect(leftTotalsAsOverdue(row('unused', 60), NOW, YESTERDAY)).toBe(false);
+    expect(leftTotalsAsOverdue(row('dismissed', 60), NOW, YESTERDAY)).toBe(false);
+  });
+
+  it('needs checking: possibly unused, or kept and overdue', () => {
+    expect(needsChecking(row('unused', 10), NOW, YESTERDAY)).toBe(true);
+    expect(needsChecking(row('kept', 60), NOW, YESTERDAY)).toBe(true);
+    expect(needsChecking(row('kept', 60), NOW, null)).toBe(false);
+    expect(needsChecking(row('active', 60), NOW, YESTERDAY)).toBe(false);
+    expect(needsChecking(row('dismissed', 60), NOW, YESTERDAY)).toBe(false);
   });
 
   it('fetches active and kept; nothing else can count', () => {

@@ -38,7 +38,7 @@ import { useWeeklyDigest } from '@/lib/hooks/useWeeklyDigest';
 import { useFeatureDisclosure } from '@/lib/hooks/useFeatureDisclosure';
 import { FEATURE_DISCLOSURE, type FeatureKey } from '@/lib/ai/disclosureCatalog';
 import type { SubscriptionFrequency } from '@/types/database.types';
-import { countsInTotals } from '@/lib/subscriptions/counting';
+import { countsInTotals, needsChecking } from '@/lib/subscriptions/counting';
 
 export type InsightsSection = 'thisMonth' | 'overTime' | 'plans' | 'digest';
 
@@ -147,9 +147,10 @@ export function monthlySubscriptions(
     frequency: SubscriptionFrequency;
     last_seen_at: string;
   }[],
+  lastExpenseOn: string | null,
   now: Date = new Date()
 ): { count: number; amount: number; currency: string } | null {
-  const active = subscriptions.filter((s) => countsInTotals(s, now));
+  const active = subscriptions.filter((s) => countsInTotals(s, now, lastExpenseOn));
   const currencies = new Set(active.map((s) => s.currency));
   if (active.length === 0 || currencies.size !== 1) return null;
   return {
@@ -378,29 +379,46 @@ export function useRecoveryTopic(): InsightsTopic {
 
 export function useSubscriptionsTopic(): InsightsTopic {
   const { t, money, make, lockedUntil } = useTopicTools();
-  const { subscriptions, removed, removedKnown, hasHistory, isLoading, error } = useSubscriptions();
+  const {
+    subscriptions,
+    removed,
+    removedKnown,
+    removedFailed,
+    hasHistory,
+    isLoading,
+    error,
+    lastExpenseOn,
+  } = useSubscriptions();
   const { isUnlocked } = useFeatureDisclosure();
   const title = t('insightsHub.tile.subscriptions');
   const locked = lockedUntil('subscriptions', isUnlocked);
   if (locked) return make('subscriptions', title, false, undefined, locked);
-  const monthly = monthlySubscriptions(subscriptions);
+  const monthly = monthlySubscriptions(subscriptions, lastExpenseOn);
   const amount = monthly ? money(monthly.amount, monthly.currency) : undefined;
   // Every one removed: the tile says so, and the page still shows the list, whose "Removed"
   // part has Restore (an `emptyText` would replace the list on the page).
   const allRemoved = subscriptions.length === 0 && removed.length > 0;
+  // Listed, but none counts: all are possibly unused or overdue, so the tile says how many
+  // there are to check (Niki, 2026-12-25) rather than no figure.
+  const now = new Date();
+  const counting = subscriptions.filter((s) => countsInTotals(s, now, lastExpenseOn)).length;
+  const toCheck = subscriptions.filter((s) => needsChecking(s, now, lastExpenseOn)).length;
   const value =
     monthly && amount
       ? t('insightsHub.tile.subscriptionsValue', { count: monthly.count, amount })
       : allRemoved
         ? t('insightsHub.tile.subscriptionsAllRemoved')
-        : undefined;
+        : counting === 0 && toCheck > 0
+          ? t('insightsHub.tile.subscriptionsToCheck', { count: toCheck })
+          : undefined;
   // "None found yet" only when nothing is listed and nothing removed (an emptyText replaces the
   // list on the page, so it must never hide a row or a Restore), and only when that is known:
-  // the removed list was read, or there is not enough history for any to have been found.
-  // Listed ones that are possibly unused or overdue are not "none": the tile shows no figure.
+  // the removed list was read, or there is not enough history for any to have been found (but
+  // not when the server said it could not read that list: then the page says so, with Retry).
+  // Listed ones that are possibly unused or overdue are not "none": the tile counts them above.
   const nothing = subscriptions.length === 0 && removed.length === 0;
   const none =
-    !isLoading && !error && nothing && (removedKnown || !hasHistory)
+    !isLoading && !error && nothing && !removedFailed && (removedKnown || !hasHistory)
       ? t('insightsHub.tile.subscriptionsNone')
       : undefined;
   return make('subscriptions', title, isLoading, value, undefined, none);

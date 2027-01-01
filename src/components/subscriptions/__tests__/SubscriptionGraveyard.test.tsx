@@ -6,7 +6,7 @@
  * Task 7.7: Progressive disclosure gating test
  */
 
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import { SubscriptionGraveyard } from '@/components/subscriptions/SubscriptionGraveyard';
 
@@ -100,6 +100,8 @@ describe('SubscriptionGraveyard', () => {
         subscriptions: [],
         removed: [],
         removedKnown: true,
+        removedFailed: false,
+        lastExpenseOn: null,
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -116,6 +118,8 @@ describe('SubscriptionGraveyard', () => {
         subscriptions: [],
         removed: [],
         removedKnown: true,
+        removedFailed: false,
+        lastExpenseOn: null,
         hasHistory: false,
         isLoading: false,
         error: undefined,
@@ -133,6 +137,8 @@ describe('SubscriptionGraveyard', () => {
         subscriptions: [],
         removed: [],
         removedKnown: true,
+        removedFailed: false,
+        lastExpenseOn: null,
         hasHistory: false,
         isLoading: true,
         error: undefined,
@@ -152,6 +158,8 @@ describe('SubscriptionGraveyard', () => {
         subscriptions: [],
         removed: [],
         removedKnown: true,
+        removedFailed: false,
+        lastExpenseOn: null,
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -182,6 +190,8 @@ describe('SubscriptionGraveyard', () => {
         ],
         removed: [],
         removedKnown: true,
+        removedFailed: false,
+        lastExpenseOn: null,
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -231,6 +241,8 @@ describe('SubscriptionGraveyard', () => {
         ],
         removed: [],
         removedKnown: true,
+        removedFailed: false,
+        lastExpenseOn: null,
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -264,6 +276,8 @@ describe('SubscriptionGraveyard', () => {
         subscriptions,
         removed,
         removedKnown: true,
+        removedFailed: false,
+        lastExpenseOn: null,
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -448,6 +462,8 @@ describe('SubscriptionGraveyard', () => {
         subscriptions: [],
         removed: [],
         removedKnown: false,
+        removedFailed: false,
+        lastExpenseOn: null,
         hasHistory: true,
         isLoading: false,
         error: undefined,
@@ -472,6 +488,8 @@ describe('SubscriptionGraveyard', () => {
         subscriptions: [],
         removed: [],
         removedKnown: true,
+        removedFailed: false,
+        lastExpenseOn: null,
         hasHistory: true,
         isLoading: false,
         error: new Error('Failed to fetch'),
@@ -482,6 +500,105 @@ describe('SubscriptionGraveyard', () => {
       expect(
         screen.queryByText('Recurring charges detected from your transaction history')
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('when a list could not be read (Niki, 2026-12-25)', () => {
+    const base = {
+      subscriptions: [],
+      removed: [],
+      removedKnown: true,
+      removedFailed: false,
+      lastExpenseOn: null,
+      hasHistory: true,
+      isLoading: false,
+      error: undefined,
+      mutate: mockMutate,
+    };
+
+    it('the list: says so, with Retry (it used to show nothing)', () => {
+      // As the real hook answers a failed first load: no history either (useSubscriptions.test).
+      mockUseSubscriptions.mockReturnValue({
+        ...base,
+        removedKnown: false,
+        hasHistory: false,
+        error: new Error('500'),
+      });
+      renderWithChakra(<SubscriptionGraveyard />);
+      expect(screen.getByRole('alert')).toHaveTextContent('loadFailed');
+      expect(screen.getByTestId('subscriptions-load-failed')).toHaveTextContent('loadFailed');
+      fireEvent.click(screen.getByRole('button', { name: 'retry' }));
+      expect(mockMutate).toHaveBeenCalled();
+    });
+
+    it('a failed REFRESH keeps the list that is on the screen', () => {
+      mockUseSubscriptions.mockReturnValue({
+        ...base,
+        subscriptions: [
+          {
+            id: 'a',
+            user_id: 'user-1',
+            merchant_pattern: 'netflix',
+            estimated_amount: 9.99,
+            currency: 'EUR',
+            frequency: 'monthly' as const,
+            last_seen_at: new Date().toISOString(),
+            status: 'active' as const,
+            created_at: '',
+            updated_at: '',
+          },
+        ],
+        error: new Error('offline'),
+      });
+      renderWithChakra(<SubscriptionGraveyard />);
+      expect(screen.getByText('netflix')).toBeInTheDocument();
+      expect(screen.queryByTestId('subscriptions-load-failed')).not.toBeInTheDocument();
+    });
+
+    it('the removed list failed, nothing listed and too little history: says so, not nothing', () => {
+      mockUseSubscriptions.mockReturnValue({
+        ...base,
+        hasHistory: false,
+        removedKnown: false,
+        removedFailed: true,
+      });
+      renderWithChakra(<SubscriptionGraveyard />);
+      expect(screen.getByTestId('subscriptions-removed-load-failed')).toBeInTheDocument();
+    });
+
+    it('only the removed list: the list still shows; says so for that part, with Retry', () => {
+      mockUseSubscriptions.mockReturnValue({
+        ...base,
+        subscriptions: [
+          {
+            id: 'a',
+            user_id: 'user-1',
+            merchant_pattern: 'netflix',
+            estimated_amount: 9.99,
+            currency: 'EUR',
+            frequency: 'monthly' as const,
+            last_seen_at: new Date().toISOString(),
+            status: 'active' as const,
+            created_at: '',
+            updated_at: '',
+          },
+        ],
+        removed: [],
+        removedKnown: false,
+        removedFailed: true,
+      });
+      renderWithChakra(<SubscriptionGraveyard />);
+      expect(screen.getByText('netflix')).toBeInTheDocument();
+      const box = screen.getByTestId('subscriptions-removed-load-failed');
+      expect(box).toHaveTextContent('removedLoadFailed');
+      fireEvent.click(within(box).getByRole('button', { name: 'retry' }));
+      expect(mockMutate).toHaveBeenCalled();
+    });
+
+    it('an older cached answer without the removed list is not called a failure', () => {
+      mockUseSubscriptions.mockReturnValue({ ...base, removedKnown: false, removedFailed: false });
+      renderWithChakra(<SubscriptionGraveyard />);
+      expect(screen.queryByTestId('subscriptions-removed-load-failed')).not.toBeInTheDocument();
     });
   });
 });
