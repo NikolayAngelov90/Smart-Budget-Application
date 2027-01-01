@@ -101,7 +101,6 @@
     "alreadyMember": "Вече принадлежите към домакинство.",
     "roleAdmin": "Администратор",
     "roleMember": "Член",
-    "memberSince": "Вие сте член на това домакинство",
     "loadError": "Домакинството не можа да се зареди. Моля, опреснете.",
     "presetHeading": "Шаблон за прозрачност",
     "presetHint": "Задава видимост по подразбиране за общите ви категории. После можете да настроите всяка.",
@@ -146,7 +145,18 @@
     "goalsTitle": "Общи цели",
     "goalsSummary": "Спестявайте заедно за нещо",
     "perCategoryHint": "За да промените видимостта на една категория, редактирайте самата категория.",
-    "perCategoryLink": "Към категориите"
+    "perCategoryLink": "Към категориите",
+    "spendingTitle": "Разходи и анализи",
+    "spendingSummary": "Общите разходи по категории и анализите",
+    "membersValue": "{count, plural, one {# член} other {# члена}}",
+    "allowanceValue": "Джобни: {amount}",
+    "goalsValue": "{count, plural, one {# цел} other {# цели}}",
+    "presetNewlyweds": "Младоженци",
+    "presetRoommates": "Съквартиранти",
+    "presetPartners": "Партньори",
+    "summaryAdmin": "Вие сте администратор на това домакинство",
+    "summaryMember": "Вие сте член на това домакинство",
+    "sharedThisMonth": "Общи разходи този месец"
   },
   "householdGoals": {
     "invalidTarget": "Въведете целева сума, по-голяма от 0.",

@@ -101,7 +101,6 @@
     "alreadyMember": "You already belong to a household.",
     "roleAdmin": "Admin",
     "roleMember": "Member",
-    "memberSince": "You're a member of this household",
     "loadError": "Couldn't load your household. Please refresh.",
     "presetHeading": "Transparency preset",
     "presetHint": "Sets a default visibility for your shared categories. You can fine-tune each one afterward.",
@@ -146,7 +145,18 @@
     "goalsTitle": "Shared goals",
     "goalsSummary": "Save toward something together",
     "perCategoryHint": "To change visibility for one category, edit that category.",
-    "perCategoryLink": "Go to categories"
+    "perCategoryLink": "Go to categories",
+    "spendingTitle": "Spending and insights",
+    "spendingSummary": "Shared spending by category, and the insights",
+    "membersValue": "{count, plural, one {# member} other {# members}}",
+    "allowanceValue": "Allowance: {amount}",
+    "goalsValue": "{count, plural, one {# goal} other {# goals}}",
+    "presetNewlyweds": "Newlyweds",
+    "presetRoommates": "Roommates",
+    "presetPartners": "Partners",
+    "summaryAdmin": "You are the admin of this household",
+    "summaryMember": "You are a member of this household",
+    "sharedThisMonth": "Shared spending this month"
   },
   "householdGoals": {
     "invalidTarget": "Enter a target amount greater than 0.",

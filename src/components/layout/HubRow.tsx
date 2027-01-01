@@ -33,9 +33,11 @@ export interface HubRowProps extends HubTopic {
   /**
    * 'end' (default): a short value at the right ("2 члена"). 'below': the value on its own line
    * under the title, for values that are sentences ("~1240 € до края на месеца"), which would
-   * squeeze the title at 430 px (the Анализи hub on a phone, 17-4).
+   * squeeze the title at 430 px (the Анализи hub on a phone, 17-4). 'wrap': at the right; on a
+   * phone, when it does not fit next to the title, on a line under it. A long title or
+   * description takes two lines, so nothing is cut off at 360 px or on a small desktop (17-7).
    */
-  valuePosition?: 'end' | 'below';
+  valuePosition?: 'end' | 'below' | 'wrap';
 }
 
 export function HubRow({
@@ -53,6 +55,56 @@ export function HubRow({
   const dim = isNotYet(notYet);
   const hasValue = !dim && value !== undefined && value !== null;
   const valueBelow = valuePosition === 'below';
+  const wraps = valuePosition === 'wrap';
+
+  const text = (
+    <VStack
+      align="start"
+      spacing={0}
+      flex={wraps ? { base: '1 1 auto', md: 1 } : 1}
+      minW={0}
+      maxW="100%"
+    >
+      <Text fontWeight="semibold" color={dim ? 'fg.muted' : 'fg'} noOfLines={wraps ? 2 : 1}>
+        {title}
+      </Text>
+      {dim ? (
+        <Text fontSize="sm" color="fg.muted" noOfLines={1}>
+          {t('tile.notYet', { condition: notYet })}
+        </Text>
+      ) : valueBelow && isLoading ? (
+        <Skeleton height="14px" width="60%" borderRadius="sm" mt={1} />
+      ) : valueBelow && hasValue ? (
+        <Text fontSize="sm" color="fg" sx={{ fontVariantNumeric: 'tabular-nums' }} noOfLines={2}>
+          {value}
+        </Text>
+      ) : description ? (
+        <Text
+          fontSize="sm"
+          color="fg.muted"
+          noOfLines={wraps ? 2 : 1}
+          // -webkit-box, not block: the clamp (noOfLines) needs it.
+          display={descriptionOnPhone ? '-webkit-box' : { base: 'none', md: '-webkit-box' }}
+        >
+          {description}
+        </Text>
+      ) : null}
+    </VStack>
+  );
+  const valueAtEnd = valueBelow ? null : !dim && isLoading ? (
+    <Skeleton height="16px" width="64px" borderRadius="sm" flexShrink={0} />
+  ) : hasValue ? (
+    <Box
+      fontWeight="semibold"
+      fontSize="sm"
+      color="fg"
+      textAlign="right"
+      flexShrink={0}
+      sx={{ fontVariantNumeric: 'tabular-nums' }}
+    >
+      {value}
+    </Box>
+  ) : null;
 
   return (
     <Flex
@@ -70,46 +122,18 @@ export function HubRow({
       {icon ? (
         <Icon as={icon} boxSize={5} color={dim ? 'fg.subtle' : 'accent'} flexShrink={0} />
       ) : null}
-      <VStack align="start" spacing={0} flex={1} minW={0}>
-        <Text fontWeight="semibold" color={dim ? 'fg.muted' : 'fg'} noOfLines={1}>
-          {title}
-        </Text>
-        {dim ? (
-          <Text fontSize="sm" color="fg.muted" noOfLines={1}>
-            {t('tile.notYet', { condition: notYet })}
-          </Text>
-        ) : valueBelow && isLoading ? (
-          <Skeleton height="14px" width="60%" borderRadius="sm" mt={1} />
-        ) : valueBelow && hasValue ? (
-          <Text fontSize="sm" color="fg" sx={{ fontVariantNumeric: 'tabular-nums' }} noOfLines={2}>
-            {value}
-          </Text>
-        ) : description ? (
-          <Text
-            fontSize="sm"
-            color="fg.muted"
-            noOfLines={1}
-            // -webkit-box, not block: the one-line clamp (noOfLines) needs it.
-            display={descriptionOnPhone ? '-webkit-box' : { base: 'none', md: '-webkit-box' }}
-          >
-            {description}
-          </Text>
-        ) : null}
-      </VStack>
-      {valueBelow ? null : !dim && isLoading ? (
-        <Skeleton height="16px" width="64px" borderRadius="sm" flexShrink={0} />
-      ) : hasValue ? (
-        <Box
-          fontWeight="semibold"
-          fontSize="sm"
-          color="fg"
-          textAlign="right"
-          flexShrink={0}
-          sx={{ fontVariantNumeric: 'tabular-nums' }}
-        >
-          {value}
-        </Box>
-      ) : null}
+      {wraps ? (
+        // A phone only: wider, the description is there, and its length would decide the line.
+        <Flex flex={1} minW={0} wrap={{ base: 'wrap', md: 'nowrap' }} align="center" columnGap={4}>
+          {text}
+          {valueAtEnd}
+        </Flex>
+      ) : (
+        <>
+          {text}
+          {valueAtEnd}
+        </>
+      )}
       <Icon as={ChevronRightIcon} boxSize={5} color="fg.subtle" flexShrink={0} />
     </Flex>
   );

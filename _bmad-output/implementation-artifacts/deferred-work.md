@@ -1133,7 +1133,31 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   summary: Insight analytics count views of the feed (/insights/all) only, not of the hub.
   status: OPEN, an analytics decision.
 
-## ON THE BOARD, ONE STORY: 17-11 subscriptions table integrity (Niki, 2026-12-25: "after 17-6")
+## Deferred from: code review of 17-7-household-hub (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, E3)
+  summary: **An allowance stays with a former household.** `getAllowance` filters by person only and the row is unique per person AND household. After moving to another household the old amount is shown as the current one (on /household/money, and since 17-7 on the hub); once a new one is set there are two rows and the read fails for good.
+  status: OPEN, small, worth doing soon: a real failure, in a rare case.
+- source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, E4)
+  summary: **The household's "this month" is the server's month**, and the saved answer carries no date: on the 1st the last month's total can stand there until the read returns. Older than 17-7; the figure is now also on the hub.
+  status: OPEN, low.
+- source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, E6)
+  summary: **After joining another household the former one's figures show until each read returns**: the saved answers carry no household.
+  status: OPEN, low.
+- source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, E7)
+  summary: **The household sub-pages send a member away when the first household read fails.** They redirect on "no household" without asking whether anything was read; `useHousehold().isKnown` (17-7) now tells.
+  status: OPEN, small.
+- source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, E8)
+  summary: **A failed membership lookup is answered as an empty 200** by category-totals and members.
+  status: OPEN, small (degradation policy).
+- source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, record)
+  summary: **CombinedSpendingCard and HouseholdInsightsCard say "nothing yet" when their read fails.**
+  status: OPEN, small (degradation policy).
+- source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, A8)
+  summary: **The goals read makes one database call per shared goal**; the hub needs only their number.
+  status: OPEN, low.
+
+## ON THE BOARD, ONE STORY: 17-11 subscriptions table integrity (Niki, 2027-01-01: after 17-7)
 
 Deferred from the review of the subscriptions Remove PR (#203): its record's "Defer" items D1-D3 (`subscriptions-remove-2026-12-24.md`). Niki made them one story.
 
