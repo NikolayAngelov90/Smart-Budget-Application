@@ -31,7 +31,7 @@ describe('isRegularBill', () => {
     ['three payments in one month', [month(50), month(20, 20, 10), month(50)], false],
     ['a month with none', [month(50), month(), month(50)], false],
     ['two months of history (a new bill)', [month(650), month(650)], false],
-  ])('%s: %s', (_what, history, bill) => {
+  ])('%s', (_what, history, bill) => {
     expect(isRegularBill(history)).toBe(bill);
   });
 });
@@ -104,8 +104,9 @@ describe('the three that must agree', () => {
 });
 
 /*
- * GUARD: one definition. A second copy of the ±20% / two-payments rule, or a bare 80, in another
- * file is how the forecast, the budgets and the message would start to contradict each other.
+ * GUARD against the likely slip: the rule's constants defined twice, a new caller nobody thought
+ * about, or a percentage compared with a bare 80. It does not recognise every way to write the
+ * rule again; that the three agree is what the tests above hold.
  */
 describe('GUARD: one bill rule and one 80%', () => {
   const SRC = join(__dirname, '..', '..', '..');

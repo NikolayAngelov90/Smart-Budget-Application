@@ -19,6 +19,9 @@ import { HISTORY_MONTHS, regularBillCategories } from '@/lib/budgets/regularBill
 import { toLocalISODate, resolveClientToday } from '@/lib/utils/date';
 import { logger } from '@/lib/utils/logger';
 import type { BudgetsResponse, BudgetSummary } from '@/types/database.types';
+
+/** The API answers with at most this many rows and does not say there are more (max_rows). */
+const HISTORY_ROWS = 1000;
 import { periodTotals, storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
 import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { errorBody } from '@/lib/errors/errorCodes';
@@ -100,17 +103,24 @@ export async function GET(request: NextRequest) {
         .eq('type', 'expense')
         .gte('date', historyStart)
         .lt('date', monthStart)
-        .in('category_id', categoryIds),
+        .in('category_id', categoryIds)
+        .limit(HISTORY_ROWS),
     ]);
 
     if (categoriesResult.error) throw categoriesResult.error;
     if (spendResult.error) throw spendResult.error;
-    // Enrichment (docs/api-conventions.md#Error-Handling): without the history no category is
-    // known to be a bill, so each keeps the ordinary 80% warning.
-    if (historyResult.error) {
-      logger.warn('Budgets', '[BILL_HISTORY] not read, no bills known:', historyResult.error);
+    // Enrichment (docs/api-conventions.md#Error-Handling): without the WHOLE history no category
+    // is known to be a bill, so each keeps the ordinary 80% warning.
+    const history = historyResult.data ?? [];
+    const historyKnown = !historyResult.error && history.length < HISTORY_ROWS;
+    if (!historyKnown) {
+      logger.warn(
+        'Budgets',
+        '[BILL_HISTORY] not read whole, no bills known:',
+        historyResult.error ?? `${history.length} rows`
+      );
     }
-    const bills = regularBillCategories(historyResult.error ? [] : historyResult.data, today);
+    const bills = regularBillCategories(historyKnown ? history : [], today);
 
     const categoryMap = new Map((categoriesResult.data ?? []).map((c) => [c.id, c]));
     // The stored base amounts: a limit is in the base currency, so is what it is

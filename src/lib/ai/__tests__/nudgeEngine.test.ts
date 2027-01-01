@@ -32,6 +32,18 @@ describe('evaluateNudge', () => {
     });
   });
 
+  describe('a regular bill (Niki, 2027-01-01)', () => {
+    it.each(['explicit', 'historical_average'] as const)(
+      'says nothing up to its baseline (%s), and speaks above it',
+      (budgetSource) => {
+        const bill = { ...BASE, isRegularBill: true, historicalAvg: 100, budgetSource };
+        expect(evaluateNudge({ ...bill, currentMonthTotal: 80 })).toBeNull();
+        expect(evaluateNudge({ ...bill, currentMonthTotal: 100 })).toBeNull();
+        expect(evaluateNudge({ ...bill, currentMonthTotal: 100.01 })).not.toBeNull();
+      }
+    );
+  });
+
   describe('approaching threshold (80% to exactly 100%)', () => {
     it('triggers at exactly 80%', () => {
       const result = evaluateNudge({ ...BASE, currentMonthTotal: 80, historicalAvg: 100 });

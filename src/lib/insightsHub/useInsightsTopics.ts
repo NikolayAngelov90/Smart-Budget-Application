@@ -66,7 +66,7 @@ export interface InsightsTopic {
   notYet?: string;
   /** No data and nothing to wait for: what the page says instead of its component. */
   emptyText?: string;
-  /** The forecast topic's figure alone ("~1358 €"): the whole month's expected expenses, what is
+  /** The forecast topic's figure alone ("1358 €", no "~"): the whole month's expected expenses, what is
    *  already spent included. For the home tile, which says so in its own words. */
   estimate?: string;
   /** The categories topic's value in its parts, for a layout that puts them on two lines. */

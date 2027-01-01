@@ -53,7 +53,7 @@ beforeEach(() => {
   mockGamification = true;
   insightsTotal = 3;
   insightsFail = false;
-  mockEstimate = '~1358 €';
+  mockEstimate = '1358 €';
   mockCategories = {
     id: 'categories',
     href: '/insights/categories',
@@ -162,7 +162,7 @@ describe('HomeTiles', () => {
 
   it('Прогноза: expenses of the whole month, on two lines, never „до края“ next to „Остават“ (Niki, 2027-01-01)', () => {
     renderTiles();
-    expect(tile('/insights/forecast')).toHaveTextContent('hub.tile.forecastMonth(~1358 €)');
+    expect(tile('/insights/forecast')).toHaveTextContent('hub.tile.forecastMonth(1358 €)');
     expect(tile('/insights/forecast')).toHaveTextContent('hub.tile.forecastMonthHint');
     expect(tile('/insights/forecast')).not.toHaveTextContent('forecastValue');
   });

@@ -55,6 +55,7 @@ import { createSupabaseMock } from '@/test-utils/supabaseChain';
  * wrong place. Omitting the param falls back to the server clock, which is the
  * behaviour these tests already assume.
  */
+import { logger } from '@/lib/utils/logger';
 const getRequest = (query = '') =>
   ({ url: `http://localhost:3000/api/budgets${query}` }) as Parameters<typeof GET>[0];
 
@@ -201,8 +202,44 @@ describe('GET /api/budgets', () => {
         { message: 'x' },
         'warning',
       ],
+      [
+        'a history cut at the 1000 rows the API answers with is not known either',
+        650,
+        [...paid(650), ...Array(997).fill({ ...stored('cat-2', 1), date: '2026-12-02' })],
+        'warning',
+      ],
+      [
+        '999 rows are the whole history',
+        650,
+        [...paid(650), ...Array(996).fill({ ...stored('cat-2', 1), date: '2026-12-02' })],
+        'ok',
+      ],
     ])('%s', async (_what, spent, history, status) => {
+      jest.mocked(logger.warn).mockClear();
       expect(await statusOf(spent, history)).toBe(status);
+      // A history that is not known is said in the log.
+      const known = Array.isArray(history) && history.length < 1000;
+      expect(jest.mocked(logger.warn).mock.calls.length).toBe(known ? 0 : 1);
+    });
+
+    it("the person's day decides the months, not the server's (a month boundary)", async () => {
+      // The server is on 31 December (at noon, so in every time zone the tests run in); the
+      // person says 1 January, so December is history.
+      jest.useFakeTimers({ now: new Date('2026-12-31T10:00:00Z'), doNotFake: ['nextTick'] });
+      try {
+        mockCreateClient.mockResolvedValue(
+          makeSupabase({
+            categories: [{ id: 'cat-1', name: 'Rent', color: '#aaa' }],
+            transactions: [stored('cat-1', 650)],
+            history: paid(650),
+          }) as never
+        );
+        mockListBudgets.mockResolvedValue([rent]);
+        const body = await (await GET(getRequest('?today=2027-01-01'))).json();
+        expect([body.month, body.budgets[0].status]).toEqual(['2027-01', 'ok']);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('asks for the 3 months before, own expenses, in the budgeted categories, apart from this month', async () => {

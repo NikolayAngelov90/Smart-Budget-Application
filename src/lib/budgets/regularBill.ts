@@ -21,8 +21,8 @@ export const HISTORY_MONTHS = 3;
 
 /** The 3 calendar months before `today`'s, oldest first ("2026-10"). */
 export function historyMonthKeys(today: Date): string[] {
-  return [3, 2, 1].map((back) => {
-    const d = new Date(today.getFullYear(), today.getMonth() - back, 1);
+  return Array.from({ length: HISTORY_MONTHS }, (_, i) => {
+    const d = new Date(today.getFullYear(), today.getMonth() - HISTORY_MONTHS + i, 1);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
 }

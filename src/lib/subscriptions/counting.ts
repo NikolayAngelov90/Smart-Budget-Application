@@ -5,7 +5,7 @@
  * counted 'active' only, the other two 'active' and 'kept').
  *
  * - Removed ('dismissed') and possibly unused ('unused') are never counted.
- * - Active ones are counted. (When no charge comes, the nightly check makes them 'unused'.)
+ * - Active ones are counted. (The nightly check makes an overdue one 'unused', by `isOverdue`.)
  * - Kept ones are counted until they are overdue: the charge is late (none for more than 1.5
  *   times the interval) AND the person recorded other expenses after it was due (Niki,
  *   2026-12-25). It keeps its status and says "No charge since {date}"; any newer charge from

@@ -1150,3 +1150,21 @@ Deferred from the review of the subscriptions Remove PR (#203): its record's "De
 - source_spec: `_bmad-output/implementation-artifacts/subscriptions-forecast-followup-2026-12-25.md` (defer, 2027-01-01)
   summary: **A deleted charge is not taken back.** A newer charge moves a kept subscription's last charge at once (`moveKeptLastCharge`, forward only). If that charge is then deleted or edited away, the last charge stays, and the subscription counts until it is late again (at most 1.5 intervals). Also for the "only the server writes" item above: `moveKeptLastCharge` writes through the person's own session (the create and edit routes), so it has to move to the service role with the rest.
   status: OPEN, story 17-11.
+
+## Deferred from: code review of the quieter warnings (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/quieter-warnings-2027-01-01.md` (review, E1)
+  summary: **A paid subscription that detection cannot see is flagged „possibly unused“.** An active subscription whose charge was recorded after a long gap, or a quarterly one, keeps its old last charge, so it is flagged although it was paid. The older rule flagged it too, and sooner. Moving the last charge at once is done for kept ones only (2027-01-01).
+  status: OPEN, decide with story 17-11.
+- source_spec: `_bmad-output/implementation-artifacts/quieter-warnings-2027-01-01.md` (review, E2, A4)
+  summary: **One day without the flag after a failed read.** Detection sets a seen row back to active; if the latest-expense read then fails, the flag waits for the next nightly run. Logged.
+  status: OPEN, low.
+- source_spec: `_bmad-output/implementation-artifacts/quieter-warnings-2027-01-01.md` (review, E7)
+  summary: **A back-dated bill in another currency** is judged by the message after saving before its amount is converted, so the message can say it is near the budget while /budgets says normal a moment later.
+  status: OPEN, low.
+- source_spec: `_bmad-output/implementation-artifacts/quieter-warnings-2027-01-01.md` (review, month boundary)
+  summary: **The message after saving uses the server's month (UTC), /budgets the person's.** In the first hours of a month in Bulgaria they can disagree. Older than this change.
+  status: OPEN, low.
+- source_spec: `_bmad-output/implementation-artifacts/quieter-warnings-2027-01-01.md` (review, E10)
+  summary: **The home Прогноза tile is its title alone** when the read failed or amounts wait for conversion: it does not say why. Older than this change.
+  status: OPEN, low, with a look at all four tiles.

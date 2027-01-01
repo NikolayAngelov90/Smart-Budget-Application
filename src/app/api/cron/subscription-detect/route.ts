@@ -13,7 +13,8 @@
  * No internal gate, unlike generate-insights: this handler is idempotent (it
  * upserts on user_id + merchant_pattern and leaves dismissed rows alone), and
  * flagUnusedSubscriptions in the same handler is strictly BETTER run daily,
- * because "overdue by more than 1.5x the interval" is a time-based transition. A
+ * because "no charge for more than 1.5x the interval, and other expenses recorded
+ * after it was due" is a time-based transition. A
  * gate here would only add the failure mode that hid generate-insights' death:
  * 29 days in 30 of "skipped" logs look identical to a job that has stopped
  * firing.
