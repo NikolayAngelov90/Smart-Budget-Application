@@ -4,6 +4,9 @@
  *
  *   node scripts/local-only/forecast-backtest.mjs                 synthetic people (seeded RNG)
  *   node scripts/local-only/forecast-backtest.mjs --json rows.json  rows exported elsewhere
+ *   node scripts/local-only/forecast-backtest.mjs --sets 300        the mean over 300 synthetic sets
+ *     (one set is too noisy to compare two close methods); with --bills only the categories that
+ *     can be bills, with --user parts only that person
  *   node scripts/local-only/forecast-backtest.mjs --emit-sql-rows    print the synthetic rows as
  *                                                                    SQL VALUES (to load locally
  *                                                                    and check backtest.sql)
@@ -36,6 +39,10 @@
  * VARIANT C3 (Niki, 2027-01-01): as C2, but a bill with already as many payments this month as the
  *   highest count in any of the 3 months before is COMPLETE: its forecast is what was spent, not
  *   max(spent, usual). Paid twice a month with one payment made, it is not complete.
+ *
+ * VARIANT C4 (not built, for a decision, 2027-01-02): as C3, but complete only when what is paid is
+ *   also at least 80% (1 - BILL_SPREAD) of the usual total: a small payment in the same category,
+ *   or the first of two parts, does not complete the bill.
  *
  * Scored at days 5, 15 and 25 of each month that has 3 months of history before it: the
  * absolute error per category-month, and per person-month on the total.
@@ -76,8 +83,8 @@ export function backtest(rows) {
     DAYS.map((d) => [
       d,
       {
-        cat: { old: [], new: [], b: [], c: [], c2: [], c3: [] },
-        total: { old: [], new: [], b: [], c: [], c2: [], c3: [] },
+        cat: { old: [], new: [], b: [], c: [], c2: [], c3: [], c4: [] },
+        total: { old: [], new: [], b: [], c: [], c2: [], c3: [], c4: [] },
       },
     ])
   );
@@ -97,6 +104,7 @@ export function backtest(rows) {
         let sumC = 0;
         let sumC2 = 0;
         let sumC3 = 0;
+        let sumC4 = 0;
         let sumActual = 0;
         for (const [, cm] of cats) {
           const tx = cm.get(ym) ?? [];
@@ -138,28 +146,33 @@ export function backtest(rows) {
                 : b;
           const most = Math.max(...history.map((h) => (cm.get(h) ?? []).length));
           const c3 = isBill && sofar.length >= most ? spent : c2;
-          if ([actual, old, neu, b, c, c2, c3].every((x) => x === 0)) continue;
+          const c4 = spent >= (1 - BILL_SPREAD) * usual - 1e-9 ? c3 : c2;
+          if ([actual, old, neu, b, c, c2, c3, c4].every((x) => x === 0)) continue;
           score[d].cat.old.push(Math.abs(old - actual));
           score[d].cat.new.push(Math.abs(neu - actual));
           score[d].cat.b.push(Math.abs(b - actual));
           score[d].cat.c.push(Math.abs(c - actual));
           score[d].cat.c2.push(Math.abs(c2 - actual));
           score[d].cat.c3.push(Math.abs(c3 - actual));
+          score[d].cat.c4.push(Math.abs(c4 - actual));
           sumOld += old;
           sumNew += neu;
           sumB += b;
           sumC += c;
           sumC2 += c2;
           sumC3 += c3;
+          sumC4 += c4;
           sumActual += actual;
         }
-        if ([sumActual, sumOld, sumNew, sumB, sumC, sumC2, sumC3].every((x) => x === 0)) continue;
+        if ([sumActual, sumOld, sumNew, sumB, sumC, sumC2, sumC3, sumC4].every((x) => x === 0))
+          continue;
         score[d].total.old.push(Math.abs(sumOld - sumActual));
         score[d].total.new.push(Math.abs(sumNew - sumActual));
         score[d].total.b.push(Math.abs(sumB - sumActual));
         score[d].total.c.push(Math.abs(sumC - sumActual));
         score[d].total.c2.push(Math.abs(sumC2 - sumActual));
         score[d].total.c3.push(Math.abs(sumC3 - sumActual));
+        score[d].total.c4.push(Math.abs(sumC4 - sumActual));
       }
     }
   }
@@ -180,6 +193,7 @@ export function backtest(rows) {
       c: r2(mean(score[d].cat.c)),
       c2: r2(mean(score[d].cat.c2)),
       c3: r2(mean(score[d].cat.c3)),
+      c4: r2(mean(score[d].cat.c4)),
     },
     categoryMedianAE: {
       old: r2(median(score[d].cat.old)),
@@ -188,6 +202,7 @@ export function backtest(rows) {
       c: r2(median(score[d].cat.c)),
       c2: r2(median(score[d].cat.c2)),
       c3: r2(median(score[d].cat.c3)),
+      c4: r2(median(score[d].cat.c4)),
     },
     personMonths: score[d].total.old.length,
     totalMAE: {
@@ -197,6 +212,7 @@ export function backtest(rows) {
       c: r2(mean(score[d].total.c)),
       c2: r2(mean(score[d].total.c2)),
       c3: r2(mean(score[d].total.c3)),
+      c4: r2(mean(score[d].total.c4)),
     },
   }));
 }
@@ -348,7 +364,26 @@ const args = process.argv.slice(2);
 if (process.argv[1] && process.argv[1].endsWith('forecast-backtest.mjs')) {
   const jsonAt = args.indexOf('--json');
   const rows = jsonAt >= 0 ? JSON.parse(readFileSync(args[jsonAt + 1], 'utf8')) : synthetic();
-  if (args.includes('--emit-sql-rows')) {
+  const valueOf = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
+  const sets = Number(valueOf('--sets') ?? 0);
+  if (sets > 0) {
+    const person = valueOf('--user');
+    const wanted = (r) =>
+      (!person || r.user === person) &&
+      (!args.includes('--bills') || ['rent', 'utilities', 'loan'].includes(r.category));
+    const runs = Array.from({ length: sets }, (_, i) =>
+      backtest(synthetic(1000 + i * 7919).filter(wanted))
+    );
+    for (const [d, day] of DAYS.entries()) {
+      for (const what of ['categoryMAE', 'totalMAE']) {
+        const means = ['c2', 'c3', 'c4'].map((method) => {
+          const mean = runs.reduce((sum, run) => sum + run[d][what][method], 0) / sets;
+          return `${method} ${mean.toFixed(2)}`;
+        });
+        console.log(`day ${day} ${what}: ${means.join('  ')}`);
+      }
+    }
+  } else if (args.includes('--emit-sql-rows')) {
     console.log(
       rows.map((r) => `('${r.user}','${r.category}','${r.date}'::date,${r.amount})`).join(',\n')
     );

@@ -1000,7 +1000,7 @@
     "title": "Notifications",
     "pushSubtitle": "Push notifications are sent to your device when you're not in the app.",
     "spendingNudges": "Spending nudges",
-    "spendingNudgesDescription": "Notify when spending in a category nears or goes over its budget or the usual",
+    "spendingNudgesDescription": "Notify when spending in a category nears or goes over its budget or your usual amount",
     "categoryMilestones": "Achievements & milestones",
     "categoryMilestonesDescription": "Get notified when you unlock a badge or reach a goal milestone.",
     "categoryHousehold": "Household activity",

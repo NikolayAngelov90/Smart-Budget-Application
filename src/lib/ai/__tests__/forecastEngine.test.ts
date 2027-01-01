@@ -1,7 +1,7 @@
 /**
  * Forecast Engine Tests — Story 12.2
  *
- * Pure unit tests. Method C2 (forecastEngine.ts): Niki's cases from 2026-12-24, what counts
+ * Pure unit tests. Method C3 (forecastEngine.ts): Niki's cases from 2026-12-24, what counts
  * as a bill, month lengths, and the list (order, filtering, the budget fallback).
  */
 
@@ -96,7 +96,7 @@ function forecastOf(
 /** Rent of 650 on `day` in each of March, April and May 2026 (today is in June). */
 const rentHistory = (day: number) => [3, 4, 5].map((m) => tx(CAT_RENT, 650, m, day));
 
-describe('the forecast (method C2)', () => {
+describe('the forecast (method C3)', () => {
   describe("Niki's cases", () => {
     it('rent usually on the 1st, not paid by the 5th: listed as expected, "usually paid by now" (Niki, 2026-12-25)', () => {
       const other = [tx(CAT_FOOD, 20, 6, 3)]; // the month has an expense: the card shows
@@ -442,6 +442,20 @@ describe('the forecast (method C2)', () => {
       // 325 on days 1 and 15 each month; this month only the first half, on day 25 (15 + 7 < 25)
       const month = [pay(1, 325), pay(15, 325)];
       expect(one([month, month, month], 25, [pay(1, 325)]).projected).toBe(650);
+    });
+
+    it('in cents: an unpaid bill is not "at risk" against its own average (100, 100, 101)', () => {
+      const history = [100, 100, 101].map((amount, i) => tx(CAT_RENT, amount, 3 + i, 20));
+      // Something else is spent this month, or there is nothing to forecast at all.
+      const rows = computeEndOfMonthForecasts({
+        currentMonthTransactions: [tx(CAT_FOOD, 5, 6, 1)],
+        historicalTransactions: history,
+        categories: [CAT_RENT, CAT_FOOD],
+        today: on(6, 10),
+      });
+      const rent = rows.find((r) => r.category_id === CAT_RENT.id);
+      expect(rent).toMatchObject({ projected_eom: 100.33, budget_amount: 100.33 });
+      expect(rent!.is_at_risk).toBe(false);
     });
 
     it('an amount waiting in the 3 months before: no forecast, and an unpaid bill is not listed as known', () => {

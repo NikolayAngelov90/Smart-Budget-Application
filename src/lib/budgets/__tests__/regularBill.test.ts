@@ -114,15 +114,22 @@ describe('the three that must agree', () => {
    * forecast said 680 and „Риск“ for it while the other two said nothing.
    */
   it.each([
-    ['paid within its budget', 640, { forecast: 'on track', budget: 'ok', message: undefined }],
-    ['paid exactly at it', 650, { forecast: 'on track', budget: 'ok', message: undefined }],
-    ['paid above it', 660, { forecast: 'exceeded', budget: 'over', message: 'exceeded' }],
-  ])('a complete bill, %s: the forecast, the budget and the message agree', (_, paid, said) => {
+    ['paid within its budget', [640], { forecast: 'on track', budget: 'ok', message: undefined }],
+    ['paid exactly at it', [650], { forecast: 'on track', budget: 'ok', message: undefined }],
+    ['paid above it', [660], { forecast: 'exceeded', budget: 'over', message: 'exceeded' }],
+    // 319.8 + 330.1 + 0.1 is 650.0000000000001 in floats: nothing over, to the cent.
+    [
+      'exactly at it, in parts',
+      [319.8, 330.1, 0.1],
+      { forecast: 'on track', budget: 'ok', message: undefined },
+    ],
+  ])('a complete bill, %s: the forecast, the budget and the message agree', (_, parts, said) => {
+    const paid = Math.round(parts.reduce((sum, part) => sum + part, 0) * 100) / 100;
     const at = (id: string, date: string, base_amount: number) =>
       ({ id, category_id: 'rent', type: 'expense', date, base_amount }) as never;
     const before = [650, 690, 700].map((a, i) => at(`h${i}`, `2026-${10 + i}-01`, a));
     const [forecast] = computeEndOfMonthForecasts({
-      currentMonthTransactions: [at('now', '2027-01-02', paid)],
+      currentMonthTransactions: parts.map((part, i) => at(`now${i}`, '2027-01-02', part)),
       historicalTransactions: before,
       categories: [{ id: 'rent', name: asStoredName('Rent') } as never],
       today: TODAY,
@@ -136,6 +143,35 @@ describe('the three that must agree', () => {
       budget: budgetStatusFor(paid, 650, bill),
       message: nudge(paid, bill)?.severity,
     }).toEqual(said);
+  });
+
+  // With no budget set, the limit is the usual average (680 here): „Риск“ and "over the usual".
+  it.each([
+    [680, false, undefined],
+    [690, true, 'exceeded'],
+  ])('a complete bill with no budget set, paid %s: the two agree', (paid, risk, severity) => {
+    const at = (id: string, date: string, base_amount: number) =>
+      ({ id, category_id: 'rent', type: 'expense', date, base_amount }) as never;
+    const [forecast] = computeEndOfMonthForecasts({
+      currentMonthTransactions: [at('now', '2027-01-02', paid)],
+      historicalTransactions: [650, 690, 700].map((a, i) => at(`h${i}`, `2026-${10 + i}-01`, a)),
+      categories: [{ id: 'rent', name: asStoredName('Rent') } as never],
+      today: TODAY,
+    });
+    expect([forecast!.is_at_risk, forecast!.is_exceeded]).toEqual([risk, false]);
+    const message = evaluateNudge({
+      userId: 'u',
+      categoryId: 'rent',
+      categoryName: asStoredName('Rent'),
+      currentMonthTotal: paid,
+      historicalAvg: 680,
+      budgetSource: 'historical_average',
+      affectedGoalName: null,
+      currency: 'EUR',
+      isRegularBill: true,
+      pendingCount: 0,
+    });
+    expect(message?.severity).toBe(severity);
   });
 
   it('every other category keeps 80% up to and including 100%', () => {

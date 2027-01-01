@@ -1,5 +1,6 @@
 /**
- * Forecast Engine: the end-of-month forecast per category (method C2, Niki 2026-12-24).
+ * Forecast Engine: the end-of-month forecast per category (method C3, Niki 2026-12-24 and
+ * 2027-01-01).
  *
  * The old method projected every category as spent / day × days in the month: in a 31-day month
  * rent paid once read 876.09 on day 23 (and 10,075 on day 2), and a bill not paid yet was left
@@ -205,7 +206,8 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
   for (const category of categories) {
     // Every expense dated this month, as before (one entered ahead for a later day included).
     const payments = current.get(category.id)?.get(thisMonth) ?? [];
-    const spentSoFar = payments.reduce((s, p) => s + p.base, 0);
+    // In cents, as the budget and the message after saving compare it: 120.15 + 0.15 is 120.30.
+    const spentSoFar = round2(payments.reduce((s, p) => s + p.base, 0));
     const months = historical.get(category.id);
     const history = historyKeys.map((key) => ({ payments: months?.get(key) ?? [] }));
 
@@ -216,7 +218,7 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
     const estimate = waiting
       ? { projected: null, usuallyLater: false, usuallyPaidByNow: false }
       : forecastCategory({ current: payments, history, day, daysInMonth });
-    const projected = estimate.projected;
+    const projected = estimate.projected === null ? null : round2(estimate.projected);
     if (spentSoFar === 0 && !waitingNow && !(projected && projected > 0)) continue;
 
     // Historical monthly totals — fixed window, see fixedWindowMonthlyAverage
@@ -238,8 +240,8 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
       category_name: category.name,
       category_key: category.system_key,
       category_color: category.color,
-      spent_so_far: round2(spentSoFar),
-      projected_eom: projected === null ? null : round2(projected),
+      spent_so_far: spentSoFar,
+      projected_eom: projected,
       no_forecast_reason: projected !== null ? null : waiting ? 'pending_conversion' : 'too_early',
       spent_waiting: waitingNow,
       usually_later: estimate.usuallyLater,

@@ -10,6 +10,7 @@
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
+import bg from '../../../../../messages/bg.json';
 // Story 16.8: push toggles moved from the settings index to its Notifications sub-page.
 import SettingsPage from '@/app/(dashboard)/settings/notifications/page';
 import type { UserProfile } from '@/types/user.types';
@@ -146,6 +147,18 @@ describe('Settings — push category toggles (Story 15.5)', () => {
     expect(checked('Household activity')).toBe(true); // ?? true
     expect(checked(/weekly digest/i)).toBe(true); // ?? true
     expect(checked('Welcome-back reminders')).toBe(false); // ?? false — opt-in
+  });
+
+  it('says when the spending message comes (the text Niki gave on 2027-01-01)', async () => {
+    renderPage();
+    expect(
+      await screen.findByText(
+        'Notify when spending in a category nears or goes over its budget or your usual amount'
+      )
+    ).toBeInTheDocument();
+    expect(bg.notifications.spendingNudgesDescription).toBe(
+      'Известяване, когато разходите в категория наближат или надхвърлят бюджета или обичайното'
+    );
   });
 
   it('renders the toggles when subscribed too (AC2 surface)', async () => {
