@@ -40,7 +40,6 @@ Comprehensive catalog of reusable React components in the Smart Budget Applicati
 **Props:** None (uses `usePathname` internally to detect active route)
 
 **Features:**
-
 - Trust Blue (#2b6cb0) active state with rounded corners
 - 250px fixed width
 - Collapsible on tablet (<1024px)
@@ -48,12 +47,11 @@ Comprehensive catalog of reusable React components in the Smart Budget Applicati
 - Logout button at bottom
 
 **Usage:**
-
 ```tsx
 import { Sidebar } from '@/components/layout/Sidebar';
 
 // Already included in AppLayout
-<Sidebar />;
+<Sidebar />
 ```
 
 **Visual:** Vertical sidebar with icon + text navigation items. Active item has blue background.
@@ -71,19 +69,17 @@ import { Sidebar } from '@/components/layout/Sidebar';
 **Props:** None (uses Supabase auth context internally)
 
 **Features:**
-
 - Sticky positioning (stays at top on scroll)
 - Responsive design (hides certain elements on mobile)
 - User avatar with dropdown menu
 - Logout functionality
 
 **Usage:**
-
 ```tsx
 import { Header } from '@/components/layout/Header';
 
 // Already included in AppLayout
-<Header />;
+<Header />
 ```
 
 **Visual:** Horizontal bar with "Smart Budget" logo on left, user avatar + logout on right.
@@ -101,7 +97,6 @@ import { Header } from '@/components/layout/Header';
 **Props:** None
 
 **Features:**
-
 - Only shown on mobile (<768px)
 - Hamburger icon button in header
 - Drawer slides in from left
@@ -109,12 +104,11 @@ import { Header } from '@/components/layout/Header';
 - Overlay backdrop (clicks outside close drawer)
 
 **Usage:**
-
 ```tsx
 import { MobileNav } from '@/components/layout/MobileNav';
 
 // Already included in AppLayout
-<MobileNav />;
+<MobileNav />
 ```
 
 **Visual:** Hamburger icon (☰) opens sliding drawer with navigation menu.
@@ -132,36 +126,32 @@ import { MobileNav } from '@/components/layout/MobileNav';
 **Purpose:** Display category name with color indicator in multiple visual styles.
 
 **Props:**
-
 ```typescript
 interface CategoryBadgeProps {
   category: {
     id: string;
     name: string;
-    color: string; // Hex format: #RRGGBB
+    color: string;  // Hex format: #RRGGBB
     type: 'income' | 'expense';
   };
-  variant?: 'dot' | 'badge' | 'border'; // Default: 'dot'
-  size?: 'sm' | 'md' | 'lg'; // Default: 'md'
-  showType?: boolean; // Show "(income)" or "(expense)"
+  variant?: 'dot' | 'badge' | 'border';  // Default: 'dot'
+  size?: 'sm' | 'md' | 'lg';             // Default: 'md'
+  showType?: boolean;                     // Show "(income)" or "(expense)"
 }
 ```
 
 **Variants:**
-
 - **dot:** Color circle (8-16px) + category name (horizontal layout)
 - **badge:** Colored background badge with contrast-adjusted text
 - **border:** Left border accent (3-5px) with category name
 
 **Features:**
-
 - WCAG AA compliant contrast (automatic text color selection)
 - Minimum 8px color indicators for mobile accessibility
 - Border added to light colors for visibility
 - TypeScript strict mode compatible
 
 **Usage:**
-
 ```tsx
 import { CategoryBadge } from '@/components/categories/CategoryBadge';
 
@@ -187,7 +177,6 @@ import { CategoryBadge } from '@/components/categories/CategoryBadge';
 ```
 
 **Visual Examples:**
-
 - Dot: `[●] Dining` (orange circle + text)
 - Badge: `Dining` (orange background, white text)
 - Border: `║ Dining (expense)` (orange left border)
@@ -203,23 +192,21 @@ import { CategoryBadge } from '@/components/categories/CategoryBadge';
 **Purpose:** Display financial metrics with optional trend indicators and loading states.
 
 **Props:**
-
 ```typescript
 interface StatCardProps {
-  label: string; // Metric name (e.g., "Total Balance")
-  value: string; // Formatted value (e.g., "$1,234.56")
-  trend?: number; // Percentage change (e.g., 5.2 or -3.1)
-  trendLabel?: string; // Trend description (e.g., "vs last month")
-  colorScheme?: string; // Chakra color (green, red, blue)
-  icon?: ReactNode; // Optional icon
-  isLoading?: boolean; // Show skeleton
-  trendIsPositiveGood?: boolean; // false for costs: up-arrow = red (default true)
-  showTrend?: boolean; // false hides arrow/percent, shows only trendLabel
+  label: string;                      // Metric name (e.g., "Total Balance")
+  value: string;                      // Formatted value (e.g., "$1,234.56")
+  trend?: number;                     // Percentage change (e.g., 5.2 or -3.1)
+  trendLabel?: string;                // Trend description (e.g., "vs last month")
+  colorScheme?: string;               // Chakra color (green, red, blue)
+  icon?: ReactNode;                   // Optional icon
+  isLoading?: boolean;                // Show skeleton
+  trendIsPositiveGood?: boolean;      // false for costs: up-arrow = red (default true)
+  showTrend?: boolean;                // false hides arrow/percent, shows only trendLabel
 }
 ```
 
 **Features:**
-
 - Skeleton loading state (smooth UX during data fetch)
 - Trend arrow (↑ for positive, ↓ for negative)
 - Trend color reflects whether the change is good news (`trendIsPositiveGood`),
@@ -229,7 +216,6 @@ interface StatCardProps {
 - Card styling with shadow and border
 
 **Usage:**
-
 ```tsx
 import { StatCard } from '@/components/dashboard/StatCard';
 import { formatCurrency } from '@/lib/utils/currency';
@@ -241,7 +227,7 @@ import { formatCurrency } from '@/lib/utils/currency';
   trendLabel="vs last month"
   colorScheme="green"
   isLoading={false}
-/>;
+/>
 ```
 
 **Visual:** White card with large value (e.g., "$1,500"), small label above, small trend below with arrow.
@@ -257,20 +243,15 @@ import { formatCurrency } from '@/lib/utils/currency';
 **Purpose:** Dashboard module showing the latest 5 transactions with a "View all" link to `/transactions`. No props — fetches `/api/transactions?limit=5&offset=0` via SWR (key exported as `RECENT_TRANSACTIONS_KEY`) and revalidates on realtime transaction events.
 
 **Features:**
-
 - Loading skeletons, error alert, and quiet empty state
 - Category dot badge, user-preference date format, notes preview
 - Signed amounts colored by type (green income, red expense) in the transaction currency
 
 **Usage:**
-
 ```tsx
-import {
-  RecentTransactions,
-  RECENT_TRANSACTIONS_KEY,
-} from '@/components/dashboard/RecentTransactions';
+import { RecentTransactions, RECENT_TRANSACTIONS_KEY } from '@/components/dashboard/RecentTransactions';
 
-<RecentTransactions />;
+<RecentTransactions />
 // After creating a transaction elsewhere:
 mutate(RECENT_TRANSACTIONS_KEY, undefined, { revalidate: true });
 ```
@@ -286,7 +267,6 @@ mutate(RECENT_TRANSACTIONS_KEY, undefined, { revalidate: true });
 **Purpose:** Dashboard module (ADR-025) showing month-to-date progress against set category budgets, most urgent first. No props — fetches via `useBudgets()` (`/api/budgets`).
 
 **Features:**
-
 - Progressive disclosure: renders null until at least one budget exists (and stays quiet on errors)
 - Progress bars colored by status: green (<80%), orange (80–100%), red (>100%); a regular bill (`src/lib/budgets/regularBill.ts`) stays green up to and including 100%
 - Overspend banner ("N categories over budget") + per-row over/remaining amounts
@@ -303,19 +283,17 @@ mutate(RECENT_TRANSACTIONS_KEY, undefined, { revalidate: true });
 **Purpose:** Compact budget row for a category card (ADR-025): current-month progress against the monthly limit, or a "Set budget" affordance, with a popover to set/change/clear the limit.
 
 **Props:**
-
 ```typescript
 interface BudgetEditorProps {
   categoryId: string;
   categoryName: string;
-  budget: BudgetSummary | null; // null = no budget set
+  budget: BudgetSummary | null;  // null = no budget set
   currencyCode: string;
-  onChanged: () => void; // revalidate after save/clear
+  onChanged: () => void;         // revalidate after save/clear
 }
 ```
 
 **Features:**
-
 - Popover with a single decimal-validated amount input (Enter saves), Save + Clear actions
 - Progress bar colored by status; "over by" warning text when exceeded
 - Only rendered for the user's own expense categories
@@ -331,19 +309,14 @@ interface BudgetEditorProps {
 **Purpose:** Display AI-generated financial insight with priority badge and action buttons.
 
 **Props:**
-
 ```typescript
 interface AIInsightCardProps {
   insight: {
     id: string;
     title: string;
     description: string;
-    type:
-      | 'spending_increase'
-      | 'budget_recommendation'
-      | 'unusual_expense'
-      | 'positive_reinforcement';
-    priority: number; // 1-10 (1=low, 10=critical)
+    type: 'spending_increase' | 'budget_recommendation' | 'unusual_expense' | 'positive_reinforcement';
+    priority: number;           // 1-10 (1=low, 10=critical)
     is_dismissed: boolean;
     created_at: string;
     metadata?: Json;
@@ -354,7 +327,6 @@ interface AIInsightCardProps {
 ```
 
 **Features:**
-
 - Priority badge (High/Medium/Low based on score)
 - Dismiss button (X icon, calls onDismiss callback)
 - Clickable card (navigates to detail view)
@@ -362,7 +334,6 @@ interface AIInsightCardProps {
 - Responsive layout (stacks on mobile)
 
 **Usage:**
-
 ```tsx
 import { AIInsightCard } from '@/components/insights/AIInsightCard';
 
@@ -370,7 +341,7 @@ import { AIInsightCard } from '@/components/insights/AIInsightCard';
   insight={insight}
   onDismiss={(id) => handleDismiss(id)}
   onClick={(id) => router.push(`/insights/${id}`)}
-/>;
+/>
 ```
 
 **Visual:** Card with colored left border (red=high, yellow=med, blue=low), title, description, priority badge top-right, dismiss X button.
@@ -388,18 +359,16 @@ import { AIInsightCard } from '@/components/insights/AIInsightCard';
 **Purpose:** Dropdown menu for category selection with recent categories section and keyboard navigation.
 
 **Props:**
-
 ```typescript
 interface CategoryMenuProps {
-  value?: string; // Selected category ID
+  value?: string;                     // Selected category ID
   onChange: (categoryId: string) => void;
-  recentCategories?: Category[]; // Last 5 used categories
-  allCategories: Category[]; // Full category list
+  recentCategories?: Category[];      // Last 5 used categories
+  allCategories: Category[];          // Full category list
 }
 ```
 
 **Features:**
-
 - Two-section menu: Recent (top) + All Categories (bottom)
 - Color-coded dots for visual identification
 - Keyboard navigation (Arrow keys, Enter, Escape)
@@ -407,7 +376,6 @@ interface CategoryMenuProps {
 - Search/filter (typing narrows list)
 
 **Usage:**
-
 ```tsx
 import { CategoryMenu } from '@/components/categories/CategoryMenu';
 
@@ -418,7 +386,7 @@ const [selectedCategory, setSelectedCategory] = useState<string>('');
   onChange={setSelectedCategory}
   recentCategories={recentCategories}
   allCategories={allCategories}
-/>;
+/>
 ```
 
 **Visual:** Dropdown button showing selected category (or "Select Category"), opens menu with "Recent" header + recent items, divider, "All Categories" header + full list.
@@ -434,18 +402,16 @@ const [selectedCategory, setSelectedCategory] = useState<string>('');
 **Purpose:** Modal for creating or editing transactions with validation and optimistic UI.
 
 **Props:**
-
 ```typescript
 interface TransactionEntryModalProps {
   isOpen: boolean;
   onClose: () => void;
-  transaction?: Transaction; // For editing (if provided, modal is in edit mode)
-  onSuccess?: () => void; // Callback after successful create/update
+  transaction?: Transaction;      // For editing (if provided, modal is in edit mode)
+  onSuccess?: () => void;          // Callback after successful create/update
 }
 ```
 
 **Features:**
-
 - React Hook Form + Zod validation
 - Optimistic UI (immediate feedback, rollback on error)
 - CategoryMenu integration (autocomplete category selection)
@@ -456,7 +422,6 @@ interface TransactionEntryModalProps {
 - Form state persistence during errors
 
 **Usage:**
-
 ```tsx
 import { TransactionEntryModal } from '@/components/transactions/TransactionEntryModal';
 
@@ -496,18 +461,16 @@ const { isOpen, onOpen, onClose } = useDisclosure();
 **Purpose:** Fixed-position button for primary actions (typically opens transaction entry modal).
 
 **Props:**
-
 ```typescript
 interface FABProps {
   onClick: () => void;
-  icon?: ReactNode; // Default: <AddIcon />
-  label?: string; // Aria-label for accessibility
-  colorScheme?: string; // Default: 'blue' (Trust Blue)
+  icon?: ReactNode;              // Default: <AddIcon />
+  label?: string;                 // Aria-label for accessibility
+  colorScheme?: string;           // Default: 'blue' (Trust Blue)
 }
 ```
 
 **Features:**
-
 - Fixed positioning (bottom-right corner)
 - Mobile-friendly (60px diameter, easy thumb reach)
 - Elevation shadow (floats above content)
@@ -516,7 +479,6 @@ interface FABProps {
 - Accessible (aria-label, role="button")
 
 **Usage:**
-
 ```tsx
 import { FAB } from '@/components/common/FloatingActionButton';
 import { AddIcon } from '@chakra-ui/icons';
@@ -524,9 +486,14 @@ import { AddIcon } from '@chakra-ui/icons';
 const { isOpen, onOpen, onClose } = useDisclosure();
 
 <>
-  <FAB onClick={onOpen} icon={<AddIcon />} label="Add Transaction" colorScheme="blue" />
+  <FAB
+    onClick={onOpen}
+    icon={<AddIcon />}
+    label="Add Transaction"
+    colorScheme="blue"
+  />
   <TransactionEntryModal isOpen={isOpen} onClose={onClose} />
-</>;
+</>
 ```
 
 **Visual:** Round blue button with + icon, fixed at bottom-right (24px from edges).
@@ -544,17 +511,15 @@ const { isOpen, onOpen, onClose } = useDisclosure();
 **Purpose:** Pie/donut chart showing expense breakdown by category with drill-down capability.
 
 **Props:**
-
 ```typescript
 interface CategorySpendingChartProps {
-  month?: string; // YYYY-MM format (default: current month)
-  chartType?: 'pie' | 'donut'; // Default: 'donut'
-  height?: number; // Default: 300
+  month?: string;                    // YYYY-MM format (default: current month)
+  chartType?: 'pie' | 'donut';       // Default: 'donut'
+  height?: number;                    // Default: 300
 }
 ```
 
 **Features:**
-
 - Recharts pie chart with category colors
 - Drill-down: Click slice → navigate to transactions filtered by category + month
 - Custom tooltip (shows amount + percentage)
@@ -565,7 +530,6 @@ interface CategorySpendingChartProps {
 - Accessible data table (visually hidden for screen readers)
 
 **Usage:**
-
 ```tsx
 import { CategorySpendingChart } from '@/components/dashboard/CategorySpendingChart';
 
@@ -589,16 +553,14 @@ import { CategorySpendingChart } from '@/components/dashboard/CategorySpendingCh
 **Purpose:** Line chart showing income vs expenses trends over last N months with drill-down.
 
 **Props:**
-
 ```typescript
 interface SpendingTrendsChartProps {
-  months?: number; // Number of months to display (default: 6)
-  height?: number; // Chart height in pixels (default: 300)
+  months?: number;                    // Number of months to display (default: 6)
+  height?: number;                    // Chart height in pixels (default: 300)
 }
 ```
 
 **Features:**
-
 - Recharts line chart (dual lines: income green, expenses red)
 - Drill-down: Click data point → navigate to transactions filtered by month
 - Grid lines, axis labels, legend
@@ -609,7 +571,6 @@ interface SpendingTrendsChartProps {
 - Accessible data table (visually hidden)
 
 **Usage:**
-
 ```tsx
 import { SpendingTrendsChart } from '@/components/dashboard/SpendingTrendsChart';
 
@@ -633,15 +594,13 @@ import { SpendingTrendsChart } from '@/components/dashboard/SpendingTrendsChart'
 **Purpose:** Highlight cards showing significant spending changes (>20%) between current and previous month.
 
 **Props:**
-
 ```typescript
 interface MonthOverMonthProps {
-  month?: string; // Optional month in YYYY-MM format (default: current)
+  month?: string;                    // Optional month in YYYY-MM format (default: current)
 }
 ```
 
 **Features:**
-
 - Displays only significant changes (>20% threshold)
 - Up/down arrows (↑ increase, ↓ decrease)
 - Color-coded (red for increases, green for decreases)
@@ -652,7 +611,6 @@ interface MonthOverMonthProps {
 - Empty state ("No significant changes this month")
 
 **Usage:**
-
 ```tsx
 import { MonthOverMonth } from '@/components/dashboard/MonthOverMonth';
 
@@ -678,7 +636,6 @@ import { MonthOverMonth } from '@/components/dashboard/MonthOverMonth';
 **Props:** None (reads from URL query parameters)
 
 **Features:**
-
 - Only renders when filters are active (returns null otherwise)
 - Displays category name with colored badge (fetched from categories API)
 - Displays formatted month ("November 2024" from "2024-11")
@@ -686,13 +643,12 @@ import { MonthOverMonth } from '@/components/dashboard/MonthOverMonth';
 - Responsive layout (wraps on mobile)
 
 **Usage:**
-
 ```tsx
 import { FilterBreadcrumbs } from '@/components/transactions/FilterBreadcrumbs';
 
 // Add to transactions page (reads URL automatically)
 // URL: /transactions?category=abc123&month=2024-11
-<FilterBreadcrumbs />;
+<FilterBreadcrumbs />
 // Renders: "Filtering: [Dining] November 2024 [X]"
 ```
 
@@ -705,13 +661,11 @@ import { FilterBreadcrumbs } from '@/components/transactions/FilterBreadcrumbs';
 ## Best Practices
 
 ### Component Reuse
-
 - Always check this library before creating new components
 - Extend existing components via props rather than duplicating code
 - Follow established patterns (color schemes, sizing, spacing)
 
 ### Accessibility
-
 - All components follow WCAG 2.1 Level A standards minimum
 - Use semantic HTML (buttons, headings, labels)
 - Minimum 44px touch targets for mobile
@@ -719,14 +673,12 @@ import { FilterBreadcrumbs } from '@/components/transactions/FilterBreadcrumbs';
 - Screen reader friendly (aria-labels, hidden data tables for charts)
 
 ### Performance
-
 - Components use React.memo where appropriate
 - Skeleton loading states prevent layout shift
 - Optimistic UI for forms (immediate feedback)
 - Real-time updates via centralized subscription manager (Story 7.3)
 
 ### TypeScript
-
 - All components have strict type definitions
 - Props interfaces exported for reuse
 - No `any` types (use `unknown` + type guards if needed)

@@ -14,12 +14,12 @@ Four were declared between 2026-06 and 2026-09-16. Two of them never ran.
 
 ## What was measured (2026-09-16)
 
-| Cron                  | Verdict      | How it was established                                                                                                                                                                                                                             |
-| --------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `generate-insights`   | was DEAD     | hp-8's `insights_last_generated_at` marker on all three profiles. It advances on every run regardless of what the run produces, so it cannot be explained by "ran and found nothing". The QA profile still read `2026-08-28`; a third read `NULL`. |
-| `subscription-detect` | was DEAD     | `detected_subscriptions` had ZERO rows ever — and the production data contains subscriptions it should have found.                                                                                                                                 |
-| `weekly-digest`       | ALIVE        | Deliveries on a clean weekly cadence at a fixed UTC time: 08-31, 09-07, 09-14 09:41. Cron-driven, not user-driven.                                                                                                                                 |
-| `reengagement-push`   | undetermined | One delivery ever (2026-08-23). It targets a day-7-lapsed cohort drawn from a single push subscription, so silence is explained without the cron being dead.                                                                                       |
+| Cron | Verdict | How it was established |
+| --- | --- | --- |
+| `generate-insights` | was DEAD | hp-8's `insights_last_generated_at` marker on all three profiles. It advances on every run regardless of what the run produces, so it cannot be explained by "ran and found nothing". The QA profile still read `2026-08-28`; a third read `NULL`. |
+| `subscription-detect` | was DEAD | `detected_subscriptions` had ZERO rows ever — and the production data contains subscriptions it should have found. |
+| `weekly-digest` | ALIVE | Deliveries on a clean weekly cadence at a fixed UTC time: 08-31, 09-07, 09-14 09:41. Cron-driven, not user-driven. |
+| `reengagement-push` | undetermined | One delivery ever (2026-08-23). It targets a day-7-lapsed cohort drawn from a single push subscription, so silence is explained without the cron being dead. |
 
 The two dead ones were the first two declared; the live one and the plausibly
 live one were the last two. Consistent with a two-slot cap taking the last two.
@@ -32,11 +32,11 @@ makes it a finding is that the rule's own thresholds were replayed against the
 real data (241 of 246 expenses have notes; 15 merchant groups of >= 3), and
 three groups clear every threshold it applies:
 
-| account  | merchant             | n   | median amount | median gap | amount consistency |
-| -------- | -------------------- | --- | ------------- | ---------- | ------------------ |
-| dd9be3b3 | monthly rent         | 3   | EUR 900.00    | 30.5d      | 100%               |
-| dd9be3b3 | electricity & water  | 3   | EUR 116.70    | 30.5d      | 100%               |
-| b11f65b7 | интернет и телевизия | 3   | EUR 33.00     | 30.5d      | 100%               |
+| account | merchant | n | median amount | median gap | amount consistency |
+| --- | --- | --- | --- | --- | --- |
+| dd9be3b3 | monthly rent | 3 | EUR 900.00 | 30.5d | 100% |
+| dd9be3b3 | electricity & water | 3 | EUR 116.70 | 30.5d | 100% |
+| b11f65b7 | интернет и телевизия | 3 | EUR 33.00 | 30.5d | 100% |
 
 A EUR 900/month rent at 100% amount consistency with 30.5-day gaps is not a
 marginal call. That turns an absence into a positive finding: not "no evidence
@@ -82,10 +82,10 @@ was still empty two days after the Sunday it was scheduled for.
 
 Same plan, same config file, same deployment, same `CRON_SECRET`, same Sunday:
 
-| cron                  | schedule    |            | result                                                                            |
-| --------------------- | ----------- | ---------- | --------------------------------------------------------------------------------- |
-| `weekly-digest`       | `0 9 * * *` | **daily**  | fired 2026-09-21T09:00:13, all 3 users, `notification_deliveries` period 2026-W39 |
-| `subscription-detect` | `0 2 * * 0` | **weekly** | no trace at 02:00, table still 0 rows                                             |
+| cron | schedule | | result |
+| --- | --- | --- | --- |
+| `weekly-digest` | `0 9 * * *` | **daily** | fired 2026-09-21T09:00:13, all 3 users, `notification_deliveries` period 2026-W39 |
+| `subscription-detect` | `0 2 * * 0` | **weekly** | no trace at 02:00, table still 0 rows |
 
 Two jobs, one variable. Everything else that could differ is eliminated:
 
@@ -99,7 +99,7 @@ Two jobs, one variable. Everything else that could differ is eliminated:
 The cron expression is the only thing left standing. Vercel's own docs, searched
 for Hobby cron limits, returned configuration snippets and no statement of the
 limit, so this is NOT settled by documentation - it is settled by the comparison.
-Cron _registration_ could not be read either: no MCP tool exposes it, and the
+Cron *registration* could not be read either: no MCP tool exposes it, and the
 local CLI's stored token is invalid (`vercel login` is interactive).
 
 **So: on this plan, use a DAILY expression and gate inside the route if you need
@@ -112,14 +112,14 @@ The real `classifyFrequency`, `normalizeMerchant`, `amountsMatch` and real
 constants, driven over the real 6-month window behind the real
 `hasEnoughHistory` gate, find three subscriptions:
 
-| account  | merchant              | n   | median     | intervals | freq    |
-| -------- | --------------------- | --- | ---------- | --------- | ------- |
-| dd9be3b3 | monthly rent          | 3   | EUR 900.00 | [31,30]   | monthly |
-| dd9be3b3 | electricity & water   | 3   | EUR 116.70 | [31,30]   | monthly |
-| b11f65b7 | internet i televiziya | 3   | EUR 33.00  | [31,30]   | monthly |
+| account | merchant | n | median | intervals | freq |
+| --- | --- | --- | --- | --- | --- |
+| dd9be3b3 | monthly rent | 3 | EUR 900.00 | [31,30] | monthly |
+| dd9be3b3 | electricity & water | 3 | EUR 116.70 | [31,30] | monthly |
+| b11f65b7 | internet i televiziya | 3 | EUR 33.00 | [31,30] | monthly |
 
 **SOME VERIFICATIONS CONSUME THEIR OWN EVIDENCE.** `detectSubscriptions` UPSERTS
-into `detected_subscriptions` - the table whose emptiness _is_ the evidence.
+into `detected_subscriptions` - the table whose emptiness *is* the evidence.
 Calling it would have produced rows and left no way to tell whether the cron or
 the check wrote them. So the real exported pure functions were driven instead,
 with the unexported `groupByMerchant` reproduced verbatim from source. A
