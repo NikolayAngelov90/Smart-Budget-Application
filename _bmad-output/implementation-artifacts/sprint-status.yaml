@@ -139,12 +139,12 @@ development_status:
   17-5-budgets-page: done # #207
   17-6-slim-home: done # #208
   # Niki 2027-01-01: 17-7 before 17-11.
-  17-7-household-hub-and-spending-page: done # #213
-  # Niki 2027-01-01: before 17-8.
-  17-12-phone-bottom-bar: in-progress
+  17-7-household-hub-and-spending-page: in-progress
   # Listed here, out of number order, so it is picked next after 17-7. One story: one row per
   # person and subscription, only the server writes, a currency move still recognised. Details: deferred-work.md "17-11".
   17-11-subscriptions-table-integrity: backlog
+  # Niki 2027-01-01: before 17-8.
+  17-12-phone-bottom-bar: in-progress
   17-8-goals-in-three-tabs: backlog
   17-9-transactions-search-add-dense-list: backlog
   17-10-categories-one-share-action: backlog
