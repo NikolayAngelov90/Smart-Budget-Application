@@ -108,7 +108,7 @@ rest are read-only).
 The score (BudgetScoreRing with its breakdown), every budget most urgent first with its
 progress and its editor, the comeback challenge when active, and the achievements list (from
 Settings → Персонализация, D2). Primary action: **Задай бюджет**. Reached from the Бюджети
-tile, the "Още" sheet and the sidebar.
+tile and the sidebar (until 17-12 also the "Още" sheet).
 
 ### Домакинство (/household): hub
 
@@ -166,9 +166,19 @@ switches stay.
 
 ### Navigation
 
-Bottom bar: Табло, Транзакции, +, Анализи, Още (unchanged). "Още": Категории, Бюджети (new),
-Цели, Домакинство, Настройки. Sidebar: Табло, Транзакции, Анализи, Категории, Бюджети (new),
-Цели, Домакинство; Настройки at the foot.
+**On a phone** (Niki, 2027-01-01, story 17-12; until then the bar had Анализи and an „Още“ sheet):
+Табло, Транзакции, + Добави, Цели, Домакинство. Everything else opens from a page: Анализи and
+Бюджети from the home tiles; Категории from /insights/categories („Управление на категориите“) and
+from Настройки; Настройки from the profile sheet at the top right. Adding a category or a goal is a
+button on its own page. Nothing is more than 3 taps from home.
+
+Табло is lit also on /insights, its pages and /budgets, which open from it; on /categories and
+/settings nothing is lit. `aria-current` is only on the exact page. On a phone /insights and /budgets
+have a way back to Табло, and /categories one to /insights/categories (an installed app on an iPhone
+has no browser back button).
+
+**On a desktop** the sidebar: Табло, Транзакции, Анализи, Категории, Бюджети, Цели, Домакинство;
+Настройки at the foot. The same place has the same icon in both.
 
 ## 4. The attention slot
 
@@ -209,6 +219,7 @@ here.
 | 17-5 /budgets | Score, budgets with editor, comeback, achievements (D1, D2) | 17-3 |
 | 17-6 The slim home | Hero (streak in its row), the attention slot with `/api/attention`, four tiles, last 3 transactions. Re-measured against the production baseline | 17-4, 17-5 |
 | 17-7 The household hub and /household/spending | | 17-3 |
+| 17-12 The phone bottom bar (Niki, 2027-01-01; before 17-8) | Цели and Домакинство in the bar, Анализи and „Още“ out, the sheet removed; every place still reachable | 17-6, 17-7 |
 | 17-8 Goals in three tabs | Wishlist form closed by default | 17-3 |
 | 17-9 Transactions | Search + add primary, export in a menu, one continuous list with slim sticky day headers (a total only for days with 2 or more) | 17-2 |
 | 17-10 Categories | The menu with Сподели, compact cards, the add button visible | 17-5 (the budget line links to /budgets) |
@@ -224,7 +235,7 @@ here.
   Niki decided to delete the unused code rather than bring it back; a shared or lost device is
   signed out from Settings → Security (revoke device access, whose click path now has a test).
 - **Links into the app keep working** (push, account notices, the feature-disclosure
-  catalog, the PWA shortcuts, MoreSheet quick adds, chart drill-downs, insight filters, old
+  catalog, the PWA shortcuts, the quick adds (nothing links to them since 17-12, they still open), chart drill-downs, insight filters, old
   URLs). `deepLinks.test.ts` lists them all from the inventory; each still lands, or
   redirects (`next.config.ts` redirects for moved pages; `/dashboard?action=add-transaction`
   keeps opening the form; pushes that pointed at a dashboard section point at its new page).

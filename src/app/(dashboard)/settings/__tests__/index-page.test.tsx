@@ -43,7 +43,7 @@ describe('Settings index', () => {
     const hrefs = screen
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
-      .filter((h): h is string => !!h && h.startsWith('/settings/'));
+      .filter((h): h is string => !!h && /^\/(settings\/|categories$)/.test(h));
 
     // Own account first, then how the app looks, behaves, what it sends,
     // then data, security, legal.
@@ -51,6 +51,7 @@ describe('Settings index', () => {
       '/settings/account',
       '/settings/appearance',
       '/settings/preferences',
+      '/categories',
       '/settings/notifications',
       '/settings/personalization',
       '/settings/data',
@@ -59,12 +60,13 @@ describe('Settings index', () => {
     ]);
   });
 
-  it('does NOT link to Categories or Goals (the More sheet and sidebar own those)', () => {
+  it('has Categories (17-12: the phone’s bar has no place for it), not Goals, which is in the bar', () => {
     renderIndex();
-
-    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
-    expect(hrefs).not.toContain('/categories');
-    expect(hrefs).not.toContain('/goals');
+    expect(screen.getByRole('link', { name: 'manageCategories' })).toHaveAttribute(
+      'href',
+      '/categories'
+    );
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).not.toContain('/goals');
   });
 
   it('gives every row a label and a summary', () => {

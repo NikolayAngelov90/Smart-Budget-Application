@@ -114,6 +114,14 @@ it('is not held back by "no spending this month": the switch is there to reach a
   expect(screen.getByRole('radiogroup', { name: 'periodLabel' })).toBeInTheDocument();
 });
 
+it('links to the categories themselves (17-12: the way there on a phone)', async () => {
+  await renderPage();
+  expect(screen.getByRole('link', { name: 'insightsHub.manageCategories' })).toHaveAttribute(
+    'href',
+    '/categories'
+  );
+});
+
 describe('the donut with detailsOnPage', () => {
   const renderChart = (detailsOnPage: boolean) =>
     render(<CategorySpendingChart period="month" detailsOnPage={detailsOnPage} />, {

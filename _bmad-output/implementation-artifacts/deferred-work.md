@@ -1200,3 +1200,13 @@ Deferred from the review of the subscriptions Remove PR (#203): its record's "De
   evidence: #209 (Schema Drift, opened 2026-12-30) says "last passed: never"; `gh run list` shows scheduled passes on 2026-12-25, 26, 27, 28 and 29. The run of 2026-12-29 (52546176751) passed the day before the issue was opened.
   proposal: on a new issue, take the date of the last successful scheduled run (the script already calls `gh`), and write "not recorded" when that cannot be read; never "never". With a test in the watchdog's suite.
   status: OPEN. Not part of the version PR (Niki, 2027-01-01).
+
+## Found while changing the phone's bottom bar (2027-01-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/17-12-phone-bottom-bar.md`
+  summary: **The home page does not fit large text.** At 360 px and 150 % text or more the greeting breaks letter by letter next to the streak, the balance is cut off, and from 200 % the period switch's labels overlap (WCAG 1.4.4 asks for 200 %).
+  evidence: `after-text-150-360-en.png`, `after-text-200-360-bg.png` in `epic-17/bottom-bar-screens`.
+  status: OPEN, medium (accessibility).
+- source_spec: `_bmad-output/implementation-artifacts/17-12-phone-bottom-bar.md`
+  summary: **/categories at 360 px: the cards are wider than the screen**, so „Сподели“ and the amounts are cut off. For 17-10, which redoes the cards.
+  status: OPEN, with 17-10.

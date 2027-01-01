@@ -272,10 +272,6 @@
     "add": "Add",
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar",
-    "more": "More",
-    "manage": "Manage",
-    "addCategory": "Add category",
-    "addGoal": "Add goal",
     "mobileNavigation": "Mobile navigation",
     "mainNavigation": "Main navigation",
     "addTransaction": "Add transaction",
@@ -1504,6 +1500,7 @@
     "testBody": "Test notification — your notifications are working! 🎉"
   },
   "insightsHub": {
+    "manageCategories": "Manage categories",
     "recent": "Latest insights",
     "all": "All insights",
     "sectionThisMonth": "This month",

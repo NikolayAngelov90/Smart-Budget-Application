@@ -272,10 +272,6 @@
     "add": "Добави",
     "expandSidebar": "Разгъни странично меню",
     "collapseSidebar": "Свий странично меню",
-    "more": "Още",
-    "manage": "Управление",
-    "addCategory": "Добави категория",
-    "addGoal": "Добави цел",
     "mobileNavigation": "Мобилна навигация",
     "mainNavigation": "Основна навигация",
     "addTransaction": "Добави транзакция",
@@ -1504,6 +1500,7 @@
     "testBody": "Тестово известие: известията ви работят! 🎉"
   },
   "insightsHub": {
+    "manageCategories": "Управление на категориите",
     "recent": "Последни анализи",
     "all": "Всички анализи",
     "sectionThisMonth": "Този месец",

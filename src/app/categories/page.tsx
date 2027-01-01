@@ -56,6 +56,7 @@ import { AddIcon, EditIcon, DeleteIcon } from '@chakra-ui/icons';
 import useSWR from 'swr';
 import { useTranslations } from 'next-intl';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { BackLink } from '@/components/layout/BackLink';
 import { CategoryModal } from '@/components/categories/CategoryModal';
 import { CategoryBadge } from '@/components/categories/CategoryBadge';
 import { useHousehold } from '@/lib/hooks/useHousehold';
@@ -90,6 +91,7 @@ export default function CategoriesPage() {
   const t = useTranslations('categories');
   const locale = useAppLocale();
   const shownName = useCategoryName();
+  const tNav = useTranslations('navigation');
   const tToast = useTranslations('toast');
   const tCommon = useTranslations('common');
   const errorText = useErrorText();
@@ -105,7 +107,7 @@ export default function CategoriesPage() {
   const [reassignCount, setReassignCount] = useState<number | null>(null);
   const [reassignTarget, setReassignTarget] = useState<string>('');
 
-  // Mobile "More" sheet deep-link: `/categories?new=1` (the sheet's inline "+")
+  // Deep link `/categories?new=1` (the phone's „Още“ sheet had it until 17-12)
   // opens the create modal on arrival, then strips the param so a refresh won't
   // reopen it. Read from window (not useSearchParams) to avoid a Suspense boundary.
   useEffect(() => {
@@ -336,14 +338,19 @@ export default function CategoriesPage() {
       <Container maxW="container.xl" py={8}>
         <VStack align="stretch" spacing={6}>
           {/* Header */}
-          <HStack justify="space-between">
-            <Heading as="h1" size="lg" color="fg" fontFamily="heading" letterSpacing="tight">
-              {t('manageCategories')}
-            </Heading>
-            <Button leftIcon={<AddIcon />} onClick={onOpen} aria-label={t('addCategory')}>
-              {t('addCategory')}
-            </Button>
-          </HStack>
+          <Box>
+            {/* Back to the topic it manages: „Категории“ under Анализи (17-12). */}
+            <BackLink href="/insights/categories" label={tNav('categories')} phoneOnly mb={3} />
+            {/* Wraps, so the button is whole at 360 px too: on a phone it is the way to add one. */}
+            <Flex justify="space-between" align="center" gap={3} wrap="wrap">
+              <Heading as="h1" size="lg" color="fg" fontFamily="heading" letterSpacing="tight">
+                {t('manageCategories')}
+              </Heading>
+              <Button leftIcon={<AddIcon />} onClick={onOpen} aria-label={t('addCategory')}>
+                {t('addCategory')}
+              </Button>
+            </Flex>
+          </Box>
 
           {/* Filter Tabs */}
           <Tabs

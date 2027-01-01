@@ -226,7 +226,7 @@ describe('Categories page — Story 16-3 spend caption', () => {
   });
 });
 
-describe('Categories page — "?new=1" quick-add deep-link (mobile More sheet)', () => {
+describe('Categories page — "?new=1" deep link', () => {
   afterEach(() => {
     window.history.replaceState(null, '', '/');
   });
@@ -241,6 +241,14 @@ describe('Categories page — "?new=1" quick-add deep-link (mobile More sheet)',
     expect(await screen.findByText('category-modal-open')).toBeInTheDocument();
     // …and the param is stripped so a refresh won't reopen it.
     expect(window.location.search).toBe('');
+  });
+
+  it('on a phone, back to the topic it manages; and the add button is on the page (17-12)', async () => {
+    mockCategories = [cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' })];
+    renderPage();
+    await screen.findAllByText('Groceries');
+    expect(document.querySelector('a[href="/insights/categories"]')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'addCategory' })).toBeInTheDocument();
   });
 
   it('does NOT open the create modal on a normal visit', async () => {

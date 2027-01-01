@@ -4,10 +4,11 @@
  * AC-10.8.11: Unit/component tests for bottom nav rendering, Add tab modal trigger, touch target sizes
  */
 
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import * as nextNavigation from 'next/navigation';
 import { BottomNav } from '../BottomNav';
+import { Sidebar } from '../Sidebar';
 
 // Mock next/navigation
 jest.mock('next/navigation', () => ({
@@ -40,63 +41,57 @@ describe('BottomNav', () => {
     mockUsePathname.mockReturnValue('/dashboard');
   });
 
-  it('renders the tab areas (Dashboard, Transactions, Add, Insights, More)', () => {
+  it('five places, in Niki’s order (17-12): Dashboard, Transactions, Add, Goals, Household', () => {
     renderWithChakra(<BottomNav onAddClick={onAddClick} />);
-
-    expect(screen.getByText('Dashboard')).toBeInTheDocument();
-    expect(screen.getByText('Transactions')).toBeInTheDocument();
-    expect(screen.getByText('Add')).toBeInTheDocument();
-    expect(screen.getByText('Insights')).toBeInTheDocument();
-    expect(screen.getByText('More')).toBeInTheDocument();
-    // Household + Settings now live inside the More sheet (closed by default).
-    expect(screen.queryByText('Household')).not.toBeInTheDocument();
-    expect(screen.queryByText('Settings')).not.toBeInTheDocument();
+    const bar = screen.getByRole('navigation');
+    expect([...bar.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
+      'Dashboard',
+      'Transactions',
+      'Add',
+      'Goals',
+      'Household',
+    ]);
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
+      '/dashboard',
+      '/transactions',
+      '/goals',
+      '/household',
+    ]);
+    // The + is the only button: no "More", nothing that opens a sheet.
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
-  it('opens the More sheet with the secondary destinations when tapped', () => {
+  // page -> the lit tab, and whether that tab IS the page.
+  it.each([
+    ['/dashboard', '/dashboard', true],
+    ['/transactions', '/transactions', true],
+    ['/goals', '/goals', true],
+    ['/household', '/household', true],
+    ['/household/members', '/household', false],
+    ['/insights', '/dashboard', false],
+    ['/insights/categories', '/dashboard', false],
+    ['/budgets', '/dashboard', false],
+    ['/categories', null, false],
+    ['/settings', null, false],
+    ['/settings/account', null, false],
+    ['/goals-archive', null, false], // a longer name is not a page of Goals
+  ])('%s: lit %s, aria-current %s', (page, lit, exact) => {
+    mockUsePathname.mockReturnValue(page);
     renderWithChakra(<BottomNav onAddClick={onAddClick} />);
-
-    // Sheet is closed initially — its destinations are not shown.
-    expect(screen.queryByRole('link', { name: /^categories$/i })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /^more$/i }));
-
-    // Categories, Goals, Household, Settings are now reachable.
-    expect(screen.getByRole('link', { name: /^categories$/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^goals$/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^household$/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^settings$/i })).toBeInTheDocument();
-    // Inline quick-add affordances for Categories + Goals.
-    expect(screen.getByRole('link', { name: /add category/i })).toHaveAttribute(
-      'href',
-      '/categories?new=1'
-    );
-    expect(screen.getByRole('link', { name: /add goal/i })).toHaveAttribute('href', '/goals?new=1');
-    // Budgets (17-5): on a phone the sheet is the only way to /budgets.
-    expect(screen.getByRole('link', { name: /^budgets$/i })).toHaveAttribute('href', '/budgets');
+    const links = screen.getAllByRole('link');
+    const hrefs = (attribute: string) =>
+      links.filter((a) => a.hasAttribute(attribute)).map((a) => a.getAttribute('href'));
+    expect(hrefs('data-active')).toEqual(lit ? [lit] : []);
+    expect(hrefs('aria-current')).toEqual(exact ? [lit] : []);
   });
 
-  it('every page the More sheet opens keeps the More tab lit (the list and the sheet agree)', () => {
+  it('touch targets of at least 48 px, and labels on one line', () => {
     renderWithChakra(<BottomNav onAddClick={onAddClick} />);
-    fireEvent.click(screen.getByRole('button', { name: /^more$/i }));
-    const sheetPages = screen
-      .getAllByRole('link')
-      .map((a) => a.getAttribute('href') ?? '')
-      .filter((href) => href.startsWith('/') && !href.includes('?'))
-      .filter((href) => !['/dashboard', '/transactions', '/insights'].includes(href));
-    expect(sheetPages).toEqual(
-      expect.arrayContaining(['/categories', '/budgets', '/goals', '/household', '/settings'])
-    );
-    cleanup();
-    for (const page of sheetPages) {
-      mockUsePathname.mockReturnValue(`${page}/sub`);
-      const { unmount } = renderWithChakra(<BottomNav onAddClick={onAddClick} />);
-      expect([page, screen.getByRole('button', { name: /^more$/i }).dataset.active]).toEqual([
-        page,
-        'true',
-      ]);
-      unmount();
+    for (const link of screen.getAllByRole('link')) {
+      expect(link).toHaveStyle({ 'min-height': '48px', 'min-width': '48px' });
+      expect(link.querySelector('p')).toHaveStyle({ 'white-space': 'nowrap' });
     }
+    expect(screen.getByRole('button')).toHaveStyle({ 'min-height': '54px' });
   });
 
   it('calls onAddClick when the Add button is tapped', () => {
@@ -122,31 +117,23 @@ describe('BottomNav', () => {
     expect(addButton).toHaveAttribute('aria-label', 'Add transaction');
   });
 
-  it('marks the Dashboard tab as active on /dashboard (aria-current="page")', () => {
-    mockUsePathname.mockReturnValue('/dashboard');
-
-    renderWithChakra(<BottomNav onAddClick={onAddClick} />);
-
-    const dashboardLink = screen.getByRole('link', { name: /^dashboard$/i });
-    expect(dashboardLink).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('marks the Transactions tab as active when on /transactions', () => {
-    mockUsePathname.mockReturnValue('/transactions');
-
-    renderWithChakra(<BottomNav onAddClick={onAddClick} />);
-
-    const transactionsLink = screen.getByRole('link', { name: /^transactions$/i });
-    expect(transactionsLink).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('renders the primary navigation tab links as accessible links', () => {
-    renderWithChakra(<BottomNav onAddClick={onAddClick} />);
-
-    expect(screen.getByRole('link', { name: /^dashboard$/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^transactions$/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^insights$/i })).toBeInTheDocument();
-    // "More" is a button (opens a sheet), not a link.
-    expect(screen.getByRole('button', { name: /^more$/i })).toBeInTheDocument();
+  it('the same icons as the desktop sidebar', () => {
+    const drawn = (ui: React.ReactElement) => {
+      const { container, unmount } = renderWithChakra(ui);
+      const icons = Object.fromEntries(
+        [...container.querySelectorAll('a')].map((a) => [
+          a.getAttribute('href'),
+          a.querySelector('svg')!.innerHTML,
+        ])
+      );
+      unmount();
+      return icons;
+    };
+    const bar = drawn(<BottomNav onAddClick={onAddClick} />);
+    const sidebar = drawn(<Sidebar />);
+    expect(Object.keys(bar)).toHaveLength(4);
+    expect(sidebar).toMatchObject(bar);
+    // Every place has its own.
+    expect(new Set(Object.values(sidebar)).size).toBe(Object.keys(sidebar).length);
   });
 });

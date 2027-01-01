@@ -4,10 +4,8 @@
  * Shared chrome for an index-plus-sub-pages screen — Story 17.1.
  *
  * Extracted from `SettingsSubPage` (Story 16.8) so Household can reuse the exact
- * back affordance rather than grow a second copy of it. The a11y details here
- * are the kind that drift silently between duplicates: a 44px target and the
- * `boxShadow: 'focus'` ring, because the UA default ring is near-invisible on
- * the dark canvas and this link is the primary way out of a sub-page.
+ * back affordance rather than grow a second copy of it. The link itself is
+ * `BackLink` (17-12), which three more pages use on a phone.
  *
  * It takes RESOLVED STRINGS, not i18n keys, so it is not coupled to one
  * namespace — Settings resolves from `settings`, Household from
@@ -17,9 +15,8 @@
  * would double-wrap one of them.
  */
 
-import { Box, Container, Heading, HStack, Text, VStack } from '@chakra-ui/react';
-import { ChevronLeftIcon } from '@chakra-ui/icons';
-import NextLink from 'next/link';
+import { Box, Container, Heading, Text, VStack } from '@chakra-ui/react';
+import { BackLink } from './BackLink';
 
 interface SubPageShellProps {
   /** Where the back link goes — the index this sub-page belongs to. */
@@ -47,24 +44,7 @@ export function SubPageShell({
     <Container maxW="container.md" py={{ base: 4, md: 8 }}>
       <VStack spacing={6} align="stretch">
         <Box>
-          <HStack
-            as={NextLink}
-            href={backHref}
-            spacing={1}
-            color="fg.muted"
-            fontSize="sm"
-            fontWeight="medium"
-            mb={3}
-            minH="44px"
-            display="inline-flex"
-            alignItems="center"
-            _hover={{ color: 'accent' }}
-            _focusVisible={{ boxShadow: 'focus', outline: 'none', borderRadius: 'md' }}
-            aria-label={backAriaLabel}
-          >
-            <ChevronLeftIcon boxSize={5} />
-            <Text>{backLabel}</Text>
-          </HStack>
+          <BackLink href={backHref} label={backLabel} ariaLabel={backAriaLabel} mb={3} />
 
           <Heading as="h1" size="lg" color="fg" fontFamily="heading" letterSpacing="tight">
             {title}

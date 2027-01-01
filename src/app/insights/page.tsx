@@ -25,6 +25,7 @@ import { ChevronRightIcon } from '@chakra-ui/icons';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { BackLink } from '@/components/layout/BackLink';
 import { HubRow, HubRowGroup } from '@/components/layout/HubRow';
 import { HubTile } from '@/components/layout/HubTile';
 import {
@@ -130,9 +131,12 @@ export default function InsightsHubPage() {
   return (
     <Container maxW="container.lg" py={{ base: 4, md: 8 }}>
       <VStack align="stretch" spacing={{ base: 6, md: 8 }}>
-        <Heading as="h1" size="xl" color="fg" fontFamily="heading" letterSpacing="tight">
-          {t('navigation.insights')}
-        </Heading>
+        <Box>
+          <BackLink href="/dashboard" label={t('navigation.dashboard')} phoneOnly mb={3} />
+          <Heading as="h1" size="xl" color="fg" fontFamily="heading" letterSpacing="tight">
+            {t('navigation.insights')}
+          </Heading>
+        </Box>
 
         <LatestInsights />
 

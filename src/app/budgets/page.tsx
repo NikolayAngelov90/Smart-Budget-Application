@@ -27,6 +27,7 @@ import { BudgetHealthCard } from '@/components/dashboard/BudgetHealthCard';
 import { BudgetScoreRing } from '@/components/dashboard/BudgetScoreRing';
 import { StreakBadge } from '@/components/dashboard/StreakBadge';
 import { ComebackChallengeCard } from '@/components/dashboard/ComebackChallengeCard';
+import { BackLink } from '@/components/layout/BackLink';
 import { AchievementsSection } from '@/components/settings/AchievementsSection';
 import {
   BudgetEditor,
@@ -136,12 +137,15 @@ export default function BudgetsPage() {
   return (
     <Container maxW="container.lg" py={{ base: 4, md: 8 }}>
       <VStack align="stretch" spacing={{ base: 6, md: 8 }}>
-        <Flex justify="space-between" align="center" gap={3} wrap="wrap">
-          <Heading as="h1" size="xl" color="fg" fontFamily="heading" letterSpacing="tight">
-            {t('budgets.title')}
-          </Heading>
-          <SetBudgetButton choices={choices} openWith={openWith} onChanged={handleChanged} />
-        </Flex>
+        <Box>
+          <BackLink href="/dashboard" label={t('navigation.dashboard')} phoneOnly mb={3} />
+          <Flex justify="space-between" align="center" gap={3} wrap="wrap">
+            <Heading as="h1" size="xl" color="fg" fontFamily="heading" letterSpacing="tight">
+              {t('budgets.title')}
+            </Heading>
+            <SetBudgetButton choices={choices} openWith={openWith} onChanged={handleChanged} />
+          </Flex>
+        </Box>
         {/* Why „Задай бюджет“ is disabled, when it is because nothing is left to set. */}
         {choices?.length === 0 && !!budgets?.budgets.length && (
           <Text color="fg.muted" mt={-3} data-testid="budgets-all-set">

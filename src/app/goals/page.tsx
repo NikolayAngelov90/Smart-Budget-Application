@@ -39,7 +39,7 @@ export default function GoalsPage() {
 
   const { isOpen, onOpen, onClose } = useDisclosure();
 
-  // Mobile "More" sheet deep-link: `/goals?new=1` (the sheet's inline "+") opens
+  // Deep link `/goals?new=1` (the phone's „Още“ sheet had it until 17-12) opens
   // the create form on arrival, then strips the param so a refresh won't reopen it.
   useEffect(() => {
     if (
