@@ -6,6 +6,8 @@
 
 import { render } from '@/lib/test-utils';
 import { screen, within } from '@testing-library/react';
+import { ChartIcon } from '@/components/icons/ChartIcon';
+import { HouseholdIcon } from '@/components/icons/HouseholdIcon';
 import { useAllowance } from '@/lib/hooks/useAllowance';
 import { useHousehold } from '@/lib/hooks/useHousehold';
 import { useHouseholdCategoryTotals } from '@/lib/hooks/useHouseholdCategoryTotals';
@@ -55,7 +57,10 @@ beforeEach(() => {
     pendingCount: 0,
   });
   given.goals({ ...idle, goals: [{}] });
-  given.allowance({ ...idle, status: { allowance: { monthly_amount: 150, currency: 'EUR' } } });
+  given.allowance({
+    ...idle,
+    status: { allowance: { household_id: 'h', monthly_amount: 150, currency: 'EUR' } },
+  });
 });
 
 const row = (href: string) => document.querySelector<HTMLElement>(`[data-hub-row="${href}"]`)!;
@@ -87,7 +92,7 @@ describe('the hub for a member', () => {
     expect(within(row('/household/money')).getByText('Allowance: €150')).toBeInTheDocument();
     expect(within(row('/household/goals')).getByText('1 goal')).toBeInTheDocument();
     expect(row('/household/spending').textContent).toBe(
-      'Spending and insightsShared spending by category, and the insights'
+      'Spending and insightsShared spending by category and insights for the household'
     );
   });
 
@@ -150,9 +155,30 @@ describe('the hub for a member', () => {
   });
 
   it('an allowance with cents keeps them, in its own currency', () => {
-    given.allowance({ ...idle, status: { allowance: { monthly_amount: 80.5, currency: 'USD' } } });
+    given.allowance({
+      ...idle,
+      status: { allowance: { household_id: 'h', monthly_amount: 80.5, currency: 'USD' } },
+    });
     render(<HouseholdPage />);
     expect(within(row('/household/money')).getByText('Allowance: $80.50')).toBeInTheDocument();
+  });
+
+  it('the saved copy of a former household’s allowance is not shown (2027-01-01)', () => {
+    given.allowance({
+      ...idle,
+      status: { allowance: { household_id: 'old', monthly_amount: 90, currency: 'EUR' } },
+    });
+    render(<HouseholdPage />);
+    expect(row('/household/money').textContent).not.toMatch(/90|Allowance:/);
+  });
+
+  it('a chart for the spending and people for the members (2027-01-01)', () => {
+    render(<HouseholdPage />);
+    const drawn = (root: Element) => root.querySelector('path')!.getAttribute('d');
+    const { container: chart } = render(<ChartIcon />);
+    const { container: people } = render(<HouseholdIcon />);
+    expect(drawn(row('/household/spending'))).toBe(drawn(chart));
+    expect(drawn(row('/household/members'))).toBe(drawn(people));
   });
 
   it('nothing to say, nothing said: no preset, no allowance, no goal', () => {
@@ -163,7 +189,7 @@ describe('the hub for a member', () => {
     for (const [href, text] of [
       ['/household/sharing', /^Sharing & transparencyWhat other members/],
       ['/household/money', /^Allowance & contributionsYour private allowance.*split$/],
-      ['/household/goals', /^Shared goalsSave toward something together$/],
+      ['/household/goals', /^Shared goalsGoals you save toward together$/],
     ] as const) {
       expect(row(href).textContent).toMatch(text);
       expect(row(href).textContent).not.toMatch(/\d|Roommates|Allowance:/);

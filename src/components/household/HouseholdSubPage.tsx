@@ -18,7 +18,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Skeleton, VStack } from '@chakra-ui/react';
+import { Card, CardBody, Skeleton, Text, VStack } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { useHousehold } from '@/lib/hooks/useHousehold';
 import { SubPageShell } from '@/components/layout/SubPageShell';
@@ -34,16 +34,20 @@ interface HouseholdSubPageProps {
 export function HouseholdSubPage({ titleKey, descriptionKey, children }: HouseholdSubPageProps) {
   const t = useTranslations('householdDashboard');
   const router = useRouter();
-  const { household, isLoading } = useHousehold();
+  const tHousehold = useTranslations('household');
+  const { household, isKnown, isValidating, error } = useHousehold();
 
-  const shouldRedirect = !isLoading && !household;
+  // Sent back only on an ANSWER that they are in no household. Not on a failed read (a member was
+  // sent away), nor on this browser's saved copy while the real answer is on its way (someone who
+  // joined on another device).
+  const shouldRedirect = isKnown && !household && !error && !isValidating;
   useEffect(() => {
     if (shouldRedirect) router.replace('/household');
   }, [shouldRedirect, router]);
 
-  // While we do not yet know, and while the redirect is in flight, show the
-  // shell's skeleton rather than a flash of an empty group.
-  if (isLoading || shouldRedirect) {
+  // While we do not yet know, and while the redirect is in flight, show the shell's skeleton rather
+  // than a flash of an empty group; when it could not be read, say so.
+  if (!household) {
     return (
       <SubPageShell
         backHref="/household"
@@ -51,10 +55,20 @@ export function HouseholdSubPage({ titleKey, descriptionKey, children }: Househo
         backAriaLabel={t('backToHousehold')}
         title={t(titleKey)}
       >
-        <VStack align="stretch" spacing={4}>
-          <Skeleton height="80px" borderRadius="md" />
-          <Skeleton height="120px" borderRadius="md" />
-        </VStack>
+        {error ? (
+          <Card>
+            <CardBody>
+              <Text color="fg.muted" role="alert">
+                {tHousehold('loadError')}
+              </Text>
+            </CardBody>
+          </Card>
+        ) : (
+          <VStack align="stretch" spacing={4}>
+            <Skeleton height="80px" borderRadius="md" />
+            <Skeleton height="120px" borderRadius="md" />
+          </VStack>
+        )}
       </SubPageShell>
     );
   }

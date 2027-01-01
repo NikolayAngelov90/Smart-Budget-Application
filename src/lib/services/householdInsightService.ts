@@ -9,6 +9,7 @@
 
 import { startOfMonth, subMonths, addDays, min as minDate, format } from 'date-fns';
 import { createClient } from '@/lib/supabase/server';
+import { currentHouseholdId } from '@/lib/services/currentHousehold';
 import { generateHouseholdInsights } from '@/lib/ai/householdInsightEngine';
 import { currentCategories } from '@/lib/categories/currentCategories';
 import { logger } from '@/lib/utils/logger';
@@ -30,12 +31,7 @@ export async function getHouseholdInsights(
 ): Promise<HouseholdInsight[]> {
   const supabase = await createClient();
 
-  const { data: membership } = await supabase
-    .from('household_members')
-    .select('household_id')
-    .eq('user_id', userId)
-    .maybeSingle();
-  const householdId = membership?.household_id ?? null;
+  const householdId = await currentHouseholdId(supabase, userId);
   if (!householdId) return [];
 
   // Compare EQUAL-LENGTH windows: current month-to-date vs the previous month's same span.

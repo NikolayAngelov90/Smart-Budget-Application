@@ -41,7 +41,9 @@ function hub(role: 'admin' | 'member', count: number, preset: string | null) {
     baseCurrency: 'EUR',
     pendingCount: 0,
   });
-  as(useAllowance, { status: { allowance: { monthly_amount: 150, currency: 'EUR' } } });
+  as(useAllowance, {
+    status: { allowance: { household_id: 'h', monthly_amount: 150, currency: 'EUR' } },
+  });
   render(
     <NextIntlClientProvider locale="bg" messages={bg}>
       <ChakraProvider>

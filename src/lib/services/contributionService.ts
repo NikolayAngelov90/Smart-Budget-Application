@@ -15,6 +15,7 @@
 
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import { NotHouseholdMemberError } from '@/lib/services/householdService';
+import { currentHouseholdId } from '@/lib/services/currentHousehold';
 import { logger } from '@/lib/utils/logger';
 import type {
   ContributionSummary,
@@ -73,12 +74,7 @@ export async function setContribution(userId: string, percentage: number): Promi
 export async function getContributionSummary(userId: string): Promise<ContributionSummary> {
   const supabase = await createClient();
 
-  const { data: membership } = await supabase
-    .from('household_members')
-    .select('household_id')
-    .eq('user_id', userId)
-    .maybeSingle();
-  const householdId = membership?.household_id ?? null;
+  const householdId = await currentHouseholdId(supabase, userId);
   if (!householdId) {
     return { total: 0, splits: [], baseCurrency: '', pendingCount: 0 };
   }

@@ -1137,7 +1137,7 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
 
 - source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, E3)
   summary: **An allowance stays with a former household.** `getAllowance` filters by person only and the row is unique per person AND household. After moving to another household the old amount is shown as the current one (on /household/money, and since 17-7 on the hub); once a new one is set there are two rows and the read fails for good.
-  status: OPEN, small, worth doing soon: a real failure, in a rare case.
+  status: DONE 2027-01-01 (`household-polish-2027-01-01.md`).
 - source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, E4)
   summary: **The household's "this month" is the server's month**, and the saved answer carries no date: on the 1st the last month's total can stand there until the read returns. Older than 17-7; the figure is now also on the hub.
   status: OPEN, low.
@@ -1146,15 +1146,25 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   status: OPEN, low.
 - source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, E7)
   summary: **The household sub-pages send a member away when the first household read fails.** They redirect on "no household" without asking whether anything was read; `useHousehold().isKnown` (17-7) now tells.
-  status: OPEN, small.
+  status: DONE 2027-01-01 (`household-polish-2027-01-01.md`).
 - source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, E8)
   summary: **A failed membership lookup is answered as an empty 200** by category-totals and members.
-  status: OPEN, small (degradation policy).
+  status: DONE 2027-01-01 (`household-polish-2027-01-01.md`).
 - source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, record)
   summary: **CombinedSpendingCard and HouseholdInsightsCard say "nothing yet" when their read fails.**
-  status: OPEN, small (degradation policy).
+  status: DONE 2027-01-01 (`household-polish-2027-01-01.md`).
 - source_spec: `_bmad-output/implementation-artifacts/17-7-household-hub.md` (review, A8)
   summary: **The goals read makes one database call per shared goal**; the hub needs only their number.
+  status: OPEN, low.
+
+## Found while fixing the household faults (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/household-polish-2027-01-01.md`
+  summary: **SharedGoalsCard says "no goals yet", and AllowanceCard "not set", when their read failed.** The same fault as the two cards fixed there; not asked for.
+  status: OPEN, small (degradation policy).
+- source_spec: `_bmad-output/implementation-artifacts/household-polish-2027-01-01.md`
+  summary: **Four writes answer a failed membership lookup with a refusal.** Creating a shared category and paying into a shared goal say "you are in no household", removing a member says "not found", and accepting an invitation takes it as "in no household" (the unique index still stops a second membership). Nothing wrong is saved; the reason given is untrue.
+  evidence: `src/app/api/categories/route.ts` POST, `householdGoalService` contribute, `householdMemberService.removeMember` target, `invitationService.isUserInHousehold`. `currentHouseholdId()` throws and fits the first.
   status: OPEN, low.
 
 ## ON THE BOARD, ONE STORY: 17-11 subscriptions table integrity (Niki, 2027-01-01: after 17-7)

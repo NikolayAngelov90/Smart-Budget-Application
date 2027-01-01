@@ -30,8 +30,9 @@ import { useCategoryName } from '@/lib/hooks/useCategoryName';
 export function CombinedSpendingCard() {
   const locale = useAppLocale();
   const t = useTranslations('householdDashboard');
+  const tDashboard = useTranslations('dashboard');
   const shownName = useCategoryName();
-  const { totals, baseCurrency, pendingCount, isLoading } = useHouseholdCategoryTotals();
+  const { totals, baseCurrency, pendingCount, isLoading, error } = useHouseholdCategoryTotals();
 
   const max = totals.reduce((m, c) => Math.max(m, Number(c.total)), 0);
 
@@ -48,7 +49,13 @@ export function CombinedSpendingCard() {
             </Text>
           </Box>
 
-          {isLoading ? (
+          {error && totals.length === 0 ? (
+            // Not "nothing yet": that is not known. Before the loading state, which every retry
+            // enters again. A failed refresh keeps what is already shown.
+            <Text fontSize="sm" color="fg.muted" role="alert">
+              {tDashboard('failedToLoadDescription')}
+            </Text>
+          ) : isLoading ? (
             // Skeleton lines, not nothing: an empty card read as "no data" for a moment, and
             // the accessibility gate (which waits for skeletons) measured it unloaded (17-3).
             <VStack

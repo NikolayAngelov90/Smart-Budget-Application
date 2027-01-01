@@ -97,6 +97,26 @@ describe('HubRow', () => {
     expect(screen.getByText('What the others see')).toHaveStyle({ '--chakra-line-clamp': '2' });
   });
 
+  it("valuePosition='wrap', narrower than 430 px: every value under its title (2027-01-01)", () => {
+    const narrow = (el: Element) =>
+      [...document.styleSheets]
+        .flatMap((sheet) => [...sheet.cssRules])
+        .filter((r): r is CSSMediaRule => 'media' in r && /max-width: ?429px/.test(r.cssText))
+        .flatMap((r) => [...r.cssRules] as CSSStyleRule[])
+        .filter((r) => el.matches(r.selectorText))
+        .map((r) => r.cssText.match(/flex-basis: ?([^;]+);/)?.[1]);
+    wrap(
+      <>
+        <HubRow href="/a" title="Shared goals" value="1 goal" valuePosition="wrap" />
+        <HubRow href="/b" title="Members" value="" isLoading valuePosition="wrap" />
+        <HubRow href="/c" title="Language" value="English" />
+      </>
+    );
+    expect(narrow(screen.getByText('1 goal'))).toEqual(['100%']);
+    expect(narrow(document.querySelector('.chakra-skeleton')!.parentElement!)).toEqual(['100%']);
+    expect(narrow(screen.getByText('English'))).toEqual([]);
+  });
+
   it('by default a row stays on one line: the title is clamped, the value does not wrap', () => {
     wrap(<HubRow href="/x" title="Notifications" description="Push" value="On" />);
     expect(screen.getByText('Push')).toHaveStyle({ '--chakra-line-clamp': '1' });

@@ -31,6 +31,7 @@ import {
 import { LockIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import { useAllowance } from '@/lib/hooks/useAllowance';
+import { useHousehold } from '@/lib/hooks/useHousehold';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import { getEnabledCurrencies } from '@/lib/config/currencies';
@@ -45,7 +46,10 @@ export function AllowanceCard() {
   const tCommon = useTranslations('common');
   const toast = useToast();
   const errorText = useErrorText();
-  const { status, isLoading, mutate } = useAllowance();
+  const { status: saved, isLoading, mutate } = useAllowance();
+  const { household } = useHousehold();
+  // The browser's saved copy can still be the former household's for a moment after a move.
+  const status = saved?.allowance?.household_id === household?.id ? saved : null;
 
   const [isEditing, setIsEditing] = useState(false);
   const [amount, setAmount] = useState('');

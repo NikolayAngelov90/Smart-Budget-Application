@@ -34,11 +34,21 @@ export interface HubRowProps extends HubTopic {
    * 'end' (default): a short value at the right ("2 члена"). 'below': the value on its own line
    * under the title, for values that are sentences ("~1240 € до края на месеца"), which would
    * squeeze the title at 430 px (the Анализи hub on a phone, 17-4). 'wrap': at the right; on a
-   * phone, when it does not fit next to the title, on a line under it. A long title or
+   * phone, when it does not fit next to the title, on a line under it (narrower than 430 px:
+   * always). A long title or
    * description takes two lines, so nothing is cut off at 360 px or on a small desktop (17-7).
    */
   valuePosition?: 'end' | 'below' | 'wrap';
 }
+
+/**
+ * For 'wrap', on a phone narrower than 430 px EVERY value is under its title: there some fit beside
+ * it and some do not, and the list looked ragged (Niki, 2027-01-01). Not a theme breakpoint: the
+ * line is where the longest title and value stop fitting, not where a layout changes.
+ */
+const UNDER_ON_A_NARROW_PHONE = {
+  '@media screen and (max-width: 429px)': { flexBasis: '100%', textAlign: 'left' },
+} as const;
 
 export function HubRow({
   href,
@@ -92,7 +102,9 @@ export function HubRow({
     </VStack>
   );
   const valueAtEnd = valueBelow ? null : !dim && isLoading ? (
-    <Skeleton height="16px" width="64px" borderRadius="sm" flexShrink={0} />
+    <Box flexShrink={0} sx={wraps ? UNDER_ON_A_NARROW_PHONE : undefined}>
+      <Skeleton height="16px" width="64px" borderRadius="sm" />
+    </Box>
   ) : hasValue ? (
     <Box
       fontWeight="semibold"
@@ -100,7 +112,10 @@ export function HubRow({
       color="fg"
       textAlign="right"
       flexShrink={0}
-      sx={{ fontVariantNumeric: 'tabular-nums' }}
+      sx={{
+        fontVariantNumeric: 'tabular-nums',
+        ...(wraps ? UNDER_ON_A_NARROW_PHONE : {}),
+      }}
     >
       {value}
     </Box>

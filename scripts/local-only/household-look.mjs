@@ -11,12 +11,12 @@
  * The same three people open both apps: the OWNER (ui-audit-look.mjs's person, with a preset), an
  * ordinary MEMBER of that household (with an allowance of their own) and NOBODY (in no household).
  * For each: /household at phone 430, phone 360, desktop (Bulgarian) and 360 in English, and
- * /household/spending where it exists, and /household at 1024 (a small desktop). NOBODY has an
+ * /household/spending, and /household at 1024 (a small desktop). NOBODY has an
  * invitation waiting. "sent" compares, for the household pages together, which of the routes that can
  * hold another person's data (households, allowance, invitations) answered each person, and with
  * what. FAILS when the two apps sent different things, a text is cut off, a page is wider than the
- * screen, or on a desktop a row's value is not at the right of its title. Everyone created is
- * deleted at the end.
+ * screen, on a desktop a row's value is not at the right of its title, or at 360 px one is not
+ * under it. Everyone created is deleted at the end.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -96,8 +96,18 @@ const inspect = () => {
       return value && value.getBoundingClientRect().left < title.right;
     })
     .map((row) => row.textContent.trim());
+  // At 360 px each row's value stands under its title (Niki, 2027-01-01), starting where it does.
+  const beside = [...content.querySelectorAll('[data-hub-row]')]
+    .filter((row) => {
+      const title = row.querySelector('p').getBoundingClientRect();
+      const value = row.querySelector('p').parentElement.nextElementSibling;
+      const at = value?.getBoundingClientRect();
+      return at && (at.top < title.bottom - 1 || Math.abs(at.left - title.left) > 1);
+    })
+    .map((row) => row.textContent.trim());
   return {
     low,
+    beside,
     content: Math.round(content.getBoundingClientRect().height),
     top: scroller ? Math.ceil(scroller.getBoundingClientRect().top + scroller.scrollHeight) : 0,
     wider: document.documentElement.scrollWidth > window.innerWidth,
@@ -173,10 +183,7 @@ export default async function householdLook({ page, context, base, signIn }) {
       result[who] = {};
       const sent = {};
       for (const [app, url] of apps) {
-        const pages = [
-          '/household',
-          ...(who !== 'nobody' && app === 'after' ? ['/household/spending'] : []),
-        ];
+        const pages = ['/household', ...(who !== 'nobody' ? ['/household/spending'] : [])];
         sent[app] = {};
         const into = (result[who][app] = {});
         for (const [label, options, lang] of SHOTS) {
@@ -199,6 +206,9 @@ export default async function householdLook({ page, context, base, signIn }) {
               ...(seen.wider ? { WIDER: true } : {}),
               ...(seen.cut.length ? { CUT: seen.cut } : {}),
               ...(!options.isMobile && seen.low.length ? { VALUE_BELOW: seen.low } : {}),
+              ...(options.viewport.width < 430 && seen.beside.length
+                ? { VALUE_BESIDE: seen.beside }
+                : {}),
             };
             // The app scrolls inside its own container: as tall as its content, then captured.
             await opened.page.setViewportSize({
@@ -236,7 +246,7 @@ export default async function householdLook({ page, context, base, signIn }) {
     writeFileSync(path.join(out, 'household-look.json'), JSON.stringify(result, null, 1));
     // Only this branch has to be right; main cut a title off at 360 px.
     const now = JSON.stringify(Object.values(result).map((r) => [r.after, r.sent]));
-    const faults = now.match(/WIDER|CUT|VALUE_BELOW|"sameAsBefore":false/g);
+    const faults = now.match(/WIDER|CUT|VALUE_BELOW|VALUE_BESIDE|"sameAsBefore":false/g);
     if (faults) throw new Error(`household-look: ${faults.join(', ')} (see ${out})`);
     return result;
   } finally {

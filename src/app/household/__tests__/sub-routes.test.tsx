@@ -78,6 +78,7 @@ const asMember = (role: 'admin' | 'member' = 'admin') =>
     household: { id: 'h', name: 'Home', role } as never,
     isKnown: true,
     isLoading: false,
+    isValidating: false,
     error: undefined,
     mutate: jest.fn(),
   });
@@ -153,6 +154,7 @@ describe('membership gate', () => {
       household: null,
       isKnown: true,
       isLoading: false,
+      isValidating: false,
       error: undefined,
       mutate: jest.fn(),
     });
@@ -171,6 +173,7 @@ describe('membership gate', () => {
       household: null,
       isKnown: false,
       isLoading: true,
+      isValidating: true,
       error: undefined,
       mutate: jest.fn(),
     });
@@ -180,6 +183,55 @@ describe('membership gate', () => {
     // Redirecting on `isLoading` would bounce every member off their own
     // sub-page on a cold load, before the household had arrived.
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  // Each of these sent a member away from their own page (2027-01-01).
+  it.each([
+    ['could not be read', false],
+    ['could not be read, and is being tried again', true],
+  ])('%s: says so, with the way back, and stays', (_, retrying) => {
+    mockHousehold.mockReturnValue({
+      household: null,
+      isKnown: false,
+      isLoading: retrying,
+      isValidating: retrying,
+      error: new Error('500'),
+      mutate: jest.fn(),
+    });
+    renderIt(<GoalsPage />);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('loadError');
+    expect(screen.getByRole('link', { name: 'backToHousehold' })).toBeInTheDocument();
+    expect(screen.queryByTestId('section-goals')).not.toBeInTheDocument();
+    expect(document.querySelector('.chakra-skeleton')).toBeNull();
+  });
+
+  it('a saved "in no household", while the real answer is on its way: waits for it', () => {
+    mockHousehold.mockReturnValue({
+      household: null,
+      isKnown: true,
+      isLoading: false,
+      isValidating: true,
+      error: undefined,
+      mutate: jest.fn(),
+    });
+    renderIt(<GoalsPage />);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('a failed refresh keeps the page already shown', () => {
+    mockHousehold.mockReturnValue({
+      household: { id: 'h', name: 'Home', role: 'admin' } as never,
+      isKnown: true,
+      isLoading: false,
+      isValidating: false,
+      error: new Error('500'),
+      mutate: jest.fn(),
+    });
+    renderIt(<GoalsPage />);
+    expect(screen.getByTestId('section-goals')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 
