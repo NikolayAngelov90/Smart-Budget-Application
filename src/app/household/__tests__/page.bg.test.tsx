@@ -99,3 +99,11 @@ it.each([
 ])('the preset %s is „%s“', (preset, name) => {
   expect(hub('member', 2, preset).rows[2]![1]).toBe(name);
 });
+
+it('the texts Niki gave on 2027-01-01', () => {
+  hub('admin', 1, null);
+  expect(
+    screen.getByText('Общи разходи по категории и анализи за домакинството')
+  ).toBeInTheDocument();
+  expect(screen.getByText('Цели, за които спестявате заедно')).toBeInTheDocument();
+});

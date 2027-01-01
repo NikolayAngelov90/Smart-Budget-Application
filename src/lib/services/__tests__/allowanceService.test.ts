@@ -56,6 +56,21 @@ beforeEach(() => jest.clearAllMocks());
 const MEMBER = { data: { household_id: 'h-1' }, error: null };
 const FORMER = { ...ALLOWANCE, id: 'allw-0', household_id: 'h-0', monthly_amount: 90 };
 
+describe('the allowance rows could not be read or deleted: an error, not "none" and not done', () => {
+  it.each([
+    ['getAllowance', () => getAllowance('user-1')],
+    ['deleteAllowance', () => deleteAllowance('user-1')],
+  ])('%s', async (_, act) => {
+    mockCreateClient.mockResolvedValue(
+      clientWith({
+        household_members: MEMBER,
+        personal_allowances: { data: null, error: { message: 'down' } },
+      }).client as never
+    );
+    await expect(act()).rejects.toThrow('allowance');
+  });
+});
+
 describe('getAllowance', () => {
   const given = (household_members: unknown, rows: unknown[]) =>
     mockCreateClient.mockResolvedValue(

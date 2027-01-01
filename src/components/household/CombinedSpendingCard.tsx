@@ -51,7 +51,7 @@ export function CombinedSpendingCard() {
 
           {error && totals.length === 0 ? (
             // Not "nothing yet": that is not known. Before the loading state, which every retry
-            // enters again. A failed refresh keeps what is already shown.
+            // enters again. A failed refresh keeps the rows already shown.
             <Text fontSize="sm" color="fg.muted" role="alert">
               {tDashboard('failedToLoadDescription')}
             </Text>

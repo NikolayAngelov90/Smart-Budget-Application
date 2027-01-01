@@ -46,10 +46,13 @@ export function AllowanceCard() {
   const tCommon = useTranslations('common');
   const toast = useToast();
   const errorText = useErrorText();
-  const { status: saved, isLoading, mutate } = useAllowance();
+  const tDashboard = useTranslations('dashboard');
+  const { status: saved, isLoading, error, mutate } = useAllowance();
   const { household } = useHousehold();
-  // The browser's saved copy can still be the former household's for a moment after a move.
-  const status = saved?.allowance?.household_id === household?.id ? saved : null;
+  // The browser's saved copy can still be the former household's after a move: not an answer for
+  // this one, so neither its amount nor "none set" is shown.
+  const isFormer = !!saved?.allowance && saved.allowance.household_id !== household?.id;
+  const status = isFormer ? null : saved;
 
   const [isEditing, setIsEditing] = useState(false);
   const [amount, setAmount] = useState('');
@@ -95,7 +98,10 @@ export function AllowanceCard() {
     }
   };
 
-  if (isLoading) return null;
+  // No amount, and the last read failed: whether there is one is not known. No "Set up" either,
+  // which would write over an amount the person cannot see.
+  const isUnread = !!error && !allowance;
+  if ((isLoading || isFormer) && !isUnread && !isEditing) return null;
 
   const remaining = allowance ? allowance.monthly_amount - spent : 0;
   const pct =
@@ -113,7 +119,7 @@ export function AllowanceCard() {
           </Heading>
           <Icon as={LockIcon} boxSize={3} color="fg.subtle" aria-hidden />
         </HStack>
-        {!isEditing && (
+        {!isEditing && !isUnread && (
           <Button size="sm" variant="ghost" onClick={beginEdit} minH={{ base: '44px', sm: '32px' }}>
             {allowance ? t('edit') : t('setup')}
           </Button>
@@ -204,6 +210,10 @@ export function AllowanceCard() {
             </Text>
           )}
         </VStack>
+      ) : isUnread ? (
+        <Text fontSize="sm" color="fg.muted" role="alert">
+          {tDashboard('failedToLoadDescription')}
+        </Text>
       ) : (
         <Text fontSize="sm" color="fg.muted">
           {t('none')}

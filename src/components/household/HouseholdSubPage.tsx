@@ -16,7 +16,7 @@
  * for every route underneath, so adding it here would nest two app shells.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardBody, Skeleton, Text, VStack } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
@@ -35,15 +35,19 @@ export function HouseholdSubPage({ titleKey, descriptionKey, children }: Househo
   const t = useTranslations('householdDashboard');
   const router = useRouter();
   const tHousehold = useTranslations('household');
-  const { household, isKnown, isValidating, error } = useHousehold();
+  const { household, isKnown, isValidating, error, mutate } = useHousehold();
 
   // Sent back only on an ANSWER that they are in no household. Not on a failed read (a member was
   // sent away), nor on this browser's saved copy while the real answer is on its way (someone who
-  // joined on another device).
-  const shouldRedirect = isKnown && !household && !error && !isValidating;
+  // joined on another device). Inside an open app SWR's first render gives that copy with nothing
+  // under way yet, so unless a read was seen here, one is asked for first.
+  const saysNone = isKnown && !household && !error && !isValidating;
+  const [hasAsked, setHasAsked] = useState(false);
   useEffect(() => {
-    if (shouldRedirect) router.replace('/household');
-  }, [shouldRedirect, router]);
+    if (isValidating) setHasAsked(true);
+    else if (saysNone && hasAsked) router.replace('/household');
+    else if (saysNone) void mutate();
+  }, [saysNone, isValidating, hasAsked, mutate, router]);
 
   // While we do not yet know, and while the redirect is in flight, show the shell's skeleton rather
   // than a flash of an empty group; when it could not be read, say so.

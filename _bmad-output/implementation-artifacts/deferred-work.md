@@ -1161,11 +1161,17 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
 
 - source_spec: `_bmad-output/implementation-artifacts/household-polish-2027-01-01.md`
   summary: **SharedGoalsCard says "no goals yet", and AllowanceCard "not set", when their read failed.** The same fault as the two cards fixed there; not asked for.
-  status: OPEN, small (degradation policy).
+  status: DONE 2027-01-02, same PR (with members and contributions, which showed nothing).
 - source_spec: `_bmad-output/implementation-artifacts/household-polish-2027-01-01.md`
-  summary: **Four writes answer a failed membership lookup with a refusal.** Creating a shared category and paying into a shared goal say "you are in no household", removing a member says "not found", and accepting an invitation takes it as "in no household" (the unique index still stops a second membership). Nothing wrong is saved; the reason given is untrue.
-  evidence: `src/app/api/categories/route.ts` POST, `householdGoalService` contribute, `householdMemberService.removeMember` target, `invitationService.isUserInHousehold`. `currentHouseholdId()` throws and fits the first.
+  summary: **Three writes answer a failed membership lookup with a refusal.** Creating a shared category and paying into a shared goal say "you are in no household" and removing a member says "not found". Nothing wrong is saved; the reason given is untrue. (The fourth, accepting an invitation, could save a second membership: fixed in the same PR.)
+  evidence: `src/app/api/categories/route.ts` POST, `householdGoalService` contribute, `householdMemberService.removeMember` target. `currentHouseholdId()` throws and fits the first.
   status: OPEN, low.
+- source_spec: `_bmad-output/implementation-artifacts/household-polish-2027-01-01.md` (review, 2027-01-02)
+  summary: **After a move, the browser's saved members, goals, spending and insights are still the former household's** until each is read again. Only the allowance is checked against the current household. Clearing them when the household changes would do it.
+  status: OPEN, small.
+- source_spec: `_bmad-output/implementation-artifacts/household-polish-2027-01-01.md` (review, 2027-01-02)
+  summary: **Nothing in the database stops one person being in two households.** `household_members` is unique on (household, person), not on the person; the service looks first and then writes, so two at the same moment both pass. From then on every household read of that person fails. Needs a migration: a unique index on `user_id`, after counting production for such rows.
+  status: OPEN, needs Niki's decision (migration).
 
 ## ON THE BOARD, ONE STORY: 17-11 subscriptions table integrity (Niki, 2027-01-01: after 17-7)
 

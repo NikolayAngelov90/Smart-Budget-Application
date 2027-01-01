@@ -159,7 +159,13 @@ describe('membership gate', () => {
       mutate: jest.fn(),
     });
 
-    renderIt(ui);
+    // A read was seen here, and it answered "in no household".
+    const answer = mockHousehold();
+    mockHousehold.mockReturnValue({ ...answer, isValidating: true });
+    const { rerender } = renderIt(ui);
+    expect(mockReplace).not.toHaveBeenCalled();
+    mockHousehold.mockReturnValue(answer);
+    rerender(<ChakraProvider>{React.cloneElement(ui)}</ChakraProvider>);
 
     expect(mockReplace).toHaveBeenCalledWith('/household');
     // …and shows no group content on the way out.
@@ -218,6 +224,22 @@ describe('membership gate', () => {
     renderIt(<GoalsPage />);
     expect(mockReplace).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['known to be in none, but the last read failed', true, new Error('500')],
+    ['nobody has answered, and nothing is under way', false, undefined],
+  ])('%s: stays', (_, isKnown, error) => {
+    const state = { household: null, isLoading: false, mutate: jest.fn() };
+    mockHousehold.mockReturnValue({ ...state, isKnown, error, isValidating: true });
+    const { rerender } = renderIt(<GoalsPage />);
+    mockHousehold.mockReturnValue({ ...state, isKnown, error, isValidating: false });
+    rerender(
+      <ChakraProvider>
+        <GoalsPage />
+      </ChakraProvider>
+    );
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('a failed refresh keeps the page already shown', () => {

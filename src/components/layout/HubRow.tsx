@@ -43,8 +43,8 @@ export interface HubRowProps extends HubTopic {
 
 /**
  * For 'wrap', on a phone narrower than 430 px EVERY value is under its title: there some fit beside
- * it and some do not, and the list looked ragged (Niki, 2027-01-01). Not a theme breakpoint: the
- * line is where the longest title and value stop fitting, not where a layout changes.
+ * it and some do not, and the list looked ragged (Niki, 2027-01-01). Not a theme breakpoint:
+ * 430 px is the width Niki kept as it is, where only the longest row still wraps.
  */
 const UNDER_ON_A_NARROW_PHONE = {
   '@media screen and (max-width: 429px)': { flexBasis: '100%', textAlign: 'left' },

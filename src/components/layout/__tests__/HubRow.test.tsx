@@ -104,7 +104,7 @@ describe('HubRow', () => {
         .filter((r): r is CSSMediaRule => 'media' in r && /max-width: ?429px/.test(r.cssText))
         .flatMap((r) => [...r.cssRules] as CSSStyleRule[])
         .filter((r) => el.matches(r.selectorText))
-        .map((r) => r.cssText.match(/flex-basis: ?([^;]+);/)?.[1]);
+        .map((r) => /flex-basis: ?100%/.test(r.cssText) && /text-align: ?left/.test(r.cssText));
     wrap(
       <>
         <HubRow href="/a" title="Shared goals" value="1 goal" valuePosition="wrap" />
@@ -112,8 +112,8 @@ describe('HubRow', () => {
         <HubRow href="/c" title="Language" value="English" />
       </>
     );
-    expect(narrow(screen.getByText('1 goal'))).toEqual(['100%']);
-    expect(narrow(document.querySelector('.chakra-skeleton')!.parentElement!)).toEqual(['100%']);
+    expect(narrow(screen.getByText('1 goal'))).toEqual([true]);
+    expect(narrow(document.querySelector('.chakra-skeleton')!.parentElement!)).toEqual([true]);
     expect(narrow(screen.getByText('English'))).toEqual([]);
   });
 

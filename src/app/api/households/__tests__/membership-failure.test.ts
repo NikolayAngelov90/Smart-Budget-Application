@@ -40,11 +40,16 @@ const ROUTES: [string, () => Promise<Response>][] = [
 describe.each(ROUTES)('GET %s', (_, get) => {
   it('the membership could not be read: 500', async () => {
     answering({ data: null, error: { message: 'down' } });
-    expect((await get()).status).toBe(500);
+    const response = await get();
+    expect(response.status).toBe(500);
+    expect(await response.json()).not.toHaveProperty('data');
   });
 
   it('in no household: 200 and nothing', async () => {
     answering({ data: null, error: null });
-    expect((await get()).status).toBe(200);
+    const response = await get();
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    expect(JSON.stringify(data)).not.toMatch(/"(id|user_id|category_id)"/);
   });
 });
