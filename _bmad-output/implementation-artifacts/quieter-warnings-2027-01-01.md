@@ -163,6 +163,11 @@ clock was already in the next month in this machine's time zone; both tests corr
      Tests:       1 failed, 27 passed, 28 total
 ```
 
+CI's database run failed once on this PR (1 of 274, `currency-notes.rls.test.ts`): its test category
+cost exactly 100 once a month, which the new rule rightly calls a bill, so the message it expected at
+95 did not come. Its history now varies (60, 100, 140, the same average); what it tests, the waiting
+amounts, is unchanged. I had pushed without running the database suites locally.
+
 Cost, both builds (a scratch timing script, interleaved; the page with `scripts/local-only/home-look.mjs`;
 measured before the review fixes, which add no read to these routes) (production builds on the local stack, the same person, asked in turn, 60
 requests each):
