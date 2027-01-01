@@ -532,7 +532,7 @@ export default function TransactionEntryModal({
       console.error(`Error ${mode === 'edit' ? 'updating' : 'creating'} transaction:`, error);
       // The tag may be a former household's allowance, from this browser's saved copy: the server
       // refuses it. Read it again, so the next try sends the current one, or none.
-      if (canTagAllowance && useAllowanceTag) void refreshAllowance().catch(() => undefined);
+      if (canTagAllowance && useAllowanceTag) void refreshAllowance();
       toast({
         title: t('failedToSave'),
         description: errorText(error),
