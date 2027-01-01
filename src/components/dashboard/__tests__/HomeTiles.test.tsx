@@ -20,6 +20,7 @@ jest.mock('next-intl', () => ({
 }));
 
 let mockCategories: Record<string, unknown>;
+let mockEstimate: string | undefined;
 jest.mock('@/lib/insightsHub/useInsightsTopics', () => ({
   useCategoriesTopic: () => mockCategories,
   useForecastTopic: () => ({
@@ -28,6 +29,7 @@ jest.mock('@/lib/insightsHub/useInsightsTopics', () => ({
     title: 'hub.tile.forecast',
     isLoading: false,
     value: 'hub.tile.forecastValue(~1358 €)',
+    estimate: mockEstimate,
   }),
 }));
 let mockBudgets: {
@@ -51,6 +53,7 @@ beforeEach(() => {
   mockGamification = true;
   insightsTotal = 3;
   insightsFail = false;
+  mockEstimate = '1358 €';
   mockCategories = {
     id: 'categories',
     href: '/insights/categories',
@@ -155,5 +158,19 @@ describe('HomeTiles', () => {
     );
     expect(tile('/budgets')).toHaveTextContent('budgets.loadFailed');
     await waitFor(() => expect(tile('/insights')).toHaveTextContent('insights.failedToLoad'));
+  });
+
+  it('Прогноза: expenses of the whole month, on two lines, never „до края“ next to „Остават“ (Niki, 2027-01-01)', () => {
+    renderTiles();
+    expect(tile('/insights/forecast')).toHaveTextContent('hub.tile.forecastMonth(1358 €)');
+    expect(tile('/insights/forecast')).toHaveTextContent('hub.tile.forecastMonthHint');
+    expect(tile('/insights/forecast')).not.toHaveTextContent('forecastValue');
+  });
+
+  it('Прогноза without a figure yet: what the topic says, no hint about a whole month', () => {
+    mockEstimate = undefined;
+    renderTiles();
+    expect(tile('/insights/forecast')).toHaveTextContent('hub.tile.forecastValue');
+    expect(tile('/insights/forecast')).not.toHaveTextContent('forecastMonthHint');
   });
 });

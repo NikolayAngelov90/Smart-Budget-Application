@@ -10,12 +10,14 @@
 
 import { createServiceRoleClient } from '@/lib/supabase/server';
 import { differenceInDays, subMonths } from 'date-fns';
+import { getLatestExpenseOn } from '@/lib/subscriptions/latestExpense';
 import { logger } from '@/lib/utils/logger';
 import { toLocalISODate } from '@/lib/utils/date';
 import {
   FREQUENCY_NOMINAL_DAYS,
   UNUSED_MULTIPLIER,
   isChargeLate,
+  isOverdue,
 } from '@/lib/subscriptions/counting';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
@@ -396,11 +398,12 @@ export async function detectSubscriptions(userId: string): Promise<DetectionOutc
 }
 
 /**
- * Flag subscriptions as unused if their expected next charge is late by more than 1.5x the
- * frequency interval (`isChargeLate`), whatever the person recorded since. The rule of 2026-12-25
- * for KEPT ones (overdue only when other expenses were recorded after the due day) does not
- * apply here: Niki asked for a report before this check changes. Returns how many rows were
- * really changed.
+ * Keep "possibly unused" true by the one shared rule (`isOverdue`, the rule kept ones leave the
+ * totals by): no charge for more than 1.5 intervals AND other expenses recorded after the day it
+ * was due (Niki, 2027-01-01). Someone who recorded nothing has not shown that they stopped paying.
+ * An ACTIVE one the rule holds for is flagged; a flagged one it does not hold for (flagged by the
+ * older rule, which looked at the charge alone) is active again. Only the system sets this flag:
+ * what the person chose (kept, removed) is never read here. Returns how many were really flagged.
  */
 export async function flagUnusedSubscriptions(userId: string): Promise<number> {
   const supabase = createServiceRoleClient();
@@ -410,33 +413,37 @@ export async function flagUnusedSubscriptions(userId: string): Promise<number> {
     .from('detected_subscriptions')
     .select('*')
     .eq('user_id', userId)
-    .eq('status', 'active');
+    .in('status', ['active', 'unused']);
 
   if (error) {
     logger.error('SubscriptionService', `Error fetching subscriptions for user ${userId}:`, error);
     throw error;
   }
 
-  if (!subscriptions || subscriptions.length === 0) {
-    return 0;
-  }
+  // The latest expense is only asked for when it can change something: an active one whose charge
+  // is late, or one already flagged.
+  const open = (subscriptions ?? []).filter(
+    (sub) => sub.status === 'unused' || isChargeLate(sub, now)
+  );
+  if (open.length === 0) return 0;
+  const lastExpenseOn = await getLatestExpenseOn(supabase, userId);
 
   let flaggedCount = 0;
 
-  for (const sub of subscriptions) {
-    if (isChargeLate(sub, now)) {
-      const { data, error: updateError } = await supabase
-        .from('detected_subscriptions')
-        .update({ status: 'unused' as SubscriptionStatus })
-        .eq('id', sub.id)
-        // Only while it is still active: a removal or a Keep since the read stands.
-        .eq('status', 'active')
-        .select('id');
-      if (updateError) {
-        logger.warn('SubscriptionService', `[SUBS_UNUSED] update failed: ${updateError.message}`);
-      } else if (data && data.length > 0) {
-        flaggedCount++;
-      }
+  for (const sub of open) {
+    const status: SubscriptionStatus = isOverdue(sub, now, lastExpenseOn) ? 'unused' : 'active';
+    if (status === sub.status) continue;
+    const { data, error: updateError } = await supabase
+      .from('detected_subscriptions')
+      .update({ status })
+      .eq('id', sub.id)
+      // Only while it is still as read: a removal or a Keep since then stands.
+      .eq('status', sub.status)
+      .select('id');
+    if (updateError) {
+      logger.warn('SubscriptionService', `[SUBS_UNUSED] update failed: ${updateError.message}`);
+    } else if (status === 'unused' && data && data.length > 0) {
+      flaggedCount++;
     }
   }
 

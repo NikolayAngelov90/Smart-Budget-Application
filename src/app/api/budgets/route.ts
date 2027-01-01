@@ -15,9 +15,13 @@ import {
   CategoryNotBudgetableError,
 } from '@/lib/services/budgetService';
 import { budgetStatusFor } from '@/lib/ai/budgetResolver';
+import { HISTORY_MONTHS, regularBillCategories } from '@/lib/budgets/regularBill';
 import { toLocalISODate, resolveClientToday } from '@/lib/utils/date';
 import { logger } from '@/lib/utils/logger';
 import type { BudgetsResponse, BudgetSummary } from '@/types/database.types';
+
+/** The API answers with at most this many rows and does not say there are more (max_rows). */
+const HISTORY_ROWS = 1000;
 import { periodTotals, storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
 import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { errorBody } from '@/lib/errors/errorCodes';
@@ -75,9 +79,14 @@ export async function GET(request: NextRequest) {
     const monthStart = toLocalISODate(new Date(today.getFullYear(), today.getMonth(), 1));
     const monthEnd = toLocalISODate(new Date(today.getFullYear(), today.getMonth() + 1, 0));
     const categoryIds = budgets.map((b) => b.category_id);
+    const historyStart = toLocalISODate(
+      new Date(today.getFullYear(), today.getMonth() - HISTORY_MONTHS, 1)
+    );
 
-    // One query for names/colors, one for current-month spend — no N+1.
-    const [categoriesResult, spendResult] = await Promise.all([
+    // One query for names/colors, one for current-month spend, one for the months that tell a
+    // regular bill (apart from the month's, so a long history can never crowd out this month's
+    // rows) — in parallel, no N+1.
+    const [categoriesResult, spendResult, historyResult] = await Promise.all([
       supabase.from('categories').select('id, name, color, system_key').in('id', categoryIds),
       supabase
         .from('transactions')
@@ -87,10 +96,31 @@ export async function GET(request: NextRequest) {
         .gte('date', monthStart)
         .lte('date', monthEnd)
         .in('category_id', categoryIds),
+      supabase
+        .from('transactions')
+        .select(`category_id, date, ${STORED_AMOUNT_COLUMNS}`)
+        .eq('user_id', user.id)
+        .eq('type', 'expense')
+        .gte('date', historyStart)
+        .lt('date', monthStart)
+        .in('category_id', categoryIds)
+        .limit(HISTORY_ROWS),
     ]);
 
     if (categoriesResult.error) throw categoriesResult.error;
     if (spendResult.error) throw spendResult.error;
+    // Enrichment (docs/api-conventions.md#Error-Handling): without the WHOLE history no category
+    // is known to be a bill, so each keeps the ordinary 80% warning.
+    const history = historyResult.data ?? [];
+    const historyKnown = !historyResult.error && history.length < HISTORY_ROWS;
+    if (!historyKnown) {
+      logger.warn(
+        'Budgets',
+        '[BILL_HISTORY] not read whole, no bills known:',
+        historyResult.error ?? `${history.length} rows`
+      );
+    }
+    const bills = regularBillCategories(historyKnown ? history : [], today);
 
     const categoryMap = new Map((categoriesResult.data ?? []).map((c) => [c.id, c]));
     // The stored base amounts: a limit is in the base currency, so is what it is
@@ -121,7 +151,7 @@ export async function GET(request: NextRequest) {
           spent,
           remaining,
           pct_used: pctUsed,
-          status: budgetStatusFor(spent, b.limit_amount),
+          status: budgetStatusFor(spent, b.limit_amount, bills.has(b.category_id)),
         };
       })
       // Most urgent first: over → warning → ok, then by pct_used descending

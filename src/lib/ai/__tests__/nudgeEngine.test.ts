@@ -12,6 +12,7 @@ const BASE = {
   categoryName: asStoredName('Dining'),
   affectedGoalName: null,
   currency: 'USD',
+  isRegularBill: false,
   pendingCount: 0,
 };
 
@@ -29,6 +30,18 @@ describe('evaluateNudge', () => {
     it('returns null at exactly 79%', () => {
       expect(evaluateNudge({ ...BASE, currentMonthTotal: 79, historicalAvg: 100 })).toBeNull();
     });
+  });
+
+  describe('a regular bill (Niki, 2027-01-01)', () => {
+    it.each(['explicit', 'historical_average'] as const)(
+      'says nothing up to its baseline (%s), and speaks above it',
+      (budgetSource) => {
+        const bill = { ...BASE, isRegularBill: true, historicalAvg: 100, budgetSource };
+        expect(evaluateNudge({ ...bill, currentMonthTotal: 80 })).toBeNull();
+        expect(evaluateNudge({ ...bill, currentMonthTotal: 100 })).toBeNull();
+        expect(evaluateNudge({ ...bill, currentMonthTotal: 100.01 })).not.toBeNull();
+      }
+    );
   });
 
   describe('approaching threshold (80% to exactly 100%)', () => {

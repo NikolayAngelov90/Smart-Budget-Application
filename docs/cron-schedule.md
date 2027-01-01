@@ -144,9 +144,10 @@ reason:
   (2026-12-24). Every write is guarded by the status it read. A daily run with
   nothing new writes the same values or nothing.
 - **Daily is strictly BETTER for `flagUnusedSubscriptions`**, which runs in the
-  same handler and marks a subscription unused once its next charge is overdue by
-  more than 1.5x the interval. That is a time-based transition: weekly checking
-  means a subscription can be up to seven days late being flagged.
+  same handler and marks a subscription unused once no charge came for more than
+  1.5x the interval and the person recorded other expenses after it was due (and
+  takes the mark away when that is not so). That is a time-based transition:
+  weekly checking means a subscription can be up to seven days late being flagged.
 - **It is cheap.** Three users, and the largest 6-month window is 143 expense
   rows.
 - **A gate would destroy this job's observability.** A job whose healthy state

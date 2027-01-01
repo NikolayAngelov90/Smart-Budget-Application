@@ -91,6 +91,7 @@ function useInsightsTile(): Tile {
 }
 
 export function HomeTiles() {
+  const t = useTranslations();
   const categories = useCategoriesTopic();
   const forecast = useForecastTopic();
   const budgets = useBudgetsTile();
@@ -114,7 +115,18 @@ export function HomeTiles() {
       ),
     },
     budgets,
-    { key: 'forecast', ...forecast, value: forecast.value ?? forecast.emptyText },
+    {
+      key: 'forecast',
+      ...forecast,
+      // Said as expenses of the whole month (Niki, 2027-01-01): „~1358 € до края на месеца“ next
+      // to „Остават“ could be read as the money left.
+      ...(forecast.estimate
+        ? {
+            value: t('hub.tile.forecastMonth', { amount: forecast.estimate }),
+            description: t('hub.tile.forecastMonthHint'),
+          }
+        : { value: forecast.value ?? forecast.emptyText }),
+    },
     insights,
   ];
   return (

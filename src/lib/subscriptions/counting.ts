@@ -5,7 +5,7 @@
  * counted 'active' only, the other two 'active' and 'kept').
  *
  * - Removed ('dismissed') and possibly unused ('unused') are never counted.
- * - Active ones are counted. (When no charge comes, the nightly check makes them 'unused'.)
+ * - Active ones are counted. (The nightly check makes an overdue one 'unused', by `isOverdue`.)
  * - Kept ones are counted until they are overdue: the charge is late (none for more than 1.5
  *   times the interval) AND the person recorded other expenses after it was due (Niki,
  *   2026-12-25). It keeps its status and says "No charge since {date}"; any newer charge from
@@ -37,11 +37,7 @@ interface Charged {
   last_seen_at: string;
 }
 
-/**
- * The last charge is late: none for more than 1.5 times the interval. The nightly "possibly
- * unused" check of ACTIVE ones uses this alone (Niki 2026-12-25 asked for that one to be checked
- * and reported before it changes).
- */
+/** The last charge is late: none for more than 1.5 times the interval. Half of `isOverdue`. */
 export function isChargeLate(subscription: Charged, now: Date = new Date()): boolean {
   const days = differenceInDays(now, new Date(subscription.last_seen_at));
   return days > FREQUENCY_NOMINAL_DAYS[subscription.frequency] * UNUSED_MULTIPLIER;
@@ -60,8 +56,9 @@ export function dueOn(subscription: Charged): string {
 }
 
 /**
- * A KEPT subscription is overdue only when its charge is late AND the person recorded other
- * expenses after the day it was due (Niki, 2026-12-25): someone who recorded nothing at all has
+ * Overdue: the charge is late AND the person recorded other expenses after the day it was due
+ * (Niki, 2026-12-25 for kept ones, 2027-01-01 for the nightly "possibly unused" flag of active
+ * ones; one rule, used by both): someone who recorded nothing at all has
  * not shown that they stopped paying (the app only knows what is recorded).
  *
  * `lastExpenseOn`: the day of the person's latest expense (yyyy-MM-dd), or null when they have

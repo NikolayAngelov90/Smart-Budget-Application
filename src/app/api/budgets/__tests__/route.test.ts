@@ -33,14 +33,7 @@ jest.mock('@/lib/services/budgetService', () => {
 });
 
 jest.mock('@/lib/utils/logger', () => ({
-  logger: { info: jest.fn(), error: jest.fn() },
-}));
-
-jest.mock('@/lib/utils/date', () => ({
-  // Spread the real module so a NEW export (e.g. resolveClientToday) does not
-  // silently become undefined and 500 the route.
-  ...jest.requireActual('@/lib/utils/date'),
-  toLocalISODate: jest.fn((d: Date) => d.toISOString().substring(0, 10)),
+  logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
 import type { NextRequest } from 'next/server';
@@ -62,6 +55,7 @@ import { createSupabaseMock } from '@/test-utils/supabaseChain';
  * wrong place. Omitting the param falls back to the server clock, which is the
  * behaviour these tests already assume.
  */
+import { logger } from '@/lib/utils/logger';
 const getRequest = (query = '') =>
   ({ url: `http://localhost:3000/api/budgets${query}` }) as Parameters<typeof GET>[0];
 
@@ -79,14 +73,21 @@ function makeSupabase(
     user?: object | null;
     categories?: object[];
     transactions?: object[];
+    /** The 3 months before (what tells a regular bill), or its error. */
+    history?: object[] | { message: string };
   } = {}
 ) {
-  const { user = { id: 'user-1' }, categories = [], transactions = [] } = overrides;
+  const { user = { id: 'user-1' }, categories = [], transactions = [], history = [] } = overrides;
   return createSupabaseMock({
     user: user as { id: string } | null,
     tables: {
       categories: { data: categories, error: null },
-      transactions: { data: transactions, error: null },
+      transactions: [
+        { data: transactions, error: null },
+        Array.isArray(history)
+          ? { data: history, error: null }
+          : { data: null, error: history as never },
+      ],
       user_profiles: { data: { preferences: { currency_format: 'EUR' } }, error: null },
     },
   }).client;
@@ -163,6 +164,110 @@ describe('GET /api/budgets', () => {
       remaining: 60,
       pct_used: 80,
       status: 'warning',
+    });
+  });
+
+  describe('a regular bill (the forecast rule 2) is normal up to its budget (Niki, 2027-01-01)', () => {
+    const TODAY = '?today=2027-01-15';
+    const rent = { ...BUDGET_ROW, limit_amount: 650 };
+    const paid = (...amounts: number[]) =>
+      ['2026-10-01', '2026-11-01', '2026-12-01'].flatMap((date) =>
+        amounts.map((a) => ({ ...stored('cat-1', a), date }))
+      );
+    const statusOf = async (spent: number, history: object[] | { message: string }) => {
+      jest.useFakeTimers({ now: new Date('2027-01-15T10:00:00Z'), doNotFake: ['nextTick'] });
+      try {
+        const client = makeSupabase({
+          categories: [{ id: 'cat-1', name: 'Rent', color: '#aaa' }],
+          transactions: [stored('cat-1', spent)],
+          history,
+        });
+        mockCreateClient.mockResolvedValue(client as never);
+        mockListBudgets.mockResolvedValue([rent]);
+        const res = await GET(getRequest(TODAY));
+        return res.status === 200 ? (await res.json()).budgets[0].status : res.status;
+      } finally {
+        jest.useRealTimers();
+      }
+    };
+
+    it.each([
+      ['650 of 650, a bill', 650, paid(650), 'ok'],
+      ['above it, a bill', 650.01, paid(650), 'over'],
+      ['650 of 650, not a bill (3 payments a month)', 650, paid(200, 200, 250), 'warning'],
+      ['650 of 650, a new bill (no history)', 650, [], 'warning'],
+      [
+        'the history cannot be read: the ordinary rule, never a 500',
+        650,
+        { message: 'x' },
+        'warning',
+      ],
+      [
+        'a history cut at the 1000 rows the API answers with is not known either',
+        650,
+        [...paid(650), ...Array(997).fill({ ...stored('cat-2', 1), date: '2026-12-02' })],
+        'warning',
+      ],
+      [
+        '999 rows are the whole history',
+        650,
+        [...paid(650), ...Array(996).fill({ ...stored('cat-2', 1), date: '2026-12-02' })],
+        'ok',
+      ],
+    ])('%s', async (_what, spent, history, status) => {
+      jest.mocked(logger.warn).mockClear();
+      expect(await statusOf(spent, history)).toBe(status);
+      // A history that is not known is said in the log.
+      const known = Array.isArray(history) && history.length < 1000;
+      expect(jest.mocked(logger.warn).mock.calls.length).toBe(known ? 0 : 1);
+    });
+
+    it("the person's day decides the months, not the server's (a month boundary)", async () => {
+      // The server is on 31 December (at noon, so in every time zone the tests run in); the
+      // person says 1 January, so December is history.
+      jest.useFakeTimers({ now: new Date('2026-12-31T10:00:00Z'), doNotFake: ['nextTick'] });
+      try {
+        mockCreateClient.mockResolvedValue(
+          makeSupabase({
+            categories: [{ id: 'cat-1', name: 'Rent', color: '#aaa' }],
+            transactions: [stored('cat-1', 650)],
+            history: paid(650),
+          }) as never
+        );
+        mockListBudgets.mockResolvedValue([rent]);
+        const body = await (await GET(getRequest('?today=2027-01-01'))).json();
+        expect([body.month, body.budgets[0].status]).toEqual(['2027-01', 'ok']);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('asks for the 3 months before, own expenses, in the budgeted categories, apart from this month', async () => {
+      const db = createSupabaseMock({
+        user: { id: 'user-1' },
+        tables: {
+          categories: { data: [{ id: 'cat-1', name: 'Rent', color: '#aaa' }], error: null },
+          transactions: { data: [], error: null },
+          user_profiles: { data: { preferences: { currency_format: 'EUR' } }, error: null },
+        },
+      });
+      mockCreateClient.mockResolvedValue(db.client as never);
+      mockListBudgets.mockResolvedValue([rent]);
+      const body = await (await GET(getRequest())).json();
+      const monthStart = (db.callsTo('transactions', 'gte', 0)[0] as string[])[1]!;
+      expect(monthStart.slice(0, 7)).toBe(body.month);
+      expect(db.callsTo('transactions', 'lt', 1)).toEqual([['date', monthStart]]);
+      const from = (db.callsTo('transactions', 'gte', 1)[0] as string[])[1]!;
+      const months =
+        (Number(monthStart.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+        Number(monthStart.slice(5, 7)) -
+        Number(from.slice(5, 7));
+      expect(months).toBe(3);
+      expect(db.callsTo('transactions', 'eq', 1)).toEqual([
+        ['user_id', 'user-1'],
+        ['type', 'expense'],
+      ]);
+      expect(db.callsTo('transactions', 'in', 1)).toEqual([['category_id', ['cat-1']]]);
     });
   });
 

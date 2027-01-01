@@ -227,6 +227,20 @@ describe('AttentionSlot', () => {
     expect(screen.queryByTestId('card')).not.toBeInTheDocument();
   });
 
+  it('a budget spent to its limit but NORMAL (a regular bill) does not take the slot', async () => {
+    attention = { item: null, disclosure: { pending: ['heatmap'], unlocked: [] } };
+    mockBudgets = {
+      data: {
+        budgets: [budget({ status: 'ok', spent: 200, remaining: 0, pct_used: 100 })],
+        baseCurrency: 'EUR',
+      },
+    };
+    renderSlot();
+    // The next item in the order does.
+    expect(await screen.findByTestId('card')).toHaveTextContent('intro heatmap');
+    expect(screen.queryByRole('region', { name: 'healthTitle' })).not.toBeInTheDocument();
+  });
+
   it('5. a budget NEAR its limit (warning) also comes before a feature introduction', async () => {
     attention = { item: null, disclosure: { pending: ['heatmap'], unlocked: [] } };
     mockBudgets = {

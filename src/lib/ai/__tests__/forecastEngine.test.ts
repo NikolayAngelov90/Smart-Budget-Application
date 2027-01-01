@@ -525,3 +525,51 @@ describe('the forecast (method C2)', () => {
     });
   });
 });
+
+describe('the figure of the home tile (Niki, 2027-01-01: „за целия месец“)', () => {
+  const tx = (category_id: string, date: string, base: number) =>
+    ({
+      id: `${category_id}-${date}-${base}`,
+      category_id,
+      type: 'expense',
+      date,
+      amount: base,
+      currency: 'EUR',
+      base_amount: base,
+    }) as never;
+  const categories = ['rent', 'food', 'new', 'later'].map(
+    (id) => ({ id, name: id, color: '#000', type: 'expense' }) as never
+  );
+  const historical = ['2026-10', '2026-11', '2026-12'].flatMap((m) => [
+    tx('rent', `${m}-01`, 650),
+    tx('food', `${m}-05`, 100),
+    tx('food', `${m}-12`, 90),
+    tx('food', `${m}-25`, 110),
+    tx('later', `${m}-28`, 40),
+  ]);
+  const current = [
+    tx('rent', '2027-01-01', 650),
+    tx('food', '2027-01-04', 130),
+    tx('new', '2027-01-02', 20),
+  ];
+
+  // The tile adds up (forecast, or what was spent where there is none yet).
+  const figure = (day: number) =>
+    computeEndOfMonthForecasts({
+      currentMonthTransactions: current,
+      historicalTransactions: historical,
+      categories,
+      today: new Date(2027, 0, day),
+    }).reduce((s, c) => s + (c.projected_eom ?? c.spent_so_far), 0);
+
+  it('is the whole month: what is already spent, plus what is still expected', () => {
+    // Day 10: rent 650 (paid) + food 130 spent + 200 usual after the 10th + new 20 + later 40.
+    expect(figure(10)).toBeCloseTo(650 + 130 + 200 + 20 + 40);
+  });
+
+  it('is never below what is already spent, on any day, and equals it on the last', () => {
+    const spent = 650 + 130 + 20;
+    for (let day = 4; day <= 31; day++) expect(figure(day)).toBeGreaterThanOrEqual(spent);
+    expect(figure(31)).toBeCloseTo(spent);
+  });
+});

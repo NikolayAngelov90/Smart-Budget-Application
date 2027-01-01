@@ -54,6 +54,7 @@ import { localeFromCookieHeader } from '@/lib/auth/emailLocale';
 import { DEFAULT_LOCALE, ENGLISH_SERVER_COPY } from '@/i18n/config';
 import type { Category } from '@/types/database.types';
 import { convertedRows, knownHistory } from '@/lib/money/periodTotals';
+import { regularBillCategories } from '@/lib/budgets/regularBill';
 import { moveKeptLastCharge } from '@/lib/services/subscriptionService';
 import { logger } from '@/lib/utils/logger';
 
@@ -855,6 +856,7 @@ async function evaluateNudgeForTransaction(
     budgetSource: resolved.source,
     affectedGoalName,
     currency,
+    isRegularBill: regularBillCategories(historicalResult.data ?? [], now).has(categoryId),
     pendingCount: (currentResult.data ?? []).filter((t) => t.base_amount === null).length,
   });
 }

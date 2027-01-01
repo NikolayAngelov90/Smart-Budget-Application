@@ -431,3 +431,45 @@ it('Phoenix repair: a previously-completed challenge re-derives the signal (self
   expect(body.comeback).toBeNull(); // no new completion event
   expect(body.achievements).toContain('comeback'); // lost award repaired
 });
+
+describe('the message after saving: told whether the category is a regular bill (Niki, 2027-01-01)', () => {
+  const months = [3, 2, 1].map((back) => {
+    const d = new Date(new Date().getFullYear(), new Date().getMonth() - back, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+  it.each([
+    ['one payment a month of 650', ['-01'], true],
+    ['three payments a month', ['-01', '-10', '-20'], false],
+  ])('%s', async (_what, days, bill) => {
+    const history = months.flatMap((m) =>
+      days.map((d) => ({ category_id: 'cat-e', date: `${m}${d}`, base_amount: 650 }))
+    );
+    const db = createSupabaseMock({
+      user: { id: 'user-1' },
+      tables: {
+        categories: { data: EXPENSE_CAT, error: null },
+        transactions: [
+          { data: { id: 'tx-new' }, error: null },
+          { data: null, error: null }, // the count for the first-transaction check
+          // This month's own read: never a bill by itself, so reading the wrong rows fails.
+          {
+            data: [{ category_id: 'cat-e', date: '2000-01-01', base_amount: bill ? 1 : 650 }],
+            error: null,
+          },
+          { data: history, error: null },
+        ],
+        user_profiles: { data: null, error: null },
+      },
+    });
+    mockCreateClient.mockResolvedValue(db.client as never);
+    await POST(
+      req({ amount: 650, type: 'expense', category_id: 'cat-e', date: `${months[2]}-01` })
+    );
+    // The 4th read is the history: the months before this one.
+    expect(db.callsTo('transactions', 'gte', 2)).toHaveLength(1);
+    expect(db.callsTo('transactions', 'lt', 2)).toHaveLength(0);
+    expect(db.callsTo('transactions', 'gte', 3)).toEqual([['date', `${months[0]}-01`]]);
+    expect(db.callsTo('transactions', 'lt', 3)).toHaveLength(1);
+    expect(evaluateNudge).toHaveBeenCalledWith(expect.objectContaining({ isRegularBill: bill }));
+  });
+});

@@ -72,9 +72,10 @@ rlsDescribe('Currencies: forecast, budget score and nudge', () => {
       ).id;
     }
     const spent: Array<[string, number, string, string]> = [
-      ['known', 100, 'EUR', past(1)],
+      // 100 a month on average, but not a steady amount: a regular bill says nothing at 80%.
+      ['known', 60, 'EUR', past(1)],
       ['known', 100, 'EUR', past(2)],
-      ['known', 100, 'EUR', past(3)],
+      ['known', 140, 'EUR', past(3)],
       ['known', 90, 'EUR', TODAY],
       ['known', 15, 'USD', TODAY], // waits: in no figure
       ['half', 10, 'EUR', past(1)],

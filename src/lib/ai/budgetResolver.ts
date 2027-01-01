@@ -48,13 +48,22 @@ export const BUDGET_WARNING_THRESHOLD = 0.8;
 /**
  * Classifies month-to-date spend against a budget amount.
  * ok < 80% <= warning <= 100% < over. A zero budget with any spend is 'over'.
+ *
+ * A REGULAR BILL (`regularBill.ts`) is ok up to and including its budget: rent paid as budgeted
+ * went as planned (Niki, 2027-01-01). Above it, 'over' like any other. Required, so no caller
+ * can forget to say.
  */
-export function budgetStatusFor(spent: number, budgetAmount: number): BudgetStatus {
+export function budgetStatusFor(
+  spent: number,
+  budgetAmount: number,
+  isRegularBill: boolean
+): BudgetStatus {
   if (budgetAmount <= 0) {
     return spent > 0 ? 'over' : 'ok';
   }
   const ratio = spent / budgetAmount;
   if (ratio > 1) return 'over';
+  if (isRegularBill) return 'ok';
   if (ratio >= BUDGET_WARNING_THRESHOLD) return 'warning';
   return 'ok';
 }

@@ -56,22 +56,22 @@ describe('resolveBudget', () => {
 
 describe('budgetStatusFor', () => {
   it('is ok below the warning threshold', () => {
-    expect(budgetStatusFor(79.99, 100)).toBe('ok');
-    expect(budgetStatusFor(0, 100)).toBe('ok');
+    expect(budgetStatusFor(79.99, 100, false)).toBe('ok');
+    expect(budgetStatusFor(0, 100, false)).toBe('ok');
   });
 
   it('warns from 80% up to and including 100%', () => {
-    expect(budgetStatusFor(80, 100)).toBe('warning');
-    expect(budgetStatusFor(100, 100)).toBe('warning');
+    expect(budgetStatusFor(80, 100, false)).toBe('warning');
+    expect(budgetStatusFor(100, 100, false)).toBe('warning');
   });
 
   it('is over above 100%', () => {
-    expect(budgetStatusFor(100.01, 100)).toBe('over');
+    expect(budgetStatusFor(100.01, 100, false)).toBe('over');
   });
 
   it('treats any spend against a zero budget as over', () => {
-    expect(budgetStatusFor(1, 0)).toBe('over');
-    expect(budgetStatusFor(0, 0)).toBe('ok');
+    expect(budgetStatusFor(1, 0, false)).toBe('over');
+    expect(budgetStatusFor(0, 0, false)).toBe('ok');
   });
 
   it('exposes the shared 80% threshold', () => {

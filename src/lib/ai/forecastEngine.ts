@@ -33,6 +33,8 @@
 
 import { fixedWindowMonthlyAverage } from './spendingAnalysis';
 import { resolveBudget } from './budgetResolver';
+// Rule 2's "a bill" is the one definition the budgets and the after-save message use too.
+import { HISTORY_MONTHS, historyMonthKeys, isRegularBill } from '@/lib/budgets/regularBill';
 import type { Category, CategoryForecast, Transaction } from '@/types/database.types';
 import type { Converted } from '@/lib/money/periodTotals';
 
@@ -40,13 +42,8 @@ import type { Converted } from '@/lib/money/periodTotals';
 export const MIN_DAY = 5;
 /** Days with expenses this month for little-history spending to count as frequent. */
 export const FREQUENT_DAYS = 3;
-/** A bill: at most this many payments in each of the 3 months. */
-export const BILL_MAX_PAYMENTS = 2;
-/** A bill: every monthly total within this share of their average. */
-export const BILL_SPREAD = 0.2;
 /** An unpaid bill stays expected until this many days after its latest usual day. */
 export const GRACE_DAYS = 7;
-const HISTORY_MONTHS = 3;
 
 export interface ForecastEngineInput {
   /** Expense transactions of the current calendar month, converted */
@@ -120,12 +117,7 @@ export function forecastCategory(input: {
 
   const totals = history.map((h) => sum(h.payments));
   const usual = totals.reduce((s, t) => s + t, 0) / HISTORY_MONTHS;
-  // 1e-9: a total exactly on the ±20% line counts, as in the backtest's SQL (exact numerics).
-  const isBill =
-    history.length === HISTORY_MONTHS &&
-    history.every((h) => h.payments.length >= 1 && h.payments.length <= BILL_MAX_PAYMENTS) &&
-    totals.every((t) => Math.abs(t - usual) <= BILL_SPREAD * usual + 1e-9);
-  if (isBill) {
+  if (isRegularBill(history)) {
     // Whether an unpaid bill is still expected: until GRACE_DAYS after its LATEST day (Niki's
     // rule, unchanged).
     const lastDay = Math.max(...history.flatMap((h) => h.payments.map((p) => p.day)));
@@ -200,7 +192,7 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
   const current = byCategory(currentMonthTransactions);
   const historical = byCategory(historicalTransactions);
   const thisMonth = monthKey(year, month0);
-  const historyKeys = [3, 2, 1].map((back) => monthKey(year, month0 - back));
+  const historyKeys = historyMonthKeys(today);
 
   const forecasts: CategoryForecast[] = [];
   for (const category of categories) {

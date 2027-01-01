@@ -268,7 +268,7 @@ mutate(RECENT_TRANSACTIONS_KEY, undefined, { revalidate: true });
 
 **Features:**
 - Progressive disclosure: renders null until at least one budget exists (and stays quiet on errors)
-- Progress bars colored by status: green (<80%), orange (80–100%), red (>100%)
+- Progress bars colored by status: green (<80%), orange (80–100%), red (>100%); a regular bill (`src/lib/budgets/regularBill.ts`) stays green up to and including 100%
 - Overspend banner ("N categories over budget") + per-row over/remaining amounts
 - "Manage budgets" link to `/categories`
 

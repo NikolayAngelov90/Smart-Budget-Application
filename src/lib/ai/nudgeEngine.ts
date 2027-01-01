@@ -9,14 +9,16 @@
  * one it is; src/lib/nudges/nudgeText.ts writes the text, in the reader's language.
  *
  * Thresholds:
- *   ≥ 80% of baseline → 'approaching' nudge (blue, informational)
+ *   ≥ 80% of baseline → 'approaching' nudge (blue, informational), except for a regular bill
+ *     (regularBill.ts): paying it up to its baseline went as planned, so nothing is said, as
+ *     /budgets and the home page say nothing (Niki, 2027-01-01)
  *   over the baseline → 'exceeded' nudge (orange, coaching). Exactly on it is not over it.
  *   baseline === 0 → no nudge (no baseline to compare)
  *
  * No Supabase, no side effects — pure input → output.
  */
 
-import type { BudgetSource } from '@/lib/ai/budgetResolver';
+import { BUDGET_WARNING_THRESHOLD, type BudgetSource } from '@/lib/ai/budgetResolver';
 import type { NudgePayload } from '@/types/database.types';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
@@ -36,6 +38,8 @@ export interface NudgeEngineInput {
   affectedGoalName: string | null;
   /** ISO 4217 currency code from the user's preferences (the amounts are formatted in it). */
   currency: string;
+  /** The category is a regular bill (regularBill.ts, the forecast's rule 2). */
+  isRegularBill: boolean;
   /** This month's amounts in the category that are not in the total yet (T10). */
   pendingCount: number;
 }
@@ -56,6 +60,7 @@ export function evaluateNudge(input: NudgeEngineInput): NudgePayload | null {
     budgetSource = 'historical_average',
     affectedGoalName,
     currency,
+    isRegularBill,
     pendingCount,
   } = input;
 
@@ -66,7 +71,8 @@ export function evaluateNudge(input: NudgeEngineInput): NudgePayload | null {
   const spentCents = Math.round(currentMonthTotal * 100);
   const baselineCents = Math.round(historicalAvg * 100);
   const pctOfAvg = Math.floor((spentCents * 100) / baselineCents);
-  if (pctOfAvg < 80) return null;
+  if (spentCents <= baselineCents && isRegularBill) return null;
+  if (pctOfAvg < BUDGET_WARNING_THRESHOLD * 100) return null;
 
   return {
     categoryId,

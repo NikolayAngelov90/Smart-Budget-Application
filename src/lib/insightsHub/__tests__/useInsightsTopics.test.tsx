@@ -239,6 +239,7 @@ describe('amounts still waiting for conversion: no value, never a partial figure
       isLoading: false,
     };
     expect(value(useForecastTopic)).toBeUndefined();
+    expect(renderHook(() => useForecastTopic()).result.current.estimate).toBeUndefined();
     state.forecast = { ...(state.forecast as object), pendingCount: 0 };
     // An estimate in whole units: "~150 €", never "~150.00 €".
     expect(value(useForecastTopic)).toMatch(/^hub\.tile\.forecastValue\(.*"amount":"€150"/);
@@ -256,6 +257,8 @@ describe('amounts still waiting for conversion: no value, never a partial figure
       isLoading: false,
     };
     expect(value(useForecastTopic)).toMatch(/"amount":"€125"/);
+    // The home tile says the same figure as the whole month's expenses (Niki, 2027-01-01).
+    expect(renderHook(() => useForecastTopic()).result.current.estimate).toBe('€125');
   });
 
   it('forecast: before the 5th with nothing forecast yet, from when (F4)', () => {
@@ -267,6 +270,7 @@ describe('amounts still waiting for conversion: no value, never a partial figure
       isLoading: false,
     };
     expect(value(useForecastTopic)).toBe('insightsHub.tile.forecastFromFifth');
+    expect(renderHook(() => useForecastTopic()).result.current.estimate).toBeUndefined();
     // ...but amounts waiting for conversion are "no value", as for every figure
     state.forecast = { ...(state.forecast as object), pendingCount: 1 };
     expect(value(useForecastTopic)).toBeUndefined();
