@@ -12,7 +12,9 @@
       "insights": "Insights",
       "insightsNew": "{count, plural, one {# new} other {# new}}",
       "score": "Score: {score}",
-      "insightsNone": "Nothing new"
+      "insightsNone": "Nothing new",
+      "forecastMonth": "~{amount} in expenses",
+      "forecastMonthHint": "for the whole month"
     },
     "condition": {
       "firstSpending": "your first expenses",

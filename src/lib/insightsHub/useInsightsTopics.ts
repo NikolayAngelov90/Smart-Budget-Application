@@ -66,6 +66,9 @@ export interface InsightsTopic {
   notYet?: string;
   /** No data and nothing to wait for: what the page says instead of its component. */
   emptyText?: string;
+  /** The forecast topic's figure alone ("~1358 €"): the whole month's expected expenses, what is
+   *  already spent included. For the home tile, which says so in its own words. */
+  estimate?: string;
   /** The categories topic's value in its parts, for a layout that puts them on two lines. */
   parts?: { category: string; amount: string };
   /**
@@ -248,7 +251,7 @@ export function useForecastTopic(): InsightsTopic {
     : tooEarly && !f.pendingCount
       ? t('insightsHub.tile.forecastFromFifth')
       : undefined;
-  return make('forecast', title, f.isLoading, value);
+  return { ...make('forecast', title, f.isLoading, value), estimate: amount };
 }
 
 export function useMonthOverMonthTopic(): InsightsTopic {

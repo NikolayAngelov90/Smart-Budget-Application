@@ -12,7 +12,9 @@
       "insights": "Анализи",
       "insightsNew": "{count, plural, one {# нов} other {# нови}}",
       "score": "Резултат: {score}",
-      "insightsNone": "Няма нови"
+      "insightsNone": "Няма нови",
+      "forecastMonth": "~{amount} разходи",
+      "forecastMonthHint": "за целия месец"
     },
     "condition": {
       "firstSpending": "първите разходи",

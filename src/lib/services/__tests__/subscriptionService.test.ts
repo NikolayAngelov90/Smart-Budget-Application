@@ -8,6 +8,7 @@
  */
 
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
+import { calendarDaysAgo, localDayAgo } from '@/test-utils/calendarDays';
 import { logger } from '@/lib/utils/logger';
 import {
   moveKeptLastCharge,
@@ -618,8 +619,14 @@ describe('flagUnusedSubscriptions', () => {
   });
 
   /** detected_subscriptions: the active-subscription read, then any update(s). */
-  function flagDb(results: Array<{ data: unknown; error: unknown }>) {
-    const db = createSupabaseMock({ tables: { detected_subscriptions: results as never } });
+  function flagDb(
+    results: Array<{ data: unknown; error: unknown }>,
+    // The latest expense: yesterday by default (they kept recording, so a late charge tells).
+    latest: { data: unknown; error: unknown } = { data: { date: localDayAgo(1) }, error: null }
+  ) {
+    const db = createSupabaseMock({
+      tables: { detected_subscriptions: results as never, transactions: latest as never },
+    });
     mockCreateServiceRoleClient.mockReturnValue(db.client as never);
     return db;
   }
@@ -721,6 +728,43 @@ describe('flagUnusedSubscriptions', () => {
 
     expect(await flagUnusedSubscriptions('user-1')).toBe(0);
     expect(db.allCallsTo('detected_subscriptions', 'update')).toHaveLength(1);
+  });
+
+  // The rule kept ones leave the totals by (Niki, 2027-01-01): a late charge alone says nothing
+  // about someone who recorded nothing.
+  const late = {
+    id: 'sub-1',
+    frequency: 'monthly',
+    last_seen_at: calendarDaysAgo(60), // due 30 days ago
+    status: 'active',
+  };
+  it.each([
+    ['nothing recorded at all', null, 0],
+    ['the latest expense before the due day', { date: localDayAgo(40) }, 0],
+    ['the latest expense ON the due day', { date: localDayAgo(30) }, 0],
+    ['an expense recorded after the due day', { date: localDayAgo(29) }, 1],
+  ])('a late charge, %s: flagged %#', async (_what, latest, flagged) => {
+    const db = flagDb(
+      [
+        { data: [late], error: null },
+        { data: [{ id: 'sub-1' }], error: null },
+      ],
+      { data: latest, error: null }
+    );
+    expect(await flagUnusedSubscriptions('user-1')).toBe(flagged);
+    expect(db.allCallsTo('detected_subscriptions', 'update')).toHaveLength(flagged);
+  });
+
+  it('the latest expense cannot be read: nothing is flagged, and the run hears of it', async () => {
+    const db = flagDb([{ data: [late], error: null }], { data: null, error: { message: 'x' } });
+    await expect(flagUnusedSubscriptions('user-1')).rejects.toThrow('latest expense');
+    expect(db.allCallsTo('detected_subscriptions', 'update')).toHaveLength(0);
+  });
+
+  it('with no late charge the latest expense is not asked for', async () => {
+    const db = flagDb([{ data: [{ ...late, last_seen_at: calendarDaysAgo(10) }], error: null }]);
+    expect(await flagUnusedSubscriptions('user-1')).toBe(0);
+    expect(db.client.from).not.toHaveBeenCalledWith('transactions');
   });
 });
 

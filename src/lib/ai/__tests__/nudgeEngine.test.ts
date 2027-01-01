@@ -12,6 +12,7 @@ const BASE = {
   categoryName: asStoredName('Dining'),
   affectedGoalName: null,
   currency: 'USD',
+  isRegularBill: false,
   pendingCount: 0,
 };
 

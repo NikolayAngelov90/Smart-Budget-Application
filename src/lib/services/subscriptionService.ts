@@ -10,12 +10,14 @@
 
 import { createServiceRoleClient } from '@/lib/supabase/server';
 import { differenceInDays, subMonths } from 'date-fns';
+import { getLatestExpenseOn } from '@/lib/subscriptions/latestExpense';
 import { logger } from '@/lib/utils/logger';
 import { toLocalISODate } from '@/lib/utils/date';
 import {
   FREQUENCY_NOMINAL_DAYS,
   UNUSED_MULTIPLIER,
   isChargeLate,
+  isOverdue,
 } from '@/lib/subscriptions/counting';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
@@ -396,11 +398,10 @@ export async function detectSubscriptions(userId: string): Promise<DetectionOutc
 }
 
 /**
- * Flag subscriptions as unused if their expected next charge is late by more than 1.5x the
- * frequency interval (`isChargeLate`), whatever the person recorded since. The rule of 2026-12-25
- * for KEPT ones (overdue only when other expenses were recorded after the due day) does not
- * apply here: Niki asked for a report before this check changes. Returns how many rows were
- * really changed.
+ * Flag ACTIVE subscriptions as possibly unused when they are overdue by the one shared rule
+ * (`isOverdue`, the rule kept ones leave the totals by): no charge for more than 1.5 intervals AND
+ * other expenses recorded after the day it was due (Niki, 2027-01-01). Someone who recorded nothing
+ * has not shown that they stopped paying. Returns how many rows were really changed.
  */
 export async function flagUnusedSubscriptions(userId: string): Promise<number> {
   const supabase = createServiceRoleClient();
@@ -421,10 +422,15 @@ export async function flagUnusedSubscriptions(userId: string): Promise<number> {
     return 0;
   }
 
+  // The latest expense is only asked for when a charge is late at all.
+  const late = subscriptions.filter((sub) => isChargeLate(sub, now));
+  if (late.length === 0) return 0;
+  const lastExpenseOn = await getLatestExpenseOn(supabase, userId);
+
   let flaggedCount = 0;
 
-  for (const sub of subscriptions) {
-    if (isChargeLate(sub, now)) {
+  for (const sub of late) {
+    if (isOverdue(sub, now, lastExpenseOn)) {
       const { data, error: updateError } = await supabase
         .from('detected_subscriptions')
         .update({ status: 'unused' as SubscriptionStatus })
