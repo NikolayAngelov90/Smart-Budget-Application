@@ -153,3 +153,52 @@ For the board, once #212 (which adds to the same place on it) is merged: Combine
 
 `messages/bg.json` and `messages/en.json`, in different sections. Not stacked; both orders merge
 cleanly (checked with `git merge-tree`).
+
+## Review (four layers) and triage, written before any fix
+
+Blind Hunter (B), Edge Case Hunter (E), Acceptance Auditor (A), Verification Gap (V).
+
+Patch:
+
+- **T1 (V1-V5, V11, A1, B3)** the visibility test proved less than this record said: two reads missing
+  (the invitations, which only application code protects), five answers not compared in full, the
+  "private" category was outside the household, 6 of 8 secrets never shown to be findable, only one
+  direction (owner to member), and the stranger's test passed on a 500. Rewrite: whole answers,
+  both directions, invitations, an admin of ANOTHER household, controls for every secret.
+- **T2 (E1)** a known "in no household" plus a failed refresh replaced the create form (and what was typed
+  in it) with the error. Error only when nothing was ever read. New fault of this story.
+- **T3 (E2, B4)** SWR says "loading" again on each retry: the error, and each figure and row value, blink
+  between skeleton and nothing. Error wins over loading.
+- **T4 (B1, A3, E5)** on a small desktop a row's description pushes the value onto a line under it. Wrap on
+  a phone only; look at 1024 px as well.
+- **T5 (B2, B6, V7-V10)** page tests that cannot fail or miss a case: "never 0" per row; all descriptions;
+  the page passes `wrap` and the default rows do not; the summary first; row skeletons; every preset;
+  the Bulgarian texts through the real library; the allowance's own currency.
+- **T6 (B8)** an empty `dl` with its margin when neither figure is known.
+- **T7 (A2, A4, V6)** the browser comparison leaves out the invitations, opens nobody's invitation and only
+  reports. Compare them, give NOBODY an invitation, fail on a difference, a cut text or a wide page.
+- **T8 (A5, A6, A9-A12, B7, V12)** this record, the inventory and the board: „{n} член/члена“ is approved;
+  „По избор“ as a row value and the four descriptions that differ from the wireframe were not
+  listed; "leave", "decline" and "(admin)" in the inventory describe nothing that exists; the data of
+  the summary and the rows; the subtitle's row in the function table; 768 to 991 px described.
+
+To the board (older than this story, or its own decision):
+
+- **E3** a former household's allowance is shown as the current one, and after setting one in the new
+  household the read fails for good (`getAllowance` filters by person only). The hub is a new place for it.
+- **E4** "this month" is the server's month and the saved answer carries no date: last month's total can
+  stand there for a moment on the 1st. Was so on the combined spending card.
+- **E6** after joining another household, the former one's figures show until each read returns.
+- **E7** the sub-pages send a member away when the first household read fails.
+- **E8** a failed membership lookup is answered as an empty 200 (category totals, members).
+- **A8** the goals' count comes from a read that makes one call per goal.
+- the two moved cards say "nothing yet" when their read fails.
+
+For Niki: **A6** the wording of four descriptions, **A7** whether the sharing row should say something when
+no preset is chosen.
+
+Rejected:
+
+- **B5** the preset on the hub after a change: the preset card refreshes the household after saving.
+- **V6, first half** "passes on main too proves nothing": true that the routes are the same files; it is kept
+  as the record of what the answers were before, and the browser comparison covers the pages.

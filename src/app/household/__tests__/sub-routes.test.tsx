@@ -76,6 +76,7 @@ const mockHousehold = useHousehold as jest.MockedFunction<typeof useHousehold>;
 const asMember = (role: 'admin' | 'member' = 'admin') =>
   mockHousehold.mockReturnValue({
     household: { id: 'h', name: 'Home', role } as never,
+    isKnown: true,
     isLoading: false,
     error: undefined,
     mutate: jest.fn(),
@@ -150,6 +151,7 @@ describe('membership gate', () => {
   ])('/household/%s sends a non-member back to the index', (_name, ui) => {
     mockHousehold.mockReturnValue({
       household: null,
+      isKnown: true,
       isLoading: false,
       error: undefined,
       mutate: jest.fn(),
@@ -167,6 +169,7 @@ describe('membership gate', () => {
   it('does not redirect while membership is still loading', () => {
     mockHousehold.mockReturnValue({
       household: null,
+      isKnown: false,
       isLoading: true,
       error: undefined,
       mutate: jest.fn(),

@@ -14,6 +14,11 @@ interface HouseholdResponse {
 
 export interface UseHouseholdResult {
   household: HouseholdWithRole | null;
+  /**
+   * An answer was read, now or before. With `household: null` it means "in no household", even
+   * when a later refresh failed; without it, null means only that nobody has answered yet.
+   */
+  isKnown: boolean;
   isLoading: boolean;
   error: Error | undefined;
   mutate: KeyedMutator<HouseholdResponse>;
@@ -33,6 +38,7 @@ export function useHousehold(): UseHouseholdResult {
 
   return {
     household: data?.data ?? null,
+    isKnown: data !== undefined,
     isLoading,
     error,
     mutate,

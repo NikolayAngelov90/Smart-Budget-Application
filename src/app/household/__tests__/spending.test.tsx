@@ -43,6 +43,7 @@ jest.mock('@/lib/hooks/useHouseholdInsights', () => ({
 it.each(['admin', 'member'])('the spending and the insights, for an %s', (role) => {
   jest.mocked(useHousehold).mockReturnValue({
     household: { id: 'h', name: 'Home', role } as never,
+    isKnown: true,
     isLoading: false,
     error: undefined,
     mutate: jest.fn(),

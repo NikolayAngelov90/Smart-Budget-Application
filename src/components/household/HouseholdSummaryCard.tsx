@@ -20,28 +20,17 @@ import { useHouseholdCategoryTotals } from '@/lib/hooks/useHouseholdCategoryTota
 import { useHouseholdMembers } from '@/lib/hooks/useHouseholdMembers';
 import { formatAmount } from '@/lib/utils/formatAmount';
 
-/** One figure with its label; a skeleton line while it loads, nothing when it is not known. */
-function Fact({
-  label,
-  value,
-  isLoading,
-}: {
-  label: string;
-  value: ReactNode;
-  isLoading: boolean;
-}) {
-  if (!isLoading && value === undefined) return null;
+const LOADING = <Skeleton as="span" display="block" height="18px" width="72px" my="3px" />;
+
+/** One figure with its label. */
+function Fact({ label, value }: { label: string; value: ReactNode }) {
   return (
     <Box>
       <Text as="dt" fontSize="sm" color="fg.muted">
         {label}
       </Text>
       <Text as="dd" fontWeight="semibold" color="fg" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-        {isLoading ? (
-          <Skeleton as="span" display="block" height="18px" width="72px" my="3px" />
-        ) : (
-          value
-        )}
+        {value}
       </Text>
     </Box>
   );
@@ -58,6 +47,19 @@ export function HouseholdSummaryCard() {
   if (!household) return null;
 
   const total = shared.totals.reduce((sum, category) => sum + Number(category.total), 0);
+  // Null: not known. A failed read is retried, and each retry is "loading" again: not shown.
+  const memberCount =
+    members.members.length > 0
+      ? members.members.length
+      : members.isLoading && !members.error
+        ? LOADING
+        : null;
+  const sharedTotal =
+    shared.totals.length > 0
+      ? formatAmount(total, shared.baseCurrency, locale)
+      : shared.isLoading && !shared.error
+        ? LOADING
+        : null;
 
   return (
     <Card>
@@ -68,22 +70,14 @@ export function HouseholdSummaryCard() {
         <Text fontSize="sm" color="fg.muted">
           {household.role === 'admin' ? t('summaryAdmin') : t('summaryMember')}
         </Text>
-        <Flex as="dl" wrap="wrap" justify="space-between" columnGap={6} rowGap={3} mt={4}>
-          <Fact
-            label={tHousehold('membersHeading')}
-            isLoading={members.isLoading}
-            value={members.members.length > 0 ? members.members.length : undefined}
-          />
-          <Fact
-            label={t('sharedThisMonth')}
-            isLoading={shared.isLoading}
-            value={
-              shared.totals.length > 0
-                ? formatAmount(total, shared.baseCurrency, locale)
-                : undefined
-            }
-          />
-        </Flex>
+        {(memberCount !== null || sharedTotal !== null) && (
+          <Flex as="dl" wrap="wrap" justify="space-between" columnGap={6} rowGap={3} mt={4}>
+            {memberCount !== null && (
+              <Fact label={tHousehold('membersHeading')} value={memberCount} />
+            )}
+            {sharedTotal !== null && <Fact label={t('sharedThisMonth')} value={sharedTotal} />}
+          </Flex>
+        )}
         <NotYetConverted count={shared.pendingCount} />
       </CardBody>
     </Card>

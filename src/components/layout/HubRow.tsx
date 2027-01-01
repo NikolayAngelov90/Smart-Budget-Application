@@ -33,9 +33,9 @@ export interface HubRowProps extends HubTopic {
   /**
    * 'end' (default): a short value at the right ("2 члена"). 'below': the value on its own line
    * under the title, for values that are sentences ("~1240 € до края на месеца"), which would
-   * squeeze the title at 430 px (the Анализи hub on a phone, 17-4). 'wrap': at the right when it
-   * fits next to the title, else on a line under it, and a long title takes two lines, so
-   * neither is cut off at 360 px (17-7).
+   * squeeze the title at 430 px (the Анализи hub on a phone, 17-4). 'wrap': at the right; on a
+   * phone, when it does not fit next to the title, on a line under it. A long title takes two
+   * lines, so neither is cut off at 360 px (17-7).
    */
   valuePosition?: 'end' | 'below' | 'wrap';
 }
@@ -58,7 +58,13 @@ export function HubRow({
   const wraps = valuePosition === 'wrap';
 
   const text = (
-    <VStack align="start" spacing={0} flex={wraps ? '1 1 auto' : 1} minW={0} maxW="100%">
+    <VStack
+      align="start"
+      spacing={0}
+      flex={wraps ? { base: '1 1 auto', md: 1 } : 1}
+      minW={0}
+      maxW="100%"
+    >
       <Text fontWeight="semibold" color={dim ? 'fg.muted' : 'fg'} noOfLines={wraps ? 2 : 1}>
         {title}
       </Text>
@@ -117,7 +123,8 @@ export function HubRow({
         <Icon as={icon} boxSize={5} color={dim ? 'fg.subtle' : 'accent'} flexShrink={0} />
       ) : null}
       {wraps ? (
-        <Flex flex={1} minW={0} wrap="wrap" align="center" columnGap={4}>
+        // A phone only: wider, the description is there, and its length would decide the line.
+        <Flex flex={1} minW={0} wrap={{ base: 'wrap', md: 'nowrap' }} align="center" columnGap={4}>
           {text}
           {valueAtEnd}
         </Flex>

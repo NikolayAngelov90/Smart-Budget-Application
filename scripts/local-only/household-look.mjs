@@ -11,9 +11,12 @@
  * The same three people open both apps: the OWNER (ui-audit-look.mjs's person, with a preset), an
  * ordinary MEMBER of that household (with an allowance of their own) and NOBODY (in no household).
  * For each: /household at phone 430, phone 360, desktop (Bulgarian) and 360 in English, and
- * /household/spending where it exists. Checks as it goes: nothing wider than the screen, no row
- * text cut off. "sent" compares, for every household page together, which API routes answered each
- * person and with what: the two apps must agree. Everyone created is deleted at the end.
+ * /household/spending where it exists, and /household at 1024 (a small desktop). NOBODY has an
+ * invitation waiting. "sent" compares, for the household pages together, which of the routes that can
+ * hold another person's data (households, allowance, invitations) answered each person, and with
+ * what. FAILS when the two apps sent different things, a text is cut off, a page is wider than the
+ * screen, or on a desktop a row's value is not at the right of its title. Everyone created is
+ * deleted at the end.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -39,9 +42,12 @@ const SHOTS = [
   ['phone', phone(430, 932), 'bg'],
   ['phone360-bg', phone(360, 780), 'bg'],
   ['desktop', { viewport: { width: 1440, height: 900 } }, 'bg'],
+  ['desktop1024', { viewport: { width: 1024, height: 768 } }, 'bg'],
   ['phone360-en', phone(360, 780), 'en'],
 ];
 const SUB = ['members', 'sharing', 'money', 'goals'];
+/** The reads that can hold another person's data. */
+const PERSONAL = /^\/api\/(households|allowance|invitations)/;
 
 /** Opens a page and waits until it has all it asked for. Returns the page and its API calls. */
 async function open(context, url) {
@@ -52,7 +58,7 @@ async function open(context, url) {
     const { pathname, search } = new URL(response.url());
     if (!pathname.startsWith('/api/')) return;
     calls.push(pathname + search);
-    if (/^\/api\/(households|allowance)/.test(pathname)) {
+    if (PERSONAL.test(pathname)) {
       bodies[pathname] = await response.json().catch(() => `status ${response.status()}`);
     }
   });
@@ -78,7 +84,16 @@ const inspect = () => {
     .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2)
     .filter((el) => getComputedStyle(el).overflow !== 'visible')
     .map((el) => el.textContent.trim());
+  // On a desktop each row's value stands beside its title, not under it.
+  const low = [...content.querySelectorAll('[data-hub-row]')]
+    .filter((row) => {
+      const title = row.querySelector('p').getBoundingClientRect();
+      const value = row.querySelector('p').parentElement.nextElementSibling;
+      return value && value.getBoundingClientRect().left < title.right;
+    })
+    .map((row) => row.textContent.trim());
   return {
+    low,
     content: Math.round(content.getBoundingClientRect().height),
     top: scroller ? Math.ceil(scroller.getBoundingClientRect().top + scroller.scrollHeight) : 0,
     wider: document.documentElement.scrollWidth > window.innerWidth,
@@ -132,6 +147,18 @@ export default async function householdLook({ page, context, base, signIn }) {
         .select('id')
     );
 
+    must(
+      await admin
+        .from('household_invitations')
+        .insert({
+          household_id: mine.household_id,
+          email: nobody.email,
+          invited_by: me.id,
+          expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+        })
+        .select('id')
+    );
+
     const apps = [...(before ? [['before', before]] : []), ['after', base]];
     const result = {};
     for (const [who, user] of Object.entries({ owner: me, member: partner, nobody })) {
@@ -164,9 +191,10 @@ export default async function householdLook({ page, context, base, signIn }) {
             into[`${route} ${label}`] = {
               height: seen.content,
               api: opened.calls.length,
-              householdApi: opened.calls.filter((c) => /^\/api\/(households|allowance)/.test(c)),
+              householdApi: opened.calls.filter((c) => PERSONAL.test(c)),
               ...(seen.wider ? { WIDER: true } : {}),
               ...(seen.cut.length ? { CUT: seen.cut } : {}),
+              ...(!options.isMobile && seen.low.length ? { VALUE_BELOW: seen.low } : {}),
             };
             // The app scrolls inside its own container: as tall as its content, then captured.
             await opened.page.setViewportSize({
@@ -198,6 +226,10 @@ export default async function householdLook({ page, context, base, signIn }) {
       };
     }
     writeFileSync(path.join(out, 'household-look.json'), JSON.stringify(result, null, 1));
+    // Only this branch has to be right; main cut a title off at 360 px.
+    const now = JSON.stringify(Object.values(result).map((r) => [r.after, r.sent]));
+    const faults = now.match(/WIDER|CUT|VALUE_BELOW|"sameAsBefore":false/g);
+    if (faults) throw new Error(`household-look: ${faults.join(', ')} (see ${out})`);
     return result;
   } finally {
     await page.close().catch(() => {});

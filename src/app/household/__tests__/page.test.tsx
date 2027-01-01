@@ -39,6 +39,7 @@ const given = {
 };
 const home = (extra: object = {}) => ({
   ...idle,
+  isKnown: true,
   household: { id: 'h', name: 'Our home', role: 'admin', preset: 'roommates', ...extra },
 });
 
@@ -58,6 +59,8 @@ beforeEach(() => {
 });
 
 const row = (href: string) => document.querySelector<HTMLElement>(`[data-hub-row="${href}"]`)!;
+const HREFS = ['spending', 'members', 'sharing', 'money', 'goals'].map((p) => `/household/${p}`);
+const SUBTITLE = 'Shared spending, contributions, and goals for your household.';
 const fact = (label: string) => screen.queryByText(label)?.parentElement ?? null;
 
 describe('the hub for a member', () => {
@@ -88,17 +91,68 @@ describe('the hub for a member', () => {
     );
   });
 
-  it('no description on a phone (Niki, 2026-12-23): jsdom shows the phone value', () => {
+  it('no description on a phone, in any row (Niki, 2026-12-23): jsdom shows the phone value', () => {
     render(<HouseholdPage />);
-    for (const text of ['Who is in this household, and who has been invited']) {
-      expect(screen.getByText(text)).toHaveStyle({ display: 'none' });
+    for (const href of HREFS) {
+      const [title, description] = row(href).querySelectorAll('p');
+      expect(title).not.toHaveStyle({ display: 'none' });
+      expect(description).toHaveStyle({ display: 'none' });
     }
   });
 
-  it('an allowance with cents keeps them', () => {
-    given.allowance({ ...idle, status: { allowance: { monthly_amount: 80.5, currency: 'EUR' } } });
+  it('every row may take two lines on a phone, so nothing is cut off at 360 px', () => {
     render(<HouseholdPage />);
-    expect(within(row('/household/money')).getByText('Allowance: €80.50')).toBeInTheDocument();
+    for (const href of HREFS) {
+      const title = row(href).querySelector('p')!;
+      expect(title).toHaveStyle({ '--chakra-line-clamp': '2' });
+      expect(title.parentElement!.parentElement).toHaveStyle({ 'flex-wrap': 'wrap' });
+    }
+  });
+
+  it('the page title, then the summary, then the rows; no subtitle', () => {
+    render(<HouseholdPage />);
+    const inOrder = [
+      screen.getByRole('heading', { level: 1, name: 'Household' }),
+      screen.getByText('Our home'),
+      row('/household/spending'),
+    ];
+    for (const [i, el] of inOrder.slice(1).entries()) {
+      expect(inOrder[i]!.compareDocumentPosition(el)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+    expect(screen.queryByText(SUBTITLE)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['newlyweds', 'Newlyweds'],
+    ['roommates', 'Roommates'],
+    ['partners', 'Partners'],
+    ['custom', 'Custom'],
+  ])('the sharing row says the preset you chose: %s', (preset, name) => {
+    given.household(home({ preset }));
+    render(<HouseholdPage />);
+    expect(row('/household/sharing').lastElementChild!.previousElementSibling).toHaveTextContent(
+      new RegExp(`${name}$`)
+    );
+  });
+
+  it('while the values load: a skeleton in their rows, and none where no read is made', () => {
+    given.members({ ...busy, members: [] });
+    given.goals({ ...busy, goals: [] });
+    given.allowance({ ...busy, status: null });
+    render(<HouseholdPage />);
+    expect(HREFS.map((href) => !!row(href).querySelector('.chakra-skeleton'))).toEqual([
+      false,
+      true,
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  it('an allowance with cents keeps them, in its own currency', () => {
+    given.allowance({ ...idle, status: { allowance: { monthly_amount: 80.5, currency: 'USD' } } });
+    render(<HouseholdPage />);
+    expect(within(row('/household/money')).getByText('Allowance: $80.50')).toBeInTheDocument();
   });
 
   it('nothing to say, nothing said: no preset, no allowance, no goal', () => {
@@ -166,7 +220,20 @@ describe('the summary', () => {
     expect(fact('Shared spending this month')).toBeNull();
     expect(screen.getByText('Our home')).toBeInTheDocument();
     expect(document.querySelectorAll('[data-hub-row]')).toHaveLength(5);
-    expect(document.body.textContent).not.toMatch(/\b0\b/);
+    for (const href of HREFS) expect(row(href).textContent).not.toMatch(/\d/);
+    expect(document.querySelector('dl')).toBeNull(); // no empty list with its margin
+  });
+
+  // SWR keeps the error and says "loading" again on every retry.
+  it('a failed read being retried: still left out, no blinking skeleton', () => {
+    const retrying = { ...failed, isLoading: true };
+    given.members({ ...retrying, members: [] });
+    given.totals({ ...retrying, totals: [], baseCurrency: '', pendingCount: 0 });
+    given.goals({ ...retrying, goals: [] });
+    given.allowance({ ...retrying, status: null });
+    render(<HouseholdPage />);
+    expect(document.querySelector('.chakra-skeleton')).toBeNull();
+    expect(fact('Members')).toBeNull();
   });
 
   it('no shared category: no total (there is nothing to add up), not 0', () => {
@@ -192,25 +259,33 @@ describe('everyone else', () => {
   };
 
   it('in no household: the create card as before, no rows, and no household figure asked for', () => {
-    given.household({ ...idle, household: null });
+    given.household({ ...idle, isKnown: true, household: null });
     render(<HouseholdPage />);
     expect(screen.getByTestId('create-card')).toBeInTheDocument();
-    expect(
-      screen.getByText('Shared spending, contributions, and goals for your household.')
-    ).toBeInTheDocument();
+    expect(screen.getByText(SUBTITLE)).toBeInTheDocument();
     nothingAsked();
   });
 
+  it('known to be in no household, and a refresh fails: the form stays, with what was typed', () => {
+    given.household({ ...failed, isKnown: true, household: null });
+    render(<HouseholdPage />);
+    expect(screen.getByTestId('create-card')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('still loading: a skeleton, NOT the create card', () => {
-    given.household({ ...busy, household: null });
+    given.household({ ...busy, isKnown: false, household: null });
     render(<HouseholdPage />);
     expect(screen.queryByTestId('create-card')).not.toBeInTheDocument();
     expect(document.querySelectorAll('.chakra-skeleton').length).toBeGreaterThan(0);
     nothingAsked();
   });
 
-  it('could not be read: says so, and does not offer a member to create a household', () => {
-    given.household({ ...failed, household: null });
+  it.each([
+    ['could not be read', false],
+    ['could not be read, and is being tried again', true],
+  ])('%s: says so, and does not offer a member to create a household', (_, isLoading) => {
+    given.household({ ...failed, isLoading, isKnown: false, household: null });
     render(<HouseholdPage />);
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load your household.");
     expect(screen.queryByTestId('create-card')).not.toBeInTheDocument();

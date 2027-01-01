@@ -89,6 +89,12 @@ describe('HubRow', () => {
     expect(title).toHaveStyle({ '--chakra-line-clamp': '2' });
   });
 
+  it('by default a row stays on one line: the title is clamped, the value does not wrap', () => {
+    wrap(<HubRow href="/x" title="Notifications" value="On" />);
+    expect(screen.getByText('Notifications')).toHaveStyle({ '--chakra-line-clamp': '1' });
+    expect(screen.getByText('On').parentElement).not.toHaveStyle({ 'flex-wrap': 'wrap' });
+  });
+
   it('while its value loads, shows a skeleton line instead of the value', () => {
     wrap(<HubRow href="/x" icon={StarIcon} title="Forecast" value="~1240 €" isLoading />);
     const link = screen.getByRole('link', { name: /Forecast/ });

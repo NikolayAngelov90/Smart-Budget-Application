@@ -41,6 +41,7 @@ import type { HouseholdPreset, HouseholdWithRole } from '@/types/database.types'
  * The five rows. Order: what you come to look at, who is in the household, what the others see
  * of your spending, the money arrangements, the shared goals. A value that is not known (a failed
  * read) or not there (no preset, no allowance, no goal) is left out: the row still opens its page.
+ * A failed read is retried, and each retry says "loading" again: that is not shown.
  */
 function useHouseholdRows(household: HouseholdWithRole): HubRowProps[] {
   const t = useTranslations('householdDashboard');
@@ -77,7 +78,7 @@ function useHouseholdRows(household: HouseholdWithRole): HubRowProps[] {
       icon: AtSignIcon,
       title: t('membersTitle'),
       description: t('membersSummary'),
-      isLoading: members.isLoading,
+      isLoading: members.isLoading && !members.error,
       value: members.members.length
         ? t('membersValue', { count: members.members.length })
         : undefined,
@@ -94,7 +95,7 @@ function useHouseholdRows(household: HouseholdWithRole): HubRowProps[] {
       icon: CalendarIcon,
       title: t('moneyTitle'),
       description: t('moneySummary'),
-      isLoading: allowance.isLoading,
+      isLoading: allowance.isLoading && !allowance.error,
       value: mineAmount ? t('allowanceValue', { amount: mineAmount }) : undefined,
     },
     {
@@ -102,7 +103,7 @@ function useHouseholdRows(household: HouseholdWithRole): HubRowProps[] {
       icon: StarIcon,
       title: t('goalsTitle'),
       description: t('goalsSummary'),
-      isLoading: goals.isLoading,
+      isLoading: goals.isLoading && !goals.error,
       value: goals.goals.length ? t('goalsValue', { count: goals.goals.length }) : undefined,
     },
   ];
@@ -137,8 +138,11 @@ function HouseholdHub({ household }: { household: HouseholdWithRole }) {
 export default function HouseholdPage() {
   const t = useTranslations('householdDashboard');
   const tHousehold = useTranslations('household');
-  const { household, isLoading, error } = useHousehold();
-  const notIn = !isLoading && !household && !error;
+  const { household, isKnown, isLoading, error } = useHousehold();
+  // Nothing was ever read. A failed REFRESH is not this: someone known to be in no household keeps
+  // the create form, and what they have typed in it.
+  const unreadable = !!error && !isKnown && !household;
+  const notIn = !household && !unreadable && !isLoading;
 
   return (
     <Container maxW="container.lg" px={{ base: 4, md: 6 }} py={{ base: 4, md: 8 }}>
@@ -153,16 +157,11 @@ export default function HouseholdPage() {
         )}
       </Box>
 
-      {isLoading ? (
-        /* NOT the create form: "still loading" is not "has no household" (17-1). */
-        <VStack align="stretch" spacing={4}>
-          <Skeleton height="120px" borderRadius="md" />
-          <Skeleton height="320px" borderRadius="md" />
-        </VStack>
-      ) : household ? (
+      {household ? (
         <HouseholdHub household={household} />
-      ) : error ? (
-        /* …and neither is "could not be read": a member was offered to create a household. */
+      ) : unreadable ? (
+        /* NOT the create form: a member was offered to create a household. Before the loading
+           state, which every retry enters again. */
         <Card>
           <CardBody>
             <Text color="fg.muted" role="alert">
@@ -170,6 +169,12 @@ export default function HouseholdPage() {
             </Text>
           </CardBody>
         </Card>
+      ) : isLoading ? (
+        /* …and neither is "still loading" (17-1). */
+        <VStack align="stretch" spacing={4}>
+          <Skeleton height="120px" borderRadius="md" />
+          <Skeleton height="320px" borderRadius="md" />
+        </VStack>
       ) : (
         /* Not in a household: the create form and any pending invitation, and NO rows: they
            would lead to pages that cannot do anything yet. */
