@@ -517,11 +517,53 @@ describe('SubscriptionGraveyard', () => {
     };
 
     it('the list: says so, with Retry (it used to show nothing)', () => {
-      mockUseSubscriptions.mockReturnValue({ ...base, error: new Error('500') });
+      // As the real hook answers a failed first load: no history either (useSubscriptions.test).
+      mockUseSubscriptions.mockReturnValue({
+        ...base,
+        removedKnown: false,
+        hasHistory: false,
+        error: new Error('500'),
+      });
       renderWithChakra(<SubscriptionGraveyard />);
+      expect(screen.getByRole('alert')).toHaveTextContent('loadFailed');
       expect(screen.getByTestId('subscriptions-load-failed')).toHaveTextContent('loadFailed');
       fireEvent.click(screen.getByRole('button', { name: 'retry' }));
       expect(mockMutate).toHaveBeenCalled();
+    });
+
+    it('a failed REFRESH keeps the list that is on the screen', () => {
+      mockUseSubscriptions.mockReturnValue({
+        ...base,
+        subscriptions: [
+          {
+            id: 'a',
+            user_id: 'user-1',
+            merchant_pattern: 'netflix',
+            estimated_amount: 9.99,
+            currency: 'EUR',
+            frequency: 'monthly' as const,
+            last_seen_at: new Date().toISOString(),
+            status: 'active' as const,
+            created_at: '',
+            updated_at: '',
+          },
+        ],
+        error: new Error('offline'),
+      });
+      renderWithChakra(<SubscriptionGraveyard />);
+      expect(screen.getByText('netflix')).toBeInTheDocument();
+      expect(screen.queryByTestId('subscriptions-load-failed')).not.toBeInTheDocument();
+    });
+
+    it('the removed list failed, nothing listed and too little history: says so, not nothing', () => {
+      mockUseSubscriptions.mockReturnValue({
+        ...base,
+        hasHistory: false,
+        removedKnown: false,
+        removedFailed: true,
+      });
+      renderWithChakra(<SubscriptionGraveyard />);
+      expect(screen.getByTestId('subscriptions-removed-load-failed')).toBeInTheDocument();
     });
 
     it('only the removed list: the list still shows; says so for that part, with Retry', () => {

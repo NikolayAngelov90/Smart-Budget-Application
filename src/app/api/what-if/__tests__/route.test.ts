@@ -46,7 +46,7 @@ jest.mock('@/lib/utils/date', () => ({
 import { createClient } from '@/lib/supabase/server';
 import { GET } from '../route';
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
-import { calendarDaysAgo } from '@/test-utils/calendarDays';
+import { calendarDaysAgo, localDayAgo } from '@/test-utils/calendarDays';
 
 /**
  * GET now takes the request so it can read `?today=` — the client's local day,
@@ -101,9 +101,7 @@ beforeEach(() => jest.clearAllMocks());
 const daysAgo = (n: number) => calendarDaysAgo(n);
 
 beforeEach(() => {
-  mockLatestExpenseOn.mockResolvedValue(
-    new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
-  );
+  mockLatestExpenseOn.mockResolvedValue(localDayAgo(1));
 });
 
 describe('GET /api/what-if', () => {

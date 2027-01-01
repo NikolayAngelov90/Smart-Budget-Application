@@ -165,7 +165,9 @@ export function SubscriptionGraveyard() {
 
   // Progressive disclosure: nothing to show without enough history. Rows already found (or
   // removed) are shown whatever the history now says: their Restore must stay reachable.
-  if (!isLoading && !hasHistory && subscriptions.length === 0 && removed.length === 0) {
+  // A list that could not be read is not "nothing": a failed first load has no history either.
+  const nothingHere = subscriptions.length === 0 && removed.length === 0;
+  if (!isLoading && !error && !removedFailed && !hasHistory && nothingHere) {
     return null;
   }
 
@@ -183,10 +185,11 @@ export function SubscriptionGraveyard() {
     );
   }
 
-  // The list could not be read: say so, with Retry (it used to show nothing at all).
-  if (error) {
+  // The list could not be read: say so, with Retry (it used to show nothing at all). Only with
+  // nothing to show: a failed refresh leaves the list that is already on the screen.
+  if (error && nothingHere) {
     return (
-      <Card w="full">
+      <Card w="full" role="alert">
         <CardBody>
           <Text fontSize="sm" color="fg.muted" data-testid="subscriptions-load-failed">
             {t('loadFailed')}
@@ -290,7 +293,7 @@ export function SubscriptionGraveyard() {
 
         {/* Only the removed list could not be read: the list above still works. */}
         {removedFailed && (
-          <Box mt={4} data-testid="subscriptions-removed-load-failed">
+          <Box mt={4} role="alert" data-testid="subscriptions-removed-load-failed">
             <Text fontSize="sm" color="fg.muted">
               {t('removedLoadFailed')}
             </Text>

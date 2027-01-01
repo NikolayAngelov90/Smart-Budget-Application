@@ -9,7 +9,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { ChakraProvider, Accordion } from '@chakra-ui/react';
 import { SubscriptionItem } from '@/components/subscriptions/SubscriptionItem';
 import type { DetectedSubscription } from '@/types/database.types';
-import { calendarDaysAgo } from '@/test-utils/calendarDays';
+import { calendarDaysAgo, localDayAgo } from '@/test-utils/calendarDays';
 
 // Mock next-intl
 jest.mock('next-intl', () => ({
@@ -64,7 +64,7 @@ describe('SubscriptionItem', () => {
     onRemove: jest.fn(),
     isUpdating: false,
     // Expenses recorded yesterday: an overdue kept one has shown it stopped (Niki, 2026-12-25).
-    lastExpenseOn: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+    lastExpenseOn: localDayAgo(1),
   };
 
   beforeEach(() => {
@@ -172,7 +172,7 @@ describe('SubscriptionItem — "No charge since"', () => {
     onKeep: jest.fn(),
     onRemove: jest.fn(),
     isUpdating: false,
-    lastExpenseOn: calendarDaysAgo(1).slice(0, 10),
+    lastExpenseOn: localDayAgo(1),
   };
 
   it('a kept one with a late charge but nothing recorded since its due day has no such line', () => {

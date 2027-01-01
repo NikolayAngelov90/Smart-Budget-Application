@@ -49,4 +49,37 @@ describe('useSubscriptions', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.removedKnown).toBe(true);
   });
+
+  it.each([
+    ['null: the server could not read it', { removed: null }, true],
+    ['missing: an answer cached by an older build', {}, false],
+    ['read', { removed: [] }, false],
+  ])('the removed list failed only when the server says so (%s)', async (_, extra, failed) => {
+    answer({ data: [], hasHistory: true, count: 0, ...extra });
+    const { result } = renderHook(() => useSubscriptions(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.removedFailed).toBe(failed);
+  });
+
+  it('hands the day of the latest expense through; missing in an older answer is null', async () => {
+    answer({ data: [], removed: [], hasHistory: true, count: 0, lastExpenseOn: '2026-12-20' });
+    const given = renderHook(() => useSubscriptions(), { wrapper });
+    await waitFor(() => expect(given.result.current.lastExpenseOn).toBe('2026-12-20'));
+    answer({ data: [], removed: [], hasHistory: true, count: 0 });
+    const old = renderHook(() => useSubscriptions(), { wrapper });
+    await waitFor(() => expect(old.result.current.isLoading).toBe(false));
+    expect(old.result.current.lastExpenseOn).toBeNull();
+  });
+
+  it('a first load that fails: no history, nothing listed, and an error (what the card sees)', async () => {
+    (global as { fetch: unknown }).fetch = jest.fn().mockResolvedValue({ ok: false, status: 500 });
+    const { result } = renderHook(() => useSubscriptions(), { wrapper });
+    await waitFor(() => expect(result.current.error).toBeDefined());
+    expect(result.current).toMatchObject({
+      subscriptions: [],
+      removed: [],
+      hasHistory: false,
+      removedFailed: false,
+    });
+  });
 });

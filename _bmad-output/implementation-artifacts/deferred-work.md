@@ -83,7 +83,6 @@
 - [LOW, pre-existing] `RefreshInsightsButton` calls the global `mutate` imported from `'swr'`, which is INERT under this project's localStorage cache provider — the refresh button very likely never revalidates the insights list. Same class as the 15-1 global-mutate sweep item; use `useSWRConfig().mutate`.
 - [LOW] `getDateLocale` in `dateFormatter.ts` is private, so the `locale === 'bg' ? bg : undefined` mapping is now inlined in 5 components. Export it and dedupe.
 
-
 ---
 
 # Status after the 2026-07-30 review
@@ -251,20 +250,19 @@ again. The grant/policy matrix is in the same story.
 
 The original filing, for the record:
 
-
 **Found during 17-1.** `npm run test:rls` exited 0 having run **0 of 11 suites**.
 Every RLS suite skipped, because the local Supabase stack was not running, and
 the command reported success anyway.
 
-**Why this one matters more than most.** The README names that suite as *"the
-one worth running before touching a policy or a migration"* — so its green is
+**Why this one matters more than most.** The README names that suite as _"the
+one worth running before touching a policy or a migration"_ — so its green is
 trusted precisely when the stakes are highest. RLS is what enforces household
 transparency levels and the privacy of personal allowances. A developer who runs
 it without Docker up gets a confident pass that tested nothing.
 
 This is the same defect as every other green-that-tested-nothing this session,
-and the workflow already knows it: `rls.yml` has a step called *"Verify RLS
-credentials are set (fail loud — never green-skip in CI)"*. CI is protected; the
+and the workflow already knows it: `rls.yml` has a step called _"Verify RLS
+credentials are set (fail loud — never green-skip in CI)"_. CI is protected; the
 local command is not.
 
 **Interim position, deliberate rather than accidental:** CI's RLS Integration
@@ -371,6 +369,7 @@ above: safe by a single layer, with the second absent. Now found on the exemplar
 **DECIDED YES, 2026-10-05, gated on two verification checks — both now done.**
 
 **Check 1 — does anything write as `anon`? No.**
+
 - Both client factories (`lib/supabase/client.ts`, `lib/supabase/server.ts`) use
   the publishable key, but `@supabase/ssr` attaches the user's JWT, so the role
   is `authenticated` after login and `anon` only before it.
@@ -390,11 +389,11 @@ above: safe by a single layer, with the second absent. Now found on the exemplar
 production as `anon` with the publishable key, using a `user_id` absent from
 `auth.users` so the FK made a row impossible to create either way:
 
-| probe | result |
-| --- | --- |
-| `POST /rest/v1/user_achievements` | `42501` new row violates RLS policy |
+| probe                               | result                              |
+| ----------------------------------- | ----------------------------------- |
+| `POST /rest/v1/user_achievements`   | `42501` new row violates RLS policy |
 | `POST /rest/v1/comeback_challenges` | `42501` new row violates RLS policy |
-| `POST /rest/v1/transactions` | `42501` new row violates RLS policy |
+| `POST /rest/v1/transactions`        | `42501` new row violates RLS policy |
 
 `42501` and not `23503` — the rows never reached the foreign key, so RLS refused
 them rather than the constraint. The key was confirmed live first (`GET` returned
@@ -463,11 +462,11 @@ would have no reason to suspect it, because the file is green.
 So the classification is not a terminal state. It is a current state with a
 trajectory, and the useful form carries the arrow:
 
-| suite | classification |
-| --- | --- |
-| `exchangeRateService` | false red → **false green on append** |
-| `OfflineBanner` | false red → false green on append (same shape: a leaked implementation its tests rely on) |
-| `BalanceFlowHero` | false red, no trajectory — the collision is bounded and closed |
+| suite                 | classification                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| `exchangeRateService` | false red → **false green on append**                                                     |
+| `OfflineBanner`       | false red → false green on append (same shape: a leaked implementation its tests rely on) |
+| `BalanceFlowHero`     | false red, no trajectory — the collision is bounded and closed                            |
 
 **The remedy is the part that matters.** `mockReset()` does not merely fix
 today's symptom; it removes the trajectory. A fix that made the current tests
@@ -484,12 +483,12 @@ nothing yet", not "hides nothing".
 claim has now been unsupported three times, each time by a better measurement
 rather than by new code:
 
-| when | instrument | what it said |
-| --- | --- | --- |
-| 2026-10-04 | full-suite `--randomize`, 15 seeds | 27 tests / 8 suites; **"plateau — eight consecutive seeds added nothing"** |
-| 2026-10-05 | per-file isolation, during diagnosis | the composer fails 6–9 of 10 alone while appearing in 0 of 15 full-suite seeds — **the sweep under-detects** |
+| when       | instrument                                 | what it said                                                                                                                                                                       |
+| ---------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-10-04 | full-suite `--randomize`, 15 seeds         | 27 tests / 8 suites; **"plateau — eight consecutive seeds added nothing"**                                                                                                         |
+| 2026-10-05 | per-file isolation, during diagnosis       | the composer fails 6–9 of 10 alone while appearing in 0 of 15 full-suite seeds — **the sweep under-detects**                                                                       |
 | 2026-10-06 | the same sweep, with a **fixed extractor** | the `●`-line regex truncated at the first parenthesis and had been silently dropping tests. An entire suite — `insightService.generationMarker` — was invisible for the whole item |
-| 2026-10-06 | 15 seeds re-measured with `×` lines | union **6**, where the 6-seed re-measurement had said 5 |
+| 2026-10-06 | 15 seeds re-measured with `×` lines        | union **6**, where the 6-seed re-measurement had said 5                                                                                                                            |
 
 **So the 2026-10-04 plateau was a plateau of the extractor's visibility, not of
 the population.** An estimate that moves in one direction every time the
@@ -593,18 +592,18 @@ masked-failure detector.
 
 That is a different claim from "89 catches the detector does not cover", and only
 the first conveys why it matters. Every other population found this month is
-invisible *by accident* — a wrong grep, a short-circuiting TypeError, a stale
+invisible _by accident_ — a wrong grep, a short-circuiting TypeError, a stale
 floor — and became visible once the instrument improved. **This one is invisible
 by construction.** There is nothing for an instrument to read.
 
 **The measurement**, from `src` excluding tests:
 
-| | |
-| --- | --- |
-| `catch` blocks | **256** |
-| rethrow | 10 |
-| swallow, and LOG (`logger.*` or `console.*` in the body) | **157** |
-| swallow, and are SILENT | **89**, across **64** files |
+|                                                          |                             |
+| -------------------------------------------------------- | --------------------------- |
+| `catch` blocks                                           | **256**                     |
+| rethrow                                                  | 10                          |
+| swallow, and LOG (`logger.*` or `console.*` in the body) | **157**                     |
+| swallow, and are SILENT                                  | **89**, across **64** files |
 
 **CORRECTED 2026-11-18 — this item first said 32 across 25 files.** The census
 behind it matched only `catch (e) {`, so every bare `catch {` was invisible: 58
@@ -623,11 +622,11 @@ currently hiding anything, and by their nature there could not be. The work is
 to make the population readable rather than to fix instances: add a log line to
 each swallowing `catch` so that the detector (and a human reading CI output) can
 see when one fires. That is a one-line change in 32 places, and the value is
-entirely in what it makes *possible* later rather than in anything it fixes now.
+entirely in what it makes _possible_ later rather than in anything it fixes now.
 
 **Ranking note:** it should be weighed against the fact that
 `scripts/ci/detect-masked-failures.sh` keys on the `(non-fatal)` marker. A
-swallowing catch that logs *without* that marker is also partly invisible, so
+swallowing catch that logs _without_ that marker is also partly invisible, so
 the related and cheaper question is whether the detector's vocabulary should
 widen before the silent 89 are touched at all.
 
@@ -671,7 +670,7 @@ goal_contributions: id, goal_id, user_id, amount, note, created_at
 
 and the whole accumulator is `goalService.ts`:
 `const newAmount = Number(current.current_amount) + Number(input.amount);`
-Nothing converts, and nothing *could*: neither table records the unit.
+Nothing converts, and nothing _could_: neither table records the unit.
 
 **The most plausible way to reach it needs no household.** One user switching
 `preferences.currency_format` mid-goal — say EUR to USD — gets the same unitless
@@ -743,8 +742,8 @@ surface. For personal goals, decide first whether the invariant is meant to hold
 Nothing checks that it does: not the unit suite, not the RLS suite.
 
 **A guard we believed we had.** From `81997a9` (2025-12-21) until 2026-11-18,
-`settingsService.test.ts` carried a test named *"cascade deletes auth.users
-record (verified through RLS and FK constraints)"*. It was a mocked unit test
+`settingsService.test.ts` carried a test named _"cascade deletes auth.users
+record (verified through RLS and FK constraints)"_. It was a mocked unit test
 and verified neither. For eleven months the name sat where the real test would
 have gone. It was renamed on 2026-11-18 to what it checks: that
 `deleteUserAccount` calls `admin.deleteUser`.
@@ -817,6 +816,7 @@ Measured read-only on 2026-11-18, from the production FK graph and counts. The
 only multi-member household today has 2 members.
 
 **The other member keeps all personal data:**
+
 - their own transactions (12 today). The 1 they shared into the household
   survives and becomes unshared (`household_id` SET NULL)
 - their own categories, with the 1 shared one becoming personal
@@ -887,11 +887,11 @@ the 185 files whose logger prints.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-household-creator-account-deletion.md`
   summary: Account deletion is two calls, `prepare_account_deletion` and then `admin.deleteUser`, and a write landing between them is not covered. Each of these is lost or detached without any refusal:
-    - another member's new `category_budgets` / `value_categories` row on the deleting user's category (CASCADE), or a `wishlist_items` row on it (SET NULL);
-    - an invitation to a sole-member creator's household accepted in the gap (the household then cascades);
-    - a concurrent deletion by the member just chosen as new owner.
-  evidence: The two calls are separate transactions by Niki's approved design ("one Postgres function makes all preparatory writes; `admin.deleteUser` runs last"). Test 2 proves only the RESTRICT case (`transactions.category_id`), which refuses instead of losing data. The window is the time between two sequential calls in one request. Closing it means either deleting the auth row inside the same SQL transaction, which changes the approved design, or a "deletion pending" marker that the other writers respect. Both are decisions, not patches. The same class, already present: `reassign_member_shared_objects` checks name collisions without locking the owner's categories (a concurrent insert aborts the call: fail-closed, retryable), and `householdGoalService`'s SUM-then-UPDATE can race the trigger.
-  decision: 2026-11-19, Niki: ACCEPTED FOR NOW. Revisit if users grow.
+  - another member's new `category_budgets` / `value_categories` row on the deleting user's category (CASCADE), or a `wishlist_items` row on it (SET NULL);
+  - an invitation to a sole-member creator's household accepted in the gap (the household then cascades);
+  - a concurrent deletion by the member just chosen as new owner.
+    evidence: The two calls are separate transactions by Niki's approved design ("one Postgres function makes all preparatory writes; `admin.deleteUser` runs last"). Test 2 proves only the RESTRICT case (`transactions.category_id`), which refuses instead of losing data. The window is the time between two sequential calls in one request. Closing it means either deleting the auth row inside the same SQL transaction, which changes the approved design, or a "deletion pending" marker that the other writers respect. Both are decisions, not patches. The same class, already present: `reassign_member_shared_objects` checks name collisions without locking the owner's categories (a concurrent insert aborts the call: fail-closed, retryable), and `householdGoalService`'s SUM-then-UPDATE can race the trigger.
+    decision: 2026-11-19, Niki: ACCEPTED FOR NOW. Revisit if users grow.
 - source_spec: `_bmad-output/implementation-artifacts/spec-household-creator-account-deletion.md`
   summary: Nobody is told what the deletion changed for them. A member becomes owner and admin without notice, other members find shared categories renamed ("Groceries 3"), and a user whose auth delete was refused gets a 500 after their household ownership has already moved.
   evidence: Product questions, not defects. The refused-delete state is valid and approved (matrix row 40: "prepared writes stand (valid by design)"), and `removeMember` already notifies the removed member through `dispatchCategorizedPush`, so the mechanism exists. Whether to notify, whom, and in what words (en+bg) is Niki's to decide.
@@ -910,7 +910,7 @@ the 185 files whose logger prints.
   dependency: the invitation flow's safety RELIES on that setting staying on. It is a dashboard setting that cannot be read through the database tools, so the drift check cannot guard it, and turning it off would silently reopen this. The code guard above remains the way to remove the dependency.
 - source_spec: `_bmad-output/implementation-artifacts/spec-household-creator-account-deletion.md`
   summary: [CLOSED 2026-12-16 by the drift blind-spot story: FOWNER + FGRANT kinds] The drift dump does not compare function ACLs, so a dropped REVOKE (anon/authenticated EXECUTE on a SECURITY DEFINER function) passes the drift gate.
-  evidence: `dump-catalog.sql`'s FUNCTION rows carry `prosecdef` and `proconfig` but not `proacl`. Adding it was measured read-only on 2026-11-19: production and the migrations agree on every function's ACL except `public.seed_user_categories(uuid)`, which is already allowlisted for body and proconfig drift. So adding ACLs means a comparator change and an allowlist update for that one function. For THIS migration's five functions, the grants are asserted locally (account-deletion.rls.test.ts, test 8) and in the production after-snapshot. (The TRIGGER blind spot, auth.* triggers on app functions, was fixed in this story.)
+  evidence: `dump-catalog.sql`'s FUNCTION rows carry `prosecdef` and `proconfig` but not `proacl`. Adding it was measured read-only on 2026-11-19: production and the migrations agree on every function's ACL except `public.seed_user_categories(uuid)`, which is already allowlisted for body and proconfig drift. So adding ACLs means a comparator change and an allowlist update for that one function. For THIS migration's five functions, the grants are asserted locally (account-deletion.rls.test.ts, test 8) and in the production after-snapshot. (The TRIGGER blind spot, auth.\* triggers on app functions, was fixed in this story.)
 - source_spec: `_bmad-output/implementation-artifacts/spec-account-deletion-notifications.md`
   summary: INTENTIONAL, do not "fix" (Niki, 2026-11-26). `schema_reader` has LOGIN in production and NOLOGIN locally and in CI. Production's LOGIN was set outside the migrations so that the drift check (and the nightly Account Notice Health check) can connect with `SCHEMA_READER_PASSWORD`. Locally the migration creates the role NOLOGIN only when it is missing, and in production that branch never runs. An apply snapshot that compares production with the local stack will therefore always show `login=true` vs `login=false`.
   evidence: [CLOSED 2026-12-16 by the drift blind-spot story: ROLE kind; schema_reader LOGIN allowlisted] Role attributes (LOGIN, INHERIT, BYPASSRLS, memberships) are outside the drift check's view, the same gap as function grants (item above): `scripts/schema-drift/dump-catalog.sql` reads `pg_roles` only to name grantees, and its ROLESETTING rows cover per-role settings, not attributes, for anon/authenticated/service_role/authenticator only. So a change to `schema_reader`'s attributes would not show as drift. The apply snapshots read them (`login`, `inherit`, `bypassrls`, `memberships`), as in the 20261125100000 and 20261126120000 applies.
@@ -1011,8 +1011,8 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   summary: Scripts that need a joiner inside a word cannot name things yet. Persian and Urdu write U+200C (zero-width non-joiner) inside ordinary words (e.g. „می‌خواهم"); Sinhala and some Indic spellings need U+200D (zero-width joiner) for a conjunct form. The shared rule refuses both, in the app and in the database (they are format characters, and invisible).
   evidence: Refusing them is what keeps a name from LOOKING like another one while being different data, which is the point of the never-allowed half. Allowing them safely means allowing a joiner only BETWEEN two letters of a script that uses it, in `checkName` and in `public.is_clean_name` together (a migration). Found by the edge-case hunter in review (2026-11-28). Today's users write Bulgarian and English.
   status: OPEN, for when a user needs one of those scripts.
-- source_spec: `_bmad-output/implementation-artifacts/spec-cyrillic-names.md`
-  summary: ACCEPTED: a name already stored that the app rule refuses but the database allows (an emoji, a `#`, an `_`) keeps showing as it is. But the edit form refuses to save that item until its name is changed, even for an edit of something else (a category's colour).
+- source*spec: `_bmad-output/implementation-artifacts/spec-cyrillic-names.md`
+  summary: ACCEPTED: a name already stored that the app rule refuses but the database allows (an emoji, a `#`, an `*`) keeps showing as it is. But the edit form refuses to save that item until its name is changed, even for an edit of something else (a category's colour).
   evidence: The database enforces only the never-allowed half, so such a name can exist only if it was stored before this story's deploy, or written outside the app. Whether any exists is MEASURED in production right before the apply, against both halves of the rule, and recorded in the spec (not measured yet). The form says why in words, so the person is not stuck.
   status: CLOSED 2026-12-03. Measured after the apply, read-only: 47 stored names, 0 failing either half of the rule, so no name exists to block an edit. A name outside the rule can now only come from outside the app; if one appears, reopen.
 - source_spec: `_bmad-output/implementation-artifacts/spec-cyrillic-names.md`
@@ -1146,4 +1146,7 @@ Deferred from the review of the subscriptions Remove PR (#203): its record's "De
   status: OPEN, story 17-11. This tightens a rule, so it ships **app first, then a migration-only PR** (the #116 rules: `migration-order: app-first`, two PRs).
 - source_spec: `_bmad-output/implementation-artifacts/subscriptions-remove-2026-12-24.md` (defer D3)
   summary: **A subscription whose charges move to a new currency is still recognised.** Detection keeps only the latest charge's currency, so after a move it has too few charges in the new currency for a few months, finds nothing, and leaves the row's figures and last charge as they were. The nightly check can then flag it unused while it is still being paid, and a kept one leaves the totals and says "No charge since" (the 2026-12-25 rule) although it is charged.
+  status: OPEN, story 17-11.
+- source_spec: `_bmad-output/implementation-artifacts/subscriptions-forecast-followup-2026-12-25.md` (defer, 2027-01-01)
+  summary: **A deleted charge is not taken back.** A newer charge moves a kept subscription's last charge at once (`moveKeptLastCharge`, forward only). If that charge is then deleted or edited away, the last charge stays, and the subscription counts until it is late again (at most 1.5 intervals). Also for the "only the server writes" item above: `moveKeptLastCharge` writes through the person's own session (the create and edit routes), so it has to move to the service role with the rest.
   status: OPEN, story 17-11.

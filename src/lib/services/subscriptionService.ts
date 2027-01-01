@@ -88,7 +88,8 @@ export async function moveKeptLastCharge(
 ): Promise<number> {
   const merchant = normalizeMerchant(notes ?? '');
   if (!merchant) return 0;
-  const charged = new Date(date).toISOString();
+  // The DAY of the charge, as detection stores it; never through a time or an offset.
+  const charged = `${date.slice(0, 10)}T00:00:00.000Z`;
   const { data, error } = await supabase
     .from('detected_subscriptions')
     .update({ last_seen_at: charged })
@@ -396,9 +397,10 @@ export async function detectSubscriptions(userId: string): Promise<DetectionOutc
 
 /**
  * Flag subscriptions as unused if their expected next charge is late by more than 1.5x the
- * frequency interval (`isChargeLate`). Unchanged by the kept rule of 2026-12-25 (a late charge
- * counts only when the person recorded other expenses after it was due): Niki asked for this
- * check to be reported first. Returns how many rows were really changed.
+ * frequency interval (`isChargeLate`), whatever the person recorded since. The rule of 2026-12-25
+ * for KEPT ones (overdue only when other expenses were recorded after the due day) does not
+ * apply here: Niki asked for a report before this check changes. Returns how many rows were
+ * really changed.
  */
 export async function flagUnusedSubscriptions(userId: string): Promise<number> {
   const supabase = createServiceRoleClient();

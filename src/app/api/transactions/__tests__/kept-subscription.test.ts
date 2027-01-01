@@ -1,17 +1,9 @@
 /**
- * A kept subscription counts again after any newer charge from the same merchant (Niki,
- * 2026-12-25): the transaction POST moves its last charge at once, best-effort.
- *
- * (Mocks below are this folder's streak-hook test's.)
- */
-/**
  * @jest-environment node
  *
- * POST /api/transactions — streak recording hook (Story 15.1)
- *
- * Streak recording is non-fatal enrichment (degradation policy): it runs for
- * ALL transaction types (income counts as logging) and its failure must never
- * fail the POST. The response carries `streak` like it carries `nudge`.
+ * A kept subscription counts again after any newer charge from the same merchant (Niki,
+ * 2026-12-25): saving a new expense moves its last charge at once, best-effort. (The mocks are
+ * those of this folder's streak-hook test.)
  */
 
 // The ECB conversion after a write is its own seam, tested on the real stack

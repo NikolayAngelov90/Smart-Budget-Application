@@ -275,18 +275,30 @@ rlsDescribe('Removing a subscription survives detection', () => {
       status: 'kept',
     });
     if (error) throw new Error(error.message);
-    // Overdue: late, and the person recorded an expense since (the charge of the step above).
-    expect((await counted()).whatIf).not.toContain('oldradio');
+    try {
+      // Overdue: late, and the person recorded an expense since (the charge of the step above).
+      expect((await counted()).whatIf).not.toContain('oldradio');
 
-    const moved = await moveKeptLastCharge(caller, userId, 'Oldradio', toLocalISODate(new Date()));
-    expect(moved).toBe(1);
-    const after = await counted();
-    expect(after.whatIf).toEqual(expect.arrayContaining([MERCHANT, 'oldradio']));
-    expect(after.welcomeBack).toBe(2);
+      const moved = await moveKeptLastCharge(
+        caller,
+        userId,
+        'Oldradio',
+        toLocalISODate(new Date())
+      );
+      expect(moved).toBe(1);
+      const after = await counted();
+      expect(after.whatIf).toEqual(expect.arrayContaining([MERCHANT, 'oldradio']));
+      expect(after.welcomeBack).toBe(2);
 
-    // An older charge than the one it has moves nothing.
-    expect(await moveKeptLastCharge(caller, userId, 'Oldradio', '2020-01-01')).toBe(0);
-    await svc.from('detected_subscriptions').delete().eq('merchant_pattern', 'oldradio');
+      // An older charge than the one it has moves nothing.
+      expect(await moveKeptLastCharge(caller, userId, 'Oldradio', '2020-01-01')).toBe(0);
+    } finally {
+      await svc
+        .from('detected_subscriptions')
+        .delete()
+        .eq('user_id', userId)
+        .eq('merchant_pattern', 'oldradio');
+    }
   });
 
   it('the unused check flags an overdue ACTIVE one, and reports it (the nightly log)', async () => {

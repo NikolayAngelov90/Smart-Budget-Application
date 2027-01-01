@@ -8,6 +8,7 @@
  */
 
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
+import { logger } from '@/lib/utils/logger';
 import {
   moveKeptLastCharge,
   normalizeMerchant,
@@ -1022,5 +1023,60 @@ describe('a kept subscription counts again after any newer charge from the same 
     mockCreateServiceRoleClient.mockReturnValue(db.client as never);
     await detectSubscriptions('user-1');
     expect(db.allCallsTo('detected_subscriptions', 'update')).toEqual([]);
+  });
+
+  const oneCharge = {
+    data: [
+      {
+        id: 't1',
+        user_id: 'user-1',
+        amount: 9.99,
+        type: 'expense',
+        date: '2026-12-20',
+        notes: 'Netflix',
+        currency: 'EUR',
+      },
+    ],
+    error: null,
+  };
+
+  it.each([
+    ['the kept rows cannot be read', [{ data: null, error: { message: 'x' } }]],
+    [
+      'the move fails',
+      [
+        {
+          data: [{ merchant_pattern: 'netflix', last_seen_at: '2026-09-01T00:00:00.000Z' }],
+          error: null,
+        },
+        { data: null, error: { message: 'x' } },
+      ],
+    ],
+  ])('nightly, %s: logged, and the run still reports its outcome', async (_what, answers) => {
+    const db = createSupabaseMock({
+      tables: { transactions: oneCharge, detected_subscriptions: answers as never },
+    });
+    mockCreateServiceRoleClient.mockReturnValue(db.client as never);
+    await expect(detectSubscriptions('user-1')).resolves.toEqual({
+      found: 0,
+      inserted: 0,
+      updated: 0,
+      failed: 0,
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      'SubscriptionService',
+      expect.stringContaining('[SUBS_KEPT]'),
+      expect.anything()
+    );
+  });
+
+  it('takes the DAY of the charge, never its time or offset', async () => {
+    const db = createSupabaseMock({
+      tables: { detected_subscriptions: { data: [], error: null } },
+    });
+    await moveKeptLastCharge(db.client as never, 'user-1', 'Netflix', '2026-12-20T00:30:00+02:00');
+    expect(db.callsTo('detected_subscriptions', 'update')).toEqual([
+      [{ last_seen_at: '2026-12-20T00:00:00.000Z' }],
+    ]);
   });
 });

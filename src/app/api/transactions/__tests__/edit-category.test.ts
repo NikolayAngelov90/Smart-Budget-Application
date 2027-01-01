@@ -13,6 +13,7 @@ jest.mock('@/lib/services/transactionConversion', () => ({
 }));
 
 jest.mock('@/lib/supabase/server', () => ({ createClient: jest.fn() }));
+jest.mock('@/lib/services/subscriptionService', () => ({ moveKeptLastCharge: jest.fn() }));
 jest.mock('@/lib/utils/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
@@ -20,6 +21,8 @@ jest.mock('@/lib/utils/logger', () => ({
 import type { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createSupabaseMock, type SupabaseMock } from '@/test-utils/supabaseChain';
+import { moveKeptLastCharge } from '@/lib/services/subscriptionService';
+import { logger } from '@/lib/utils/logger';
 import { PUT } from '../[id]/route';
 
 const USER = 'member';
@@ -28,6 +31,12 @@ const PERSONAL = { id: 'mine', name: 'Кафе', type: 'expense', household_id: 
 const STORED = { category_id: 'mine', type: 'expense', allowance_id: null };
 
 let db: SupabaseMock;
+/** What the update answers with: the stored transaction after the edit. */
+let saved: object = { id: 't1' };
+beforeEach(() => {
+  saved = { id: 't1' };
+  (moveKeptLastCharge as jest.Mock).mockReset().mockResolvedValue(1);
+});
 /** `current`: the stored transaction, or null/an error. `category`: what the policies let the caller see. */
 async function edit(
   body: object,
@@ -40,7 +49,7 @@ async function edit(
     tables: {
       transactions: [
         { data: current, error: currentError },
-        { data: { id: 't1' }, error: null },
+        { data: saved, error: null },
       ],
       categories: { data: category, error: null },
     },
@@ -137,4 +146,34 @@ test('a failed read is a 500, not "not found"', async () => {
     '500 INTERNAL_ERROR'
   );
   expect(written()).toBeUndefined();
+});
+
+describe('a kept subscription of the merchant counts again at once after an edit too (Niki, 2026-12-25)', () => {
+  const netflix = { id: 't1', type: 'expense', notes: 'Netflix', date: '2026-12-20' };
+
+  test('with the day and the merchant as SAVED, whichever of them was edited', async () => {
+    saved = netflix;
+    expect(await edit({ category_id: 'mine', date: '2026-12-20' }, STORED)).toBe(200);
+    expect(moveKeptLastCharge).toHaveBeenCalledWith(db.client, USER, 'Netflix', '2026-12-20');
+  });
+
+  test.each([
+    ['income', { ...netflix, type: 'income' }],
+    ['no merchant', { ...netflix, notes: null }],
+  ])('%s: nothing to move', async (_what, row) => {
+    saved = row;
+    expect(await edit({ category_id: 'mine', amount: 6 }, STORED)).toBe(200);
+    expect(moveKeptLastCharge).not.toHaveBeenCalled();
+  });
+
+  test('a failed move never fails the edit', async () => {
+    saved = netflix;
+    (moveKeptLastCharge as jest.Mock).mockRejectedValue(new Error('db down'));
+    expect(await edit({ category_id: 'mine', amount: 6 }, STORED)).toBe(200);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Transactions',
+      expect.stringContaining('[SUBS_KEPT]'),
+      expect.any(Error)
+    );
+  });
 });

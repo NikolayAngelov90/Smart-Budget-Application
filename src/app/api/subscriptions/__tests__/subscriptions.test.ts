@@ -50,6 +50,7 @@ import {
   getRemovedSubscriptionsForUser,
   hasEnoughHistory,
 } from '@/lib/services/subscriptionService';
+import { localDayAgo } from '@/test-utils/calendarDays';
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>;
 const mockGetSubscriptions = getSubscriptionsForUser as jest.MockedFunction<
@@ -69,9 +70,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  mockLatestExpenseOn.mockResolvedValue(
-    new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
-  );
+  mockLatestExpenseOn.mockResolvedValue(localDayAgo(1));
 });
 
 describe('GET /api/subscriptions', () => {

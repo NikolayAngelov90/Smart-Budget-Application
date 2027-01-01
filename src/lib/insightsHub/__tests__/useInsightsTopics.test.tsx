@@ -22,7 +22,7 @@ import {
   useTrendsTopic,
   useValuesTopic,
 } from '../useInsightsTopics';
-import { calendarDaysAgo } from '@/test-utils/calendarDays';
+import { calendarDaysAgo, localDayAgo } from '@/test-utils/calendarDays';
 
 jest.mock('next-intl', () => ({
   useTranslations: () => (key: string, params?: Record<string, unknown>) =>
@@ -137,7 +137,7 @@ describe('the helpers', () => {
   });
 
   it('monthlySubscriptions: weekly, monthly, quarterly and annual as monthly; kept counts', () => {
-    const YESTERDAY = calendarDaysAgo(1).slice(0, 10);
+    const YESTERDAY = localDayAgo(1);
     const sub = (
       estimated_amount: number,
       frequency: 'weekly' | 'monthly' | 'quarterly' | 'annual',
@@ -509,7 +509,7 @@ describe('the topics', () => {
         ...loaded,
         subscriptions: [listed],
         // Expenses recorded yesterday: the kept one has shown it stopped (it is overdue).
-        lastExpenseOn: calendarDaysAgo(1).slice(0, 10),
+        lastExpenseOn: localDayAgo(1),
       };
       const topic = renderHook(useSubscriptionsTopic).result.current;
       expect(topic.emptyText).toBeUndefined();
@@ -518,6 +518,15 @@ describe('the topics', () => {
     }
     // The removed list could not be read: whether any were removed is unknown.
     state.subscriptions = { ...loaded, subscriptions: [], removedKnown: false };
+    expect(renderHook(useSubscriptionsTopic).result.current.emptyText).toBeUndefined();
+    // The server could not read it, and there is too little history now: still not "none".
+    state.subscriptions = {
+      ...loaded,
+      subscriptions: [],
+      removedKnown: false,
+      removedFailed: true,
+      hasHistory: false,
+    };
     expect(renderHook(useSubscriptionsTopic).result.current.emptyText).toBeUndefined();
     // Not enough history any more (old transactions deleted), but rows were found before: they
     // and their Restore stay on the page.

@@ -376,8 +376,16 @@ export function useRecoveryTopic(): InsightsTopic {
 
 export function useSubscriptionsTopic(): InsightsTopic {
   const { t, money, make, lockedUntil } = useTopicTools();
-  const { subscriptions, removed, removedKnown, hasHistory, isLoading, error, lastExpenseOn } =
-    useSubscriptions();
+  const {
+    subscriptions,
+    removed,
+    removedKnown,
+    removedFailed,
+    hasHistory,
+    isLoading,
+    error,
+    lastExpenseOn,
+  } = useSubscriptions();
   const { isUnlocked } = useFeatureDisclosure();
   const title = t('insightsHub.tile.subscriptions');
   const locked = lockedUntil('subscriptions', isUnlocked);
@@ -402,11 +410,12 @@ export function useSubscriptionsTopic(): InsightsTopic {
           : undefined;
   // "None found yet" only when nothing is listed and nothing removed (an emptyText replaces the
   // list on the page, so it must never hide a row or a Restore), and only when that is known:
-  // the removed list was read, or there is not enough history for any to have been found.
-  // Listed ones that are possibly unused or overdue are not "none": the tile shows no figure.
+  // the removed list was read, or there is not enough history for any to have been found (but
+  // not when the server said it could not read that list: then the page says so, with Retry).
+  // Listed ones that are possibly unused or overdue are not "none": the tile counts them above.
   const nothing = subscriptions.length === 0 && removed.length === 0;
   const none =
-    !isLoading && !error && nothing && (removedKnown || !hasHistory)
+    !isLoading && !error && nothing && !removedFailed && (removedKnown || !hasHistory)
       ? t('insightsHub.tile.subscriptionsNone')
       : undefined;
   return make('subscriptions', title, isLoading, value, undefined, none);

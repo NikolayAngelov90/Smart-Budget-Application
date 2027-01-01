@@ -20,6 +20,7 @@ jest.mock('@/lib/utils/date', () => ({
 
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import { getReengagementSummary } from '../reengagementService';
+import { localDayAgo } from '@/test-utils/calendarDays';
 
 const TODAY = new Date('2026-06-15T12:00:00');
 
@@ -60,9 +61,7 @@ function makeSupabase(opts: { lastTxRow?: object | null }) {
 }
 
 beforeEach(() => {
-  mockLatestExpenseOn.mockResolvedValue(
-    new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
-  );
+  mockLatestExpenseOn.mockResolvedValue(localDayAgo(1));
 });
 
 describe('getReengagementSummary', () => {
