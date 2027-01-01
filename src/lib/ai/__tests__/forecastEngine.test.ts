@@ -147,11 +147,24 @@ describe('the forecast (method C2)', () => {
       expect(forecastOf(CAT_RENT, on(6, 9), other, rentHistory(1))).toBeUndefined();
     });
 
-    it('a bill paid at less than usual: the usual amount (max of spent and usual)', () => {
+    it('a bill paid at less than usual: what was paid, it is complete (Niki, 2027-01-01)', () => {
       const bills = [90, 95, 100].map((a, i) => tx(CAT_RENT, a, 3 + i, 12));
       expect(forecastOf(CAT_RENT, on(6, 15), [tx(CAT_RENT, 80, 6, 12)], bills)!.projected_eom).toBe(
-        95
+        80
       );
+    });
+
+    it('a bill already paid within its budget is not „Риск“: 650, 690, 700 before, 650 of 650 now', () => {
+      const bills = [650, 690, 700].map((a, i) => tx(CAT_RENT, a, 3 + i, 1));
+      const row = forecastOf(CAT_RENT, on(6, 15), [tx(CAT_RENT, 650, 6, 1)], bills, {
+        budgets: new Map([['cat-r', 650]]),
+      })!;
+      expect(row).toMatchObject({ projected_eom: 650, is_at_risk: false, is_exceeded: false });
+      // Not paid yet, the usual 680 is still expected, and that is over the budget.
+      const unpaid = forecastOf(CAT_RENT, on(6, 5), [tx(CAT_FOOD, 1, 6, 2)], bills, {
+        budgets: new Map([['cat-r', 650]]),
+      })!;
+      expect(unpaid).toMatchObject({ projected_eom: 680, is_at_risk: true });
     });
 
     it('daily groceries: spent + the usual spending after today', () => {
@@ -399,6 +412,30 @@ describe('the forecast (method C2)', () => {
       // usual 650 after day 9 again.
       const month = [pay(10, 325), pay(25, 325)];
       expect(one([month, month, month], 9, [pay(8, 325), pay(9, 325)]).projected).toBe(650);
+    });
+
+    it('complete at the HIGHEST count of the 3 months, not the last or the lowest (Niki, 2027-01-01)', () => {
+      const once = [pay(5, 100)];
+      const twice = [pay(5, 50), pay(20, 50)];
+      for (const history of [
+        [twice, once, once],
+        [once, twice, once],
+        [once, once, twice],
+      ]) {
+        expect(one(history, 21, [pay(5, 90)]).projected).toBe(100); // may still have its second
+        expect(one(history, 21, [pay(5, 45), pay(20, 45)]).projected).toBe(90);
+      }
+      expect(one([once, once, once], 21, [pay(5, 90)]).projected).toBe(90);
+      // More payments than ever: still what was spent. One entered ahead is a payment too.
+      expect(one([once, once, once], 21, [pay(5, 45), pay(6, 45)]).projected).toBe(90);
+      expect(one([twice, twice, twice], 9, [pay(8, 45), pay(20, 45)]).projected).toBe(90);
+    });
+
+    it('as many payments as before, but not a bill: rule 3, as it was', () => {
+      // 50, 100, 150 on day 20: past ±20%. Paid 40 on day 5: the usual 100 after today is added.
+      expect(one([[pay(20, 50)], [pay(20, 100)], [pay(20, 150)]], 10, [pay(5, 40)]).projected).toBe(
+        140
+      );
     });
 
     it('a bill partly paid stays at its usual total after the week of grace', () => {

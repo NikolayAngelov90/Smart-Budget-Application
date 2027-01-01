@@ -40,6 +40,20 @@ export function isRegularBill(history: { payments: { base: number }[] }[]): bool
 }
 
 /**
+ * Whether a regular bill is COMPLETE this month: already as many payments as the highest count in
+ * any of the 3 months before (Niki, 2027-01-01). Then nothing more of it is expected, so its
+ * forecast is what was spent. Paid twice a month with one payment made, it is not.
+ */
+export function isCompleteBill(
+  history: { payments: { base: number }[] }[],
+  current: readonly unknown[]
+): boolean {
+  return (
+    isRegularBill(history) && current.length >= Math.max(...history.map((h) => h.payments.length))
+  );
+}
+
+/**
  * The categories that are regular bills, from expense rows of the months before `today`'s. A
  * category with an amount still waiting for conversion has no known history, so it is not
  * called a bill (the forecast gives it no forecast for the same reason).

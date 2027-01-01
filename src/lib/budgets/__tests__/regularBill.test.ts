@@ -6,11 +6,16 @@
  */
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, sep } from 'path';
-import { forecastCategory } from '@/lib/ai/forecastEngine';
+import { computeEndOfMonthForecasts, forecastCategory } from '@/lib/ai/forecastEngine';
 import { budgetStatusFor } from '@/lib/ai/budgetResolver';
 import { evaluateNudge } from '@/lib/ai/nudgeEngine';
 import { asStoredName } from '@/lib/categories/categoryName';
-import { historyMonthKeys, isRegularBill, regularBillCategories } from '../regularBill';
+import {
+  historyMonthKeys,
+  isCompleteBill,
+  isRegularBill,
+  regularBillCategories,
+} from '../regularBill';
 
 const month = (...amounts: number[]) => ({
   payments: amounts.map((base, i) => ({ day: 1 + i * 10, base })),
@@ -57,6 +62,25 @@ describe('regularBillCategories', () => {
   });
 });
 
+describe('isCompleteBill', () => {
+  it.each([
+    ['rent, paid', [month(650), month(650), month(650)], [1], true],
+    ['rent, not paid yet', [month(650), month(650), month(650)], [], false],
+    ['twice a month, one made', [month(300, 300), month(300, 300), month(300, 300)], [1], false],
+    [
+      'twice in one month of the three, one made',
+      [month(600), month(300, 300), month(600)],
+      [1],
+      false,
+    ],
+    ['twice a month, both made', [month(300, 300), month(300, 300), month(300, 300)], [1, 2], true],
+    ['not a bill, paid as often', [month(50), month(100), month(150)], [1], false],
+    ['no history', [month(), month(), month()], [1], false],
+  ])('%s', (_what, history, current, complete) => {
+    expect(isCompleteBill(history, current)).toBe(complete);
+  });
+});
+
 describe('the three that must agree', () => {
   const nudge = (spent: number, bill: boolean) =>
     evaluateNudge({
@@ -83,6 +107,35 @@ describe('the three that must agree', () => {
     expect(budgetStatusFor(650.01, 650, true)).toBe('over');
     expect(nudge(650.01, true)).toEqual(nudge(650.01, false));
     expect(nudge(650.01, true)?.severity).toBe('exceeded');
+  });
+
+  /*
+   * The same bill through all three: 650, 690, 700 before, a budget of 650. Before 2027-01-01 the
+   * forecast said 680 and „Риск“ for it while the other two said nothing.
+   */
+  it.each([
+    ['paid within its budget', 640, { forecast: 'on track', budget: 'ok', message: undefined }],
+    ['paid exactly at it', 650, { forecast: 'on track', budget: 'ok', message: undefined }],
+    ['paid above it', 660, { forecast: 'exceeded', budget: 'over', message: 'exceeded' }],
+  ])('a complete bill, %s: the forecast, the budget and the message agree', (_, paid, said) => {
+    const at = (id: string, date: string, base_amount: number) =>
+      ({ id, category_id: 'rent', type: 'expense', date, base_amount }) as never;
+    const before = [650, 690, 700].map((a, i) => at(`h${i}`, `2026-${10 + i}-01`, a));
+    const [forecast] = computeEndOfMonthForecasts({
+      currentMonthTransactions: [at('now', '2027-01-02', paid)],
+      historicalTransactions: before,
+      categories: [{ id: 'rent', name: asStoredName('Rent') } as never],
+      today: TODAY,
+      budgets: new Map([['rent', 650]]),
+    });
+    const bill = regularBillCategories(before, TODAY).has('rent');
+    expect(bill).toBe(true);
+    expect(forecast!.projected_eom).toBe(paid);
+    expect({
+      forecast: forecast!.is_exceeded ? 'exceeded' : forecast!.is_at_risk ? 'at risk' : 'on track',
+      budget: budgetStatusFor(paid, 650, bill),
+      message: nudge(paid, bill)?.severity,
+    }).toEqual(said);
   });
 
   it('every other category keeps 80% up to and including 100%', () => {
@@ -128,6 +181,10 @@ describe('GUARD: one bill rule and one 80%', () => {
 
   it('the numbers of the bill rule are in regularBill.ts only', () => {
     expect(using(/BILL_(SPREAD|MAX_PAYMENTS)\s*=/)).toEqual(['lib/budgets/regularBill.ts']);
+    expect(using(/\bisCompleteBill\(/).sort()).toEqual([
+      'lib/ai/forecastEngine.ts',
+      'lib/budgets/regularBill.ts',
+    ]);
     expect(using(/\bisRegularBill\(|regularBillCategories\(/).sort()).toEqual([
       'app/api/budgets/route.ts',
       'app/api/transactions/route.ts',

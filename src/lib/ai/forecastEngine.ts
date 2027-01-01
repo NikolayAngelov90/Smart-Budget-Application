@@ -9,7 +9,9 @@
  *
  *   1. The last day of the month: the forecast is what was spent.
  *   2. A BILL (in each of the 3 months 1 or 2 payments, and every monthly total within ±20% of
- *      their average): max(spent, that average). So a bill paid early is never counted twice.
+ *      their average): COMPLETE, with as many payments this month as in the fullest of the 3
+ *      months, it is what was spent: nothing more is expected (Niki, 2027-01-01). Until then
+ *      max(spent, that average). So a bill paid early is never counted twice.
  *      An unpaid bill is expected only until GRACE_DAYS after the latest day of the month it
  *      was paid on; after that it is taken as skipped or ended, and rule 3 applies.
  *   3. Spending in at least 2 of the 3 months: spent up to today + the larger of what is
@@ -34,7 +36,12 @@
 import { fixedWindowMonthlyAverage } from './spendingAnalysis';
 import { resolveBudget } from './budgetResolver';
 // Rule 2's "a bill" is the one definition the budgets and the after-save message use too.
-import { HISTORY_MONTHS, historyMonthKeys, isRegularBill } from '@/lib/budgets/regularBill';
+import {
+  HISTORY_MONTHS,
+  historyMonthKeys,
+  isCompleteBill,
+  isRegularBill,
+} from '@/lib/budgets/regularBill';
 import type { Category, CategoryForecast, Transaction } from '@/types/database.types';
 import type { Converted } from '@/lib/money/periodTotals';
 
@@ -128,7 +135,7 @@ export function forecastCategory(input: {
       // both, and no line between them.
       const { first, last } = usualDays(history);
       return {
-        projected: Math.max(spent, usual),
+        projected: isCompleteBill(history, current) ? spent : Math.max(spent, usual),
         usuallyLater: spent === 0 && day < first,
         usuallyPaidByNow: spent === 0 && day > last,
       };

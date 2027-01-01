@@ -408,3 +408,41 @@ Test Suites: 37 skipped, 363 passed, 363 of 400 total
 Tests:       270 skipped, 4581 passed, 4851 total
 verify: OK for the CI test job ONLY - the RLS suite did NOT run (see the banner above)
 ```
+
+## 12. A complete bill (Niki, 2027-01-01)
+
+**The rule.** A regular bill is COMPLETE when this month already has as many payments as the highest count in any of the 3 months before. Its forecast is then what was spent, not max(spent, usual). Paid twice a month with one payment made, it is not complete and keeps max(spent, usual).
+
+**Why.** Before 650, 690, 700; budget 650; paid 650: the forecast said 680 and „Риск“ for a bill already paid within its budget, while /budgets and the message after saving said nothing. Now the figure itself is 650.
+
+**Built:** `isCompleteBill()` in `src/lib/budgets/regularBill.ts`, next to the one definition of a bill; rule 2 of `forecastEngine.ts` uses it. A payment entered ahead for later this month counts as a payment, as its amount already counted as spent.
+
+### Backtest: the current method (C2) against this one (C3)
+
+Both scripts of section 3 have the variant. The SQL was checked against the JS on the synthetic rows (local database): every column matches.
+
+**Production** (read-only, aggregates only, 2027-01-01; 2 people, 13 person-months): **identical at every day.** It has 2 category-months of a bill at each scored day, both of bills that stopped, so no complete bill.
+
+| Day | Category-months | Complete bills | Category mean: C2 / C3 | Category median: C2 / C3 | Total mean: C2 / C3 |
+| --- | --------------- | -------------- | ---------------------- | ------------------------ | ------------------- |
+| 5   | 126             | 0              | 189.10 / 189.10        | 50.00 / 50.00            | 1420.25 / 1420.25   |
+| 15  | 111             | 0              | 153.57 / 153.57        | 21.76 / 21.76            | 1068.93 / 1068.93   |
+| 25  | 96              | 0              | 35.53 / 35.53          | 0.00 / 0.00              | 226.82 / 226.82     |
+
+**Synthetic.** One set of random draws is too noisy to compare two methods this close (in the script's own set the total at day 15 is 101.15 / 103.21, at day 25 56.69 / 57.13: worse). So: the mean over 300 sets (`synthetic(1000 + i * 7919)`). A sixth person was added, last, whose bills are paid twice a month, or usually once but in two parts in about 1 month of 5: the case this rule gets wrong, because the first part already counts as complete.
+
+| Mean error, C2 / C3                     | Day 5         | Day 15        | Day 25        |
+| --------------------------------------- | ------------- | ------------- | ------------- |
+| per category, all six people            | 43.22 / 43.22 | 33.62 / 33.50 | 19.75 / 19.38 |
+| total, all six people                   | 117.86 / 117.87 | 92.35 / 92.45 | 54.97 / 54.85 |
+| **bills only**, per category            | 3.25 / 3.25   | 2.49 / 2.22   | 2.21 / 1.40   |
+| **bills only**, total                   | 5.87 / 5.87   | 4.50 / 4.01   | 3.98 / 2.52   |
+| per category, the added person alone    | 42.39 / 42.40 | 32.53 / 33.04 | 18.98 / 18.41 |
+
+**Verdict: not worse.** Equal on production; on synthetic bills clearly better from day 15 on; on whole totals the two are equal within noise (groceries decide them). **Production cannot show the gain yet, only that nothing got worse.** The cost is the bill paid in parts: between its parts the forecast shows only the first one.
+
+### The three agree
+
+`regularBill.test.ts` runs the same bill through the forecast, the budget status and the message after saving: within the budget, exactly at it and above it. With a budget that is only the usual average (none set), a bill paid above the average still reads „Риск“, and the message after saving says it is over the usual: also the same.
+
+The settings text: „Известяване, когато разходите в категория наближат или надхвърлят бюджета или обичайното“ / "Notify when spending in a category nears or goes over its budget or the usual".

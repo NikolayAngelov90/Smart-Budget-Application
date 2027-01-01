@@ -33,6 +33,10 @@
  *   after that it is taken as skipped or ended and follows B. A bill with something spent this
  *   month stays max(spent, usual).
  *
+ * VARIANT C3 (Niki, 2027-01-01): as C2, but a bill with already as many payments this month as the
+ *   highest count in any of the 3 months before is COMPLETE: its forecast is what was spent, not
+ *   max(spent, usual). Paid twice a month with one payment made, it is not complete.
+ *
  * Scored at days 5, 15 and 25 of each month that has 3 months of history before it: the
  * absolute error per category-month, and per person-month on the total.
  */
@@ -72,8 +76,8 @@ export function backtest(rows) {
     DAYS.map((d) => [
       d,
       {
-        cat: { old: [], new: [], b: [], c: [], c2: [] },
-        total: { old: [], new: [], b: [], c: [], c2: [] },
+        cat: { old: [], new: [], b: [], c: [], c2: [], c3: [] },
+        total: { old: [], new: [], b: [], c: [], c2: [], c3: [] },
       },
     ])
   );
@@ -92,6 +96,7 @@ export function backtest(rows) {
         let sumB = 0;
         let sumC = 0;
         let sumC2 = 0;
+        let sumC3 = 0;
         let sumActual = 0;
         for (const [, cm] of cats) {
           const tx = cm.get(ym) ?? [];
@@ -131,33 +136,30 @@ export function backtest(rows) {
               : isBill && (spent > 0 || d <= lastDay + GRACE_DAYS)
                 ? Math.max(spent, usual)
                 : b;
-          if (actual === 0 && old === 0 && neu === 0 && b === 0 && c === 0 && c2 === 0) continue;
+          const most = Math.max(...history.map((h) => (cm.get(h) ?? []).length));
+          const c3 = isBill && sofar.length >= most ? spent : c2;
+          if ([actual, old, neu, b, c, c2, c3].every((x) => x === 0)) continue;
           score[d].cat.old.push(Math.abs(old - actual));
           score[d].cat.new.push(Math.abs(neu - actual));
           score[d].cat.b.push(Math.abs(b - actual));
           score[d].cat.c.push(Math.abs(c - actual));
           score[d].cat.c2.push(Math.abs(c2 - actual));
+          score[d].cat.c3.push(Math.abs(c3 - actual));
           sumOld += old;
           sumNew += neu;
           sumB += b;
           sumC += c;
           sumC2 += c2;
+          sumC3 += c3;
           sumActual += actual;
         }
-        if (
-          sumActual === 0 &&
-          sumOld === 0 &&
-          sumNew === 0 &&
-          sumB === 0 &&
-          sumC === 0 &&
-          sumC2 === 0
-        )
-          continue;
+        if ([sumActual, sumOld, sumNew, sumB, sumC, sumC2, sumC3].every((x) => x === 0)) continue;
         score[d].total.old.push(Math.abs(sumOld - sumActual));
         score[d].total.new.push(Math.abs(sumNew - sumActual));
         score[d].total.b.push(Math.abs(sumB - sumActual));
         score[d].total.c.push(Math.abs(sumC - sumActual));
         score[d].total.c2.push(Math.abs(sumC2 - sumActual));
+        score[d].total.c3.push(Math.abs(sumC3 - sumActual));
       }
     }
   }
@@ -177,6 +179,7 @@ export function backtest(rows) {
       b: r2(mean(score[d].cat.b)),
       c: r2(mean(score[d].cat.c)),
       c2: r2(mean(score[d].cat.c2)),
+      c3: r2(mean(score[d].cat.c3)),
     },
     categoryMedianAE: {
       old: r2(median(score[d].cat.old)),
@@ -184,6 +187,7 @@ export function backtest(rows) {
       b: r2(median(score[d].cat.b)),
       c: r2(median(score[d].cat.c)),
       c2: r2(median(score[d].cat.c2)),
+      c3: r2(median(score[d].cat.c3)),
     },
     personMonths: score[d].total.old.length,
     totalMAE: {
@@ -192,6 +196,7 @@ export function backtest(rows) {
       b: r2(mean(score[d].total.b)),
       c: r2(mean(score[d].total.c)),
       c2: r2(mean(score[d].total.c2)),
+      c3: r2(mean(score[d].total.c3)),
     },
   }));
 }
@@ -250,6 +255,18 @@ export function synthetic(seed = 20261224) {
       leisure: 2,
       weekend: true,
     },
+    // Added 2027-01-01 for variant C3, last again. Bills paid twice a month (the 5th and the
+    // 20th), and one usually paid once, but in two parts (the 8th and the 22nd) in about 1 month
+    // of 5: the case C3 gets wrong, because the first part already counts as complete.
+    {
+      user: 'parts',
+      rent: null,
+      bill: null,
+      groceries: 2,
+      transport: false,
+      leisure: 2,
+      parts: true,
+    },
   ];
   for (const p of people) {
     months.forEach(([y, m], i) => {
@@ -279,6 +296,19 @@ export function synthetic(seed = 20261224) {
           date: at(y, m, p.rent[1] + Math.floor(rnd() * 2)),
           amount: p.rent[0],
         });
+      if (p.parts) {
+        for (const day of [5, 20])
+          rows.push({ user: p.user, category: 'loan', date: at(y, m, day), amount: 150 });
+        const total = Math.round(90 * (0.85 + rnd() * 0.3));
+        const inParts = rnd() < 0.2;
+        for (const day of inParts ? [8, 22] : [8])
+          rows.push({
+            user: p.user,
+            category: 'utilities',
+            date: at(y, m, day),
+            amount: inParts ? total / 2 : total,
+          });
+      }
       if (p.bill && !p.weekend)
         rows.push({
           user: p.user,

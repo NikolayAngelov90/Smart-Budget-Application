@@ -11,6 +11,10 @@
 --      total within ±20% of their average) forecasts greatest(spent, that average).
 -- VARIANT C2: as C, but an UNPAID bill is expected only until 7 days after the latest day of the
 --      month it was paid on in the 3 months before; after that it follows B.
+-- VARIANT C3 (Niki, 2027-01-01): as C2, but a bill with already as many payments this month as the
+--      highest count in any of the 3 months before is COMPLETE: its forecast is what was spent.
+-- bill_rows / complete_rows / c3_differs: how many scored category-months were a bill, a complete
+--      one, and one the two forecast differently (by more than a cent).
 -- Scored at days 5, 15, 25 of every complete month with 3 months of the person's history before
 -- it, on converted amounts (rows still waiting for conversion left out, as the forecast does).
 begin transaction read only;
@@ -46,6 +50,10 @@ calc as (
               and tx.d >= g.m and tx.d <= g.m + (g.dd - 1)), 0) as spent,
     (select count(distinct tx.d) from tx where tx.u = g.u and tx.c = g.c
               and tx.d >= g.m and tx.d <= g.m + (g.dd - 1)) as spent_days,
+    (select count(*) from tx where tx.u = g.u and tx.c = g.c
+              and tx.d >= g.m and tx.d <= g.m + (g.dd - 1)) as payments,
+    (select max(cm.n) from cat_months cm where cm.u = g.u and cm.c = g.c
+              and cm.m >= (g.m - interval '3 months')::date and cm.m < g.m) as most_payments,
     (select count(distinct date_trunc('month', tx.d)) from tx where tx.u = g.u and tx.c = g.c
               and tx.d >= (g.m - interval '3 months')::date and tx.d < g.m) as history_months,
     coalesce((select sum(a) from tx where tx.u = g.u and tx.c = g.c
@@ -79,12 +87,19 @@ predicted as (
          when is_bill and (spent > 0 or dd <= last_day + 7) then greatest(spent, usual)
          when history_months >= 2 then spent + after_avg
          when dd >= 5 and spent_days >= 3 then spent / dd * dim
-         else spent end as c2
+         else spent end as c2,
+    case when dd >= dim then spent
+         when is_bill and payments >= most_payments then spent
+         when is_bill and (spent > 0 or dd <= last_day + 7) then greatest(spent, usual)
+         when history_months >= 2 then spent + after_avg
+         when dd >= 5 and spent_days >= 3 then spent / dd * dim
+         else spent end as c3,
+    is_bill, is_bill and payments >= most_payments as complete
   from calc
 ),
-scored_rows as (select * from predicted where not (actual = 0 and old = 0 and neu = 0 and b = 0 and cc = 0 and c2 = 0)),
+scored_rows as (select * from predicted where not (actual = 0 and old = 0 and neu = 0 and b = 0 and cc = 0 and c2 = 0 and c3 = 0)),
 person_totals as (
-  select u, m, dd, sum(actual) as actual, sum(old) as old, sum(neu) as neu, sum(b) as b, sum(cc) as cc, sum(c2) as c2
+  select u, m, dd, sum(actual) as actual, sum(old) as old, sum(neu) as neu, sum(b) as b, sum(cc) as cc, sum(c2) as c2, sum(c3) as c3
   from scored_rows group by u, m, dd
 )
 select r.dd as day,
@@ -99,12 +114,18 @@ select r.dd as day,
   round(percentile_cont(0.5) within group (order by abs(r.cc - r.actual))::numeric, 2) as category_median_c,
   round(avg(abs(r.c2 - r.actual)), 2) as category_mae_c2,
   round(percentile_cont(0.5) within group (order by abs(r.c2 - r.actual))::numeric, 2) as category_median_c2,
+  round(avg(abs(r.c3 - r.actual)), 2) as category_mae_c3,
+  round(percentile_cont(0.5) within group (order by abs(r.c3 - r.actual))::numeric, 2) as category_median_c3,
+  count(*) filter (where r.is_bill) as bill_rows,
+  count(*) filter (where r.complete) as complete_rows,
+  count(*) filter (where abs(r.c3 - r.c2) > 0.01) as c3_differs,
   (select count(*) from person_totals t where t.dd = r.dd) as person_months,
   (select round(avg(abs(t.old - t.actual)), 2) from person_totals t where t.dd = r.dd) as total_mae_old,
   (select round(avg(abs(t.neu - t.actual)), 2) from person_totals t where t.dd = r.dd) as total_mae_new,
   (select round(avg(abs(t.b - t.actual)), 2) from person_totals t where t.dd = r.dd) as total_mae_b,
   (select round(avg(abs(t.cc - t.actual)), 2) from person_totals t where t.dd = r.dd) as total_mae_c,
   (select round(avg(abs(t.c2 - t.actual)), 2) from person_totals t where t.dd = r.dd) as total_mae_c2,
+  (select round(avg(abs(t.c3 - t.actual)), 2) from person_totals t where t.dd = r.dd) as total_mae_c3,
   (select count(distinct u) from scored_rows) as people
 from scored_rows r
 group by r.dd
