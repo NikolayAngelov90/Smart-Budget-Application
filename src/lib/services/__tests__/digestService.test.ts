@@ -59,6 +59,7 @@ function digestDb(opts: { current?: unknown[]; prev?: unknown[]; upsertError?: u
         { data: prev, error: null },
       ],
       weekly_digests: { data: null, error: upsertError },
+      household_members: { data: [], error: null },
     },
   });
   mockServiceClient.mockReturnValue(db.client as never);
@@ -89,7 +90,14 @@ const upserted = (db: ReturnType<typeof digestDb>) =>
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function makeTransactionRows(
-  rows: { amount: number; category_id: string; name: string; color: string }[]
+  rows: {
+    amount: number;
+    category_id: string;
+    name: string;
+    color: string;
+    owner?: string;
+    household?: string;
+  }[]
 ) {
   return rows.map((r) => ({
     // The stored amount; the entered one (1) is never what is added.
@@ -99,7 +107,12 @@ function makeTransactionRows(
     base_amount: r.amount,
     base_currency: 'EUR',
     category_id: r.category_id,
-    categories: { name: r.name, color: r.color },
+    categories: {
+      name: r.name,
+      color: r.color,
+      user_id: r.owner ?? 'user-1',
+      household_id: r.household ?? null,
+    },
   }));
 }
 
@@ -139,6 +152,12 @@ describe('buildHighlight', () => {
     // pct change = 0 (no change), but total=90, Rent=80 → 88% > 50%
     const result = buildHighlight(90, 0, dominantCats, 'EUR');
     expect(result).toMatch(/Rent made up over 50%/);
+  });
+
+  it('names no category when the largest is the one the person cannot read', () => {
+    const none: DigestTopCategory[] = [{ category_id: 'none', name: null, color: '#1', total: 80 }];
+    expect(buildHighlight(90, 100, none, 'EUR')).toMatch(/check your top category/);
+    expect(buildHighlight(90, 0, none, 'EUR')).toMatch(/^You spent/);
   });
 
   it('returns generic message when change is neutral and no dominant category', () => {
@@ -191,6 +210,28 @@ describe('generateDigestForUser', () => {
     expect(payload.top_categories[0]!.category_id).toBe('cat-a'); // 130 > 120
     expect(payload.top_categories[0]!.total).toBe(130);
     expect(payload.top_categories[1]!.category_id).toBe('cat-b');
+  });
+
+  it('does not name a category the person cannot read: those are one row without a name', async () => {
+    const theirs = { color: '#red', owner: 'somebody-else', household: 'left' };
+    const db = digestDb({
+      current: makeTransactionRows([
+        { amount: 50, category_id: 'cat-a', name: 'Transport', color: '#blue' },
+        { amount: 40, category_id: 'cat-x', name: 'Their secret', ...theirs },
+        { amount: 30, category_id: 'cat-y', name: 'Another secret', ...theirs },
+      ]),
+      prev: [],
+    });
+
+    await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'), 'EUR');
+
+    const payload = upserted(db);
+    expect(payload.total_spending).toBe(120);
+    expect(payload.top_categories).toMatchObject([
+      { category_id: 'none', name: null, total: 70 },
+      { category_id: 'cat-a', name: 'Transport', total: 50 },
+    ]);
+    expect(JSON.stringify(payload)).not.toContain('secret');
   });
 
   it('computes spending_change_pct correctly (positive)', async () => {
@@ -302,6 +343,8 @@ describe('getLatestDigest', () => {
       top_categories: [
         { category_id: 'c1', name: 'Savings', color: '#1', total: 5 },
         { category_id: 'gone', name: 'Old', color: '#2', total: 3 },
+        // "No category" is not an id: asking for it would fail the lookup of the others.
+        { category_id: 'none', name: null, color: '#3', total: 1 },
       ],
     };
     const db = createSupabaseMock({
@@ -319,6 +362,7 @@ describe('getLatestDigest', () => {
       top_categories: [
         { category_id: 'c1', name: 'Пенсия', system_key: 'savings', color: '#1', total: 5 },
         { category_id: 'gone', name: 'Old', color: '#2', total: 3 },
+        { category_id: 'none', name: null, color: '#3', total: 1 },
       ],
     });
     expect(db.callsTo('categories', 'in')).toEqual([['id', ['c1', 'gone']]]);

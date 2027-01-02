@@ -8,6 +8,7 @@
  * of them; it is counted (`pendingCount`) so the report says so (T10).
  */
 
+import { NO_CATEGORY_COLOR } from '@/lib/categories/noCategory';
 import type { PDFReportData } from '@/types/export.types';
 import { periodTotals, storedBaseAmount, type StoredAmountRow } from '@/lib/money/periodTotals';
 
@@ -26,7 +27,7 @@ export interface MonthlyReportInput<C extends ReportCategory> {
   month: string;
   baseCurrency: string;
   transactions: readonly ReportTransaction<C>[];
-  /** The name a category is shown under (null: the row has no category). */
+  /** The name a category is shown under (null: the person cannot read it, noCategory.ts). */
   nameOf: (category: C | null) => string;
 }
 
@@ -60,7 +61,7 @@ export function buildMonthlyReport<C extends ReportCategory>({
       name: nameOf(category),
       total: total / 100,
       percentage: totals.expenses > 0 ? (total / 100 / totals.expenses) * 100 : 0,
-      color: category?.color ?? '#gray',
+      color: category?.color ?? NO_CATEGORY_COLOR,
     }))
     .sort((a, b) => b.total - a.total);
 

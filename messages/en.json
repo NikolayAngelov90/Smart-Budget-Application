@@ -575,7 +575,8 @@
     "gift": "Gift",
     "savings": "Savings",
     "default": "{name} (default)",
-    "shared": "{name} (shared)"
+    "shared": "{name} (shared)",
+    "none": "No category"
   },
   "insights": {
     "title": "Insights",
@@ -936,7 +937,6 @@
     "createdAt": "Created At",
     "income": "income",
     "expense": "expense",
-    "unknownCategory": "Unknown",
     "reportTitle": "Monthly Financial Report - {month}",
     "summary": "Financial Summary",
     "metric": "Metric",

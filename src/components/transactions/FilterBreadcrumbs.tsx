@@ -63,7 +63,12 @@ async function fetcher(url: string): Promise<CategoriesResponse> {
  * FilterBreadcrumbs Component
  * Displays active category and/or month filters
  */
-export function FilterBreadcrumbs() {
+export function FilterBreadcrumbs({
+  isWithoutCategory,
+}: {
+  /** The list shows the transactions whose category the person cannot read. */
+  isWithoutCategory: boolean;
+}) {
   const locale = useAppLocale();
   const t = useTranslations('transactions');
   const searchParams = useSearchParams();
@@ -82,7 +87,8 @@ export function FilterBreadcrumbs() {
   }
 
   // Find category by ID
-  const category = categoryId ? data?.data?.find((c) => c.id === categoryId) : null;
+  // (null: the filter for the transactions whose category the person cannot read)
+  const category = isWithoutCategory ? null : data?.data?.find((c) => c.id === categoryId);
 
   // Format month display
   let monthFormatted: string | null = null;
@@ -110,7 +116,7 @@ export function FilterBreadcrumbs() {
         </Text>
 
         {/* Category filter */}
-        {category && <CategoryBadge category={category} variant="badge" size="sm" />}
+        {category !== undefined && <CategoryBadge category={category} variant="badge" size="sm" />}
 
         {/* Month filter */}
         {monthFormatted && (

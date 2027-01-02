@@ -68,7 +68,6 @@ const NO_NAME_CHECK: Record<string, string> = {
   'src/app/join/page.tsx': 'accepts an invitation (a token only)',
   'src/app/page.tsx':
     'sends the display name OnboardingModal already normalised with the shared rule; the API checks it again',
-  'src/app/transactions/page.tsx': 'creates transactions, no name',
   'src/components/goals/GoalCard.tsx': 'celebrates and deletes a goal, no name',
   'src/components/household/PendingInviteBanner.tsx': 'accepts an invitation (a token only)',
   'src/components/household/TransparencyPresetCard.tsx': 'changes the transparency preset, no name',

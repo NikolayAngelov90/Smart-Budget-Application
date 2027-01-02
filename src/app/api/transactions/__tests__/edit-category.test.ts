@@ -177,3 +177,55 @@ describe('a kept subscription of the merchant counts again at once after an edit
     );
   });
 });
+
+describe('the policy refuses the row: the person has left its household', () => {
+  const REFUSED = { data: null, error: { code: '42501', message: 'row-level security' } };
+  const WRITTEN = { data: { id: 't1', category: null }, error: null };
+  async function put(body: object, ...answers: { data: unknown; error: unknown }[]) {
+    db = createSupabaseMock({
+      user: { id: USER },
+      tables: {
+        transactions: [
+          { data: { category_id: 'theirs', type: 'expense', allowance_id: null }, error: null },
+          ...answers,
+        ],
+        categories: { data: PERSONAL, error: null },
+      },
+    });
+    (createClient as jest.Mock).mockResolvedValue(db.client);
+    const res = await PUT({ json: async () => body } as unknown as NextRequest, {
+      params: Promise.resolve({ id: 't1' }),
+    });
+    const written = db.allCallsTo('transactions', 'update').map(([sent]) => sent);
+    return { status: res.status, body: await res.json(), written };
+  }
+
+  test('the row leaves that household with the edit, written by the person', async () => {
+    const edited = { amount: 7, category_id: 'theirs' };
+    const { status, body, written } = await put(edited, REFUSED, WRITTEN);
+    expect(status).toBe(200);
+    expect(body.data).toMatchObject({ id: 't1', category: null });
+    expect(written).toHaveLength(2);
+    expect(written[1]).toMatchObject({ ...edited, household_id: null });
+  });
+
+  test('nobody else loses the household: an edit the policy allows does not touch it', async () => {
+    const { written } = await put({ amount: 7, category_id: 'theirs' }, WRITTEN);
+    expect(written).toHaveLength(1);
+    expect(written[0]).not.toHaveProperty('household_id');
+  });
+
+  test('refused for another reason, or a different error: an error, never a success', async () => {
+    const kept = { amount: 7, category_id: 'theirs' };
+    const grant = { data: null, error: { code: '42501', message: 'permission denied for table' } };
+    expect((await put(kept, grant, grant, WRITTEN)).status).toBe(500);
+    const timeout = { data: null, error: { code: '57014', message: 'timeout' } };
+    const broken = await put(kept, timeout, WRITTEN);
+    expect(broken.status).toBe(500);
+    expect(broken.written).toHaveLength(1);
+    // The edit itself sets the household: there is nothing to take away.
+    expect((await put({ amount: 7, category_id: 'mine' }, REFUSED, WRITTEN)).written).toHaveLength(
+      1
+    );
+  });
+});

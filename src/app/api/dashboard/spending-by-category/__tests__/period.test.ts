@@ -232,10 +232,20 @@ describe('stored amounts (currencies step 6)', () => {
     expect((await month([row('food', 0)])).categories).toMatchObject([{ percentage: 0 }]);
   });
 
-  it('a category the person can no longer see has no slice', async () => {
-    const body = await month([row('food', 10), row('gone', 5, { categories: null })]);
-    expect(body).toMatchObject({ total: 10, pendingCount: 0 });
-    expect(body.categories).toHaveLength(1);
+  it('the expenses whose category the person cannot read are one slice without a name', async () => {
+    const body = await month([
+      row('food', 10),
+      row('gone', 5, { categories: null }),
+      row('gone-too', 2, { categories: null }),
+    ]);
+    expect(body).toMatchObject({ total: 17, pendingCount: 0 });
+    expect(body.categories).toHaveLength(2);
+    expect(body.categories[1]).toMatchObject({
+      category_id: 'none',
+      category_name: null,
+      total: 7,
+      transaction_count: 2,
+    });
   });
 
   it.each(['transactions', 'user_profiles'])('a failed read of %s is an error', async (table) => {

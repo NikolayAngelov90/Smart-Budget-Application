@@ -17,6 +17,7 @@ import { computeEndOfMonthForecasts } from '@/lib/ai/forecastEngine';
 import { AVERAGE_WINDOW_MONTHS } from '@/lib/ai/spendingAnalysis';
 import { toLocalISODate, resolveClientToday } from '@/lib/utils/date';
 import { convertedRows, knownHistory } from '@/lib/money/periodTotals';
+import { NO_CATEGORY, NO_CATEGORY_ID, readableOrNone } from '@/lib/categories/noCategory';
 import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import { logger } from '@/lib/utils/logger';
 
@@ -102,9 +103,13 @@ export async function GET(request: NextRequest) {
     }
 
     // Limits are in the base currency, so the spending compared with them is too.
-    const currentMonthTransactions = convertedRows(currentResult.data ?? []);
-    const historicalTransactions = knownHistory(historicalResult.data ?? []);
+    // The expenses whose category the person cannot read are one row, "No category".
     const categories = categoriesResult.data ?? [];
+    const readable = readableOrNone(categories);
+    const currentRows = readable(currentResult.data ?? []);
+    const historicalRows = readable(historicalResult.data ?? []);
+    const currentMonthTransactions = convertedRows(currentRows);
+    const historicalTransactions = knownHistory(historicalRows);
     const budgets = new Map<string, number>(
       (budgetsResult.error ? [] : (budgetsResult.data ?? [])).map((b) => [
         b.category_id,
@@ -116,9 +121,7 @@ export async function GET(request: NextRequest) {
     // category's history shapes its forecast whatever its spending or budget this month (an
     // unpaid bill has none), so a waiting history row anywhere means a partial forecast.
     const waits = (r: { base_amount: number | null }) => r.base_amount === null;
-    const pendingCount =
-      (currentResult.data ?? []).filter(waits).length +
-      (historicalResult.data ?? []).filter(waits).length;
+    const pendingCount = currentRows.filter(waits).length + historicalRows.filter(waits).length;
 
     if (currentMonthTransactions.length === 0) {
       return NextResponse.json({
@@ -132,16 +135,14 @@ export async function GET(request: NextRequest) {
 
     // A category with an amount waiting, this month or before, gets no forecast (partial:
     // suppress, never zero-fill).
-    const pendingCategoryIds = new Set(
-      (currentResult.data ?? []).filter(waits).map((r) => r.category_id)
-    );
+    const pendingCategoryIds = new Set(currentRows.filter(waits).map((r) => r.category_id));
     const pendingHistoryCategoryIds = new Set(
-      (historicalResult.data ?? []).filter(waits).map((r) => r.category_id)
+      historicalRows.filter(waits).map((r) => r.category_id)
     );
     const forecasts = computeEndOfMonthForecasts({
       currentMonthTransactions,
       historicalTransactions,
-      categories,
+      categories: [...categories, NO_CATEGORY],
       today,
       budgets,
       pendingCategoryIds,
@@ -150,7 +151,9 @@ export async function GET(request: NextRequest) {
 
     const ownCategories = new Set(categories.filter((c) => c.user_id === user.id).map((c) => c.id));
     return NextResponse.json({
-      forecasts: forecasts.map((f) => ({ ...f, isOwn: ownCategories.has(f.category_id) })),
+      forecasts: forecasts.map((f) =>
+        f.category_id === NO_CATEGORY_ID ? f : { ...f, isOwn: ownCategories.has(f.category_id) }
+      ),
       hasCurrentMonthData: true,
       baseCurrency,
       pendingCount,

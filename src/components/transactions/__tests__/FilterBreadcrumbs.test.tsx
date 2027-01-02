@@ -8,7 +8,7 @@
  * `{ data: [...] }` shape — locking in the consistent shape.
  */
 
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import { SWRConfig } from 'swr';
 import { useSearchParams } from 'next/navigation';
@@ -35,11 +35,11 @@ beforeEach(() => {
   }) as jest.Mock;
 });
 
-const renderBC = () =>
+const renderBC = (isWithoutCategory = false) =>
   render(
     <ChakraProvider>
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-        <FilterBreadcrumbs />
+        <FilterBreadcrumbs isWithoutCategory={isWithoutCategory} />
       </SWRConfig>
     </ChakraProvider>
   );
@@ -55,6 +55,21 @@ describe('FilterBreadcrumbs', () => {
     mockParams.mockReturnValue(new URLSearchParams('category=c1'));
     renderBC();
     expect(await screen.findByText('Groceries')).toBeInTheDocument();
+  });
+
+  it('a category that is not in the list yet, or not the person\'s own, is never "No category"', async () => {
+    mockParams.mockReturnValue(new URLSearchParams('category=somebody-elses'));
+    renderBC();
+    expect(screen.queryByText('No category')).not.toBeInTheDocument();
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(screen.queryByText('No category')).not.toBeInTheDocument();
+  });
+
+  it('says "No category" when the page says so', () => {
+    mockParams.mockReturnValue(new URLSearchParams('category=somebody-elses'));
+    renderBC(true);
+    expect(screen.getByText('No category')).toBeInTheDocument();
   });
 
   it('formats an active month filter', () => {

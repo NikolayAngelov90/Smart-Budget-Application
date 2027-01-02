@@ -54,12 +54,17 @@ export const FREQUENT_DAYS = 3;
 /** An unpaid bill stays expected until this many days after its latest usual day. */
 export const GRACE_DAYS = 7;
 
+/** A category to forecast; a null name is the row of noCategory.ts. */
+export type ForecastCategory = Pick<Category, 'id' | 'color' | 'system_key'> & {
+  name: Category['name'] | null;
+};
+
 export interface ForecastEngineInput {
   /** Expense transactions of the current calendar month, converted */
   currentMonthTransactions: Converted<Transaction>[];
   /** Expense transactions of the 3 calendar months before, converted (known history) */
   historicalTransactions: Converted<Transaction>[];
-  categories: Category[];
+  categories: ForecastCategory[];
   today: Date;
   /** Explicit monthly limits by category id (ADR-025); absent = average fallback */
   budgets?: Map<string, number>;

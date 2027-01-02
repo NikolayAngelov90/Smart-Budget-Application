@@ -87,6 +87,7 @@ import { useErrorText } from '@/lib/errors/useErrorText';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import type { TransactionCategory } from '@/lib/categories/noCategory';
 import { formatExchangeRate } from '@/lib/utils/currency';
 
 // Transaction type
@@ -153,13 +154,7 @@ interface Transaction {
   notes?: string | null;
   currency?: string; // Story 10-6
   exchange_rate?: number | null; // Story 10-6
-  category: {
-    id: string;
-    name: StoredCategoryName;
-    system_key?: SystemCategoryKey | null;
-    color: string;
-    type: TransactionType;
-  };
+  category: TransactionCategory | null;
 }
 
 interface TransactionEntryModalProps {
@@ -257,6 +252,16 @@ export default function TransactionEntryModal({
   // Story 13.6: the allowance toggle is offered only for a NEW personal (non-shared) expense
   // when the user has an allowance configured.
   const selectedCategory = categories.find((c) => c.id === selectedCategoryId);
+  // The expense being edited may keep a category that is not in the list (the person's own):
+  // one another member shares, or one the person cannot read (null, "No category"). Shown, so
+  // the field does not look empty; any of their own can be chosen instead.
+  const keptCategory =
+    mode === 'edit' &&
+    transaction &&
+    selectedCategoryId === transaction.category_id &&
+    !selectedCategory
+      ? transaction.category
+      : undefined;
   const canTagAllowance =
     mode === 'create' &&
     transactionType === 'expense' &&
@@ -278,6 +283,15 @@ export default function TransactionEntryModal({
     }
     return quick.slice(0, 6);
   }, [recentCategories, categories]);
+
+  /** A category is of one type, so another type empties the field; the stored type brings the
+   *  stored category back, which may be one the list does not offer (see keptCategory). */
+  const chooseType = (type: 'income' | 'expense') => {
+    if (type === transactionType) return;
+    setValue('type', type, { shouldValidate: true });
+    const stored = mode === 'edit' && transaction?.type === type ? transaction.category_id : '';
+    setValue('category_id', stored ?? '', { shouldValidate: true });
+  };
 
   // Auto-format amount to 2 decimal places on blur
   const handleAmountBlur = () => {
@@ -330,7 +344,8 @@ export default function TransactionEntryModal({
       reset({
         amount: transaction.amount.toFixed(2),
         type: transaction.type,
-        category_id: transaction.category_id,
+        // (an answer saved on the device by a build before 2027-01-02 has no category_id)
+        category_id: transaction.category_id ?? transaction.category?.id ?? '',
         date: transaction.date,
         notes: transaction.notes || '',
         currency: transaction.currency || preferredCurrency,
@@ -666,10 +681,7 @@ export default function TransactionEntryModal({
               color={transactionType === 'expense' ? 'white' : 'fg.muted'}
               _hover={transactionType === 'expense' ? {} : { color: 'fg' }}
               _focusVisible={{ boxShadow: 'focus' }}
-              onClick={() => {
-                setValue('type', 'expense', { shouldValidate: true });
-                setValue('category_id', '', { shouldValidate: true });
-              }}
+              onClick={() => chooseType('expense')}
               aria-pressed={transactionType === 'expense'}
             >
               {t('expense')}
@@ -684,10 +696,7 @@ export default function TransactionEntryModal({
               color={transactionType === 'income' ? 'white' : 'fg.muted'}
               _hover={transactionType === 'income' ? {} : { color: 'fg' }}
               _focusVisible={{ boxShadow: 'focus' }}
-              onClick={() => {
-                setValue('type', 'income', { shouldValidate: true });
-                setValue('category_id', '', { shouldValidate: true });
-              }}
+              onClick={() => chooseType('income')}
               aria-pressed={transactionType === 'income'}
             >
               {t('income')}
@@ -758,6 +767,7 @@ export default function TransactionEntryModal({
               <CategoryMenu
                 categories={categories}
                 value={watch('category_id')}
+                unlisted={keptCategory}
                 onChange={(categoryId) =>
                   setValue('category_id', categoryId, { shouldValidate: true })
                 }

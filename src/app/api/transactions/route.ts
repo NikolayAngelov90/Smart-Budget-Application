@@ -50,6 +50,7 @@ import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import { isSelectableCurrency } from '@/lib/config/currencies';
 import { convertAfterWrite } from '@/lib/services/transactionConversion';
 import { categoryName, storedName } from '@/lib/categories/categoryName';
+import { NO_CATEGORY_ID } from '@/lib/categories/noCategory';
 import { localeFromCookieHeader } from '@/lib/auth/emailLocale';
 import { DEFAULT_LOCALE, ENGLISH_SERVER_COPY } from '@/i18n/config';
 import type { Category } from '@/types/database.types';
@@ -58,6 +59,9 @@ import { regularBillCategories } from '@/lib/budgets/regularBill';
 import { getAllowance } from '@/lib/services/allowanceService';
 import { moveKeptLastCharge } from '@/lib/services/subscriptionService';
 import { logger } from '@/lib/utils/logger';
+
+/** The joined category's name in the GET query; null where the person cannot read it. */
+const JOINED_CATEGORY = 'category';
 
 /** Rows per request when everything is read. At most the API's own limit (max_rows). */
 const EXPORT_PAGE = 1000;
@@ -85,7 +89,8 @@ interface CreateTransactionRequest {
  * Query params:
  * - startDate: string (ISO date, optional) - Filter transactions from this date
  * - endDate: string (ISO date, optional) - Filter transactions until this date
- * - category: string (UUID, optional) - Filter by category ID
+ * - category: string (UUID or 'none', optional) - Filter by category ID; 'none' = the
+ *   transactions whose category the person cannot read (lib/categories/noCategory.ts)
  * - type: 'income' | 'expense' (optional) - Filter by transaction type
  * - search: string (optional) - Search in notes, category name, or amount
  * - all: string ('true', optional) - If 'true', returns all transactions without pagination (Story 8.1)
@@ -129,6 +134,7 @@ export async function GET(request: NextRequest) {
       .select(
         `
         id,
+        category_id,
         amount,
         type,
         date,
@@ -156,7 +162,9 @@ export async function GET(request: NextRequest) {
     }
 
     // Apply category filter
-    if (categoryId) {
+    if (categoryId === NO_CATEGORY_ID) {
+      query = query.is(JOINED_CATEGORY, null);
+    } else if (categoryId) {
       query = query.eq('category_id', categoryId);
     }
 
@@ -208,7 +216,15 @@ export async function GET(request: NextRequest) {
           )
           .map((category) => category.id);
         const categoryFilter = ids.length > 0 ? `,category_id.in.(${ids.join(',')})` : '';
-        query = query.or(`notes.ilike.%${sanitized}%${amountFilter}${categoryFilter}`);
+        // "No category" is what the person sees for the others, so it finds them.
+        const noCategoryFilter = categoryName(null, locale)
+          .toLocaleLowerCase(locale)
+          .includes(wanted)
+          ? `,${JOINED_CATEGORY}.is.null`
+          : '';
+        query = query.or(
+          `notes.ilike.%${sanitized}%${amountFilter}${categoryFilter}${noCategoryFilter}`
+        );
       }
     }
 

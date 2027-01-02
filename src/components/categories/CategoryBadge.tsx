@@ -23,6 +23,7 @@
 import { Box, HStack, Text, Badge } from '@chakra-ui/react';
 import { readableBadge } from '@/lib/utils/contrast';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import { NO_CATEGORY_COLOR } from '@/lib/categories/noCategory';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
@@ -39,7 +40,8 @@ interface Category {
 }
 
 interface CategoryBadgeProps {
-  category: Category;
+  /** Null: a transaction whose category the person cannot read, "No category". */
+  category: Category | null;
   variant?: CategoryBadgeVariant;
   size?: CategoryBadgeSize;
   showType?: boolean; // Optional: display category type
@@ -85,6 +87,8 @@ export function CategoryBadge({
   among,
 }: CategoryBadgeProps) {
   const name = useCategoryName()(category, among);
+  const color = category?.color ?? NO_CATEGORY_COLOR;
+  const type = showType && category?.type;
   // Variant: Dot (color circle + name)
   if (variant === 'dot') {
     const dimensions = getDotDimensions(size);
@@ -95,7 +99,7 @@ export function CategoryBadge({
           w={dimensions.dotSize}
           h={dimensions.dotSize}
           borderRadius="full"
-          bg={category.color}
+          bg={color}
           flexShrink={0}
           // Ring so the swatch stays visible whatever colour the user picked —
           // inverts with the mode (a fixed light ring vanished on dark cards).
@@ -106,9 +110,9 @@ export function CategoryBadge({
         <Text fontSize={dimensions.fontSize} fontWeight="normal" lineHeight="short">
           {name}
         </Text>
-        {showType && (
+        {type && (
           <Text fontSize="xs" color="fg.subtle" fontStyle="italic">
-            ({category.type})
+            ({type})
           </Text>
         )}
       </HStack>
@@ -118,7 +122,7 @@ export function CategoryBadge({
   // Variant: Badge (colored background)
   if (variant === 'badge') {
     const dimensions = getBadgeDimensions(size);
-    const readable = readableBadge(category.color);
+    const readable = readableBadge(color);
 
     return (
       <Badge
@@ -134,7 +138,7 @@ export function CategoryBadge({
         borderColor="border.onColor"
       >
         {name}
-        {showType && ` (${category.type})`}
+        {type && ` (${type})`}
       </Badge>
     );
   }
@@ -146,16 +150,16 @@ export function CategoryBadge({
     return (
       <Box
         borderLeft={dimensions.borderWidth}
-        borderColor={category.color}
+        borderColor={color}
         pl={dimensions.px}
         py={dimensions.py}
       >
         <Text fontSize={dimensions.fontSize} fontWeight="medium">
           {name}
         </Text>
-        {showType && (
+        {type && (
           <Text fontSize="xs" color="fg.muted" mt={0.5}>
-            {category.type}
+            {type}
           </Text>
         )}
       </Box>

@@ -166,7 +166,10 @@ export interface Database {
           },
           {
             foreignKeyName: 'transactions_category_id_fkey';
-            columns: ['category_id'];
+            // household_id is not in the foreign key. It is here because a join is typed
+            // `| null` only when one of these columns is nullable, and this join IS null
+            // when the person cannot read the category (lib/categories/noCategory.ts).
+            columns: ['category_id', 'household_id'];
             referencedRelation: 'categories';
             referencedColumns: ['id'];
           },
@@ -1308,11 +1311,6 @@ export interface HouseholdInsight {
   };
 }
 
-// Transaction with category details (for joined queries)
-export type TransactionWithCategory = Transaction & {
-  categories: Pick<Category, 'name' | 'color' | 'type'>;
-};
-
 // ============================================================================
 // HEATMAP TYPES (Story 11.3)
 // ============================================================================
@@ -1351,7 +1349,8 @@ export type IntensityLevel = 0 | 1 | 2 | 3 | 4;
 /** A single category's annualized spending projection */
 export interface CategoryProjection {
   category_id: string;
-  category_name: StoredCategoryName;
+  /** Null: the expenses whose category the person cannot read (noCategory.ts). */
+  category_name: StoredCategoryName | null;
   category_key?: SystemCategoryKey | null;
   /** False when another member shares it. */
   isOwn?: boolean;
@@ -1390,7 +1389,8 @@ export interface ProjectionsResponse {
 /** End-of-month spending forecast for a single category */
 export interface CategoryForecast {
   category_id: string;
-  category_name: StoredCategoryName;
+  /** Null: the expenses whose category the person cannot read (noCategory.ts). */
+  category_name: StoredCategoryName | null;
   category_key?: SystemCategoryKey | null;
   /** False when another member shares it. */
   isOwn?: boolean;
@@ -2080,7 +2080,8 @@ export interface InsightMetadata {
 
 export interface DigestTopCategory {
   category_id: string;
-  name: StoredCategoryName;
+  /** Null: the expenses whose category the person cannot read (noCategory.ts). */
+  name: StoredCategoryName | null;
   system_key?: SystemCategoryKey | null;
   color: string;
   total: number;

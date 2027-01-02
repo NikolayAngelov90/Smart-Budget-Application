@@ -27,7 +27,9 @@ export function digestHighlight(
   t: (key: string, values?: Record<string, string | number>) => string,
   locale: SupportedLocale
 ): string {
-  const top = digest.top_categories[0];
+  // "No category" is nothing to look at: then the sentence names none.
+  const first = digest.top_categories[0];
+  const top = first?.name === null ? undefined : first;
   const category = top ? categoryName(top, locale) : '';
   const change = digest.previous_week_spending > 0 ? digest.spending_change_pct : 0;
   const percent = Math.round(Math.abs(change));

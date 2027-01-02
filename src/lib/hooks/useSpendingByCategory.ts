@@ -36,7 +36,8 @@ export interface SpendingByCategoryResponse {
   total: number; // Total expenses for the window
   categories: Array<{
     category_id: string;
-    category_name: StoredCategoryName;
+    /** Null: "No category" (lib/categories/noCategory.ts). */
+    category_name: StoredCategoryName | null;
     category_key?: SystemCategoryKey | null;
     /** False when another member shares it. */
     isOwn?: boolean;

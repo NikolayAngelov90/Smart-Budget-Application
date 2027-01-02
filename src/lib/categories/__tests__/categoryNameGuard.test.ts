@@ -8,6 +8,10 @@
  * its own type information: a stored name inside a `template` or joined with +, a
  * category described with a plain `name: string` (fetched JSON has no type, so such a
  * description would be believed), and the two casts used outside their places.
+ *
+ * And A TRANSACTION'S CATEGORY CAN BE MISSING (noCategory.ts): a description of a
+ * transaction whose category is not `| null` is found too. That one crashed the home page
+ * and the transactions of everybody who had been removed from a household.
  */
 import path from 'node:path';
 import ts from 'typescript';
@@ -26,7 +30,6 @@ const MAY_CAST: Record<string, string> = {
   'src/app/api/categories/route.ts': 'is the name taken?',
   'src/app/api/categories/[id]/route.ts': 'is the name taken?',
   'src/lib/accountNotices/noticeMessage.ts': 'a notice stores names without ids',
-  'src/lib/services/digestService.ts': '"Unknown", in the stored English digest',
 };
 /** Plain names that are right: what is written, or ALREADY the shown name. */
 const SHOWN: Record<string, string> = {
@@ -83,6 +86,15 @@ function scan(program: ts.Program, files: (file: string) => boolean): Finding[] 
         const plain = (name: string) => /^string( \| null)?$/.test(text.get(name) ?? '');
         if (plain('category_name') || plain('categoryName')) add('described');
         if (plain('name') && text.has('color')) add('described');
+        // A row with an amount and a category, as the join answers it
+        const category = node.members.find(
+          (m): m is ts.PropertySignature =>
+            ts.isPropertySignature(m) && /^categor(y|ies)$/.test(m.name.getText(source))
+        );
+        if (text.has('amount') && text.has('date') && category?.type) {
+          const type = checker.getTypeFromTypeNode(category.type);
+          if (checker.getPropertyOfType(type, 'color')) add('category never missing');
+        }
       }
       ts.forEachChild(node, visit);
     };
@@ -112,6 +124,9 @@ const planted = `
   export const cast = asStoredName('x');
   export interface Fetched { id: string; name: string; color: string }
   export type Answer = { category_name: string | null };
+  type Joined = { name: StoredCategoryName; color: string };
+  export interface Crashes { amount: number; date: string; category: Joined }
+  export interface Right { amount: number; date: string; category: Joined | null }
   export const fine = \`\${c.name === asStoredName('y')} \${'text'}\`;
 `;
 const host = ts.createCompilerHost(config.options);
@@ -136,6 +151,10 @@ test('no category is described with a plain name', () => {
   expect(filesWith('described')).toEqual(Object.keys(SHOWN).sort());
 });
 
+test('a transaction is never described as always having a category', () => {
+  expect(filesWith('category never missing')).toEqual([]);
+});
+
 test('the stored name is read as text only where it is matched', () => {
   expect(filesWith('storedName')).toEqual(Object.keys(MAY_MATCH).sort());
   expect(filesWith('asStoredName')).toEqual(Object.keys(MAY_CAST).sort());
@@ -146,7 +165,7 @@ test('MUST-FIND: every shape, planted', () => {
   expect(what.sort()).toEqual(
     [
       ...['template', 'template', 'joined', 'joined', 'storedName', 'asStoredName'],
-      ...['asStoredName', 'described', 'described'],
+      ...['asStoredName', 'described', 'described', 'category never missing'],
     ].sort()
   );
 });

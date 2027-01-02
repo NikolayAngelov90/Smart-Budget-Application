@@ -88,6 +88,7 @@ import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import { sortByCategoryName, type StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import { NO_CATEGORY_ID, type TransactionCategory } from '@/lib/categories/noCategory';
 
 // Types
 interface Category {
@@ -112,7 +113,7 @@ interface Transaction {
   base_rate: number | null;
   exchange_rate?: number | null; // Story 10-6
   created_at: string;
-  category: Category;
+  category: TransactionCategory | null;
 }
 
 interface TransactionResponse {
@@ -225,9 +226,13 @@ function TransactionsContent() {
     const monthParam = searchParams.get('month');
     const startParam = searchParams.get('startDate');
     const endParam = searchParams.get('endDate');
+    const typeParam = searchParams.get('type');
 
     if (categoryParam) {
       setCategoryFilter(categoryParam);
+    }
+    if (typeParam === 'expense' || typeParam === 'income') {
+      setTypeFilter(typeParam);
     }
 
     // D2: an explicit range wins over `month`.
@@ -329,11 +334,30 @@ function TransactionsContent() {
     ? categoriesResponse
     : categoriesResponse?.data || [];
 
+  // The filter offers "No category" only to a person who has such transactions
+  // (lib/categories/noCategory.ts): their number, from the filter itself.
+  const { data: withoutCategory, mutate: recountWithoutCategory } = useSWR<TransactionResponse>(
+    `/api/transactions?category=${NO_CATEGORY_ID}&limit=1`,
+    fetcher
+  );
+  // A link may carry the id of a category the person can no longer read (an insight written
+  // before). The page would filter by it without saying so: it is "No category" for them.
+  const listed = transactionsResponse?.data;
+  const isOfUnreadable =
+    !!categoryFilter &&
+    categoryFilter === searchParams.get('category') &&
+    !!listed?.length &&
+    listed.every((t) => !t.category);
+  useEffect(() => {
+    if (isOfUnreadable) setCategoryFilter(NO_CATEGORY_ID);
+  }, [isOfUnreadable]);
+  const offersNoCategory = categoryFilter === NO_CATEGORY_ID || (withoutCategory?.count ?? 0) > 0;
+
   // AC-10.8.4: Pull-to-refresh
   const { containerRef: pullToRefreshRef, isRefreshing } = usePullToRefresh(
     useCallback(async () => {
-      await mutate();
-    }, [mutate])
+      await Promise.all([mutate(), recountWithoutCategory()]);
+    }, [mutate, recountWithoutCategory])
   );
 
   // Real-time sync via Supabase Realtime subscriptions (Tasks 2-3)
@@ -456,6 +480,7 @@ function TransactionsContent() {
   // Handle successful edit
   const handleEditSuccess = () => {
     mutate(); // Refresh transactions list
+    void recountWithoutCategory(); // the edit may have given one a category
     setEditingTransaction(null);
   };
 
@@ -490,11 +515,13 @@ function TransactionsContent() {
       onDeleteAlertClose();
       setDeletingTransaction(null);
 
-      // Store deleted transaction for undo
-      let isUndone = false;
+      // The request goes out after 5 seconds; until then Undo only has to stop it. Undo never
+      // creates the transaction again: one whose category the person cannot read would be
+      // refused, and any other would come back without its allowance.
+      let isSettled = false;
 
       // Show success toast with undo button
-      toast({
+      const toastId = toast({
         title: t('deletedSuccess'),
         status: 'success',
         duration: 5000,
@@ -511,46 +538,11 @@ function TransactionsContent() {
                 color="income"
                 onClick={async (e) => {
                   e.preventDefault();
-                  isUndone = true;
                   onClose();
-
-                  // Restore transaction via POST (recreate)
-                  try {
-                    const response = await fetch('/api/transactions', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        amount: transactionToDelete.amount,
-                        type: transactionToDelete.type,
-                        category_id: transactionToDelete.category_id,
-                        date: transactionToDelete.date,
-                        notes: transactionToDelete.notes || undefined,
-                        currency: transactionToDelete.currency,
-                        exchange_rate: transactionToDelete.exchange_rate,
-                      }),
-                    });
-
-                    if (response.ok) {
-                      // Refresh list
-                      mutate();
-                      toast({
-                        title: t('transactionRestored'),
-                        status: 'success',
-                        duration: 2000,
-                      });
-                    } else {
-                      throw new Error('Failed to restore');
-                    }
-                  } catch (error) {
-                    console.error('Error restoring transaction:', error);
-                    toast({
-                      title: t('failedToRestore'),
-                      status: 'error',
-                      duration: 3000,
-                    });
-                    // Revert optimistic update
-                    mutate();
-                  }
+                  if (isSettled) return; // the toast is on its way out: the delete is sent
+                  isSettled = true;
+                  await mutate();
+                  toast({ title: t('transactionRestored'), status: 'success', duration: 2000 });
                 }}
               >
                 {t('undo')}
@@ -560,11 +552,12 @@ function TransactionsContent() {
         ),
       });
 
-      // Set timeout to actually delete after 5 seconds
+      // Actually delete after 5 seconds
       setTimeout(async () => {
-        if (isUndone) return;
-
-        // Actually delete from server
+        if (isSettled) return;
+        isSettled = true;
+        // A toast stays open under a pointer; with the delete sent, Undo can do nothing.
+        toast.close(toastId);
         try {
           const response = await fetch(`/api/transactions/${transactionToDelete.id}`, {
             method: 'DELETE',
@@ -576,6 +569,7 @@ function TransactionsContent() {
 
           // Revalidate to ensure consistency
           mutate();
+          void recountWithoutCategory(); // it may have been the last one
         } catch (error) {
           console.error('Error deleting transaction:', error);
           // Rollback optimistic update
@@ -887,6 +881,9 @@ function TransactionsContent() {
                           {shownName(category, categories)}
                         </option>
                       ))}
+                      {offersNoCategory && (
+                        <option value={NO_CATEGORY_ID}>{shownName(null)}</option>
+                      )}
                     </Select>
                   </FormControl>
 
@@ -976,7 +973,7 @@ function TransactionsContent() {
         </Card>
 
         {/* Filter Breadcrumbs (Story 7.3) */}
-        <FilterBreadcrumbs />
+        <FilterBreadcrumbs isWithoutCategory={categoryFilter === NO_CATEGORY_ID} />
 
         {/* AC-10.8.4: Pull-to-refresh indicator */}
         {isRefreshing && (

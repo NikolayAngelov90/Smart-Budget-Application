@@ -55,6 +55,8 @@ interface Category {
 interface CategoryMenuProps {
   categories: Category[];
   value?: string; // Selected category ID
+  /** What is selected when it is not one of `categories`; null is "No category". */
+  unlisted?: Category | null;
   onChange: (categoryId: string) => void;
   placeholder?: string;
   isInvalid?: boolean;
@@ -66,6 +68,7 @@ interface CategoryMenuProps {
 export function CategoryMenu({
   categories,
   value,
+  unlisted,
   onChange,
   placeholder = 'Select a category',
   isInvalid = false,
@@ -77,7 +80,7 @@ export function CategoryMenu({
   const locale = useAppLocale();
 
   // Find selected category
-  const selectedCategory = categories.find((cat) => cat.id === value);
+  const selectedCategory = categories.find((cat) => cat.id === value) ?? unlisted;
 
   // Filter out recent categories from all categories to avoid duplicates
   const recentCategoryIds = new Set(recentCategories.map((cat) => cat.id));
@@ -110,7 +113,7 @@ export function CategoryMenu({
         }}
         bg="surface"
       >
-        {selectedCategory ? (
+        {selectedCategory !== undefined ? (
           <CategoryBadge category={selectedCategory} among={categories} variant="dot" size="sm" />
         ) : (
           <Text color="fg.subtle">{placeholder}</Text>

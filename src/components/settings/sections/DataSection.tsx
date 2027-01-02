@@ -86,8 +86,7 @@ export function DataSection() {
         month: selectedMonth,
         baseCurrency,
         transactions,
-        nameOf: (category) =>
-          category ? categoryName(category, locale, among) : tExports('unknownCategory'),
+        nameOf: (category) => categoryName(category, locale, among),
       });
 
       await exportMonthlyReportToPDF(reportData, locale, tExports, tCommon);

@@ -26,6 +26,13 @@ import { isSelectableCurrency } from '@/lib/config/currencies';
 import { convertAfterWrite } from '@/lib/services/transactionConversion';
 import { moveKeptLastCharge } from '@/lib/services/subscriptionService';
 
+/** What both handlers answer. The category is null when the person cannot read it. */
+const ANSWERED_COLUMNS =
+  'id, amount, type, date, notes, currency, exchange_rate, created_at, updated_at, category:categories(id, name, system_key, color, type)';
+
+/** Postgres: the new row breaks a row-level security policy. */
+const REFUSED_BY_POLICY = '42501';
+
 // Type definitions
 interface UpdateTransactionRequest {
   amount?: number;
@@ -239,26 +246,25 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     updateData.updated_at = new Date().toISOString();
 
     // Update transaction (RLS will enforce user_id match)
-    const { data: transaction, error: updateError } = await supabase
-      .from('transactions')
-      .update(updateData)
-      .eq('id', id)
-      .eq('user_id', user.id)
-      .select(
-        `
-        id,
-        amount,
-        type,
-        date,
-        notes,
-        currency,
-        exchange_rate,
-        created_at,
-        updated_at,
-        category:categories(id, name, system_key, color, type)
-      `
-      )
-      .single();
+    const write = () =>
+      supabase
+        .from('transactions')
+        .update(updateData)
+        .eq('id', id)
+        .eq('user_id', user.id)
+        .select(ANSWERED_COLUMNS)
+        .single();
+    let { data: transaction, error: updateError } = await write();
+
+    // The person has left the household this expense was shared in. The policy lets nobody
+    // write the id of a household they are not in, so it refuses ANY edit of the row, the
+    // amount included. From the edit on the expense is theirs alone: what they write after
+    // leaving is not for the people they left. Still their own write, under the policies, so
+    // a refusal for another reason is refused again.
+    if (updateError?.code === REFUSED_BY_POLICY && !('household_id' in updateData)) {
+      updateData.household_id = null;
+      ({ data: transaction, error: updateError } = await write());
+    }
 
     if (updateError || !transaction) {
       logger.error('Transactions', 'Error updating transaction:', updateError);
@@ -344,20 +350,7 @@ export async function DELETE(
     // Fetch transaction before deleting (for response data)
     const { data: transaction, error: fetchError } = await supabase
       .from('transactions')
-      .select(
-        `
-        id,
-        amount,
-        type,
-        date,
-        notes,
-        currency,
-        exchange_rate,
-        created_at,
-        updated_at,
-        category:categories(id, name, system_key, color, type)
-      `
-      )
+      .select(ANSWERED_COLUMNS)
       .eq('id', id)
       .eq('user_id', user.id)
       .single();

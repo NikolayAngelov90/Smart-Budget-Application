@@ -3,19 +3,10 @@
 import { Flex, HStack, IconButton, Text, VStack, Box, VisuallyHidden } from '@chakra-ui/react';
 import { EditIcon, DeleteIcon } from '@chakra-ui/icons';
 import { CategoryBadge } from '@/components/categories/CategoryBadge';
-import type { StoredCategoryName } from '@/lib/categories/categoryName';
-import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
-
-interface RowCategory {
-  id: string;
-  name: StoredCategoryName;
-  system_key?: SystemCategoryKey | null;
-  color: string;
-  type: 'income' | 'expense';
-}
+import type { TransactionCategory } from '@/lib/categories/noCategory';
 
 interface TransactionRowProps {
-  category: RowCategory;
+  category: TransactionCategory | null;
   type: 'income' | 'expense';
   notes: string | null;
   /** Already sign-formatted, e.g. "-€42.00" / "+€1,000.00". */
