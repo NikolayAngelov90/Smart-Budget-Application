@@ -11,6 +11,7 @@
 import { Box, Button, Heading, Text, VStack, Icon } from '@chakra-ui/react';
 import { AddIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
+import { NARROW_PAGE } from '@/lib/utils/largeText';
 
 interface FirstTransactionPromptProps {
   onAddTransaction: () => void;
@@ -25,7 +26,7 @@ export function FirstTransactionPrompt({ onAddTransaction }: FirstTransactionPro
       border="2px dashed"
       borderColor="accent"
       borderRadius="xl"
-      p={{ base: 8, md: 12 }}
+      p={{ base: 'min(2rem, 10vw)', md: 12 }}
       textAlign="center"
     >
       <VStack spacing={4}>
@@ -56,6 +57,7 @@ export function FirstTransactionPrompt({ onAddTransaction }: FirstTransactionPro
           size="lg"
           minH="44px"
           px={8}
+          sx={{ [NARROW_PAGE]: { px: 4, py: 2, h: 'auto', whiteSpace: 'normal' } }}
           leftIcon={<AddIcon />}
           onClick={onAddTransaction}
           aria-label={t('firstTransactionCta')}

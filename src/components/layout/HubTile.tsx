@@ -48,7 +48,8 @@ export function HubTile({
       justify="space-between"
       gap={3}
       minH="96px"
-      p={4}
+      // On a phone the padding does not grow with enlarged text: the words need the room.
+      p="min(1rem, 5vw)"
       bg="surface"
       borderWidth="1px"
       borderColor="border"

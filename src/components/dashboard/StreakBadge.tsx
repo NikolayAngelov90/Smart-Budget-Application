@@ -14,6 +14,7 @@ import { Box, HStack, Text, Tooltip } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { useGamification } from '@/lib/hooks/useGamification';
 import { useStreak } from '@/lib/hooks/useStreak';
+import { NARROW_PAGE } from '@/lib/utils/largeText';
 import {
   isFreezeAvailable,
   isStreakBroken,
@@ -88,8 +89,14 @@ export function StreakBadge({ variant = 'full' }: { variant?: 'full' | 'days' } 
           borderRadius="full"
           minH={{ base: '44px', md: '36px' }}
           _focusVisible={{ boxShadow: 'outline' }}
+          // Several lines do not fit a full round end; the flame stays beside the days.
+          sx={{ [NARROW_PAGE]: { px: 'min(0.75rem, 3vw)', borderRadius: '28px' } }}
         >
-          <HStack spacing={2}>
+          <HStack
+            spacing={2}
+            // The home page with enlarged text: the texts take the lines they need.
+            sx={{ [NARROW_PAGE]: { flexWrap: 'wrap', '& > p': { whiteSpace: 'normal' } } }}
+          >
             <Text aria-hidden="true" fontSize="md" lineHeight="1">
               🔥
             </Text>

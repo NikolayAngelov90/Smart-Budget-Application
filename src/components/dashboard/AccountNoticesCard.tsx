@@ -25,6 +25,7 @@ import { useTranslations } from 'next-intl';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { useAccountNotices } from '@/lib/hooks/useAccountNotices';
 import { noticeMessage } from '@/lib/accountNotices/noticeMessage';
+import { NARROW_PAGE } from '@/lib/utils/largeText';
 
 export const MAX_VISIBLE_NOTICES = 3;
 
@@ -74,10 +75,10 @@ export function AccountNoticesCard() {
             border="1px solid"
             borderColor="accent"
             borderRadius="xl"
-            p={{ base: 4, md: 5 }}
+            p={{ base: 'min(1rem, 5vw)', md: 5 }}
           >
             <Flex justify="space-between" align="flex-start" gap={3} flexWrap="wrap">
-              <Box flex="1" minW="0">
+              <Box flex="1" minW="0" sx={{ [NARROW_PAGE]: { flexBasis: '100%' } }}>
                 <Heading as="h3" id={`account-notice-${notice.id}`} size="sm" color="fg" mb={1}>
                   {t(message.titleKey, message.values)}
                 </Heading>

@@ -21,6 +21,7 @@ import { useBudgets } from '@/lib/hooks/useBudgets';
 import { useBudgetScore } from '@/lib/hooks/useBudgetScore';
 import { useGamification } from '@/lib/hooks/useGamification';
 import { useClientToday } from '@/lib/hooks/useClientToday';
+import { NARROW_PAGE, ONE_COLUMN_PAGE } from '@/lib/utils/largeText';
 
 /** "New" for the Анализи tile: created in the last 7 days, not dismissed. */
 export const NEW_INSIGHTS_DAYS = 7;
@@ -135,6 +136,10 @@ export function HomeTiles() {
       columns={{ base: 2, lg: 4 }}
       spacing={{ base: 3, md: 4 }}
       mb={{ base: 6, md: 8 }}
+      sx={{
+        [ONE_COLUMN_PAGE]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+        [NARROW_PAGE]: { gridTemplateColumns: 'minmax(0, 1fr)' },
+      }}
     >
       {tiles.map(({ key, ...tile }) => (
         <HubTile

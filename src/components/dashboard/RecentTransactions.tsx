@@ -31,6 +31,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatTransactionDate } from '@/lib/utils/dateFormatter';
 import { formatCurrencyWithSign } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { ENLARGED_PAGE, NARROW_PAGE } from '@/lib/utils/largeText';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
@@ -94,7 +95,12 @@ export function RecentTransactions() {
 
   return (
     <Box w="full">
-      <Flex justify="space-between" align="baseline" mb={4}>
+      <Flex
+        justify="space-between"
+        align="baseline"
+        mb={4}
+        sx={{ [NARROW_PAGE]: { flexWrap: 'wrap', columnGap: 3 } }}
+      >
         <Heading as="h2" fontSize={{ base: '1.25rem', lg: '1.5rem' }} color="fg">
           {t('recentTransactions')}
         </Heading>
@@ -164,15 +170,40 @@ export function RecentTransactions() {
                     justify="space-between"
                     align="center"
                     gap={3}
+                    // Enlarged text: the amount on its own line, under the name.
+                    sx={{
+                      [NARROW_PAGE]: { flexWrap: 'wrap', rowGap: 1, px: 'min(1rem, 5vw)' },
+                    }}
                   >
-                    <VStack align="flex-start" spacing={0.5} flex={1} minW={0}>
+                    <VStack
+                      align="flex-start"
+                      spacing={0.5}
+                      flex={1}
+                      minW={0}
+                      sx={{ [NARROW_PAGE]: { flexBasis: '100%' } }}
+                    >
                       <CategoryBadge category={transaction.category} variant="dot" size="sm" />
-                      <HStack spacing={2} maxW="full">
+                      <HStack
+                        spacing={2}
+                        maxW="full"
+                        sx={{ [ENLARGED_PAGE]: { flexWrap: 'wrap', rowGap: 0 } }}
+                      >
                         <Text fontSize="xs" color="fg.subtle" whiteSpace="nowrap">
                           {formatTransactionDate(transaction.date, dateFormat, locale)}
                         </Text>
                         {transaction.notes && (
-                          <Text fontSize="xs" color="fg.subtle" noOfLines={1}>
+                          <Text
+                            fontSize="xs"
+                            color="fg.subtle"
+                            noOfLines={1}
+                            sx={{
+                              [ENLARGED_PAGE]: {
+                                WebkitLineClamp: 'none',
+                                wordBreak: 'normal',
+                                overflowWrap: 'anywhere',
+                              },
+                            }}
+                          >
                             {transaction.notes}
                           </Text>
                         )}
