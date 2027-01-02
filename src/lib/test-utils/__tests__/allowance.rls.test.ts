@@ -9,8 +9,22 @@
  *   - allowance transactions (household_id NULL) are invisible to co-members
  *   - household_category_totals never includes allowance spend
  *   - the owner can read/update/delete only their own allowance
+ * And that it belongs to the household the person is in NOW (Niki, 2027-01-01): after a move the old
+ * amount is never the current one, a new one does not break the read, and no old row is touched.
  */
 
+// The service reads through the app's server client: here, the signed-in person's.
+jest.mock('@/lib/supabase/server', () => ({
+  createClient: jest.fn(),
+  createServiceRoleClient: jest.fn(),
+}));
+
+import { createClient } from '@/lib/supabase/server';
+import {
+  deleteAllowance,
+  getAllowanceStatus,
+  upsertAllowance,
+} from '@/lib/services/allowanceService';
 import {
   rlsDescribe,
   createServiceClient,
@@ -165,5 +179,75 @@ rlsDescribe('Personal allowance privacy (Story 13.6)', () => {
       .eq('id', allowanceId)
       .single();
     expect(Number(data?.monthly_amount)).not.toBe(9999);
+  });
+});
+
+rlsDescribe('The allowance after moving to another household (2027-01-01)', () => {
+  const email = `rls-allw-move-${stamp}@example.test`;
+  let userId: string;
+  let first: string;
+  let second: string;
+  const svc = createServiceClient;
+
+  const household = async (name: string) =>
+    (await svc().from('households').insert({ name, created_by: userId }).select('id').single())
+      .data!.id as string;
+  const moveTo = async (householdId: string | null) => {
+    await svc().from('household_members').delete().eq('user_id', userId);
+    if (!householdId) return;
+    const { error } = await svc()
+      .from('household_members')
+      .insert({ household_id: householdId, user_id: userId, role: 'admin' });
+    expect(error).toBeNull();
+  };
+  /** Every allowance row of the person: household -> amount. */
+  const rows = async () =>
+    Object.fromEntries(
+      (
+        await svc()
+          .from('personal_allowances')
+          .select('household_id, monthly_amount')
+          .eq('user_id', userId)
+      ).data!.map((r) => [r.household_id, Number(r.monthly_amount)])
+    );
+  const current = async () => {
+    const { allowance } = await getAllowanceStatus(userId);
+    return allowance && Number(allowance.monthly_amount);
+  };
+
+  beforeAll(async () => {
+    userId = await createTestUser(email, PWD);
+    jest.mocked(createClient).mockResolvedValue((await signInAsTestUser(email, PWD)) as never);
+    first = await household('Move first');
+    second = await household('Move second');
+  });
+  afterAll(async () => {
+    if (userId) await deleteTestUser(userId);
+  });
+
+  it('follows the person: none after the move, a new one, back to the first, none outside', async () => {
+    await moveTo(first);
+    await upsertAllowance(userId, { monthly_amount: 90, currency: 'EUR' });
+    expect(await current()).toBe(90);
+
+    await moveTo(second);
+    expect(await current()).toBeNull();
+    await deleteAllowance(userId); // none here: the old row stays
+    expect(await rows()).toEqual({ [first]: 90 });
+
+    await upsertAllowance(userId, { monthly_amount: 150, currency: 'EUR' });
+    expect(await current()).toBe(150);
+    expect(await rows()).toEqual({ [first]: 90, [second]: 150 });
+
+    await moveTo(null);
+    expect(await current()).toBeNull();
+
+    await moveTo(second);
+    await deleteAllowance(userId);
+    expect(await current()).toBeNull();
+    expect(await rows()).toEqual({ [first]: 90 });
+
+    await moveTo(first);
+    expect(await current()).toBe(90);
   });
 });

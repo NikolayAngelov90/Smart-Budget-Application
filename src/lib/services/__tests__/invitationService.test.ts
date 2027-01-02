@@ -259,6 +259,7 @@ const HOUSEHOLD = {
 interface AcceptOpts {
   inv?: object | null;
   inHousehold?: boolean;
+  lookupErr?: object | null;
   memberErr?: { code?: string; message?: string } | null;
   flipErr?: object | null;
 }
@@ -270,6 +271,7 @@ interface AcceptOpts {
  */
 function makeAcceptAdmin(opts: AcceptOpts = {}) {
   const { inv = INVITE, inHousehold = false, memberErr = null, flipErr = null } = opts;
+  const { lookupErr = null } = opts;
   const db = createSupabaseMock({
     tables: {
       household_invitations: [
@@ -277,14 +279,21 @@ function makeAcceptAdmin(opts: AcceptOpts = {}) {
         { data: null, error: flipErr },
       ],
       household_members: [
-        { data: inHousehold ? { id: 'm' } : null, error: null },
+        { data: inHousehold ? { household_id: 'h-9' } : null, error: lookupErr },
         { data: null, error: memberErr },
       ],
       households: { data: HOUSEHOLD, error: null },
     },
   });
-  return { client: db.client };
+  return { client: db.client, db };
 }
+
+it('the membership could not be read: an error, and nobody joins a second household', async () => {
+  const { client, db } = makeAcceptAdmin({ lookupErr: { message: 'down' } });
+  mockSrv.mockReturnValue(client as never);
+  await expect(acceptInvitation('user-2', 'a@x.com', 'tok-1')).rejects.toThrow('membership');
+  expect(db.allCallsTo('household_members', 'insert')).toEqual([]);
+});
 
 describe('acceptInvitation', () => {
   it('joins the household and returns it (admin notified best-effort)', async () => {
