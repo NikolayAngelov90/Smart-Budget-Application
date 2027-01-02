@@ -1397,7 +1397,7 @@ export interface CategoryForecast {
   category_color: string;
   /** Current month expense total to date */
   spent_so_far: number;
-  /** The forecast for the month's end (method C2, forecastEngine.ts); null = none */
+  /** The forecast for the month's end (method C4, forecastEngine.ts); null = none */
   projected_eom: number | null;
   /** Why there is no forecast: an amount waits for conversion, or it is before the 5th for a
    *  category with little history. Null when there is one. Optional: a response cached by an

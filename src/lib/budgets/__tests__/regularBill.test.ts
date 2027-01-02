@@ -63,21 +63,28 @@ describe('regularBillCategories', () => {
 });
 
 describe('isCompleteBill', () => {
+  const rent = [month(650), month(650), month(650)];
+  const twice = [month(300, 300), month(300, 300), month(300, 300)];
   it.each([
-    ['rent, paid', [month(650), month(650), month(650)], [1], true],
-    ['rent, not paid yet', [month(650), month(650), month(650)], [], false],
-    ['twice a month, one made', [month(300, 300), month(300, 300), month(300, 300)], [1], false],
-    [
-      'twice in one month of the three, one made',
-      [month(600), month(300, 300), month(600)],
-      [1],
-      false,
-    ],
-    ['twice a month, both made', [month(300, 300), month(300, 300), month(300, 300)], [1, 2], true],
-    ['not a bill, paid as often', [month(50), month(100), month(150)], [1], false],
+    ['rent, paid', rent, [650], true],
+    ['rent, not paid yet', rent, [], false],
+    // At least 80% of the usual 650, which is 520 (Niki, 2027-01-02).
+    ['10 € before the rent', rent, [10], false],
+    ['the rent after it', rent, [10, 650], true],
+    ['exactly 80%', rent, [520], true],
+    ['just below 80%', rent, [519.99], false],
+    ['the first of two parts', rent, [325], false],
+    ['both parts', rent, [325, 325], true],
+    // 80% of 33.33… is not a round number, and floats would miss it.
+    ['exactly 80% of an uneven average', [month(33), month(33), month(34.5)], [26.8], true],
+    ['twice a month, one made', twice, [300], false],
+    ['twice a month, one made, of nearly all the money', twice, [590], false],
+    ['twice a month, both made', twice, [300, 300], true],
+    ['twice in one month of three, one made', [month(600), month(300, 300), month(600)], [600], false],
+    ['not a bill, paid as often', [month(50), month(100), month(150)], [100], false],
     ['no history', [month(), month(), month()], [1], false],
-  ])('%s', (_what, history, current, complete) => {
-    expect(isCompleteBill(history, current)).toBe(complete);
+  ])('%s', (_what, history, paid, complete) => {
+    expect(isCompleteBill(history, month(...paid).payments)).toBe(complete);
   });
 });
 

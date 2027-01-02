@@ -3,7 +3,7 @@
  * Story 12.2: End-of-Month Budget Projections
  *
  * GET /api/dashboard/budget-forecast
- * Returns per-category end-of-month spending forecasts (method C3, forecastEngine.ts),
+ * Returns per-category end-of-month spending forecasts (method C4, forecastEngine.ts),
  * each against its resolved budget (ADR-025).
  *
  * Security:
@@ -112,7 +112,7 @@ export async function GET(request: NextRequest) {
       ])
     );
 
-    // Every amount waiting for conversion, this month and in the 3 months before: with C3 a
+    // Every amount waiting for conversion, this month and in the 3 months before: with C4 a
     // category's history shapes its forecast whatever its spending or budget this month (an
     // unpaid bill has none), so a waiting history row anywhere means a partial forecast.
     const waits = (r: { base_amount: number | null }) => r.base_amount === null;

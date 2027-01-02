@@ -1,5 +1,5 @@
 /**
- * A REGULAR BILL: the one definition, shared by the forecast (rule 2, method C3), the budget
+ * A REGULAR BILL: the one definition, shared by the forecast (rule 2, method C4), the budget
  * status (/budgets, the home page's attention slot, the category cards) and the message after
  * saving an expense (Niki, 2027-01-01). Rent paid as budgeted is not a warning: the forecast, the
  * budget and the message must call the same categories a bill, or they contradict each other.
@@ -41,17 +41,21 @@ export function isRegularBill(history: { payments: { base: number }[] }[]): bool
 
 /**
  * Whether a regular bill is COMPLETE this month: already as many payments as the highest count in
- * any of the 3 months before (Niki, 2027-01-01). Then nothing more of it is expected, so its
- * forecast is what was spent. Paid twice a month with one payment made, it is not.
- * It counts payments, not money: a small one in the same category, or the first of two parts, also
- * completes it (his rule as worded; the open question is in forecast-proposal-2026-12-24.md, 12).
+ * any of the 3 months before (Niki, 2027-01-01) AND at least 80% of the usual monthly total spent
+ * (2027-01-02): a small payment in the same category before the rent, or the first of two parts,
+ * does not complete it. Then nothing more of it is expected, so its forecast is what was spent.
  */
 export function isCompleteBill(
   history: { payments: { base: number }[] }[],
-  current: readonly unknown[]
+  current: readonly { base: number }[]
 ): boolean {
+  if (!isRegularBill(history)) return false;
+  const sum = (payments: readonly { base: number }[]) => payments.reduce((s, p) => s + p.base, 0);
+  const usual = sum(history.flatMap((h) => h.payments)) / history.length;
   return (
-    isRegularBill(history) && current.length >= Math.max(...history.map((h) => h.payments.length))
+    current.length >= Math.max(...history.map((h) => h.payments.length)) &&
+    // 1e-9: exactly 80% counts, as exactly 20% off does above.
+    sum(current) >= (1 - BILL_SPREAD) * usual - 1e-9
   );
 }
 

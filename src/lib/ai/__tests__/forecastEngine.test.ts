@@ -1,7 +1,7 @@
 /**
  * Forecast Engine Tests — Story 12.2
  *
- * Pure unit tests. Method C3 (forecastEngine.ts): Niki's cases from 2026-12-24, what counts
+ * Pure unit tests. Method C4 (forecastEngine.ts): Niki's cases from 2026-12-24, what counts
  * as a bill, month lengths, and the list (order, filtering, the budget fallback).
  */
 
@@ -96,7 +96,7 @@ function forecastOf(
 /** Rent of 650 on `day` in each of March, April and May 2026 (today is in June). */
 const rentHistory = (day: number) => [3, 4, 5].map((m) => tx(CAT_RENT, 650, m, day));
 
-describe('the forecast (method C3)', () => {
+describe('the forecast (method C4)', () => {
   describe("Niki's cases", () => {
     it('rent usually on the 1st, not paid by the 5th: listed as expected, "usually paid by now" (Niki, 2026-12-25)', () => {
       const other = [tx(CAT_FOOD, 20, 6, 3)]; // the month has an expense: the card shows
@@ -152,6 +152,15 @@ describe('the forecast (method C3)', () => {
       expect(forecastOf(CAT_RENT, on(6, 15), [tx(CAT_RENT, 80, 6, 12)], bills)!.projected_eom).toBe(
         80
       );
+    });
+
+    it('a small payment before the rent: the rent is still expected (Niki, 2027-01-02)', () => {
+      const paid = (amount: number) =>
+        forecastOf(CAT_RENT, on(6, 15), [tx(CAT_RENT, amount, 6, 1)], rentHistory(1))!
+          .projected_eom;
+      expect(paid(10)).toBe(650);
+      expect(paid(519.99)).toBe(650); // just below 80%
+      expect(paid(520)).toBe(520); // exactly 80%: complete
     });
 
     it('a bill already paid within its budget is not „Риск“: 650, 690, 700 before, 650 of 650 now', () => {

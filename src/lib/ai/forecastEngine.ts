@@ -1,5 +1,5 @@
 /**
- * Forecast Engine: the end-of-month forecast per category (method C3, Niki 2026-12-24 and
+ * Forecast Engine: the end-of-month forecast per category (method C4, Niki 2026-12-24 and
  * 2027-01-01).
  *
  * The old method projected every category as spent / day × days in the month: in a 31-day month
@@ -11,7 +11,8 @@
  *   1. The last day of the month: the forecast is what was spent.
  *   2. A BILL (in each of the 3 months 1 or 2 payments, and every monthly total within ±20% of
  *      their average): COMPLETE, with as many payments this month as in the fullest of the 3
- *      months, it is what was spent: nothing more is expected (Niki, 2027-01-01). Until then
+ *      months and at least 80% of that average spent, it is what was spent: nothing more is
+ *      expected (Niki, 2027-01-01 and 02). Until then
  *      max(spent, that average). So a bill paid early is never counted twice.
  *      An unpaid bill is expected only until GRACE_DAYS after the latest day of the month it
  *      was paid on; after that it is taken as skipped or ended, and rule 3 applies.

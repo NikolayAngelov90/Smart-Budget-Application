@@ -40,7 +40,7 @@
  *   highest count in any of the 3 months before is COMPLETE: its forecast is what was spent, not
  *   max(spent, usual). Paid twice a month with one payment made, it is not complete.
  *
- * VARIANT C4 (not built, for a decision, 2027-01-02): as C3, but complete only when what is paid is
+ * VARIANT C4 (Niki, 2027-01-02, the one in the app): as C3, but complete only when what is paid is
  *   also at least 80% (1 - BILL_SPREAD) of the usual total: a small payment in the same category,
  *   or the first of two parts, does not complete the bill.
  *
