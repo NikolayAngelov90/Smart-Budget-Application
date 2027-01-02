@@ -144,7 +144,7 @@ development_status:
   # person and subscription, only the server writes, a currency move still recognised. Details: deferred-work.md "17-11".
   17-11-subscriptions-table-integrity: backlog
   # Niki 2027-01-01: before 17-8.
-  17-12-phone-bottom-bar: in-progress
+  17-12-phone-bottom-bar: review
   17-8-goals-in-three-tabs: backlog
   17-9-transactions-search-add-dense-list: backlog
   17-10-categories-one-share-action: backlog

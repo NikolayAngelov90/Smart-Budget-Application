@@ -56,11 +56,11 @@ All given by Niki: „Категории“ with „Добавяне и реда
 
 `scripts/local-only/bottom-bar-look.mjs` on the local app and database, main against this branch:
 
-- No fault in the bar on 17 pages at 430 and 360 px: five places the same distance apart (within 1 px), labels on one line, apart and inside their place, each target at least 48 px.
-- At 125, 150 and 200 % text at 360 px, in both languages, nothing is cut off. The icons keep growing.
-- The same number of API calls on every page: home 10, Анализи 14, Бюджети 7, Цели 5, Домакинство 6 (3 without one), Категории 5, Настройки 1.
+- No fault in the bar on 21 screens at normal text, 430, 360 and 320 px: five places of equal width, labels on one line, apart and inside their place, each target at least 48 px. At 360 px a place is 70 px and „Домакинство“ 69 (70 when lit): it fits with no room to spare.
+- At 125, 150 and 200 % text at 360 px, in both languages, nothing is cut off. The icons keep growing; the labels stop at 12 px (on main they grow to 22 px and overlap).
+- The same number of API calls on every screen: home 10, Анализи 14, its categories page 3, Бюджети 7, Цели 5, Домакинство 6 (3 without one), Категории 5, Настройки 1.
 - Every walk in the table ends on its page, in the taps given.
-- 15 mutants, each red in its own test, and a control: `Tests:       243 passed, 243 total`.
+- 28 mutants, each red in its own test, and a control: `Tests:       552 passed, 552 total`. `npm run verify`: `Tests:       282 skipped, 4937 passed, 5219 total`.
 - Links in push messages, feature introductions and the app's shortcuts: `deepLinks.test.ts` passes, and no address changed.
 
 **Not proven:** the distance to the iPhone's home indicator. That line of the code did not change, but this browser has no such inset. Niki's phone will tell.
