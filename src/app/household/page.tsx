@@ -24,11 +24,13 @@ import {
   Text,
   VStack,
 } from '@chakra-ui/react';
-import { AtSignIcon, CalendarIcon, LockIcon, StarIcon, ViewIcon } from '@chakra-ui/icons';
+import { CalendarIcon, LockIcon, StarIcon } from '@chakra-ui/icons';
 import { useTranslations } from 'next-intl';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { HouseholdCreateCard } from '@/components/household/HouseholdCreateCard';
 import { HouseholdSummaryCard } from '@/components/household/HouseholdSummaryCard';
+import { ChartIcon } from '@/components/icons/ChartIcon';
+import { HouseholdIcon } from '@/components/icons/HouseholdIcon';
 import { HubRow, HubRowGroup, type HubRowProps } from '@/components/layout/HubRow';
 import { useAllowance } from '@/lib/hooks/useAllowance';
 import { useHousehold } from '@/lib/hooks/useHousehold';
@@ -57,7 +59,9 @@ function useHouseholdRows(household: HouseholdWithRole): HubRowProps[] {
     partners: t('presetPartners'),
     custom: tHousehold('presetCustom'),
   };
-  const mine = allowance.status?.allowance;
+  const saved = allowance.status?.allowance;
+  // The browser's saved copy can still be the former household's for a moment after a move.
+  const mine = saved?.household_id === household.id ? saved : null;
   // "150 €" as in the wireframe; an amount with cents keeps them.
   const mineAmount =
     mine &&
@@ -69,13 +73,13 @@ function useHouseholdRows(household: HouseholdWithRole): HubRowProps[] {
     {
       // No value: the summary already shows the month's shared total (Niki, 2026-12-23).
       href: '/household/spending',
-      icon: ViewIcon,
+      icon: ChartIcon,
       title: t('spendingTitle'),
       description: t('spendingSummary'),
     },
     {
       href: '/household/members',
-      icon: AtSignIcon,
+      icon: HouseholdIcon,
       title: t('membersTitle'),
       description: t('membersSummary'),
       isLoading: members.isLoading && !members.error,

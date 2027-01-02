@@ -20,12 +20,14 @@ export interface UseHouseholdResult {
    */
   isKnown: boolean;
   isLoading: boolean;
+  /** A read is under way, also one that refreshes an answer already shown. */
+  isValidating: boolean;
   error: Error | undefined;
   mutate: KeyedMutator<HouseholdResponse>;
 }
 
 export function useHousehold(): UseHouseholdResult {
-  const { data, error, isLoading, mutate } = useSWR<HouseholdResponse>(
+  const { data, error, isLoading, isValidating, mutate } = useSWR<HouseholdResponse>(
     '/api/households',
     async (url: string) => {
       const response = await fetch(url);
@@ -40,6 +42,7 @@ export function useHousehold(): UseHouseholdResult {
     household: data?.data ?? null,
     isKnown: data !== undefined,
     isLoading,
+    isValidating,
     error,
     mutate,
   };

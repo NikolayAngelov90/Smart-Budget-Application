@@ -222,7 +222,7 @@ export default function TransactionEntryModal({
 
   // Story 13.6: optional tagging to the private personal allowance (create + expense only).
   // Only once the form is open: closed, it is mounted on every page (17-6).
-  const { status: allowanceStatus } = useAllowance({ enabled: isOpen });
+  const { status: allowanceStatus, mutate: refreshAllowance } = useAllowance({ enabled: isOpen });
   const [useAllowanceTag, setUseAllowanceTag] = useState(false);
 
   // Story 16.2: secondary fields (date/notes) collapse behind "More details".
@@ -530,6 +530,9 @@ export default function TransactionEntryModal({
       }
     } catch (error) {
       console.error(`Error ${mode === 'edit' ? 'updating' : 'creating'} transaction:`, error);
+      // The tag may be a former household's allowance, from this browser's saved copy: the server
+      // refuses it. Read it again, so the next try sends the current one, or none.
+      if (canTagAllowance && useAllowanceTag) void refreshAllowance();
       toast({
         title: t('failedToSave'),
         description: errorText(error),

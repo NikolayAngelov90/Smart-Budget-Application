@@ -14,6 +14,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import { dispatchCategorizedPush } from '@/lib/services/pushService';
 import { NotHouseholdAdminError } from '@/lib/services/invitationService';
+import { currentHouseholdId } from '@/lib/services/currentHousehold';
 import { logger } from '@/lib/utils/logger';
 import type { HouseholdMemberListEntry } from '@/types/database.types';
 
@@ -38,12 +39,7 @@ export class MemberNotFoundError extends Error {
  */
 export async function listHouseholdMembers(userId: string): Promise<HouseholdMemberListEntry[]> {
   const supabase = await createClient();
-  const { data: membership } = await supabase
-    .from('household_members')
-    .select('household_id')
-    .eq('user_id', userId)
-    .maybeSingle();
-  const householdId = membership?.household_id ?? null;
+  const householdId = await currentHouseholdId(supabase, userId);
   if (!householdId) return [];
 
   const { data, error } = await supabase.rpc('household_members_list', {

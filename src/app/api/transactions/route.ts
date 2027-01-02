@@ -55,6 +55,7 @@ import { DEFAULT_LOCALE, ENGLISH_SERVER_COPY } from '@/i18n/config';
 import type { Category } from '@/types/database.types';
 import { convertedRows, knownHistory } from '@/lib/money/periodTotals';
 import { regularBillCategories } from '@/lib/budgets/regularBill';
+import { getAllowance } from '@/lib/services/allowanceService';
 import { moveKeptLastCharge } from '@/lib/services/subscriptionService';
 import { logger } from '@/lib/utils/logger';
 
@@ -420,18 +421,15 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-      // Verify the allowance belongs to the caller (owner-only RLS scopes this).
-      const { data: allowance } = await supabase
-        .from('personal_allowances')
-        .select('id')
-        .eq('id', body.allowance_id)
-        .maybeSingle();
-      if (!allowance) {
+      // The caller's own (RLS), and the one of the household they are in now: one left behind in
+      // a former household takes no new spending.
+      const allowance = await getAllowance(user.id);
+      if (allowance?.id !== body.allowance_id) {
         return NextResponse.json(flatErrorBody('ALLOWANCE_NOT_ALLOWED', 'Invalid allowance'), {
           status: 400,
         });
       }
-      allowanceId = allowance.id;
+      allowanceId = allowance?.id ?? null;
     }
 
     // Create transaction

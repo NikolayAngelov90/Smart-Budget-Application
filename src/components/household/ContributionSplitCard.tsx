@@ -39,9 +39,10 @@ import { useErrorText } from '@/lib/errors/useErrorText';
 export function ContributionSplitCard() {
   const locale = useAppLocale();
   const t = useTranslations('contribution');
+  const tDashboard = useTranslations('dashboard');
   const toast = useToast();
   const errorText = useErrorText();
-  const { summary, isLoading, mutate } = useContributions();
+  const { summary, isLoading, error: readError, mutate } = useContributions();
   const currency = summary?.baseCurrency ?? '';
 
   const [value, setValue] = useState('');
@@ -87,6 +88,19 @@ export function ContributionSplitCard() {
     }
   };
 
+  if (readError && !summary) {
+    return (
+      <Box>
+        <Divider my={2} />
+        <Heading as="h3" size="sm" color="fg" mb={1}>
+          {t('heading')}
+        </Heading>
+        <Text fontSize="sm" color="fg.muted" role="alert">
+          {tDashboard('failedToLoadDescription')}
+        </Text>
+      </Box>
+    );
+  }
   if (isLoading || !summary) return null;
 
   return (

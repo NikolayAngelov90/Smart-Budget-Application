@@ -66,11 +66,13 @@ const SHARED_CAT = {
   type: 'expense',
   household_id: 'h-1',
 };
-const ALLOWANCE = { id: 'allw-1' };
+const ALLOWANCE = { id: 'allw-1', household_id: 'h-1' };
+const FORMER = { id: 'allw-0', household_id: 'h-0' };
 
 interface MockOpts {
   category: object | null;
-  allowance?: object | null;
+  allowances?: object[];
+  membership?: { data: unknown; error: unknown };
 }
 
 /*
@@ -82,12 +84,17 @@ interface MockOpts {
  */
 let db: SupabaseMock;
 
-function makeClient({ category, allowance = ALLOWANCE }: MockOpts) {
+function makeClient({
+  category,
+  allowances = [ALLOWANCE],
+  membership = { data: { household_id: 'h-1' }, error: null },
+}: MockOpts) {
   db = createSupabaseMock({
     user: { id: 'user-1' },
     tables: {
       categories: { data: category, error: category ? null : { message: 'x' } },
-      personal_allowances: { data: allowance, error: null },
+      personal_allowances: { data: allowances, error: null },
+      household_members: membership as never,
       transactions: [
         { data: { id: 'tx-new' }, error: null },
         { data: [], error: null },
@@ -126,10 +133,35 @@ it('rejects tagging a SHARED category to the allowance (400)', async () => {
 
 it('rejects an unknown allowance id (400)', async () => {
   mockCreateClient.mockResolvedValue(
-    makeClient({ category: PERSONAL_CAT, allowance: null }) as never
+    makeClient({ category: PERSONAL_CAT, allowances: [] }) as never
   );
   const res = await POST(req({ ...base, category_id: 'cat-p', allowance_id: 'nope' }));
   expect(res.status).toBe(400);
+});
+
+it('rejects the allowance of a former household, and takes the current one (2027-01-01)', async () => {
+  const both = { category: PERSONAL_CAT, allowances: [FORMER, ALLOWANCE] };
+  mockCreateClient.mockResolvedValue(makeClient(both) as never);
+  const old = await POST(req({ ...base, category_id: 'cat-p', allowance_id: 'allw-0' }));
+  expect(old.status).toBe(400);
+  expect(insertArg()).toBeUndefined();
+
+  mockCreateClient.mockResolvedValue(makeClient(both) as never);
+  const now = await POST(req({ ...base, category_id: 'cat-p', allowance_id: 'allw-1' }));
+  expect(now.status).toBe(201);
+  expect(insertArg()?.allowance_id).toBe('allw-1');
+});
+
+it('a failed membership lookup is a 500, not "invalid allowance", and nothing is saved', async () => {
+  mockCreateClient.mockResolvedValue(
+    makeClient({
+      category: PERSONAL_CAT,
+      membership: { data: null, error: { message: 'down' } },
+    }) as never
+  );
+  const res = await POST(req({ ...base, category_id: 'cat-p', allowance_id: 'allw-1' }));
+  expect(res.status).toBe(500);
+  expect(insertArg()).toBeUndefined();
 });
 
 it('rejects tagging an INCOME transaction to the allowance (400)', async () => {

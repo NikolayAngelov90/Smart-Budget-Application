@@ -41,7 +41,9 @@ function hub(role: 'admin' | 'member', count: number, preset: string | null) {
     baseCurrency: 'EUR',
     pendingCount: 0,
   });
-  as(useAllowance, { status: { allowance: { monthly_amount: 150, currency: 'EUR' } } });
+  as(useAllowance, {
+    status: { allowance: { household_id: 'h', monthly_amount: 150, currency: 'EUR' } },
+  });
   render(
     <NextIntlClientProvider locale="bg" messages={bg}>
       <ChakraProvider>
@@ -96,4 +98,12 @@ it.each([
   ['custom', 'По избор'],
 ])('the preset %s is „%s“', (preset, name) => {
   expect(hub('member', 2, preset).rows[2]![1]).toBe(name);
+});
+
+it('the texts Niki gave on 2027-01-01', () => {
+  hub('admin', 1, null);
+  expect(
+    screen.getByText('Общи разходи по категории и анализи за домакинството')
+  ).toBeInTheDocument();
+  expect(screen.getByText('Цели, за които спестявате заедно')).toBeInTheDocument();
 });

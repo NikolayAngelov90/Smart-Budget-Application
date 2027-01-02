@@ -15,6 +15,7 @@
  */
 
 import { createClient } from '@/lib/supabase/server';
+import { currentHouseholdId } from '@/lib/services/currentHousehold';
 import { NotHouseholdMemberError } from '@/lib/services/householdService';
 import { logger } from '@/lib/utils/logger';
 import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
@@ -34,22 +35,24 @@ function currentMonthStart(): string {
 }
 
 /**
- * Returns the caller's personal allowance, or null if none is configured.
- * Auth-scoped: RLS guarantees only the owner ever sees the row.
+ * The caller's allowance in the household they are in NOW, or null: none set there, or no
+ * household. A row stays behind when a person moves (one per person and household); it is not the
+ * current one, and with two rows a read by person alone failed for good (Niki, 2027-01-01).
+ * Auth-scoped: RLS guarantees only the owner ever sees the rows.
  */
 export async function getAllowance(userId: string): Promise<PersonalAllowance | null> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('personal_allowances')
-    .select('*')
-    .eq('user_id', userId)
-    .maybeSingle();
+  // Together, so asking for the household costs no extra wait.
+  const [householdId, { data, error }] = await Promise.all([
+    currentHouseholdId(supabase, userId),
+    supabase.from('personal_allowances').select('*').eq('user_id', userId),
+  ]);
 
   if (error) {
     logger.error('AllowanceService', `getAllowance failed for ${userId}: ${error.message}`);
     throw new Error('Failed to load allowance');
   }
-  return (data as PersonalAllowance | null) ?? null;
+  return ((data ?? []) as PersonalAllowance[]).find((a) => a.household_id === householdId) ?? null;
 }
 
 /**
@@ -70,21 +73,8 @@ export async function upsertAllowance(
   const supabase = await createClient();
 
   // The allowance is a budget WITHIN a household — resolve the caller's membership.
-  const { data: membership, error: memberError } = await supabase
-    .from('household_members')
-    .select('household_id')
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (memberError) {
-    logger.error(
-      'AllowanceService',
-      `membership lookup failed for ${userId}: ${memberError.message}`
-    );
-    throw new Error('Failed to load household membership');
-  }
-  if (!membership?.household_id) {
-    throw new NotHouseholdMemberError();
-  }
+  const householdId = await currentHouseholdId(supabase, userId);
+  if (!householdId) throw new NotHouseholdMemberError();
 
   // Upsert on the (user_id, household_id) unique key.
   const { data, error } = await supabase
@@ -92,7 +82,7 @@ export async function upsertAllowance(
     .upsert(
       {
         user_id: userId,
-        household_id: membership.household_id,
+        household_id: householdId,
         monthly_amount: amount,
         currency,
       },
@@ -140,10 +130,20 @@ export async function getAllowanceStatus(userId: string): Promise<AllowanceStatu
   return { allowance, spent, remaining: allowance.monthly_amount - spent, pendingCount };
 }
 
-/** Deletes the caller's allowance (owner-only via RLS). Tagged transactions are kept. */
+/**
+ * Deletes the caller's allowance in their current household (owner-only via RLS). One left in a
+ * former household is not theirs to see here, so it is not deleted either. Tagged transactions
+ * are kept.
+ */
 export async function deleteAllowance(userId: string): Promise<void> {
   const supabase = await createClient();
-  const { error } = await supabase.from('personal_allowances').delete().eq('user_id', userId);
+  const householdId = await currentHouseholdId(supabase, userId);
+  if (!householdId) return;
+  const { error } = await supabase
+    .from('personal_allowances')
+    .delete()
+    .eq('user_id', userId)
+    .eq('household_id', householdId);
   if (error) {
     logger.error('AllowanceService', `deleteAllowance failed for ${userId}: ${error.message}`);
     throw new Error('Failed to delete allowance');
