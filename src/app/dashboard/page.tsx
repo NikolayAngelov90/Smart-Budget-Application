@@ -45,6 +45,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import TransactionEntryModal from '@/components/transactions/TransactionEntryModal';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { logger } from '@/lib/utils/logger';
+import { ONE_COLUMN_PAGE, PAGE_CONTAINER } from '@/lib/utils/largeText';
 
 /** What the home page shows, by key prefix (each key carries the client's `?today=` or more). */
 const HOME_KEYS = [
@@ -142,7 +143,7 @@ export default function DashboardPage() {
   );
 
   return (
-    <Box ref={containerRef} maxW="1120px" mx="auto" w="full">
+    <Box ref={containerRef} maxW="1120px" mx="auto" w="full" sx={PAGE_CONTAINER}>
       {/* Single semantic page title for screen readers — the visible page
           identity is carried by the personalized greeting inside the hero. */}
       <VisuallyHidden>
@@ -166,6 +167,13 @@ export default function DashboardPage() {
         templateColumns={{ base: 'minmax(0, 1fr)', lg: 'minmax(0, 1.4fr) minmax(0, 1fr)' }}
         templateRows={{ lg: 'auto 1fr auto' }}
         columnGap={{ lg: 6 }}
+        sx={{
+          [ONE_COLUMN_PAGE]: {
+            gridTemplateAreas: '"hero" "attention" "tiles" "recent"',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            gridTemplateRows: 'none',
+          },
+        }}
       >
         {/* 1. The hero, the day streak beside the greeting (spec section 2). */}
         <GridItem area="hero" mb={{ base: 4, md: 5, lg: 6 }}>

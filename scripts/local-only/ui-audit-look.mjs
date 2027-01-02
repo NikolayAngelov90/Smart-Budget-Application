@@ -615,14 +615,20 @@ export default async function uiAudit({ page, context, base, signIn }) {
         await p.waitForTimeout(1000);
       }
       const name = `${size}${route.replace(/\//g, '_') || '_root'}${extra ? `-${extra}` : ''}`;
-      // Nothing still loading: a skeleton is a block that has not arrived yet.
+      // Nothing still loading: a skeleton is a block that has not arrived yet, and a tab numbered
+      // -1 is the server's markup before the page's code has started (on a slow runner axe then
+      // found a tab with no panel; #216, 2027-01-02).
       const loaded = await p
-        .waitForFunction(() => document.querySelectorAll('.chakra-skeleton').length === 0, null, {
-          timeout: 45_000,
-        })
+        .waitForFunction(
+          () =>
+            document.querySelectorAll('.chakra-skeleton, [role="tab"][id$="--tab--1"]').length ===
+            0,
+          null,
+          { timeout: 45_000 }
+        )
         .then(
           () => true,
-          () => (console.log(`  ${size} ${route}: skeletons left after 45 s`), false)
+          () => (console.log(`  ${size} ${route}: still loading after 45 s`), false)
         );
       const m = await measure(p);
       await unfold(p);

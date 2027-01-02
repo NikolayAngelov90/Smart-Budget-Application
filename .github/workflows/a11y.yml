@@ -89,6 +89,13 @@ jobs:
           AUDIT_WARMUP: '0'
         run: node scripts/local-only/look.mjs scripts/local-only/ui-audit-look.mjs
 
+      # The home page and the header at 125, 150 and 200 % text, both languages, seven-digit
+      # amounts, every card of the attention slot: nothing broken, cut off or overlapping.
+      - name: The home page with enlarged text
+        env:
+          LOOK_OUT: a11y-out/large-text
+        run: node scripts/local-only/look.mjs scripts/local-only/large-text-look.mjs
+
       - name: Keep the screenshots and audit.json
         if: always()
         uses: actions/upload-artifact@v4

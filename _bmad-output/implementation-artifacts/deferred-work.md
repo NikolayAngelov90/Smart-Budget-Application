@@ -1216,3 +1216,15 @@ Deferred from the review of the subscriptions Remove PR (#203): its record's "De
   evidence: #209 (Schema Drift, opened 2026-12-30) says "last passed: never"; `gh run list` shows scheduled passes on 2026-12-25, 26, 27, 28 and 29. The run of 2026-12-29 (52546176751) passed the day before the issue was opened.
   proposal: on a new issue, take the date of the last successful scheduled run (the script already calls `gh`), and write "not recorded" when that cannot be read; never "never". With a test in the watchdog's suite.
   status: OPEN. Not part of the version PR (Niki, 2027-01-01).
+
+## Found while fitting the home page to large text (2027-01-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/home-large-text-2027-01-02.md`
+  summary: **Seven other main pages break at 200 % text at 360 px**, in both languages: /transactions, /goals, /household, /insights, /budgets, /categories, /settings. Words broken, buttons and amounts past the edge. On a desktop the sidebar's longest labels run past it (WCAG 1.4.4).
+  evidence: `LOOK_PAGES=1` of `scripts/local-only/large-text-look.mjs` lists the faults; pictures in `epic-17/large-text-screens/other-pages-200`.
+  proposal: the same way as the home page, page by page; the rows of the hubs (`HubRow`) first, because four pages share them.
+  status: OPEN, medium (accessibility).
+- source_spec: `_bmad-output/implementation-artifacts/home-large-text-2027-01-02.md`
+  summary: **Two things do not fit on the home page at normal text**: the recommended step in the "welcome back" card runs out of its box at 360 px; seven-digit amounts in the attention card leave no room for the category's name at 360 px, and run out of the card at 992 px.
+  evidence: `home-360-bg-welcomeBack-100.png`, `home-992-bg-seven-digits-100.png`; the same on main.
+  status: OPEN, low. Waits for Niki, because the home page at 100 % was to stay as it was.

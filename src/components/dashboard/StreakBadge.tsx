@@ -93,7 +93,13 @@ export function StreakBadge({ variant = 'full' }: { variant?: 'full' | 'days' } 
             <Text aria-hidden="true" fontSize="md" lineHeight="1">
               🔥
             </Text>
-            <Text fontSize="sm" fontWeight="semibold" color="warning.fg" whiteSpace="nowrap">
+            <Text
+              fontSize="sm"
+              fontWeight="semibold"
+              color="warning.fg"
+              // On the home page it may fill a narrow card (enlarged text).
+              whiteSpace={variant === 'days' ? 'normal' : 'nowrap'}
+            >
               {t('dayStreak', { days: streak.current_streak })}
             </Text>
             {variant === 'full' && streak.weekly_streak > 1 && (

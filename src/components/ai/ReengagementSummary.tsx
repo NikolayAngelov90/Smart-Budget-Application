@@ -27,11 +27,15 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
+import { BODY_FONT, FITS_ACROSS, NARROW_PAGE, fitAcross } from '@/lib/utils/largeText';
 import { useReengagement } from '@/lib/hooks/useReengagement';
 import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { FinancialDisclaimer } from '@/components/ai/FinancialDisclaimer';
 import { useAppLocale } from '@/i18n/useAppLocale';
+
+/** Enlarged text: what does not fit beside goes under. */
+const NARROW_ROW = { [NARROW_PAGE]: { flexWrap: 'wrap' } };
 
 export function ReengagementSummary() {
   const locale = useAppLocale();
@@ -69,7 +73,7 @@ export function ReengagementSummary() {
       as="section"
       aria-label={t('title')}
     >
-      <CardBody>
+      <CardBody sx={{ [NARROW_PAGE]: { p: 'min(1.25rem, 6.25vw)' } }}>
         <Flex justify="space-between" align="start" gap={2}>
           <VStack align="start" spacing={1} flex="1">
             <Heading as="h2" size="md" color="fg">
@@ -87,14 +91,23 @@ export function ReengagementSummary() {
           />
         </Flex>
 
-        <VStack align="stretch" spacing={3} mt={4}>
+        <VStack align="stretch" spacing={3} mt={4} sx={{ containerType: 'inline-size' }}>
           {/* Typical monthly spend */}
-          <Flex justify="space-between" align="center">
+          <Flex justify="space-between" align="center" sx={NARROW_ROW}>
             <Text fontSize="sm" color="fg.muted">
               {t('typicalSpend')}
             </Text>
             <Text
               fontWeight="semibold"
+              sx={{
+                [FITS_ACROSS]: {
+                  fontSize: fitAcross(
+                    formatAmount(summary.typical_monthly_spend, currency, locale),
+                    '1em',
+                    BODY_FONT
+                  ),
+                },
+              }}
               aria-label={`${t('typicalSpend')}: ${formatAmount(summary.typical_monthly_spend, currency, locale)}`}
             >
               {formatAmount(summary.typical_monthly_spend, currency, locale)}
@@ -103,7 +116,7 @@ export function ReengagementSummary() {
 
           {/* Subscriptions */}
           {summary.active_subscription_count > 0 && (
-            <Flex justify="space-between" align="center">
+            <Flex justify="space-between" align="center" sx={NARROW_ROW}>
               <Text fontSize="sm" color="fg.muted">
                 {t('subscriptions', { count: summary.active_subscription_count })}
               </Text>
@@ -127,7 +140,11 @@ export function ReengagementSummary() {
                 {summary.goals.map((g) => (
                   <Box key={g.id}>
                     <Flex justify="space-between" mb={1}>
-                      <Text fontSize="sm" noOfLines={1}>
+                      <Text
+                        fontSize="sm"
+                        noOfLines={1}
+                        sx={{ [NARROW_PAGE]: { WebkitLineClamp: 'none', wordBreak: 'normal' } }}
+                      >
                         {g.name}
                       </Text>
                       <Text fontSize="sm" fontWeight="medium">
@@ -148,9 +165,20 @@ export function ReengagementSummary() {
           )}
 
           {/* Recommended action */}
-          <Box bg="surface" borderRadius="md" p={3} border="1px solid" borderColor="accent">
-            <HStack align="start" spacing={2}>
-              <Badge colorScheme="brand" flexShrink={0}>
+          <Box
+            bg="surface"
+            borderRadius="md"
+            p={3}
+            border="1px solid"
+            borderColor="accent"
+            sx={{ [NARROW_PAGE]: { p: 'min(0.75rem, 3.5vw)' } }}
+          >
+            <HStack align="start" spacing={2} sx={NARROW_ROW}>
+              <Badge
+                colorScheme="brand"
+                flexShrink={0}
+                sx={{ [NARROW_PAGE]: { maxW: '100%', whiteSpace: 'normal' } }}
+              >
                 {t('recommendedAction')}
               </Badge>
               <Text fontSize="sm" color="fg">

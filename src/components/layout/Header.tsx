@@ -106,13 +106,13 @@ export function Header() {
       <Flex align="center" maxW="container.xl" mx="auto" justify="space-between">
         {/* Left: brand mark (no hamburger — bottom tab bar is the sole mobile nav) */}
         {/* The brand, not a heading: each page has its own H1 (17-2). */}
-        <Heading as="span" size="md" fontWeight="semibold" m={0}>
-          <BrandMark />
+        <Heading as="span" size="md" fontWeight="semibold" m={0} minW={0}>
+          <BrandMark wraps />
         </Heading>
 
         {/* Right side: Sync Status + account avatar → bottom-sheet */}
         {user && (
-          <HStack spacing={{ base: 2, sm: 3 }}>
+          <HStack spacing={{ base: 2, sm: 3 }} flexShrink={0}>
             <Box display={{ base: 'none', sm: 'flex' }}>
               <SyncStatusIndicator compact />
             </Box>

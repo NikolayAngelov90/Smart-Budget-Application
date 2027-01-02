@@ -12,6 +12,7 @@
 import { useState } from 'react';
 import { Box, Button, Flex, Heading, Progress, Text } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
+import { NARROW_PAGE } from '@/lib/utils/largeText';
 import { useComeback } from '@/lib/hooks/useComeback';
 import { useGamification } from '@/lib/hooks/useGamification';
 import { RESTORE_FRACTION } from '@/lib/ai/comebackEngine';
@@ -73,13 +74,18 @@ export function ComebackChallengeCard() {
       // aria-live on the whole card mounts with its content (doesn't announce
       // on appear) AND re-announces on every progress update (15-8 review).
       mb={{ base: 6, md: 8 }}
-      p={5}
+      p="min(1.25rem, 6.25vw)"
       borderWidth="2px"
       borderColor="warning.fg"
       borderRadius="xl"
       bg="warning.subtle"
     >
-      <Flex justify="space-between" align="flex-start" gap={3}>
+      <Flex
+        justify="space-between"
+        align="flex-start"
+        gap={3}
+        sx={{ [NARROW_PAGE]: { flexWrap: 'wrap' } }}
+      >
         <Box>
           <Heading as="h2" fontSize="1.125rem" color="warning.fg">
             {t('heading')}

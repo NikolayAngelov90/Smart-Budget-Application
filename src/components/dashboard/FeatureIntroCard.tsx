@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { Box, Button, Flex, Heading, HStack, Text, Link as ChakraLink } from '@chakra-ui/react';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
+import { NARROW_PAGE } from '@/lib/utils/largeText';
 import { useFeatureDisclosure } from '@/lib/hooks/useFeatureDisclosure';
 import { FEATURE_DISCLOSURE, type FeatureKey } from '@/lib/ai/disclosureCatalog';
 
@@ -58,7 +59,7 @@ export function FeatureIntroCard() {
       border="1px solid"
       borderColor="accent"
       borderRadius="xl"
-      p={{ base: 4, md: 5 }}
+      p={{ base: 'min(1rem, 5vw)', md: 5 }}
       mb={{ base: 6, md: 8 }}
     >
       <Flex justify="space-between" align="flex-start" gap={3} flexWrap="wrap">
@@ -70,7 +71,7 @@ export function FeatureIntroCard() {
             {t(`intro.${feature}`)}
           </Text>
         </Box>
-        <HStack spacing={2} flexShrink={0}>
+        <HStack spacing={2} flexShrink={0} maxW="full" sx={{ [NARROW_PAGE]: { flexWrap: 'wrap' } }}>
           <ChakraLink
             as={NextLink}
             href={url}

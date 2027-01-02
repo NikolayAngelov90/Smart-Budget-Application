@@ -27,7 +27,7 @@ function PeriodOption({ label, ...radioProps }: UseRadioProps & { label: string 
   const { getInputProps, getRadioProps } = useRadio(radioProps);
 
   return (
-    <Box as="label" cursor="pointer" flex="1 1 0" minW={0}>
+    <Box as="label" cursor="pointer" flex="1 1 0" minW={0} sx={{ [NARROW]: { flexBasis: '40%' } }}>
       {/* aria-label is required, not belt-and-braces: Chakra marks the styled
           box below aria-hidden (the input carries the semantics), so the
           visible text contributes NOTHING to the accessible name. Without
@@ -45,6 +45,7 @@ function PeriodOption({ label, ...radioProps }: UseRadioProps & { label: string 
         px={{ base: 1, sm: 3 }}
         borderRadius="lg"
         fontSize={{ base: '2xs', sm: 'sm' }}
+        sx={{ [NARROW]: { px: 1, fontSize: '2xs' } }}
         fontWeight={600}
         color="fg.muted"
         // Deliberately NOT nowrap. Four segments splitting a 320px screen leave
@@ -65,6 +66,10 @@ function PeriodOption({ label, ...radioProps }: UseRadioProps & { label: string 
   );
 }
 
+/** With enlarged text four do not fit side by side: two rows of two (at 320 px and normal text it
+ *  is 15.4 rem wide). */
+const NARROW = '@container (max-width: 15.2rem)';
+
 interface PeriodSelectorProps {
   value: DashboardPeriod;
   onChange: (period: DashboardPeriod) => void;
@@ -80,22 +85,25 @@ export function PeriodSelector({ value, onChange }: PeriodSelectorProps) {
   });
 
   return (
-    <HStack
-      {...getRootProps()}
-      aria-label={t('periodLabel')}
-      spacing={1}
-      p={1}
-      bg="surface.sunken"
-      borderRadius="xl"
-      w="full"
-    >
-      {PERIODS.map((period) => (
-        <PeriodOption
-          key={period.value}
-          label={t(period.labelKey)}
-          {...getRadioProps({ value: period.value })}
-        />
-      ))}
-    </HStack>
+    <Box sx={{ containerType: 'inline-size' }}>
+      <HStack
+        {...getRootProps()}
+        aria-label={t('periodLabel')}
+        spacing={1}
+        p={1}
+        bg="surface.sunken"
+        borderRadius="xl"
+        w="full"
+        sx={{ [NARROW]: { flexWrap: 'wrap' } }}
+      >
+        {PERIODS.map((period) => (
+          <PeriodOption
+            key={period.value}
+            label={t(period.labelKey)}
+            {...getRadioProps({ value: period.value })}
+          />
+        ))}
+      </HStack>
+    </Box>
   );
 }

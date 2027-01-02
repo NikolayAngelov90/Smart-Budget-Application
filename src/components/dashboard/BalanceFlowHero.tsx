@@ -28,8 +28,12 @@ import { formatCurrency, calculateTrend } from '@/lib/utils/currency';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { formatPercent } from '@/lib/utils/formatAmount';
+import { FITS_ACROSS, NARROW_PAGE, TINY_PAGE, fitAcross } from '@/lib/utils/largeText';
 
 const MotionBox = motion(Box);
+
+/** As now at normal text; enlarged text leaves the card's padding, not its words, to give way. */
+const CARD_PADDING = { base: 'min(1.25rem, 6.25vw)', md: 7 };
 
 /** Count a formatted number up from 0 on mount (skipped for reduced motion). */
 function useCountUp(target: number, enabled: boolean, durationMs = 750): number {
@@ -264,17 +268,13 @@ export function BalanceFlowHero({
       : formattedBalance.length > 10
         ? { base: '4xl', md: '6xl' }
         : { base: '5xl', md: '6xl' };
+  const fitBalance = (size: string) =>
+    fitAcross(formattedBalance, `var(--chakra-fontSizes-${size})`);
   const trendUp = balanceTrend >= 0;
 
   if (error) {
     return (
-      <Box
-        bg="surface"
-        borderRadius="2xl"
-        borderWidth="1px"
-        borderColor="border"
-        p={{ base: 5, md: 7 }}
-      >
+      <Box bg="surface" borderRadius="2xl" borderWidth="1px" borderColor="border" p={CARD_PADDING}>
         {/* The selector stays mounted: one period failing (a year scan is the
             most likely) must not strand the user in an error card with no way
             back to a period that works. */}
@@ -298,14 +298,16 @@ export function BalanceFlowHero({
       boxShadow="md"
       borderWidth="1px"
       borderColor="border"
-      p={{ base: 5, md: 7 }}
+      p={CARD_PADDING}
       overflow="hidden"
       position="relative"
     >
       {/* Greeting and date, the streak beside them (17-6: on a phone too, not a row of its own;
           the text wraps under itself before the pill moves). */}
-      <Flex justify="space-between" align="center" gap={3} mb={{ base: 5, md: 6 }}>
-        <Text minW={0} lineHeight={1.3}>
+      <Flex justify="space-between" align="center" gap={3} mb={{ base: 5, md: 6 }} flexWrap="wrap">
+        {/* Its longest word decides: when that no longer fits beside the streak, the streak goes
+            on the next line (enlarged text). */}
+        <Text minW={0} w="min-content" flexGrow={1} lineHeight={1.3}>
           <Text
             as="span"
             fontSize={{ base: 'md', md: 'lg' }}
@@ -332,7 +334,11 @@ export function BalanceFlowHero({
             {format(new Date(), 'EEE, d MMM', dateLocale ? { locale: dateLocale } : undefined)}
           </Text>
         </Text>
-        {topRight && <Box flexShrink={0}>{topRight}</Box>}
+        {topRight && (
+          <Box flexShrink={0} maxW="full">
+            {topRight}
+          </Box>
+        )}
       </Flex>
 
       {/* Story 16.6: the period this whole hero describes. Above the figure,
@@ -346,6 +352,7 @@ export function BalanceFlowHero({
         opacity={isSwitching ? 0.55 : 1}
         transition="opacity 0.15s ease"
         aria-busy={isSwitching || undefined}
+        sx={{ containerType: 'inline-size' }}
       >
         {/* Primary: net for the selected period */}
         <VStack align="start" spacing={1} mb={{ base: 6, md: 7 }}>
@@ -372,6 +379,14 @@ export function BalanceFlowHero({
                 className="tnum"
                 fontFamily="heading"
                 fontSize={balanceFontSize}
+                sx={{
+                  [FITS_ACROSS]: {
+                    fontSize: {
+                      base: fitBalance(balanceFontSize.base),
+                      md: fitBalance(balanceFontSize.md),
+                    },
+                  },
+                }}
                 fontWeight={700}
                 letterSpacing="tighter"
                 lineHeight={1}
@@ -388,6 +403,14 @@ export function BalanceFlowHero({
                   bg={trendUp ? 'income.subtle' : 'expense.subtle'}
                   color={trendUp ? 'income' : 'expense'}
                   flexShrink={0}
+                  maxW="full"
+                  sx={{
+                    [NARROW_PAGE]: {
+                      flexWrap: 'wrap',
+                      borderRadius: '2xl',
+                      '& > p': { lineHeight: 1.25 },
+                    },
+                  }}
                 >
                   <Text fontSize="sm" fontWeight={700} lineHeight={1}>
                     {trendUp ? '↑' : '↓'}
@@ -451,7 +474,18 @@ export function BalanceFlowHero({
           )}
 
           {/* In / Out (what is left is the figure above) */}
-          <Flex justify="space-between" align="flex-start" gap={{ base: 2, sm: 4 }}>
+          <Flex
+            justify="space-between"
+            align="flex-start"
+            gap={{ base: 2, sm: 4 }}
+            sx={{
+              [NARROW_PAGE]: { flexWrap: 'wrap', '& > :last-child': { ml: 'auto' } },
+              [TINY_PAGE]: {
+                flexDirection: 'column',
+                '& > :last-child': { ml: 0, alignItems: 'flex-start' },
+              },
+            }}
+          >
             <FlowStat
               label={t('moneyIn')}
               amount={formattedIn}
