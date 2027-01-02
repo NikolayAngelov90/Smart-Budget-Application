@@ -495,4 +495,4 @@ The same backtest, run again with the same rows and sets. The SQL gained the var
 
 **Not worse than main for bills: better at day 15 and day 25, equal at day 5.** Against the count alone it is better at day 15 and a little worse at day 25: a bill that really came to less than 80% of the usual is now expected in full until the month ends. Production still has no complete bill (2 bill rows a day, 0 complete, 0 where the methods differ), so it says nothing about this rule.
 
-Mutants: see the tally under this line.
+Mutants: 10, each red in its own test (the 80% removed: 4 tests; "more than" instead of "at least": 3; the count removed: 3), and a control: `Tests:       366 passed, 366 total`.
