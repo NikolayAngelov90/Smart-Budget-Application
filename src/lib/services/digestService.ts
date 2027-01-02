@@ -17,7 +17,7 @@ import {
   type StoredAmountRow,
 } from '@/lib/money/periodTotals';
 import { logger } from '@/lib/utils/logger';
-import type { DigestTopCategory, Json, WeeklyDigest } from '@/types/database.types';
+import type { Database, DigestTopCategory, Json, WeeklyDigest } from '@/types/database.types';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { ENGLISH_SERVER_COPY } from '@/i18n/config';
 import { categoryName } from '@/lib/categories/categoryName';
@@ -70,7 +70,7 @@ interface TransactionRow extends StoredAmountRow {
 }
 
 async function fetchWeekSpending(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient<Database>,
   userId: string,
   weekStart: Date,
   weekEnd: Date
@@ -86,8 +86,7 @@ async function fetchWeekSpending(
     .lte('date', format(weekEnd, 'yyyy-MM-dd'));
 
   if (error) throw new Error(error.message);
-  // Each expense has one category: PostgREST answers an object, the types say a list.
-  return data as unknown as TransactionRow[];
+  return data;
 }
 
 /**
@@ -97,7 +96,7 @@ async function fetchWeekSpending(
  * the two.
  */
 async function readableBy(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient<Database>,
   userId: string
 ): Promise<(category: DigestCategory) => boolean> {
   const { data, error } = await supabase

@@ -226,9 +226,13 @@ function TransactionsContent() {
     const monthParam = searchParams.get('month');
     const startParam = searchParams.get('startDate');
     const endParam = searchParams.get('endDate');
+    const typeParam = searchParams.get('type');
 
     if (categoryParam) {
       setCategoryFilter(categoryParam);
+    }
+    if (typeParam === 'expense' || typeParam === 'income') {
+      setTypeFilter(typeParam);
     }
 
     // D2: an explicit range wins over `month`.
@@ -336,13 +340,24 @@ function TransactionsContent() {
     `/api/transactions?category=${NO_CATEGORY_ID}&limit=1`,
     fetcher
   );
+  // A link may carry the id of a category the person can no longer read (an insight written
+  // before). The page would filter by it without saying so: it is "No category" for them.
+  const listed = transactionsResponse?.data;
+  const isOfUnreadable =
+    !!categoryFilter &&
+    categoryFilter === searchParams.get('category') &&
+    !!listed?.length &&
+    listed.every((t) => !t.category);
+  useEffect(() => {
+    if (isOfUnreadable) setCategoryFilter(NO_CATEGORY_ID);
+  }, [isOfUnreadable]);
   const offersNoCategory = categoryFilter === NO_CATEGORY_ID || (withoutCategory?.count ?? 0) > 0;
 
   // AC-10.8.4: Pull-to-refresh
   const { containerRef: pullToRefreshRef, isRefreshing } = usePullToRefresh(
     useCallback(async () => {
-      await mutate();
-    }, [mutate])
+      await Promise.all([mutate(), recountWithoutCategory()]);
+    }, [mutate, recountWithoutCategory])
   );
 
   // Real-time sync via Supabase Realtime subscriptions (Tasks 2-3)
@@ -500,13 +515,13 @@ function TransactionsContent() {
       onDeleteAlertClose();
       setDeletingTransaction(null);
 
-      // The request goes out after 5 seconds; until then Undo only has to stop it.
-      let isUndone = false;
-      // Once it is sent: whether the transaction was deleted.
-      let deletion: Promise<boolean> | null = null;
+      // The request goes out after 5 seconds; until then Undo only has to stop it. Undo never
+      // creates the transaction again: one whose category the person cannot read would be
+      // refused, and any other would come back without its allowance.
+      let isSettled = false;
 
       // Show success toast with undo button
-      toast({
+      const toastId = toast({
         title: t('deletedSuccess'),
         status: 'success',
         duration: 5000,
@@ -523,59 +538,11 @@ function TransactionsContent() {
                 color="income"
                 onClick={async (e) => {
                   e.preventDefault();
-                  isUndone = true;
                   onClose();
-
-                  try {
-                    // Nothing was deleted yet: the list shows it again. This is also the
-                    // only way back for a transaction whose category the person cannot
-                    // read, which could not be created again.
-                    if (!deletion || !(await deletion)) {
-                      await mutate();
-                      toast({
-                        title: t('transactionRestored'),
-                        status: 'success',
-                        duration: 2000,
-                      });
-                      return;
-                    }
-
-                    // Too late (the toast stays open under a pointer): create it again
-                    const response = await fetch('/api/transactions', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        amount: transactionToDelete.amount,
-                        type: transactionToDelete.type,
-                        category_id: transactionToDelete.category_id,
-                        date: transactionToDelete.date,
-                        notes: transactionToDelete.notes || undefined,
-                        currency: transactionToDelete.currency,
-                        exchange_rate: transactionToDelete.exchange_rate,
-                      }),
-                    });
-
-                    if (response.ok) {
-                      // Refresh list
-                      mutate();
-                      toast({
-                        title: t('transactionRestored'),
-                        status: 'success',
-                        duration: 2000,
-                      });
-                    } else {
-                      throw new Error('Failed to restore');
-                    }
-                  } catch (error) {
-                    console.error('Error restoring transaction:', error);
-                    toast({
-                      title: t('failedToRestore'),
-                      status: 'error',
-                      duration: 3000,
-                    });
-                    // Revert optimistic update
-                    mutate();
-                  }
+                  if (isSettled) return; // the toast is on its way out: the delete is sent
+                  isSettled = true;
+                  await mutate();
+                  toast({ title: t('transactionRestored'), status: 'success', duration: 2000 });
                 }}
               >
                 {t('undo')}
@@ -585,8 +552,12 @@ function TransactionsContent() {
         ),
       });
 
-      // Set timeout to actually delete after 5 seconds
-      const sendDelete = async (): Promise<boolean> => {
+      // Actually delete after 5 seconds
+      setTimeout(async () => {
+        if (isSettled) return;
+        isSettled = true;
+        // A toast stays open under a pointer; with the delete sent, Undo can do nothing.
+        toast.close(toastId);
         try {
           const response = await fetch(`/api/transactions/${transactionToDelete.id}`, {
             method: 'DELETE',
@@ -598,7 +569,7 @@ function TransactionsContent() {
 
           // Revalidate to ensure consistency
           mutate();
-          return true;
+          void recountWithoutCategory(); // it may have been the last one
         } catch (error) {
           console.error('Error deleting transaction:', error);
           // Rollback optimistic update
@@ -609,11 +580,7 @@ function TransactionsContent() {
             status: 'error',
             duration: 5000,
           });
-          return false;
         }
-      };
-      setTimeout(() => {
-        if (!isUndone) deletion = sendDelete();
       }, 5000);
     } catch (error) {
       console.error('Error in delete flow:', error);
@@ -1006,7 +973,7 @@ function TransactionsContent() {
         </Card>
 
         {/* Filter Breadcrumbs (Story 7.3) */}
-        <FilterBreadcrumbs />
+        <FilterBreadcrumbs isWithoutCategory={categoryFilter === NO_CATEGORY_ID} />
 
         {/* AC-10.8.4: Pull-to-refresh indicator */}
         {isRefreshing && (

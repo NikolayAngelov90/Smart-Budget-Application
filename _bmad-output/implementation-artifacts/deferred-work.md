@@ -1244,3 +1244,10 @@ Deferred from the review of the subscriptions Remove PR (#203): its record's "De
 - source_spec: `_bmad-output/implementation-artifacts/17-12-phone-bottom-bar.md`
   summary: **/categories at 360 px: the cards are wider than the screen**, so „Сподели“ and the amounts are cut off. For 17-10, which redoes the cards.
   status: OPEN, with 17-10.
+
+## Deferred from: code review of an expense without a readable category (2027-01-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/expense-without-category-2027-01-02.md` (review, row 13)
+  summary: **Deleting a category fails with a plain error, half done, when somebody else's expenses still hold it.** The person's own expenses move to the chosen category first; then the database refuses the delete (`ON DELETE RESTRICT`) because of an expense of a former member, or of a co-member after the sharing stopped. The screen says only that it failed.
+  evidence: `src/app/api/categories/[id]/route.ts` (the delete after the reassignment). Older than that change.
+  status: OPEN, with the plan for leaving a household.

@@ -3,9 +3,9 @@
  *
  * A PERSON'S OWN EXPENSE WHOSE CATEGORY THEY CAN NO LONGER READ (lib/categories/noCategory.ts).
  *
- * It happens in three ways, each through the real service: the person is removed from the
- * household, the owner stops sharing the category, the owner's sharing preset makes it
- * private. In each one the expense stays the person's: it is answered with its amount and
+ * It happens in four ways, each through the real service: the person is removed from the
+ * household, the owner stops sharing the category, the owner makes it private, the owner's
+ * sharing preset does. In each one the expense stays the person's: it is answered with its amount and
  * date, as "No category", and it counts in every total. (When the owner deletes their
  * account the person gets a copy of the category: nothing goes missing. Tested too.)
  *
@@ -39,6 +39,7 @@ jest.mock('@/lib/supabase/server', () => ({
 /* eslint-disable import/first */
 import { GET as list } from '@/app/api/transactions/route';
 import { DELETE as remove, PUT as edit } from '@/app/api/transactions/[id]/route';
+import { PUT as editCategory } from '@/app/api/categories/[id]/route';
 import { GET as byCategory } from '@/app/api/dashboard/spending-by-category/route';
 import { GET as monthOverMonth } from '@/app/api/dashboard/month-over-month/route';
 import { GET as forecast } from '@/app/api/dashboard/budget-forecast/route';
@@ -70,10 +71,26 @@ interface World {
   expense: string;
 }
 
+/** The category form's „private“, through its route, as the owner. */
+async function makePrivate(w: World) {
+  const member = caller;
+  caller = await signInAsTestUser(w.ownerEmail, PWD);
+  const res = await editCategory(
+    new NextRequest('http://localhost/api/x', {
+      method: 'PUT',
+      body: JSON.stringify({ visibility_level: 'private' }),
+    }),
+    { params: Promise.resolve({ id: w.shared }) }
+  );
+  caller = member;
+  expect(res.status).toBe(200);
+}
+
 /** What makes the shared category unreadable for the member. */
 const WAYS: [name: string, act: (world: World) => Promise<unknown>][] = [
   ['the person is removed', (w) => removeMember(w.owner, w.member)],
   ['the owner stops sharing it', (w) => setCategoryShared(w.owner, w.shared, false)],
+  ['the owner makes it private', makePrivate],
   ["the owner's preset makes it private", (w) => applyPreset(w.owner, 'roommates')],
 ];
 
@@ -105,10 +122,11 @@ rlsDescribe('an expense whose category the person cannot read', () => {
     const add = async (table: string, row: Row) =>
       (await seedSingle<Id>(svc.from(table).insert(row).select('id').single(), table)).id;
     const household = await add('households', { name: 'NC', created_by: owner });
-    await svc.from('household_members').insert([
-      { household_id: household, user_id: owner, role: 'admin' },
-      { household_id: household, user_id: member, role: 'member' },
-    ]);
+    for (const [user_id, role] of [
+      [owner, 'admin'],
+      [member, 'member'],
+    ])
+      await add('household_members', { household_id: household, user_id, role });
     const category = (user_id: string, name: string, extra: Row = {}) =>
       add('categories', { user_id, name, color: '#48bb78', type: 'expense', ...extra });
     const shared = await category(owner, 'Shared food', { household_id: household });
@@ -254,17 +272,19 @@ rlsDescribe('an expense whose category the person cannot read', () => {
       const kept = await put({ ...form, amount: 310, category_id: world.shared });
       expect(kept.status).toBe(200);
       expect((await kept.json()).data).toMatchObject({ amount: 310, category: null });
-      // It stays in the household's history, as it was; the base amount follows the edit.
+      // In the household still, or out of it with the edit: what somebody writes after they
+      // left is not for the people they left. The base amount follows the edit.
+      const left = way === 'the person is removed';
       const { data: stored } = await svc
         .from('transactions')
         .select('household_id, category_id, base_amount, household_amount')
         .eq('id', world.expense)
         .single();
       expect(stored).toEqual({
-        household_id: world.household,
+        household_id: left ? null : world.household,
         category_id: world.shared,
         base_amount: 310,
-        household_amount: 310,
+        household_amount: left ? null : 310,
       });
 
       const moved = await put({ ...form, amount: 310, category_id: world.own });
@@ -306,7 +326,32 @@ rlsDescribe('an expense whose category the person cannot read', () => {
     expect(all.map((r) => r.amount).sort()).toEqual([100, 300, 40]);
   });
 
-  test('the edit is for the owner of the row alone, and cannot name a category', async () => {
+  test('after a removal the others see the old expense until it is edited, and never the edit', async () => {
+    const world = await seed('after');
+    await removeMember(world.owner, world.member);
+    const member = caller;
+    const owner = await signInAsTestUser(world.ownerEmail, PWD);
+    const seen = async () =>
+      (await owner.from('transactions').select('amount, notes').eq('user_id', world.member)).data;
+    expect(await seen()).toEqual(
+      expect.arrayContaining([
+        { amount: 300, notes: 'market' },
+        { amount: 100, notes: null },
+      ])
+    );
+    caller = member;
+    const res = await edit(
+      new NextRequest('http://localhost/api/x', {
+        method: 'PUT',
+        body: JSON.stringify({ amount: 310, notes: 'my secret' }),
+      }),
+      { params: Promise.resolve({ id: world.expense }) }
+    );
+    expect(res.status).toBe(200);
+    expect(await seen()).toEqual([{ amount: 100, notes: null }]);
+  });
+
+  test("another person's edit of the row changes nothing", async () => {
     const world = await seed('edit');
     await removeMember(world.owner, world.member);
     caller = await signInAsTestUser(world.ownerEmail, PWD);
@@ -330,9 +375,17 @@ rlsDescribe('an expense whose category the person cannot read', () => {
     const world = await seed('policy');
     const week = startOfWeek(new Date(`${monthStart(0)}T12:00`), { weekStartsOn: 1 });
     for (const visibility_level of ['shared', 'category_only', 'private']) {
-      await svc.from('categories').update({ visibility_level }).eq('id', world.shared);
+      await seedSingle(
+        svc
+          .from('categories')
+          .update({ visibility_level })
+          .eq('id', world.shared)
+          .select('id')
+          .single(),
+        'categories'
+      );
       const { data: read } = await caller.from('categories').select('id').eq('id', world.shared);
-      await generateDigestForUser(world.member, week, 'EUR');
+      expect(await generateDigestForUser(world.member, week, 'EUR')).toBe('written');
       const { data } = await svc
         .from('weekly_digests')
         .select('top_categories')

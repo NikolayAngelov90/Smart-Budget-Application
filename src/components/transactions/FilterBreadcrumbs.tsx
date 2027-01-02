@@ -23,7 +23,6 @@ import { useTranslations } from 'next-intl';
 import { CategoryBadge } from '@/components/categories/CategoryBadge';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
-import { NO_CATEGORY_ID } from '@/lib/categories/noCategory';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
@@ -64,7 +63,12 @@ async function fetcher(url: string): Promise<CategoriesResponse> {
  * FilterBreadcrumbs Component
  * Displays active category and/or month filters
  */
-export function FilterBreadcrumbs() {
+export function FilterBreadcrumbs({
+  isWithoutCategory,
+}: {
+  /** The list shows the transactions whose category the person cannot read. */
+  isWithoutCategory: boolean;
+}) {
   const locale = useAppLocale();
   const t = useTranslations('transactions');
   const searchParams = useSearchParams();
@@ -84,8 +88,7 @@ export function FilterBreadcrumbs() {
 
   // Find category by ID
   // (null: the filter for the transactions whose category the person cannot read)
-  const category =
-    categoryId === NO_CATEGORY_ID ? null : data?.data?.find((c) => c.id === categoryId);
+  const category = isWithoutCategory ? null : data?.data?.find((c) => c.id === categoryId);
 
   // Format month display
   let monthFormatted: string | null = null;

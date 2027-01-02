@@ -15,7 +15,7 @@
  * - Returns success response
  */
 
-import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
+import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { categoryName } from '@/lib/categories/categoryName';
@@ -246,34 +246,24 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     updateData.updated_at = new Date().toISOString();
 
     // Update transaction (RLS will enforce user_id match)
-    let { data: transaction, error: updateError } = await supabase
-      .from('transactions')
-      .update(updateData)
-      .eq('id', id)
-      .eq('user_id', user.id)
-      .select(ANSWERED_COLUMNS)
-      .single();
-
-    // The person has left the household this expense was shared in. The policy lets nobody
-    // write a household's id who is not in it, so it refuses ANY edit of the row, the
-    // amount included. The expense is still theirs, and it stays where it was: dropping its
-    // household_id would take it out of the household's history. So the server writes it,
-    // only as the owner of the row and only when the edit itself sets no household, and it
-    // is read back as the person, who may not see its category.
-    if (updateError?.code === REFUSED_BY_POLICY && !('household_id' in updateData)) {
-      const { error: serverError } = await createServiceRoleClient()
+    const write = () =>
+      supabase
         .from('transactions')
         .update(updateData)
         .eq('id', id)
-        .eq('user_id', user.id);
-      ({ data: transaction, error: updateError } = serverError
-        ? { data: null, error: serverError }
-        : await supabase
-            .from('transactions')
-            .select(ANSWERED_COLUMNS)
-            .eq('id', id)
-            .eq('user_id', user.id)
-            .single());
+        .eq('user_id', user.id)
+        .select(ANSWERED_COLUMNS)
+        .single();
+    let { data: transaction, error: updateError } = await write();
+
+    // The person has left the household this expense was shared in. The policy lets nobody
+    // write the id of a household they are not in, so it refuses ANY edit of the row, the
+    // amount included. From the edit on the expense is theirs alone: what they write after
+    // leaving is not for the people they left. Still their own write, under the policies, so
+    // a refusal for another reason is refused again.
+    if (updateError?.code === REFUSED_BY_POLICY && !('household_id' in updateData)) {
+      updateData.household_id = null;
+      ({ data: transaction, error: updateError } = await write());
     }
 
     if (updateError || !transaction) {

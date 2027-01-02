@@ -90,7 +90,14 @@ const upserted = (db: ReturnType<typeof digestDb>) =>
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function makeTransactionRows(
-  rows: { amount: number; category_id: string; name: string; color: string; owner?: string }[]
+  rows: {
+    amount: number;
+    category_id: string;
+    name: string;
+    color: string;
+    owner?: string;
+    household?: string;
+  }[]
 ) {
   return rows.map((r) => ({
     // The stored amount; the entered one (1) is never what is added.
@@ -100,7 +107,12 @@ function makeTransactionRows(
     base_amount: r.amount,
     base_currency: 'EUR',
     category_id: r.category_id,
-    categories: { name: r.name, color: r.color, user_id: r.owner ?? 'user-1', household_id: null },
+    categories: {
+      name: r.name,
+      color: r.color,
+      user_id: r.owner ?? 'user-1',
+      household_id: r.household ?? null,
+    },
   }));
 }
 
@@ -198,6 +210,28 @@ describe('generateDigestForUser', () => {
     expect(payload.top_categories[0]!.category_id).toBe('cat-a'); // 130 > 120
     expect(payload.top_categories[0]!.total).toBe(130);
     expect(payload.top_categories[1]!.category_id).toBe('cat-b');
+  });
+
+  it('does not name a category the person cannot read: those are one row without a name', async () => {
+    const theirs = { color: '#red', owner: 'somebody-else', household: 'left' };
+    const db = digestDb({
+      current: makeTransactionRows([
+        { amount: 50, category_id: 'cat-a', name: 'Transport', color: '#blue' },
+        { amount: 40, category_id: 'cat-x', name: 'Their secret', ...theirs },
+        { amount: 30, category_id: 'cat-y', name: 'Another secret', ...theirs },
+      ]),
+      prev: [],
+    });
+
+    await generateDigestForUser('user-1', new Date('2026-03-23T00:00:00Z'), 'EUR');
+
+    const payload = upserted(db);
+    expect(payload.total_spending).toBe(120);
+    expect(payload.top_categories).toMatchObject([
+      { category_id: 'none', name: null, total: 70 },
+      { category_id: 'cat-a', name: 'Transport', total: 50 },
+    ]);
+    expect(JSON.stringify(payload)).not.toContain('secret');
   });
 
   it('computes spending_change_pct correctly (positive)', async () => {

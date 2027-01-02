@@ -7,7 +7,8 @@
  * The audit's person, in Bulgarian, who also spent for three months in a category that the
  * other member shared; then that member stops sharing it. It fails when a page shows the
  * error screen or throws, when a page that lists the person's spending by category does not
- * say „Без категория“, or when any page or answer still carries the category's name.
+ * say „Без категория“, when any page or answer still carries the category's name, or when
+ * Undo is offered after the delete was sent.
  * Screenshots: LOOK_OUT (default ./no-category-out).
  */
 import { execFileSync } from 'node:child_process';
@@ -148,6 +149,18 @@ export default async ({ page, context, base, signIn }) => {
     await page.waitForTimeout(6000);
     const after = await rows.count();
     if (after !== before) faults.push(`Undo: ${before} rows before, ${after} after`);
+
+    // The pointer stays on the toast, which holds it open: it goes when the delete is sent.
+    await page.getByRole('button', { name: 'Изтрий транзакция' }).nth(1).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Изтрий' }).click();
+    const undo = page.getByRole('button', { name: 'Отмени' }).last();
+    await undo.hover();
+    await page.waitForTimeout(4000);
+    if (!(await undo.isVisible())) faults.push('the toast went before the delete');
+    await page.waitForTimeout(2500);
+    if (await undo.isVisible()) faults.push('Undo is still offered after the delete was sent');
+    await page.reload({ waitUntil: 'networkidle' });
+    if ((await rows.count()) !== before - 2) faults.push('the delete did not go through');
     await context.clearCookies();
     return { faults: [...new Set(faults)] };
   } finally {

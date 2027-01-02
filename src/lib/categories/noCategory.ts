@@ -8,8 +8,7 @@
  * amount and date and counts in every total; it is never dropped.
  *
  * In a list BY CATEGORY all such expenses are one row, with this id and no name
- * (categoryName() writes it). They are not told apart: how many categories there were, or
- * which, is no longer the person's to see.
+ * (categoryName() writes it): without their names, several rows would say the same.
  */
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';

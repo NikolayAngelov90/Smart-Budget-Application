@@ -12,17 +12,14 @@ jest.mock('@/lib/services/transactionConversion', () => ({
   convertPendingTransactions: jest.fn(),
 }));
 
-jest.mock('@/lib/supabase/server', () => ({
-  createClient: jest.fn(),
-  createServiceRoleClient: jest.fn(),
-}));
+jest.mock('@/lib/supabase/server', () => ({ createClient: jest.fn() }));
 jest.mock('@/lib/services/subscriptionService', () => ({ moveKeptLastCharge: jest.fn() }));
 jest.mock('@/lib/utils/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
 import type { NextRequest } from 'next/server';
-import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
+import { createClient } from '@/lib/supabase/server';
 import { createSupabaseMock, type SupabaseMock } from '@/test-utils/supabaseChain';
 import { moveKeptLastCharge } from '@/lib/services/subscriptionService';
 import { logger } from '@/lib/utils/logger';
@@ -183,60 +180,52 @@ describe('a kept subscription of the merchant counts again at once after an edit
 
 describe('the policy refuses the row: the person has left its household', () => {
   const REFUSED = { data: null, error: { code: '42501', message: 'row-level security' } };
-  const KEPT = { category_id: 'theirs', type: 'expense', allowance_id: null };
-  async function put(body: object, refusal: typeof REFUSED, serverError: unknown = null) {
+  const WRITTEN = { data: { id: 't1', category: null }, error: null };
+  async function put(body: object, ...answers: { data: unknown; error: unknown }[]) {
     db = createSupabaseMock({
       user: { id: USER },
       tables: {
         transactions: [
-          { data: KEPT, error: null },
-          refusal,
-          { data: { id: 't1', category: null }, error: null },
+          { data: { category_id: 'theirs', type: 'expense', allowance_id: null }, error: null },
+          ...answers,
         ],
         categories: { data: PERSONAL, error: null },
       },
     });
-    const server = createSupabaseMock({
-      tables: { transactions: { data: null, error: serverError } },
-    });
     (createClient as jest.Mock).mockResolvedValue(db.client);
-    (createServiceRoleClient as jest.Mock).mockReset().mockReturnValue(server.client);
     const res = await PUT({ json: async () => body } as unknown as NextRequest, {
       params: Promise.resolve({ id: 't1' }),
     });
-    return { status: res.status, body: await res.json(), server };
+    const written = db.allCallsTo('transactions', 'update').map(([sent]) => sent);
+    return { status: res.status, body: await res.json(), written };
   }
 
-  test('the server writes it, as the owner of the row; the person reads it back', async () => {
-    const { status, body, server } = await put({ amount: 7, category_id: 'theirs' }, REFUSED);
+  test('the row leaves that household with the edit, written by the person', async () => {
+    const edited = { amount: 7, category_id: 'theirs' };
+    const { status, body, written } = await put(edited, REFUSED, WRITTEN);
     expect(status).toBe(200);
     expect(body.data).toMatchObject({ id: 't1', category: null });
-    expect(server.allCallsTo('transactions', 'eq')).toEqual([
-      ['id', 't1'],
-      ['user_id', USER],
-    ]);
-    const [[sent]] = server.allCallsTo('transactions', 'update') as [[object]];
-    expect(sent).toMatchObject({ amount: 7, category_id: 'theirs' });
-    expect(sent).not.toHaveProperty('household_id');
-    // The answer does not come from the server's client, which could read the category.
-    expect(server.allCallsTo('transactions', 'select')).toEqual([]);
+    expect(written).toHaveLength(2);
+    expect(written[1]).toMatchObject({ ...edited, household_id: null });
   });
 
-  test('not for an edit that sets a household, nor for any other error', async () => {
-    const moved = await put({ amount: 7, category_id: 'mine' }, REFUSED);
-    expect(moved.status).toBe(500);
-    expect(createServiceRoleClient).not.toHaveBeenCalled();
-    const broken = await put(
-      { amount: 7, category_id: 'theirs' },
-      { data: null, error: { code: '57014', message: 'timeout' } }
-    );
+  test('nobody else loses the household: an edit the policy allows does not touch it', async () => {
+    const { written } = await put({ amount: 7, category_id: 'theirs' }, WRITTEN);
+    expect(written).toHaveLength(1);
+    expect(written[0]).not.toHaveProperty('household_id');
+  });
+
+  test('refused for another reason, or a different error: an error, never a success', async () => {
+    const kept = { amount: 7, category_id: 'theirs' };
+    const grant = { data: null, error: { code: '42501', message: 'permission denied for table' } };
+    expect((await put(kept, grant, grant, WRITTEN)).status).toBe(500);
+    const timeout = { data: null, error: { code: '57014', message: 'timeout' } };
+    const broken = await put(kept, timeout, WRITTEN);
     expect(broken.status).toBe(500);
-    expect(createServiceRoleClient).not.toHaveBeenCalled();
-  });
-
-  test('the server fails too: an error, never a success', async () => {
-    expect((await put({ amount: 7, category_id: 'theirs' }, REFUSED, { code: 'x' })).status).toBe(
-      500
+    expect(broken.written).toHaveLength(1);
+    // The edit itself sets the household: there is nothing to take away.
+    expect((await put({ amount: 7, category_id: 'mine' }, REFUSED, WRITTEN)).written).toHaveLength(
+      1
     );
   });
 });

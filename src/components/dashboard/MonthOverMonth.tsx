@@ -31,6 +31,7 @@ import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import { NO_CATEGORY_ID } from '@/lib/categories/noCategory';
 import { formatPercent } from '@/lib/utils/formatAmount';
 
 /**
@@ -140,7 +141,9 @@ export function MonthOverMonth({ month }: MonthOverMonthProps) {
   // Handle click navigation to transactions page with filters
   const handleCategoryClick = (categoryId: string, currentMonth: string) => {
     // Navigate to transactions page with category and month filters
-    router.push(`/transactions?category=${categoryId}&month=${currentMonth}`);
+    // (a category has one type; "No category" holds both, and this compares expenses)
+    const type = categoryId === NO_CATEGORY_ID ? '&type=expense' : '';
+    router.push(`/transactions?category=${categoryId}&month=${currentMonth}${type}`);
   };
 
   // Loading state

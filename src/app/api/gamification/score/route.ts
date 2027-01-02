@@ -62,7 +62,8 @@ export async function GET(request: NextRequest) {
     // Queries mirroring /api/dashboard/budget-forecast EXACTLY —
     // the score's adherence must agree with BudgetHealthCard/BudgetForecast
     // (Story 15-2 kept both own-only for that reason; since 2026-12-10 both read
-    // the caller's own spending in every category they can see)
+    // the caller's own spending in every category they can see; the forecast also has a row
+    // for expenses whose category they cannot see, which has no budget to keep)
     const [
       currentResult,
       historicalResult,

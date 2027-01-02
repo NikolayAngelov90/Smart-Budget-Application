@@ -31,6 +31,7 @@ import { useChartColors } from '@/lib/hooks/useChartColors';
 import { isDashboardPeriod, type DashboardPeriod } from '@/lib/utils/dashboardPeriod';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
+import { NO_CATEGORY_ID } from '@/lib/categories/noCategory';
 import { formatNumber, formatPercent } from '@/lib/utils/formatAmount';
 
 export interface CategorySpendingChartProps {
@@ -63,6 +64,8 @@ export function buildDrillDownQuery(
   monthProp?: string
 ): string {
   const params = new URLSearchParams({ category: categoryId });
+  // A category has one type; "No category" holds both, and the chart counts expenses.
+  if (categoryId === NO_CATEGORY_ID) params.set('type', 'expense');
   if (data?.start && data?.end) {
     params.set('startDate', data.start);
     params.set('endDate', data.end);

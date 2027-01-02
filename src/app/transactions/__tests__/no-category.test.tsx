@@ -4,7 +4,8 @@
  * real next-intl. On main both pages fell over: the whole page was the error screen.
  *
  * Undo is here too: it sent the transaction to be created a second time although nothing had
- * been deleted yet, without a category, and told the person that restoring failed.
+ * been deleted yet, without a category, and told the person that restoring failed. Now it only
+ * stops the delete.
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
@@ -12,6 +13,8 @@ import { SWRConfig } from 'swr';
 import { useSearchParams } from 'next/navigation';
 import bg from '../../../../messages/bg.json';
 import { RecentTransactions } from '@/components/dashboard/RecentTransactions';
+import TransactionEntryModal from '@/components/transactions/TransactionEntryModal';
+import { buildDrillDownQuery } from '@/components/dashboard/CategorySpendingChart';
 import TransactionsPage from '../page';
 
 jest.unmock('next-intl');
@@ -35,10 +38,24 @@ jest.mock('@/lib/supabase/client', () => {
   return { createClient: () => ({ channel: () => channel, removeChannel: jest.fn() }) };
 });
 // Desktop: the edit form is a dialog, not a bottom sheet.
-jest.mock('@chakra-ui/react', () => ({
-  ...jest.requireActual('@chakra-ui/react'),
-  useBreakpointValue: () => false,
-}));
+// The toasts are real; which one the page closes by itself is noted.
+const mockClosed = jest.fn();
+jest.mock('@chakra-ui/react', () => {
+  const actual = jest.requireActual('@chakra-ui/react');
+  return {
+    ...actual,
+    useBreakpointValue: () => false,
+    useToast: () => {
+      const toast = actual.useToast(); // the same one on every render
+      const { close } = toast;
+      if (!close.isNoted)
+        toast.close = Object.assign((id: string) => (mockClosed(id), close(id)), {
+          isNoted: true,
+        });
+      return toast;
+    },
+  };
+});
 
 const OWN = { id: 'own', name: 'Кафе', color: '#48BB78', type: 'expense', isOwn: true };
 const row = (id: string, amount: number, category: object | null, category_id: string) => ({
@@ -74,6 +91,9 @@ beforeEach(() => {
       if (url.startsWith('/api/categories')) return { data: [OWN], recent: [], count: 1 };
       if (!url.startsWith('/api/transactions')) return {};
       if (method === 'DELETE') rows = rows.filter((r) => !url.endsWith(r.id));
+      const { category_id } = (calls.at(-1)!.body ?? {}) as { category_id?: string };
+      if (method === 'PUT' && category_id === 'own')
+        rows = rows.map((r) => (url.endsWith(r.id) ? { ...r, category: OWN, category_id } : r));
       if (method !== 'GET') return { data: {} };
       return answer(url.includes('category=none') ? rows.filter((r) => !r.category) : rows);
     };
@@ -169,6 +189,52 @@ test('the edit form: an own category instead', async () => {
   fireEvent.click(save);
   await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
   expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({ category_id: 'own' });
+  // It was the only one, so the filter no longer offers the choice
+  await waitFor(() => expect(screen.queryByText(NAME)).toBeNull());
+});
+
+test('the edit form: another type empties the field, the stored one brings it back', async () => {
+  show(<TransactionsPage />);
+  await waitFor(() => expect(inList()).toHaveLength(1));
+  fireEvent.click(
+    screen.getAllByRole('button', { name: bg.transactions.editTransactionAriaLabel })[0]!
+  );
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByText(NAME);
+  const press = (name: string) =>
+    act(async () => void fireEvent.click(within(dialog).getByRole('button', { name })));
+  await press(bg.transactions.expense);
+  expect(within(dialog).getByText(NAME)).toBeTruthy();
+  await press(bg.transactions.income);
+  expect(within(dialog).queryByText(NAME)).toBeNull();
+  await press(bg.transactions.expense);
+  expect(within(dialog).getByText(NAME)).toBeTruthy();
+  const save = within(dialog).getByRole('button', { name: bg.common.save });
+  await waitFor(() => expect(save).toBeEnabled());
+});
+
+test('a new transaction never says „Без категория“', async () => {
+  show(<TransactionEntryModal isOpen onClose={jest.fn()} />);
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findAllByText('Кафе');
+  expect(within(dialog).queryByText(NAME)).toBeNull();
+});
+
+test('a link with the id of a category that is now hidden: the page says what it shows', async () => {
+  search = 'category=somebody-elses&month=2026-12';
+  rows = [LOST];
+  show(<TransactionsPage />);
+  await waitFor(() => expect(screen.getAllByText(NAME).length).toBeGreaterThanOrEqual(3));
+  const list = calls.filter((c) => c.url.includes('offset='));
+  expect(list.at(-1)!.url).toContain('category=none');
+});
+
+test('a link from a chart of expenses lists only expenses', async () => {
+  search = buildDrillDownQuery('none', { month: '2026-12' });
+  show(<TransactionsPage />);
+  await waitFor(() => expect(inList().length).toBeGreaterThan(0));
+  const list = calls.filter((c) => c.url.includes('offset='));
+  expect(list.at(-1)!.url).toMatch(/category=none&type=expense/);
 });
 
 describe('delete and Undo', () => {
@@ -209,22 +275,39 @@ describe('delete and Undo', () => {
     expect(sent()).toEqual(['DELETE']);
   });
 
-  test('Undo too late (the toast waits under the pointer): it is created again', async () => {
-    await deleteRow(1);
-    fireEvent.mouseEnter(screen.getByText(bg.transactions.deletedSuccess).closest('li, div')!);
+  // A pointer holds a toast open. jsdom cannot show that: no-category-look.mjs does.
+  test('the toast is closed when the delete is sent, whatever holds it open', async () => {
+    mockClosed.mockClear();
+    await deleteRow(0);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(4990);
+    });
+    expect(mockClosed).not.toHaveBeenCalled();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(20);
+    });
+    expect(mockClosed).toHaveBeenCalledTimes(1);
+    expect(mockClosed).toHaveBeenCalledWith(expect.anything());
+    expect(sent()).toEqual(['DELETE']);
+  });
+
+  test('a tap on Undo while the toast goes away does nothing, and claims nothing', async () => {
+    await deleteRow(0);
     const undo = screen.getByRole('button', { name: bg.transactions.undo });
     await act(async () => {
       await jest.advanceTimersByTimeAsync(5001);
+      fireEvent.click(undo);
+      await jest.advanceTimersByTimeAsync(500);
     });
     expect(sent()).toEqual(['DELETE']);
+    expect(screen.queryByText(bg.transactions.transactionRestored)).toBeNull();
+  });
+
+  test('the last one is deleted: the filter no longer offers the choice', async () => {
+    await deleteRow(0);
     await act(async () => {
-      fireEvent.click(undo);
+      await jest.advanceTimersByTimeAsync(6000);
     });
-    expect(sent()).toEqual(['DELETE', 'POST']);
-    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({
-      amount: 40,
-      category_id: 'own',
-      date: '2026-12-30',
-    });
+    await waitFor(() => expect(screen.queryByText(NAME)).toBeNull());
   });
 });

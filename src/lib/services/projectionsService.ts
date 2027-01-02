@@ -13,7 +13,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { CategoryProjection, ProjectionsResponse } from '@/types/database.types';
+import type { CategoryProjection, Database, ProjectionsResponse } from '@/types/database.types';
 import { storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
 import { toLocalISODate } from '@/lib/utils/date';
 import { NO_CATEGORY_COLOR, NO_CATEGORY_ID } from '@/lib/categories/noCategory';
@@ -32,7 +32,7 @@ type ProjectedCategory = Pick<Category, 'id' | 'name' | 'color' | 'system_key' |
  * @throws on DB error — never silently returns false
  */
 export async function hasEnoughDataForProjections(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient<Database>,
   userId: string
 ): Promise<boolean> {
   const now = new Date();
@@ -61,7 +61,7 @@ export async function hasEnoughDataForProjections(
  * 4. Sort by annual_projection descending
  */
 export async function getAnnualizedProjections(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient<Database>,
   userId: string,
   baseCurrency: string
 ): Promise<ProjectionsResponse> {
@@ -119,12 +119,11 @@ export async function getAnnualizedProjections(
 
   // The stored base amounts per category, in both periods
   // (the expenses whose category the person cannot read are one row, "No category")
-  const categoryOfRow = (tx: { categories: unknown }) => tx.categories as ProjectedCategory | null;
-  const rowOf = (tx: { category_id: string; categories: unknown }) =>
-    categoryOfRow(tx) ? tx.category_id : NO_CATEGORY_ID;
+  const rowOf = (tx: { category_id: string; categories: ProjectedCategory | null }) =>
+    tx.categories ? tx.category_id : NO_CATEGORY_ID;
   const currTotals = storedTotalsBy(currentTxns, baseCurrency, rowOf);
   const prevTotals = storedTotalsBy(prevTxns, baseCurrency, rowOf);
-  const categoryOf = new Map(currentTxns.map((tx) => [rowOf(tx), categoryOfRow(tx)]));
+  const categoryOf = new Map(currentTxns.map((tx) => [rowOf(tx), tx.categories]));
 
   // Count distinct months in previous period for its monthly avg
   const prevDistinctMonths = new Set(prevTxns.map((tx) => tx.date.substring(0, 7)));
