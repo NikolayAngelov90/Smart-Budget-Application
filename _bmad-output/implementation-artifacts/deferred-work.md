@@ -1222,7 +1222,7 @@ Deferred from the review of the subscriptions Remove PR (#203): its record's "De
 - source_spec: `_bmad-output/implementation-artifacts/home-large-text-2027-01-02.md`
   summary: **Seven other main pages break at 200 % text at 360 px**, in both languages: /transactions, /goals, /household, /insights, /budgets, /categories, /settings. Words broken, buttons and amounts past the edge. On a desktop the sidebar's longest labels run past it (WCAG 1.4.4).
   evidence: `LOOK_PAGES=1` of `scripts/local-only/large-text-look.mjs` lists the faults; pictures in `epic-17/large-text-screens/other-pages-200`.
-  proposal: the same way as the home page, page by page; the rows of the hubs (`HubRow`) first, because four pages share them.
+  proposal: the same way as the home page, page by page; the rows of the hubs (`HubRow`) first, because three of these pages share them (settings, household, insights).
   status: OPEN, medium (accessibility).
 - source_spec: `_bmad-output/implementation-artifacts/home-large-text-2027-01-02.md`
   summary: **Two things do not fit on the home page at normal text**: the recommended step in the "welcome back" card runs out of its box at 360 px; seven-digit amounts in the attention card leave no room for the category's name at 360 px, and run out of the card at 992 px.

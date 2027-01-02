@@ -21,6 +21,7 @@ import { BrandMark } from './BrandMark';
 import type { User } from '@supabase/supabase-js';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { useErrorText } from '@/lib/errors/useErrorText';
+import { HEADER_CONTAINER, NARROW_HEADER } from '@/lib/utils/largeText';
 
 export function Header() {
   const toast = useToast();
@@ -103,17 +104,45 @@ export function Header() {
       top={0}
       zIndex={10}
     >
-      <Flex align="center" maxW="container.xl" mx="auto" justify="space-between">
+      <Flex
+        align="center"
+        maxW="container.xl"
+        mx="auto"
+        justify="space-between"
+        sx={HEADER_CONTAINER}
+      >
         {/* Left: brand mark (no hamburger — bottom tab bar is the sole mobile nav) */}
         {/* The brand, not a heading: each page has its own H1 (17-2). */}
-        <Heading as="span" size="md" fontWeight="semibold" m={0} minW={0}>
-          <BrandMark wraps />
+        <Heading
+          as="span"
+          size="md"
+          fontWeight="semibold"
+          m={0}
+          // Enlarged text: two lines, before the profile picture leaves the screen.
+          sx={{ [NARROW_HEADER]: { minW: 0, '& p': { whiteSpace: 'normal' } } }}
+        >
+          <BrandMark />
         </Heading>
 
         {/* Right side: Sync Status + account avatar → bottom-sheet */}
         {user && (
           <HStack spacing={{ base: 2, sm: 3 }} flexShrink={0}>
-            <Box display={{ base: 'none', sm: 'flex' }}>
+            <Box
+              display={{ base: 'none', sm: 'flex' }}
+              // Enlarged text: the icon stays, and the words for a screen reader.
+              sx={{
+                [NARROW_HEADER]: {
+                  '& .chakra-badge': {
+                    position: 'absolute',
+                    w: '1px',
+                    h: '1px',
+                    p: 0,
+                    overflow: 'hidden',
+                    clipPath: 'inset(50%)',
+                  },
+                },
+              }}
+            >
               <SyncStatusIndicator compact />
             </Box>
             <IconButton

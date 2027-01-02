@@ -33,7 +33,7 @@ import { useBudgets } from '@/lib/hooks/useBudgets';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { formatCurrency } from '@/lib/utils/currency';
-import { BODY_FONT, FITS_ACROSS, NARROW_PAGE, fitAcross } from '@/lib/utils/largeText';
+import { BODY_FONT, ENLARGED_PAGE, FITS_ACROSS, fitAcross } from '@/lib/utils/largeText';
 import { ATTENTION_KEY, type AttentionResponse } from '@/lib/attention/types';
 import type { BudgetSummary } from '@/types/database.types';
 
@@ -70,8 +70,9 @@ function BudgetAttentionCard({
       mb={{ base: 6, md: 8 }}
       gap={3}
       align="flex-start"
-      px={{ base: 4, md: 5 }}
+      px={{ base: 'min(1rem, 5vw)', md: 5 }}
       py={4}
+      sx={{ [ENLARGED_PAGE]: { gap: '8px' } }}
       borderRadius="xl"
       borderWidth="1px"
       borderColor="warning.fg"
@@ -95,13 +96,19 @@ function BudgetAttentionCard({
           gap={1}
           minW={0}
           whiteSpace="nowrap"
-          sx={{ [NARROW_PAGE]: { flexWrap: 'wrap', whiteSpace: 'normal' } }}
+          sx={{ [ENLARGED_PAGE]: { flexWrap: 'wrap', whiteSpace: 'normal' } }}
         >
           <Text
             as="span"
             noOfLines={1}
             wordBreak="break-all"
-            sx={{ [NARROW_PAGE]: { WebkitLineClamp: 'none', wordBreak: 'normal' } }}
+            sx={{
+              [ENLARGED_PAGE]: {
+                WebkitLineClamp: 'none',
+                wordBreak: 'normal',
+                overflowWrap: 'anywhere',
+              },
+            }}
           >
             {t('attentionName', { name })}
           </Text>
@@ -110,7 +117,7 @@ function BudgetAttentionCard({
             flexShrink={0}
             className="tnum"
             sx={{
-              [NARROW_PAGE]: {
+              [ENLARGED_PAGE]: {
                 maxW: '100%',
                 [FITS_ACROSS]: {
                   fontSize: fitAcross(

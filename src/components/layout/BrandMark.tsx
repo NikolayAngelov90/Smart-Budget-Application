@@ -6,8 +6,6 @@ interface BrandMarkProps {
   /** Hide the wordmark and show only the glyph (e.g. collapsed rail). */
   iconOnly?: boolean;
   size?: 'sm' | 'md';
-  /** Two lines when one does not fit (the header with enlarged text). */
-  wraps?: boolean;
 }
 
 /**
@@ -15,7 +13,7 @@ interface BrandMarkProps {
  * "flow" glyph: a rising ledger line with two nodes (money in, money kept).
  * Deliberately quiet; the personality lives in the type, not a busy logo.
  */
-export function BrandMark({ iconOnly = false, size = 'md', wraps = false }: BrandMarkProps) {
+export function BrandMark({ iconOnly = false, size = 'md' }: BrandMarkProps) {
   const box = size === 'sm' ? '26px' : '30px';
 
   const glyph = (
@@ -57,7 +55,7 @@ export function BrandMark({ iconOnly = false, size = 'md', wraps = false }: Bran
         fontSize={size === 'sm' ? 'md' : 'lg'}
         letterSpacing="tight"
         color="fg"
-        whiteSpace={wraps ? 'normal' : 'nowrap'}
+        whiteSpace="nowrap"
       >
         {/* eslint-disable-next-line no-restricted-syntax -- the brand name, never translated (glossary rule 9) */}
         {'Smart Budget'}

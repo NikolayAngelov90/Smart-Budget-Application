@@ -6,21 +6,24 @@
  *   LOOK_OUT=<folder> npm run look -- scripts/local-only/large-text-look.mjs
  *
  * It FAILS on a word broken over two lines, text over other text, text cut off or closer than 4 px
- * to the edge of its card, anything past the edge of the screen, and sideways scrolling. The text
- * size is the page's root font, which every size in the app follows.
+ * to the edge of its card, anything past the edge of the screen, and sideways scrolling; also when
+ * a part it should look at is missing, a request failed, or the text did not grow. The bottom bar
+ * and the sidebar are not looked at. The text size is the page's root font, which every size in
+ * the app follows; a phone's own ways to enlarge text are not tried.
  *
- * LOOK_MAIN=http://localhost:<port> (the app from main, on the same stack): also fails when a
- * pixel visibly differs from it at 100 %. Same person and same data, so nothing else can differ.
+ * At 100 % it fails when the normal arrangement is gone. With LOOK_MAIN=http://localhost:<port>
+ * (the app from main, on the same stack) also when a pixel visibly differs from it: same person,
+ * same data, so nothing else can differ.
  * LOOK_PAGES=1: also lists, without failing, the other pages that break at 200 %.
  * Everyone created is deleted at the end.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
-import { assertLocal, newLocalContext } from './guard.mjs';
+import { assertLocal, assertLocalApp, newLocalContext } from './guard.mjs';
 import { seed } from './ui-audit-look.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -28,15 +31,36 @@ const must = ({ data, error }) => {
   if (error) throw new Error(error.message);
   return data;
 };
-/** Tall, so the whole page is in the picture; only the width matters to the layout. */
+/** Tall, so a phone's page is in one picture; only the width matters to the layout. */
 const SCREENS = {
   320: { width: 320, height: 3300 },
   360: { width: 360, height: 3300 },
+  393: { width: 393, height: 3300 },
   430: { width: 430, height: 3300 },
-  992: { width: 992, height: 1100 },
-  1280: { width: 1280, height: 1100 },
+  500: { width: 500, height: 3300 },
+  600: { width: 600, height: 3300 },
+  768: { width: 768, height: 2200 },
+  992: { width: 992, height: 1600 },
+  1280: { width: 1280, height: 1600 },
 };
-const TEXT = [100, 125, 150, 200];
+const PHONE = 768;
+/** width, language, text sizes; each with everyday and with seven-digit amounts. */
+const HOME = [
+  [360, 'bg', [100, 110, 125, 150, 175, 200]],
+  [360, 'en', [100, 110, 125, 150, 200]],
+  [320, 'bg', [100, 125, 150, 200]],
+  [393, 'bg', [100, 125, 150, 200]],
+  [430, 'bg', [100, 125, 150, 200]],
+  [430, 'en', [100, 200]],
+  [500, 'bg', [150, 200]],
+  [600, 'bg', [100, 150, 200]],
+  [768, 'bg', [100, 150, 200]],
+  [992, 'bg', [100, 150, 200]],
+  [1280, 'bg', [100, 125, 150, 200]],
+  [1280, 'en', [100, 200]],
+];
+/** Pages that share parts with the home page: at 100 % they must not change either. */
+const SHARE_PARTS = ['insights', 'insights/categories', 'budgets'];
 const OTHER_PAGES = [
   'transactions',
   'goals',
@@ -47,9 +71,12 @@ const OTHER_PAGES = [
   'settings',
 ];
 
-/** The other cards the home page may show (the person's own is a budget over its limit). */
+const LONG_NAME = 'Александра-Мария Константинова';
+/** The other cards the home page may show (the person's own is a budget over its limit). `says`:
+ *  how the card is told from any other, a text in it or a key of the messages. */
 const CARDS = {
   notices: {
+    says: 'Семейство Петрови',
     item: {
       kind: 'notices',
       notices: [
@@ -62,8 +89,12 @@ const CARDS = {
       ],
     },
   },
-  firstTransaction: { item: { kind: 'firstTransaction' } },
+  firstTransaction: {
+    says: ['dashboard', 'firstTransactionTitle'],
+    item: { kind: 'firstTransaction' },
+  },
   welcomeBack: {
+    says: 'Почивка в Гърция',
     item: {
       kind: 'welcomeBack',
       reengagement: {
@@ -82,6 +113,7 @@ const CARDS = {
     },
   },
   comeback: {
+    says: ['comeback', 'heading'],
     item: {
       kind: 'comeback',
       comeback: {
@@ -99,12 +131,80 @@ const CARDS = {
     },
   },
   feature: {
+    says: ['disclosure', 'cardHeading'],
     disclosure: {
       transactionsCount: 20,
       daysActive: 9,
       unlocked: ['heatmap'],
       pending: ['heatmap'],
     },
+  },
+};
+
+/** Changes to what the server answers, for states the seeded person is not in. */
+const change = (glob, edit) => (tab) =>
+  tab.route(glob, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: edit(await response.json()) });
+  });
+const dayBefore = (day) =>
+  new Date(new Date(`${day}T00:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
+const STATES = {
+  // The longest system category, a long name, and the streak's second text.
+  longWords: {
+    says: ['categoryNames', 'entertainment'],
+    name: LONG_NAME,
+    set: [
+      change('**/api/user/profile', (json) => {
+        const at = json.data ?? json.profile ?? json;
+        at.display_name = LONG_NAME;
+        return json;
+      }),
+      change('**/api/streaks', ({ streak }) => ({
+        streak: { ...streak, freeze_used_on: dayBefore(streak.last_log_date) },
+      })),
+      (tab) =>
+        tab.route('**/api/budgets?*', (route) =>
+          route.fulfill({
+            json: {
+              budgets: [
+                {
+                  id: 'b-1',
+                  category_id: 'c-1',
+                  category_name: 'Entertainment',
+                  category_key: 'entertainment',
+                  category_color: '#d69e2e',
+                  limit_amount: 1000,
+                  spent: 1475.5,
+                  remaining: -475.5,
+                  pct_used: 147.6,
+                  status: 'over',
+                },
+              ],
+              baseCurrency: 'EUR',
+              pendingCount: 0,
+            },
+          })
+        ),
+    ],
+  },
+  negative: {
+    set: [
+      change('**/api/dashboard/stats*', (json) => ({
+        ...json,
+        balance: -1234567.89,
+        expenses: { ...json.expenses, current: json.income.current + 1234567.89 },
+      })),
+    ],
+  },
+  failed: {
+    fails: true,
+    set: [
+      (tab) =>
+        tab.route('**/api/dashboard/stats*', (route) =>
+          route.fulfill({ status: 500, json: { error: { message: 'x' } } })
+        ),
+    ],
   },
 };
 
@@ -120,7 +220,75 @@ const settle = async (page) => {
   await page.waitForTimeout(1_200);
 };
 
-/** In the page: what does not fit, in the header and the page (the bottom bar has its own look). */
+/** In the page: the parts of the home page that are not there, and whether they stand as at normal
+ *  text (`normal`, for a phone at 100 %). */
+const checkParts = ({ name, says, fails, normal }) => {
+  const faults = [];
+  const need = (ok, what) => ok || faults.push(`missing: ${what}`);
+  const header = document.querySelector('header');
+  const page = document.querySelector('[data-scroll-container]');
+  need(header && page, 'the header or the page');
+  if (!header || !page) return faults;
+  const top = (el) => el.getBoundingClientRect().top;
+  const seen = (el) => !!el && el.getBoundingClientRect().width > 1;
+  need(seen(header.querySelector('.chakra-avatar')), 'the profile picture');
+  const periods = [...page.querySelectorAll('input[type="radio"]')].map(
+    (input) => input.nextElementSibling
+  );
+  need(periods.length === 4 && periods.every(seen), 'four periods');
+  const tiles = ['/insights/categories', '/budgets', '/insights/forecast', '/insights'].map(
+    (href) => [...page.querySelectorAll(`a[href="${href}"]`)].find((a) => a.querySelector('svg'))
+  );
+  need(tiles.every(seen), 'four tiles');
+  const amounts = [...page.querySelectorAll('p')].filter((p) => /^[+\-−].*\d/.test(p.textContent));
+  need(amounts.filter(seen).length >= 3, `three last transactions (${amounts.length} there)`);
+  need(page.innerText.includes(says), `the card that says „${says}“`);
+  const streak = [...page.querySelectorAll('section[tabindex="0"]')].find((el) =>
+    el.textContent.includes('🔥')
+  );
+  const greeting = [...page.querySelectorAll('span')].find((el) => el.textContent.includes(name));
+  const figures = [...page.querySelectorAll('.tnum')].filter((el) => /\d/.test(el.textContent));
+  if (!fails) {
+    need(seen(greeting), 'the name in the greeting');
+    need(seen(streak), 'the streak');
+    need(figures.length >= 4, `amounts (${figures.length} there)`);
+  }
+  if (!normal || faults.length) return faults;
+  const row = (els) => els.every((el) => Math.abs(top(el) - top(els[0])) < 2);
+  if (!row(periods)) faults.push('the periods are not in one row');
+  if (!row(tiles.slice(0, 2)) || !row(tiles.slice(2))) faults.push('the tiles are not in twos');
+  if (!fails) {
+    const [a, b] = [greeting, streak].map((el) => el.getBoundingClientRect());
+    if (b.top > a.bottom || b.left < a.left + 1)
+      faults.push('the streak is not beside the greeting');
+  }
+  return faults;
+};
+
+/** In the page: the size of every text. */
+const textSizes = () => {
+  const sizes = {};
+  const page = document.querySelector('[data-scroll-container]');
+  const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const text = walker.currentNode.data.trim();
+    const el = walker.currentNode.parentElement;
+    if (!text || el.closest('svg, style, script')) continue;
+    sizes[text] = Math.max(sizes[text] ?? 0, parseFloat(getComputedStyle(el).fontSize));
+  }
+  return sizes;
+};
+
+/** An amount may grow less, to stay whole; a period's name too. Everything else grows in full. */
+const notGrown = (before, after, percent, periods) =>
+  Object.entries(before).flatMap(([text, size]) => {
+    if (!(text in after)) return [];
+    const may = /\d/.test(text) || periods.includes(text);
+    const least = may ? size * 0.99 : (size * percent * 0.99) / 100;
+    return after[text] < least ? [`„${text}“ is ${after[text]} px, at 100 % ${size}`] : [];
+  });
+
+/** In the page: what does not fit, in the header and the page. */
 const inspect = () => {
   const faults = new Set();
   const areas = [
@@ -145,7 +313,8 @@ const inspect = () => {
       if (hidden) continue;
       const label = `„${node.data.trim().slice(0, 30)}“`;
       const boxes = [];
-      for (const word of node.data.matchAll(/\S+/g)) {
+      // A double name may break after its hyphen; an amount may not after its minus.
+      for (const word of node.data.matchAll(/[^\s-]+-?|-\S*/g)) {
         const range = document.createRange();
         range.setStart(node, word.index);
         range.setEnd(node, word.index + word[0].length);
@@ -203,9 +372,11 @@ const inspect = () => {
 /**
  * In the page: how many pixels differ between two pictures of one size (-1: not one size), and
  * how many of them visibly. The browser draws a few pixels of rounded corners and shadows a shade
- * apart from one time to the next (up to 26 of 255 was seen), so only more than that fails.
+ * apart from one time to the next (66 pixels by up to 26 of 255 were seen), so more than that
+ * fails.
  */
 const SHADE = 32;
+const PIXELS = 500;
 const differingPixels = async ([one, other, shade]) => {
   const pixels = async (base64) => {
     const image = new Image();
@@ -231,6 +402,13 @@ const differingPixels = async ([one, other, shade]) => {
 
 export default async function largeTextLook({ page, context, base, signIn }) {
   const main = process.env.LOOK_MAIN;
+  if (main) await assertLocalApp(main);
+  const messages = Object.fromEntries(
+    ['bg', 'en'].map((lang) => [
+      lang,
+      JSON.parse(readFileSync(path.join(ROOT, 'messages', `${lang}.json`), 'utf8')),
+    ])
+  );
   const out = process.env.LOOK_OUT ?? path.join(tmpdir(), 'large-text-look');
   mkdirSync(out, { recursive: true });
   const status = execFileSync(
@@ -248,15 +426,36 @@ export default async function largeTextLook({ page, context, base, signIn }) {
   const created = [];
   const found = {};
   const differs = {};
-  let looked = 0;
+  const planned = [];
+  const looked = [];
+  const fault = (name, faults) => {
+    if (faults.length) found[name] = [...(found[name] ?? []), ...faults];
+  };
+  let others;
   try {
     const { me } = await seed(admin, password, created);
+    must(
+      await admin
+        .from('user_profiles')
+        .update({ display_name: 'Мария' })
+        .eq('id', me.id)
+        .select('id')
+        .single()
+    );
+    // Whichever transactions come last, each has a note too long for its line.
+    must(
+      await admin
+        .from('transactions')
+        .update({ notes: 'Карта за градски транспорт' })
+        .eq('user_id', me.id)
+        .select('id')
+    );
     await signIn(me.email, password);
     const cookies = await context.cookies();
     const open = async (width, lang) => {
       const local = await newLocalContext(context.browser(), {
         viewport: SCREENS[width],
-        ...(width < 768 ? { isMobile: true, hasTouch: true } : {}),
+        ...(width < PHONE ? { isMobile: true, hasTouch: true } : {}),
         locale: lang === 'en' ? 'en-GB' : 'bg-BG',
       });
       await local.context.addCookies([
@@ -269,93 +468,154 @@ export default async function largeTextLook({ page, context, base, signIn }) {
       await tab.evaluate((p) => (document.documentElement.style.fontSize = `${p}%`), percent);
       await tab.waitForTimeout(400);
     };
-    const openHome = async (ctx, url, card) => {
+    const openPage = async (ctx, name, url, { set = [], fails, card } = {}) => {
       const tab = await ctx.newPage();
+      tab.on('response', (response) => {
+        if (response.status() < 400 || !response.url().includes('/api/')) return;
+        if (fails && response.url().includes('/api/dashboard/stats')) return;
+        fault(name, [`request failed: ${response.status()} ${new URL(response.url()).pathname}`]);
+      });
       if (card) {
+        const { says, ...answer } = CARDS[card];
         await tab.route('**/api/attention', (route) =>
-          route.fulfill({ json: { item: null, ...CARDS[card] } })
+          route.fulfill({ json: { item: null, ...answer } })
         );
         // A budget over its limit goes before a feature introduction.
         await tab.route('**/api/budgets?*', (route) =>
           route.fulfill({ json: { budgets: [], baseCurrency: 'EUR', pendingCount: 0 } })
         );
       }
-      await tab.goto(`${url}/dashboard`);
+      for (const one of set) await one(tab);
+      await tab.goto(url);
       await settle(tab);
-      // The card that needs attention comes after the rest (there always is one here).
-      await tab.waitForFunction(
-        () =>
-          [...document.querySelectorAll('[data-scroll-container] *')].some(
-            (el) => getComputedStyle(el).gridArea.startsWith('attention') && el.childElementCount
-          ),
-        null,
-        { timeout: 30_000 }
-      );
       return tab;
     };
+    const compare = async (name, tab, there) => {
+      const picture = await tab.screenshot({ path: path.join(out, `${name}.png`) });
+      const before = await there.screenshot({ path: path.join(out, `${name}-main.png`) });
+      differs[name] = await tab.evaluate(differingPixels, [
+        before.toString('base64'),
+        picture.toString('base64'),
+        SHADE,
+      ]);
+    };
     /** One screen at every text size: a picture and the faults of each. */
-    const look = async (width, lang, what, sizes, card) => {
-      const ctx = await open(width, lang);
-      const tab = await openHome(ctx, base, card);
-      const there = main && (await openHome(ctx, main, card));
-      for (const percent of sizes) {
-        await resize(tab, percent);
-        const name = `home-${width}-${lang}-${what}-${percent}`;
-        const picture = await tab.screenshot({ path: path.join(out, `${name}.png`) });
-        // At 100 % what is shortened is so by design: that one is compared with main instead.
-        if (percent > 100) {
-          looked += 1;
-          const faults = await tab.evaluate(inspect);
-          if (faults.length) found[name] = faults;
+    const look = (width, lang, what, sizes) => {
+      const names = sizes.map((percent) => `home-${width}-${lang}-${what}-${percent}`);
+      planned.push(...names);
+      return async () => {
+        const state = CARDS[what] ? { card: what } : (STATES[what] ?? {});
+        const key = CARDS[what]?.says ?? state.says ?? ['categoryNames', 'dining'];
+        const says = Array.isArray(key) ? messages[lang][key[0]][key[1]] : key;
+        const parts = { name: state.name ?? 'Мария', says, fails: !!state.fails };
+        const ctx = await open(width, lang);
+        try {
+          const tabs = [await openPage(ctx, names[0], `${base}/dashboard`, state)];
+          if (main) tabs.push(await openPage(ctx, names[0], `${main}/dashboard`, state));
+          const [tab, there] = tabs;
+          // The card that needs attention comes after the rest (there always is one here).
+          for (const one of tabs) {
+            await one
+              .waitForFunction(
+                (text) =>
+                  document.querySelector('[data-scroll-container]')?.innerText.includes(text),
+                says,
+                { timeout: 30_000 }
+              )
+              .catch(() => {}); // checkParts names it.
+          }
+          const periods = ['periodWeek', 'periodMonth', 'periodQuarter', 'periodYear'].map(
+            (one) => messages[lang].dashboard[one]
+          );
+          await resize(tab, 100);
+          const before = await tab.evaluate(textSizes);
+          for (const [i, percent] of sizes.entries()) {
+            await resize(tab, percent);
+            if (there) await resize(there, percent);
+            const normal = percent === 100 && width < PHONE;
+            fault(names[i], await tab.evaluate(checkParts, { ...parts, normal }));
+            if (there && percent === 100) await compare(names[i], tab, there);
+            else {
+              await tab.screenshot({ path: path.join(out, `${names[i]}.png`) });
+              if (there) {
+                await there.screenshot({ path: path.join(out, `${names[i]}-main.png`) });
+              }
+            }
+            // At 100 % what is shortened is so by design: that one is compared with main instead.
+            if (percent > 100) {
+              fault(names[i], await tab.evaluate(inspect));
+              fault(names[i], notGrown(before, await tab.evaluate(textSizes), percent, periods));
+            }
+            looked.push(names[i]);
+          }
+        } finally {
+          await ctx.close();
         }
-        if (!there) continue;
-        await resize(there, percent);
-        const before = await there.screenshot({ path: path.join(out, `${name}-main.png`) });
-        if (percent === 100) {
-          differs[name] = await tab.evaluate(differingPixels, [
-            before.toString('base64'),
-            picture.toString('base64'),
-            SHADE,
-          ]);
+      };
+    };
+    /** Three at a time; one that breaks is a fault, and the rest still run. */
+    const run = async (jobs) => {
+      const left = [...jobs];
+      const worker = async () => {
+        while (left.length) {
+          await left
+            .shift()()
+            .catch((error) => fault('look', [error.message.split('\n')[0]]));
         }
-      }
-      await ctx.close();
+      };
+      await Promise.all([worker(), worker(), worker()]);
     };
-    const lookAll = async (amounts) => {
-      await Promise.all([
-        look(360, 'bg', amounts, TEXT),
-        look(360, 'en', amounts, TEXT),
-        look(430, 'bg', amounts, [100, 200]),
-      ]);
-      await Promise.all([
-        look(320, 'bg', amounts, [100]),
-        look(1280, 'bg', amounts, [100, 200]),
-        look(992, 'bg', amounts, [100]),
-      ]);
-    };
-    for (const lang of ['bg', 'en']) {
-      await Promise.all(
-        Object.keys(CARDS).map((card) => look(360, lang, card, [100, 125, 200], card))
+    const homes = (amounts) =>
+      HOME.map(([width, lang, sizes]) => look(width, lang, amounts, sizes));
+
+    await run([
+      ...homes('usual'),
+      ...['bg', 'en'].flatMap((lang) =>
+        [...Object.keys(CARDS), 'longWords'].map((what) => look(360, lang, what, [100, 125, 200]))
+      ),
+      look(320, 'bg', 'longWords', [150, 200]),
+      look(430, 'bg', 'longWords', [100, 200]),
+      look(1280, 'bg', 'longWords', [100, 125, 150, 200]),
+      ...[360, 1280].flatMap((width) => [
+        look(width, 'bg', 'negative', [100, 125, 200]),
+        look(width, 'bg', 'failed', [100, 200]),
+      ]),
+    ]);
+
+    if (main) {
+      await run(
+        [360, 1280].flatMap((width) =>
+          SHARE_PARTS.map((route) => async () => {
+            const name = `${route.replace('/', '-')}-${width}-bg-100`;
+            const ctx = await open(width, 'bg');
+            try {
+              const tab = await openPage(ctx, name, `${base}/${route}`);
+              await compare(name, tab, await openPage(ctx, name, `${main}/${route}`));
+            } finally {
+              await ctx.close();
+            }
+          })
+        )
       );
     }
-    await lookAll('usual');
 
-    let others;
     if (process.env.LOOK_PAGES) {
       others = {};
-      for (const lang of ['bg', 'en']) {
-        const ctx = await open(360, lang);
-        for (const route of OTHER_PAGES) {
-          const tab = await ctx.newPage();
-          await tab.goto(`${base}/${route}`);
-          await settle(tab);
-          await resize(tab, 200);
-          others[`/${route} ${lang}`] = await tab.evaluate(inspect);
-          await tab.screenshot({ path: path.join(out, `other-${route}-${lang}-200.png`) });
-          await tab.close();
-        }
-        await ctx.close();
-      }
+      await run(
+        ['bg', 'en'].flatMap((lang) =>
+          OTHER_PAGES.map((route) => async () => {
+            const ctx = await open(360, lang);
+            try {
+              const tab = await openPage(ctx, `/${route}`, `${base}/${route}`);
+              await resize(tab, 200);
+              others[`/${route} ${lang}`] = await tab.evaluate(inspect);
+              await tab.screenshot({ path: path.join(out, `other-${route}-${lang}-200.png`) });
+            } finally {
+              await ctx.close();
+            }
+          })
+        )
+      );
     }
 
     // Seven digits: in, out, what is left, the last transactions and the budget.
@@ -383,30 +643,40 @@ export default async function largeTextLook({ page, context, base, signIn }) {
         .eq('category_id', idOf('dining'))
         .select('id')
     );
-    await lookAll('seven-digits');
+    await run(homes('seven-digits'));
 
-    const result = { looked, found, differs, others };
-    writeFileSync(path.join(out, 'result.json'), JSON.stringify(result, null, 1));
-    const wrong = [
-      ...Object.entries(found).flatMap(([name, faults]) => faults.map((f) => `${name}: ${f}`)),
-      ...Object.entries(differs)
-        .filter(([, count]) => count.visible !== 0)
-        .map(([name, count]) => `${name}: ${count.visible} pixels differ from main`),
-    ];
-    if (looked !== 36) wrong.push(`looked at ${looked} of 36 screens`);
+    const missed = planned.filter((name) => !looked.includes(name));
+    if (missed.length) fault('not looked at', missed);
+    if (!looked.length) fault('not looked at', ['anything']);
+    for (const [name, { all, visible }] of Object.entries(differs)) {
+      if (visible === -1) fault(name, ['not the size it has on main']);
+      else if (visible > 0) fault(name, [`${visible} pixels visibly differ from main`]);
+      else if (all > PIXELS) fault(name, [`${all} pixels differ from main`]);
+    }
+    const wrong = Object.entries(found).flatMap(([name, faults]) =>
+      faults.map((one) => `${name}: ${one}`)
+    );
     if (wrong.length) {
       throw new Error(`large-text-look: ${wrong.length} faults\n  ${wrong.join('\n  ')}`);
     }
-    return result;
+    return { looked: looked.length, compared: Object.keys(differs).length, differs, others };
   } finally {
+    writeFileSync(
+      path.join(out, 'result.json'),
+      JSON.stringify({ looked, found, differs, others }, null, 1)
+    );
     await page.close().catch(() => {});
-    await admin
+    const { error: kept } = await admin
       .from('transactions')
       .delete()
       .in(
         'user_id',
         created.map((u) => u.id)
       );
+    if (kept) {
+      console.error(`transactions not deleted: ${kept.message}`);
+      process.exitCode = 1;
+    }
     for (const user of created) {
       const { error } = await admin.auth.admin.deleteUser(user.id);
       if (error) {

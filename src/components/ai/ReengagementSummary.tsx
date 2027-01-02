@@ -27,7 +27,13 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
-import { BODY_FONT, FITS_ACROSS, NARROW_PAGE, fitAcross } from '@/lib/utils/largeText';
+import {
+  BODY_FONT,
+  ENLARGED_PAGE,
+  FITS_ACROSS,
+  NARROW_PAGE,
+  fitAcross,
+} from '@/lib/utils/largeText';
 import { useReengagement } from '@/lib/hooks/useReengagement';
 import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { formatAmount } from '@/lib/utils/formatAmount';
@@ -53,6 +59,10 @@ export function ReengagementSummary() {
 
   if (!summary) return null;
   const currency = summary.baseCurrency;
+  const typicalSpend = formatAmount(summary.typical_monthly_spend, currency, locale);
+  const subscriptionsTotal = t('subscriptionsTotal', {
+    total: formatAmount(summary.active_subscription_monthly_total, currency, locale),
+  });
 
   const handleDismiss = async () => {
     setBusy(true);
@@ -101,16 +111,12 @@ export function ReengagementSummary() {
               fontWeight="semibold"
               sx={{
                 [FITS_ACROSS]: {
-                  fontSize: fitAcross(
-                    formatAmount(summary.typical_monthly_spend, currency, locale),
-                    '1em',
-                    BODY_FONT
-                  ),
+                  fontSize: fitAcross(typicalSpend, '1em', BODY_FONT),
                 },
               }}
-              aria-label={`${t('typicalSpend')}: ${formatAmount(summary.typical_monthly_spend, currency, locale)}`}
+              aria-label={`${t('typicalSpend')}: ${typicalSpend}`}
             >
-              {formatAmount(summary.typical_monthly_spend, currency, locale)}
+              {typicalSpend}
             </Text>
           </Flex>
 
@@ -120,10 +126,13 @@ export function ReengagementSummary() {
               <Text fontSize="sm" color="fg.muted">
                 {t('subscriptions', { count: summary.active_subscription_count })}
               </Text>
-              <Text fontWeight="medium">
-                {t('subscriptionsTotal', {
-                  total: formatAmount(summary.active_subscription_monthly_total, currency, locale),
-                })}
+              <Text
+                fontWeight="medium"
+                sx={{
+                  [FITS_ACROSS]: { fontSize: fitAcross(subscriptionsTotal, '1em', BODY_FONT) },
+                }}
+              >
+                {subscriptionsTotal}
               </Text>
             </Flex>
           )}
@@ -143,7 +152,13 @@ export function ReengagementSummary() {
                       <Text
                         fontSize="sm"
                         noOfLines={1}
-                        sx={{ [NARROW_PAGE]: { WebkitLineClamp: 'none', wordBreak: 'normal' } }}
+                        sx={{
+                          [ENLARGED_PAGE]: {
+                            WebkitLineClamp: 'none',
+                            wordBreak: 'normal',
+                            overflowWrap: 'anywhere',
+                          },
+                        }}
                       >
                         {g.name}
                       </Text>

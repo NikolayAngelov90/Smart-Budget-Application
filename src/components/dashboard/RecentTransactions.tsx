@@ -31,7 +31,7 @@ import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
 import { formatTransactionDate } from '@/lib/utils/dateFormatter';
 import { formatCurrencyWithSign } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
-import { NARROW_PAGE } from '@/lib/utils/largeText';
+import { ENLARGED_PAGE, NARROW_PAGE } from '@/lib/utils/largeText';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
@@ -186,7 +186,7 @@ export function RecentTransactions() {
                       <HStack
                         spacing={2}
                         maxW="full"
-                        sx={{ [NARROW_PAGE]: { flexWrap: 'wrap', rowGap: 0 } }}
+                        sx={{ [ENLARGED_PAGE]: { flexWrap: 'wrap', rowGap: 0 } }}
                       >
                         <Text fontSize="xs" color="fg.subtle" whiteSpace="nowrap">
                           {formatTransactionDate(transaction.date, dateFormat, locale)}
@@ -196,7 +196,13 @@ export function RecentTransactions() {
                             fontSize="xs"
                             color="fg.subtle"
                             noOfLines={1}
-                            sx={{ [NARROW_PAGE]: { WebkitLineClamp: 'none', wordBreak: 'normal' } }}
+                            sx={{
+                              [ENLARGED_PAGE]: {
+                                WebkitLineClamp: 'none',
+                                wordBreak: 'normal',
+                                overflowWrap: 'anywhere',
+                              },
+                            }}
                           >
                             {transaction.notes}
                           </Text>

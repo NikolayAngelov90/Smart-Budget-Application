@@ -28,7 +28,14 @@ import { formatCurrency, calculateTrend } from '@/lib/utils/currency';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { formatPercent } from '@/lib/utils/formatAmount';
-import { FITS_ACROSS, NARROW_PAGE, TINY_PAGE, fitAcross } from '@/lib/utils/largeText';
+import {
+  ENLARGED_PAGE,
+  FITS_ACROSS,
+  NARROW_PAGE,
+  ONE_COLUMN_PAGE,
+  TINY_PAGE,
+  fitAcross,
+} from '@/lib/utils/largeText';
 
 const MotionBox = motion(Box);
 
@@ -268,8 +275,12 @@ export function BalanceFlowHero({
       : formattedBalance.length > 10
         ? { base: '4xl', md: '6xl' }
         : { base: '5xl', md: '6xl' };
-  const fitBalance = (size: string) =>
-    fitAcross(formattedBalance, `var(--chakra-fontSizes-${size})`);
+  // Enlarged text: as large as the card allows. At normal text the steps above decide alone.
+  const fitBalance = (size: string) => ({
+    [FITS_ACROSS]: {
+      fontSize: fitAcross(formattedBalance, `var(--chakra-fontSizes-${size})`),
+    },
+  });
   const trendUp = balanceTrend >= 0;
 
   if (error) {
@@ -304,10 +315,20 @@ export function BalanceFlowHero({
     >
       {/* Greeting and date, the streak beside them (17-6: on a phone too, not a row of its own;
           the text wraps under itself before the pill moves). */}
-      <Flex justify="space-between" align="center" gap={3} mb={{ base: 5, md: 6 }} flexWrap="wrap">
-        {/* Its longest word decides: when that no longer fits beside the streak, the streak goes
-            on the next line (enlarged text). */}
-        <Text minW={0} w="min-content" flexGrow={1} lineHeight={1.3}>
+      <Flex
+        justify="space-between"
+        align="center"
+        gap={3}
+        mb={{ base: 5, md: 6 }}
+        sx={{ [ENLARGED_PAGE]: { flexWrap: 'wrap' } }}
+      >
+        {/* Enlarged text: its longest word decides. When that no longer fits beside the streak,
+            the streak goes on the next line. */}
+        <Text
+          minW={0}
+          lineHeight={1.3}
+          sx={{ [ENLARGED_PAGE]: { w: 'min-content', maxW: '100%', flexGrow: 1 } }}
+        >
           <Text
             as="span"
             fontSize={{ base: 'md', md: 'lg' }}
@@ -380,11 +401,12 @@ export function BalanceFlowHero({
                 fontFamily="heading"
                 fontSize={balanceFontSize}
                 sx={{
-                  [FITS_ACROSS]: {
-                    fontSize: {
-                      base: fitBalance(balanceFontSize.base),
-                      md: fitBalance(balanceFontSize.md),
-                    },
+                  [NARROW_PAGE]: {
+                    ...fitBalance(balanceFontSize.base),
+                    '@media screen and (min-width: 48em)': fitBalance(balanceFontSize.md),
+                  },
+                  '@media screen and (min-width: 62em)': {
+                    [ONE_COLUMN_PAGE]: fitBalance(balanceFontSize.md),
                   },
                 }}
                 fontWeight={700}

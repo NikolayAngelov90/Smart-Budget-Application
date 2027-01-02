@@ -143,7 +143,14 @@ export default function DashboardPage() {
   );
 
   return (
-    <Box ref={containerRef} maxW="1120px" mx="auto" w="full" sx={PAGE_CONTAINER}>
+    <Box
+      ref={containerRef}
+      maxW="1120px"
+      // On a phone the page's side margin does not grow with enlarged text (0 at normal text).
+      mx={{ base: 'calc(min(1rem, 5vw) - 1rem)', md: 'auto' }}
+      w={{ base: 'auto', md: 'full' }}
+      sx={PAGE_CONTAINER}
+    >
       {/* Single semantic page title for screen readers — the visible page
           identity is carried by the personalized greeting inside the hero. */}
       <VisuallyHidden>

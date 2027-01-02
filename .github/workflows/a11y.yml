@@ -89,8 +89,9 @@ jobs:
           AUDIT_WARMUP: '0'
         run: node scripts/local-only/look.mjs scripts/local-only/ui-audit-look.mjs
 
-      # The home page and the header at 125, 150 and 200 % text, both languages, seven-digit
-      # amounts, every card of the attention slot: nothing broken, cut off or overlapping.
+      # The home page and the header with text up to 200 %, both languages, seven-digit amounts,
+      # every card of the attention slot: nothing broken, cut off or overlapping. (Not the bottom
+      # bar, nor the sidebar; the comparison with main needs a second app, so it runs by hand.)
       - name: The home page with enlarged text
         env:
           LOOK_OUT: a11y-out/large-text

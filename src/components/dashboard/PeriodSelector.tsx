@@ -45,7 +45,7 @@ function PeriodOption({ label, ...radioProps }: UseRadioProps & { label: string 
         px={{ base: 1, sm: 3 }}
         borderRadius="lg"
         fontSize={{ base: '2xs', sm: 'sm' }}
-        sx={{ [NARROW]: { px: 1, fontSize: '2xs' } }}
+        sx={{ [TIGHT]: { px: 1, fontSize: '2xs' } }}
         fontWeight={600}
         color="fg.muted"
         // Deliberately NOT nowrap. Four segments splitting a 320px screen leave
@@ -69,6 +69,8 @@ function PeriodOption({ label, ...radioProps }: UseRadioProps & { label: string 
 /** With enlarged text four do not fit side by side: two rows of two (at 320 px and normal text it
  *  is 15.4 rem wide). */
 const NARROW = '@container (max-width: 15.2rem)';
+/** From 480 px the names are larger and apart; at 992 px and normal text the switch has 21 rem. */
+const TIGHT = '@container (max-width: 20.9rem)';
 
 interface PeriodSelectorProps {
   value: DashboardPeriod;
