@@ -121,7 +121,6 @@ function JoinContent() {
       // In one already, since the link was checked: no „Accept“ that can only be refused again.
       if (hasErrorCode(error, 'ALREADY_IN_HOUSEHOLD')) {
         setValidation({ valid: false, reason: 'already_in_household' });
-        await mutate('/api/households');
       }
     }
   }, [token, router, toast, t, mutate, errorText]);

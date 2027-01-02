@@ -155,6 +155,7 @@ describe('createHousehold', () => {
       HouseholdExistsError
     );
     expect(db.allCallsTo('households', 'delete')).toHaveLength(1);
+    expect(logger.error).not.toHaveBeenCalled(); // expected, not a fault
     expect(db.chainFor('households', 1).eq).toHaveBeenCalledWith('id', HOUSEHOLD.id);
   });
 

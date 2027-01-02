@@ -44,14 +44,14 @@ export function PendingInviteBanner() {
       await globalMutate('/api/households'); // the user now belongs to a household
       toast({ title: t('joinedSuccess'), status: 'success', duration: 3000, isClosable: true });
     } catch (error) {
-      // In one already, joined or created elsewhere since this page was read: show it.
-      if (hasErrorCode(error, 'ALREADY_IN_HOUSEHOLD')) await globalMutate('/api/households');
       toast({
         title: errorText(error, t('acceptFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,
       });
+      // Joined or created one elsewhere since this page was read: show it, not the invitations.
+      if (hasErrorCode(error, 'ALREADY_IN_HOUSEHOLD')) await globalMutate('/api/households');
     } finally {
       setAcceptingId(null);
     }
@@ -79,6 +79,8 @@ export function PendingInviteBanner() {
               colorScheme="brand"
               onClick={() => handleAccept(inv.id, inv.token)}
               isLoading={acceptingId === inv.id}
+              // One at a time: a person is in one household only.
+              isDisabled={acceptingId !== null}
               spinner={<LocalizedSpinner />}
               loadingText={t('joining')}
               flexShrink={0}

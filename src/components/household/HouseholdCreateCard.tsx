@@ -61,14 +61,14 @@ export function HouseholdCreateCard() {
       await mutate();
       setName('');
     } catch (createError) {
-      // In one already, joined or created elsewhere since this page was read: show it.
-      if (hasErrorCode(createError, 'ALREADY_IN_HOUSEHOLD')) await mutate();
       toast({
         title: errorText(createError, t('createFailed')),
         status: 'error',
         duration: 4000,
         isClosable: true,
       });
+      // Joined or created one elsewhere since this page was read: show it, not the form.
+      if (hasErrorCode(createError, 'ALREADY_IN_HOUSEHOLD')) await mutate();
     } finally {
       setIsSubmitting(false);
     }

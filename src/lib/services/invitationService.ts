@@ -320,8 +320,8 @@ export interface InvitationValidation {
 
 /** True if the user already belongs to any household (one-household-per-user MVP rule). */
 /**
- * THROWS when it could not be read: taken as "in none", it would let a member join a second
- * household, and nothing in the database stops that (2027-01-02).
+ * THROWS when it could not be read: taken as "in none", it would let a member try to join a
+ * second household (2027-01-02).
  */
 async function isUserInHousehold(admin: ServiceClient, userId: string): Promise<boolean> {
   return (await currentHouseholdId(admin, userId)) !== null;

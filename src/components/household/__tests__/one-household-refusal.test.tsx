@@ -1,7 +1,7 @@
 /**
- * In a household already (Niki, 2027-01-02): creating one or accepting an invitation says so, in
- * the reader's language, and the screen then shows the household instead of the form that can only
- * be refused again. Through the real components; English messages from jest.setup.
+ * In a household already (Niki, 2027-01-02): creating one or accepting an invitation says so, and
+ * the household is read again, so the page shows it instead of a form that can only be refused.
+ * Through the real components; English messages from jest.setup.
  */
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -77,28 +77,62 @@ it('accepting from the banner: the same', async () => {
   expect(mockGlobalMutate).toHaveBeenCalledWith('/api/households');
 });
 
-it('accepting from the link: the page says it too, with no „Accept“ left', async () => {
+const acceptFromLink = async (answerToPost: () => unknown) => {
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams('token=tok-1'));
   global.fetch = jest.fn((_url: string, init?: RequestInit) =>
     init?.method === 'POST'
-      ? refused('ALREADY_IN_HOUSEHOLD')
+      ? answerToPost()
       : answer(200, { data: { valid: true, householdName: 'Home' } })
   ) as never;
   render(<JoinPage />, { wrapper: ChakraProvider });
   fireEvent.click(await screen.findByRole('button', { name: 'Accept invitation' }));
-  await waitFor(() =>
-    expect(screen.queryByRole('button', { name: 'Accept invitation' })).not.toBeInTheDocument()
-  );
-  expect(screen.getByText(ALREADY)).toBeInTheDocument();
+};
+
+it('accepting from the link: the page says it too, with no Accept button left', async () => {
+  await acceptFromLink(() => refused('ALREADY_IN_HOUSEHOLD'));
+  expect(await screen.findByText(ALREADY)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Accept invitation' })).not.toBeInTheDocument();
   expect(toasts()).toEqual([['error', ALREADY]]);
-  expect(mockGlobalMutate).toHaveBeenCalledWith('/api/households');
 });
 
-it('CONTROL: any other failure keeps its own text and reads nothing again', async () => {
-  global.fetch = jest.fn(() => refused('INTERNAL_ERROR', 500)) as never;
-  create();
-  await waitFor(() =>
-    expect(toasts()).toEqual([['error', "Couldn't create the household. Please try again."]])
-  );
-  expect(mockHouseholdMutate).not.toHaveBeenCalled();
+it('two invitations: while one is being accepted, the other waits', async () => {
+  global.fetch = jest.fn(() => new Promise(() => {})) as never;
+  mockInvites = [
+    { id: 'i-1', token: 't-1', householdName: 'Home' },
+    { id: 'i-2', token: 't-2', householdName: 'Other' },
+  ];
+  render(<PendingInviteBanner />, { wrapper: ChakraProvider });
+  const [first, second] = screen.getAllByRole('button');
+  expect(second).toBeEnabled();
+  fireEvent.click(first!);
+  await waitFor(() => expect(second).toBeDisabled());
+});
+
+describe('CONTROL: any other failure keeps its own text and changes nothing', () => {
+  const other = () => refused('INTERNAL_ERROR', 500);
+
+  it('creating', async () => {
+    global.fetch = jest.fn(other) as never;
+    create();
+    await waitFor(() =>
+      expect(toasts()).toEqual([['error', "Couldn't create the household. Please try again."]])
+    );
+    expect(mockHouseholdMutate).not.toHaveBeenCalled();
+  });
+
+  it('the banner', async () => {
+    global.fetch = jest.fn(other) as never;
+    accept();
+    await waitFor(() =>
+      expect(toasts()).toEqual([['error', "Couldn't accept the invitation. Please try again."]])
+    );
+    expect(mockGlobalMutate).not.toHaveBeenCalled();
+  });
+
+  it('the link: the page does not say "already", and Accept is still there', async () => {
+    await acceptFromLink(other);
+    await waitFor(() => expect(toasts()).toHaveLength(1));
+    expect(screen.queryByText(ALREADY)).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Accept invitation' })).toBeEnabled();
+  });
 });
