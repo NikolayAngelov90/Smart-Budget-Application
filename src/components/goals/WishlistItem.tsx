@@ -42,17 +42,20 @@ export function WishlistItem({
       py={4}
       borderBottomWidth="1px"
       borderColor="border"
+      _last={{ borderBottomWidth: 0 }}
       opacity={isActive ? 1 : 0.65}
     >
-      <Flex justify="space-between" align="flex-start" gap={3} flexWrap="wrap">
-        <VStack align="flex-start" spacing={1} flex={1} minW={0}>
-          <HStack spacing={2} flexWrap="wrap">
-            <Text fontWeight="semibold" noOfLines={1}>
+      <VStack align="stretch" spacing={2}>
+        <VStack align="stretch" spacing={1}>
+          <Flex justify="space-between" align="baseline" flexWrap="wrap" columnGap={3}>
+            <Text fontWeight="semibold" overflowWrap="anywhere" flex="1 1 auto" maxW="100%">
               {item.name}
             </Text>
             <Text fontWeight="bold" color="fg" whiteSpace="nowrap">
               {fmt(item.price)}
             </Text>
+          </Flex>
+          <HStack spacing={2} flexWrap="wrap" _empty={{ display: 'none' }}>
             {item.category_name && (
               <Badge colorScheme="paper" fontSize="xs">
                 {shownName({
@@ -117,7 +120,7 @@ export function WishlistItem({
           )}
         </VStack>
 
-        <HStack spacing={2} flexShrink={0}>
+        <HStack spacing={2} flexWrap="wrap">
           {isActive ? (
             <>
               <Button
@@ -133,7 +136,7 @@ export function WishlistItem({
               <Button
                 size="sm"
                 colorScheme="paper"
-                variant="ghost"
+                variant="outline"
                 minH={{ base: '44px', md: '32px' }}
                 isDisabled={isUpdating}
                 onClick={() => onStatusChange(item, 'removed')}
@@ -154,7 +157,7 @@ export function WishlistItem({
             </Button>
           )}
         </HStack>
-      </Flex>
+      </VStack>
     </Box>
   );
 }

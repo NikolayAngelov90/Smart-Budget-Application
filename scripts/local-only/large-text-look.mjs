@@ -313,8 +313,9 @@ const inspect = () => {
       if (hidden) continue;
       const label = `„${node.data.trim().slice(0, 30)}“`;
       const boxes = [];
-      // A double name may break after its hyphen; an amount may not after its minus.
-      for (const word of node.data.matchAll(/[^\s-]+-?|-\S*/g)) {
+      // A double name may break after its hyphen and „€/мес“ after its slash; an amount may
+      // not after its minus.
+      for (const word of node.data.matchAll(/[^\s/-]+[/-]?|[/-]\S*/g)) {
         const range = document.createRange();
         range.setStart(node, word.index);
         range.setEnd(node, word.index + word[0].length);
@@ -686,3 +687,6 @@ export default async function largeTextLook({ page, context, base, signIn }) {
     }
   }
 }
+
+/** Used by the looks at the other pages. */
+export { inspect, notGrown, settle, textSizes };

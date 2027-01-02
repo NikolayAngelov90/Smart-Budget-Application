@@ -33,7 +33,8 @@ jest.mock('next-intl', () => ({
   useLocale: () => 'en',
   useTranslations: () => (key: string, params?: Record<string, unknown>) => {
     const map: Record<string, string> = {
-      title: 'Wishlist',
+      addWish: 'Add a wish',
+      'tab.wishlist': 'Wishes',
       subtitle: 'See what a purchase would do.',
       itemName: 'Item',
       itemNamePlaceholder: 'e.g., New headphones',
@@ -74,6 +75,9 @@ jest.mock('next-intl', () => ({
 }));
 
 const mockUseWishlist = useWishlist as jest.MockedFunction<typeof useWishlist>;
+
+/** The form is closed until „Add a wish“ (17-8). */
+const openForm = () => fireEvent.click(screen.getByRole('button', { name: 'Add a wish' }));
 
 const renderWithChakra = (ui: React.ReactElement) => render(<ChakraProvider>{ui}</ChakraProvider>);
 
@@ -143,13 +147,18 @@ describe('WishlistSection', () => {
     global.fetch = ORIGINAL_FETCH;
   });
 
-  it('renders the heading, subtitle and add form', () => {
+  it('the form is closed until its button; then it has the focus and every field', async () => {
     mockUseWishlist.mockReturnValue(
       hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] } })
     );
     renderWithChakra(<WishlistSection />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // Closed, it asks for nothing: the tab loads only its wishes.
+    expect(useSWR).not.toHaveBeenCalled();
+    openForm();
 
-    expect(screen.getByText('Wishlist')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Add a wish' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Item')).toHaveFocus());
     expect(screen.getByText('Item')).toBeInTheDocument();
     expect(screen.getByText('Price')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add to wishlist' })).toBeInTheDocument();
@@ -248,6 +257,7 @@ describe('WishlistSection', () => {
       hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] }, mutate })
     );
     renderWithChakra(<WishlistSection />);
+    openForm();
 
     fireEvent.change(screen.getByPlaceholderText('e.g., New headphones'), {
       target: { value: 'Espresso machine' },
@@ -269,6 +279,7 @@ describe('WishlistSection', () => {
       );
     });
     expect(mutate).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('rejects an invalid price without calling the API', async () => {
@@ -276,6 +287,7 @@ describe('WishlistSection', () => {
       hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] } })
     );
     renderWithChakra(<WishlistSection />);
+    openForm();
 
     fireEvent.change(screen.getByPlaceholderText('e.g., New headphones'), {
       target: { value: 'Junk' },
@@ -325,6 +337,7 @@ describe('WishlistSection', () => {
       })
     );
     renderWithChakra(<WishlistSection />);
+    openForm();
 
     expect(screen.getByText('Show history (1)')).toBeInTheDocument();
     expect(screen.queryByText('Old thing')).not.toBeInTheDocument();
@@ -380,6 +393,7 @@ describe('WishlistSection category picker', () => {
     mockUseSWR.mockReturnValue(FAILED);
 
     renderWithChakra(<WishlistSection />);
+    openForm();
 
     expect(screen.getByText(HINT)).toBeInTheDocument();
   });
@@ -388,6 +402,7 @@ describe('WishlistSection category picker', () => {
     mockUseSWR.mockReturnValue(FAILED);
 
     renderWithChakra(<WishlistSection />);
+    openForm();
 
     expect(screen.getByRole('combobox')).toBeDisabled();
   });
@@ -399,6 +414,7 @@ describe('WishlistSection category picker', () => {
     mockUseSWR.mockReturnValue(FAILED);
 
     renderWithChakra(<WishlistSection />);
+    openForm();
 
     const describedBy = screen.getByRole('combobox').getAttribute('aria-describedby');
     expect(describedBy).toBeTruthy();
@@ -417,6 +433,7 @@ describe('WishlistSection category picker', () => {
     mockUseSWR.mockReturnValue(FAILED);
 
     renderWithChakra(<WishlistSection />);
+    openForm();
 
     fireEvent.change(screen.getByLabelText('Item'), { target: { value: 'Headphones' } });
     fireEvent.change(screen.getByLabelText('Price'), { target: { value: '99' } });
@@ -437,6 +454,7 @@ describe('WishlistSection category picker', () => {
     mockUseSWR.mockReturnValue(LOADED);
 
     renderWithChakra(<WishlistSection />);
+    openForm();
 
     expect(screen.queryByText(HINT)).not.toBeInTheDocument();
     expect(screen.getByRole('combobox')).not.toBeDisabled();
@@ -455,6 +473,7 @@ describe('WishlistSection category picker', () => {
       mockUseSWR.mockReturnValue(STALE);
 
       renderWithChakra(<WishlistSection />);
+      openForm();
 
       expect(screen.getByRole('combobox')).not.toBeDisabled();
       expect(screen.getByRole('option', { name: 'Electronics' })).toBeInTheDocument();
@@ -464,6 +483,7 @@ describe('WishlistSection category picker', () => {
       mockUseSWR.mockReturnValue(STALE);
 
       renderWithChakra(<WishlistSection />);
+      openForm();
 
       expect(screen.queryByText(HINT)).not.toBeInTheDocument();
     });
@@ -473,6 +493,7 @@ describe('WishlistSection category picker', () => {
       mockUseSWR.mockReturnValue({ ...FAILED, data: { data: [] } });
 
       renderWithChakra(<WishlistSection />);
+      openForm();
 
       expect(screen.getByText(HINT)).toBeInTheDocument();
       expect(screen.getByRole('combobox')).toBeDisabled();
@@ -491,6 +512,7 @@ describe('WishlistSection - names in any script', () => {
       hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] }, mutate: jest.fn() })
     );
     renderWithChakra(<WishlistSection />);
+    openForm();
     fireEvent.change(screen.getByPlaceholderText('e.g., New headphones'), {
       target: { value: '  Дрехи  & обувки ' },
     });
@@ -511,6 +533,7 @@ describe('WishlistSection - names in any script', () => {
       hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] }, mutate: jest.fn() })
     );
     renderWithChakra(<WishlistSection />);
+    openForm();
     (global.fetch as jest.Mock).mockClear();
     fireEvent.change(screen.getByPlaceholderText('e.g., New headphones'), {
       target: { value: 'Дре\u200Bхи' },
@@ -528,6 +551,7 @@ describe('WishlistSection - names in any script', () => {
       hookResult({ data: { baseCurrency: 'EUR', pendingCount: 0, items: [] }, mutate: jest.fn() })
     );
     renderWithChakra(<WishlistSection />);
+    openForm();
     (global.fetch as jest.Mock).mockClear();
     const input = screen.getByPlaceholderText('e.g., New headphones');
     expect(input).not.toHaveAttribute('maxLength');

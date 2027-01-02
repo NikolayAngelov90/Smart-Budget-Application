@@ -97,6 +97,12 @@ jobs:
           LOOK_OUT: a11y-out/large-text
         run: node scripts/local-only/look.mjs scripts/local-only/large-text-look.mjs
 
+      # The three tabs of Цели, also with text up to 200 %: each asks only for its own data.
+      - name: Goals in three tabs
+        env:
+          LOOK_OUT: a11y-out/goals
+        run: node scripts/local-only/look.mjs scripts/local-only/goals-look.mjs
+
       - name: Keep the screenshots and audit.json
         if: always()
         uses: actions/upload-artifact@v4

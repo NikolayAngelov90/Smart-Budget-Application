@@ -22,7 +22,7 @@ import {
   Button,
   Card,
   CardBody,
-  CardHeader,
+  Flex,
   Heading,
   HStack,
   IconButton,
@@ -163,12 +163,36 @@ export function GoalCard({ goal, currency, onMutate }: GoalCardProps) {
   return (
     <>
       <Card data-testid={`goal-card-${goal.id}`}>
-        <CardHeader pb={2}>
-          <HStack justify="space-between" align="flex-start">
-            <Heading size="sm" flex={1} mr={2}>
-              {goal.name}
-            </Heading>
-            <HStack spacing={1} flexShrink={0}>
+        {/* Compact (17-8): the name, the progress, the deadline, then the three actions in one
+            row. With enlarged text each takes the lines it needs. */}
+        <CardBody p={4} display="flex" flexDirection="column">
+          <Heading as="h2" size="sm" mb={2} overflowWrap="anywhere">
+            {goal.name}
+          </Heading>
+
+          <GoalProgress
+            currentAmount={Number(goal.current_amount)}
+            targetAmount={Number(goal.target_amount)}
+            currency={goalCurrency}
+            label={goal.name}
+          />
+
+          <Flex justify="space-between" align="center" flexWrap="wrap" columnGap={3} mt={1}>
+            <Text fontSize="xs" color="fg.subtle">
+              {goal.deadline ? `${t('deadline')}: ${goal.deadline}` : t('noDeadline')}
+            </Text>
+            {highestMilestone !== null && (
+              <Badge colorScheme="amber" whiteSpace="normal" data-testid="milestone-badge">
+                {t('milestoneBadge', { percentage: highestMilestone })}
+              </Badge>
+            )}
+          </Flex>
+
+          <Flex justify="space-between" align="center" flexWrap="wrap" gap={1} mt="auto" pt={2}>
+            <Button size="sm" colorScheme="brand" variant="outline" onClick={onContribOpen}>
+              {t('addContribution')}
+            </Button>
+            <HStack spacing={1}>
               <IconButton
                 aria-label={t('editGoal')}
                 icon={<EditIcon />}
@@ -185,30 +209,7 @@ export function GoalCard({ goal, currency, onMutate }: GoalCardProps) {
                 onClick={onDeleteOpen}
               />
             </HStack>
-          </HStack>
-        </CardHeader>
-
-        <CardBody pt={0}>
-          <GoalProgress
-            currentAmount={Number(goal.current_amount)}
-            targetAmount={Number(goal.target_amount)}
-            currency={goalCurrency}
-            label={goal.name}
-          />
-
-          {highestMilestone !== null && (
-            <Badge colorScheme="amber" mt={2} data-testid="milestone-badge">
-              {t('milestoneBadge', { percentage: highestMilestone })}
-            </Badge>
-          )}
-
-          <Text fontSize="sm" color="fg.subtle" mt={2}>
-            {goal.deadline ? `${t('deadline')}: ${goal.deadline}` : t('noDeadline')}
-          </Text>
-
-          <Button mt={3} size="sm" colorScheme="brand" variant="outline" onClick={onContribOpen}>
-            {t('addContribution')}
-          </Button>
+          </Flex>
         </CardBody>
       </Card>
 

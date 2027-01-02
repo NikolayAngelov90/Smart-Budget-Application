@@ -1123,7 +1123,6 @@
     "allSet": "Every expense category has a budget."
   },
   "wishlist": {
-    "title": "Wishlist",
     "subtitle": "Thinking about a purchase? See what it would do to your budget and goals before you commit.",
     "itemName": "Item",
     "itemNamePlaceholder": "e.g., New headphones",
@@ -1270,7 +1269,13 @@
     "trendDown": "-{percentage}%"
   },
   "goals": {
-    "title": "Savings Goals",
+    "title": "Goals",
+    "tab": {
+      "goals": "Goals",
+      "wishlist": "Wishes",
+      "whatIf": "Simulator"
+    },
+    "addWish": "Add a wish",
     "createGoal": "Create Goal",
     "editGoal": "Edit Goal",
     "deleteGoal": "Delete Goal",
