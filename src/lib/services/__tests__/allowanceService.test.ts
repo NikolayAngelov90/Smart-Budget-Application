@@ -14,7 +14,12 @@ jest.mock('@/lib/utils/logger', () => ({
 
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import { createClient } from '@/lib/supabase/server';
-import { getAllowance, upsertAllowance, getAllowanceStatus } from '@/lib/services/allowanceService';
+import {
+  deleteAllowance,
+  getAllowance,
+  getAllowanceStatus,
+  upsertAllowance,
+} from '@/lib/services/allowanceService';
 import { NotHouseholdMemberError } from '@/lib/services/householdService';
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>;
@@ -48,19 +53,86 @@ function clientWith(byTable: Record<string, { data: unknown; error: unknown }>) 
 
 beforeEach(() => jest.clearAllMocks());
 
-describe('getAllowance', () => {
-  it('returns the row when present', async () => {
+const MEMBER = { data: { household_id: 'h-1' }, error: null };
+const FORMER = { ...ALLOWANCE, id: 'allw-0', household_id: 'h-0', monthly_amount: 90 };
+
+describe('the allowance rows could not be read or deleted: an error, not "none" and not done', () => {
+  it.each([
+    ['getAllowance', () => getAllowance('user-1')],
+    ['deleteAllowance', () => deleteAllowance('user-1')],
+  ])('%s', async (_, act) => {
     mockCreateClient.mockResolvedValue(
-      clientWith({ personal_allowances: { data: ALLOWANCE, error: null } }).client as never
+      clientWith({
+        household_members: MEMBER,
+        personal_allowances: { data: null, error: { message: 'down' } },
+      }).client as never
     );
+    await expect(act()).rejects.toThrow('allowance');
+  });
+});
+
+describe('getAllowance', () => {
+  const given = (household_members: unknown, rows: unknown[]) =>
+    mockCreateClient.mockResolvedValue(
+      clientWith({
+        household_members: household_members as never,
+        personal_allowances: { data: rows, error: null },
+      }).client as never
+    );
+
+  it('returns the row when present', async () => {
+    given(MEMBER, [ALLOWANCE]);
     expect(await getAllowance('user-1')).toEqual(ALLOWANCE);
   });
 
   it('returns null when none exists', async () => {
-    mockCreateClient.mockResolvedValue(
-      clientWith({ personal_allowances: { data: null, error: null } }).client as never
-    );
+    given(MEMBER, []);
     expect(await getAllowance('user-1')).toBeNull();
+  });
+
+  it('after a move: the one of the household they are in now, whatever the order of the rows', async () => {
+    given(MEMBER, [FORMER, ALLOWANCE]);
+    expect(await getAllowance('user-1')).toEqual(ALLOWANCE);
+    given(MEMBER, [ALLOWANCE, FORMER]);
+    expect(await getAllowance('user-1')).toEqual(ALLOWANCE);
+  });
+
+  it('after a move, none set here yet: none, never the old amount', async () => {
+    given(MEMBER, [FORMER]);
+    expect(await getAllowance('user-1')).toBeNull();
+  });
+
+  it('in no household: none, although a former one left its row', async () => {
+    given({ data: null, error: null }, [FORMER]);
+    expect(await getAllowance('user-1')).toBeNull();
+  });
+
+  it('a failed membership lookup is an error, not "none set"', async () => {
+    given({ data: null, error: { message: 'down' } }, [ALLOWANCE]);
+    await expect(getAllowance('user-1')).rejects.toThrow('Failed to load household membership');
+  });
+});
+
+describe('deleteAllowance', () => {
+  it('deletes the one of the current household, and no other', async () => {
+    const db = clientWith({
+      household_members: MEMBER,
+      personal_allowances: { data: null, error: null },
+    });
+    mockCreateClient.mockResolvedValue(db.client as never);
+    await deleteAllowance('user-1');
+    expect(db.allCallsTo('personal_allowances', 'delete')).toHaveLength(1);
+    expect(db.allCallsTo('personal_allowances', 'eq')).toEqual([
+      ['user_id', 'user-1'],
+      ['household_id', 'h-1'],
+    ]);
+  });
+
+  it('in no household: deletes nothing', async () => {
+    const db = clientWith({ household_members: { data: null, error: null } });
+    mockCreateClient.mockResolvedValue(db.client as never);
+    await deleteAllowance('user-1');
+    expect(db.allCallsTo('personal_allowances', 'delete')).toHaveLength(0);
   });
 });
 
@@ -123,7 +195,10 @@ describe('getAllowanceStatus', () => {
     // First createClient call → getAllowance; second → the spend query.
     mockCreateClient
       .mockResolvedValueOnce(
-        clientWith({ personal_allowances: { data: ALLOWANCE, error: null } }).client as never
+        clientWith({
+          household_members: MEMBER,
+          personal_allowances: { data: [ALLOWANCE], error: null },
+        }).client as never
       )
       .mockResolvedValueOnce(
         clientWith({

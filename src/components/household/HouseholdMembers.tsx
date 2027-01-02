@@ -37,12 +37,20 @@ export function HouseholdMembers({ isAdmin }: { isAdmin: boolean }) {
   const t = useTranslations('household');
   const toast = useToast();
   const errorText = useErrorText();
-  const { members, isLoading, mutate } = useHouseholdMembers();
+  const { members, isLoading, error, mutate } = useHouseholdMembers();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [target, setTarget] = useState<HouseholdMemberListEntry | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
 
+  // Said, not an empty page: for someone who is not the admin this is the page's only card.
+  if (error && members.length === 0) {
+    return (
+      <Text fontSize="sm" color="fg.muted" role="alert">
+        {t('loadError')}
+      </Text>
+    );
+  }
   if (isLoading || members.length === 0) return null;
 
   const askRemove = (member: HouseholdMemberListEntry) => {

@@ -13,6 +13,7 @@
 import { NextResponse } from 'next/server';
 import { startOfMonth, addMonths, format } from 'date-fns';
 import { createClient } from '@/lib/supabase/server';
+import { currentHouseholdId } from '@/lib/services/currentHousehold';
 import { logger } from '@/lib/utils/logger';
 import type { HouseholdCategoryTotal } from '@/types/database.types';
 import { currentCategories } from '@/lib/categories/currentCategories';
@@ -34,12 +35,7 @@ export async function GET() {
       return NextResponse.json({ error: { message: 'Unauthorized' } }, { status: 401 });
     }
 
-    const { data: membership } = await supabase
-      .from('household_members')
-      .select('household_id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-    const householdId = membership?.household_id ?? null;
+    const householdId = await currentHouseholdId(supabase, user.id);
     if (!householdId) {
       return NextResponse.json({ data: [], baseCurrency: '', pendingCount: 0 });
     }

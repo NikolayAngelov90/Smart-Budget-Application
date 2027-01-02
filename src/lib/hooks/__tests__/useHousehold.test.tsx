@@ -25,8 +25,9 @@ it('a first read that fails: nothing is known', async () => {
 it('in no household: known, and still known when a refresh fails', async () => {
   answer(true);
   const { result } = renderHook(() => useHousehold(), { wrapper });
-  expect(result.current).toMatchObject({ isKnown: false, isLoading: true });
+  expect(result.current).toMatchObject({ isKnown: false, isLoading: true, isValidating: true });
   await waitFor(() => expect(result.current.isKnown).toBe(true));
+  await waitFor(() => expect(result.current.isValidating).toBe(false));
   answer(false);
   await result.current.mutate().catch(() => {});
   await waitFor(() => expect(result.current.error).toBeDefined());

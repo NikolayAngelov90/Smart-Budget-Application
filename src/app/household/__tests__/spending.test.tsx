@@ -45,6 +45,7 @@ it.each(['admin', 'member'])('the spending and the insights, for an %s', (role) 
     household: { id: 'h', name: 'Home', role } as never,
     isKnown: true,
     isLoading: false,
+    isValidating: false,
     error: undefined,
     mutate: jest.fn(),
   });

@@ -43,9 +43,10 @@ export function SharedGoalsCard() {
   const locale = useAppLocale();
   const t = useTranslations('householdGoals');
   const tGoals = useTranslations('goals');
+  const tDashboard = useTranslations('dashboard');
   const toast = useToast();
   const errorText = useErrorText();
-  const { goals, isLoading, mutate } = useHouseholdGoals();
+  const { goals, isLoading, error, mutate } = useHouseholdGoals();
   const { preferences } = useUserPreferences();
   const currency = preferences?.currency_format || 'EUR';
 
@@ -222,7 +223,12 @@ export function SharedGoalsCard() {
             </VStack>
           )}
 
-          {isLoading ? null : goals.length === 0 ? (
+          {error && goals.length === 0 ? (
+            // Not "none yet": that is not known.
+            <Text fontSize="sm" color="fg.muted" role="alert">
+              {tDashboard('failedToLoadDescription')}
+            </Text>
+          ) : isLoading ? null : goals.length === 0 ? (
             <Text fontSize="sm" color="fg.muted">
               {t('none')}
             </Text>

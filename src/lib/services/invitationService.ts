@@ -11,6 +11,7 @@
  */
 
 import { createServiceRoleClient } from '@/lib/supabase/server';
+import { currentHouseholdId } from '@/lib/services/currentHousehold';
 import { logger } from '@/lib/utils/logger';
 import { dispatchCategorizedPush } from '@/lib/services/pushService';
 import type {
@@ -318,13 +319,12 @@ export interface InvitationValidation {
 }
 
 /** True if the user already belongs to any household (one-household-per-user MVP rule). */
+/**
+ * THROWS when it could not be read: taken as "in none", it would let a member join a second
+ * household, and nothing in the database stops that (2027-01-02).
+ */
 async function isUserInHousehold(admin: ServiceClient, userId: string): Promise<boolean> {
-  const { data } = await admin
-    .from('household_members')
-    .select('id')
-    .eq('user_id', userId)
-    .maybeSingle();
-  return Boolean(data);
+  return (await currentHouseholdId(admin, userId)) !== null;
 }
 
 /**
