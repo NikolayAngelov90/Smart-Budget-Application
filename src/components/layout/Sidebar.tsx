@@ -11,31 +11,26 @@ import {
   IconButton,
   Tooltip,
 } from '@chakra-ui/react';
-import {
-  ViewIcon,
-  EditIcon,
-  AtSignIcon,
-  InfoIcon,
-  SettingsIcon,
-  StarIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from '@chakra-ui/icons';
+import { InfoIcon, SettingsIcon, ChevronLeftIcon, ChevronRightIcon } from '@chakra-ui/icons';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { CategoryIcon } from '@/components/icons/CategoryIcon';
+import { GoalIcon } from '@/components/icons/GoalIcon';
+import { HomeIcon } from '@/components/icons/HomeIcon';
+import { ListIcon } from '@/components/icons/ListIcon';
 import { HouseholdIcon } from '@/components/icons/HouseholdIcon';
 import { BudgetIcon } from '@/components/icons/BudgetIcon';
 
 // Primary destinations, then Settings pinned to the foot as a utility — the rail
 // itself encodes what matters most vs. what's housekeeping.
 const primaryNav = [
-  { key: 'dashboard' as const, href: '/dashboard', icon: ViewIcon },
-  { key: 'transactions' as const, href: '/transactions', icon: EditIcon },
+  { key: 'dashboard' as const, href: '/dashboard', icon: HomeIcon },
+  { key: 'transactions' as const, href: '/transactions', icon: ListIcon },
   { key: 'insights' as const, href: '/insights', icon: InfoIcon },
-  { key: 'categories' as const, href: '/categories', icon: AtSignIcon },
+  { key: 'categories' as const, href: '/categories', icon: CategoryIcon },
   { key: 'budgets' as const, href: '/budgets', icon: BudgetIcon },
-  { key: 'goals' as const, href: '/goals', icon: StarIcon },
+  { key: 'goals' as const, href: '/goals', icon: GoalIcon },
   { key: 'household' as const, href: '/household', icon: HouseholdIcon },
 ];
 const footerNav = [{ key: 'settings' as const, href: '/settings', icon: SettingsIcon }];

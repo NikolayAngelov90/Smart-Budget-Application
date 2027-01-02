@@ -71,7 +71,6 @@ const topic = (id: string) => [`/insights/${id}`];
 const CONTRACT: Block[] = [
   // Navigation, on every signed-in page
   { block: 'BottomNav', routes: 'shell' },
-  { block: 'MoreSheet', routes: 'shell' },
   { block: 'Sidebar', routes: 'shell' },
   { block: 'Header', routes: 'shell' },
   { block: 'AccountSheet', routes: 'shell' },
@@ -381,9 +380,9 @@ describe('the detector itself', () => {
   });
 
   it('MUST-FIND: the tree reaches a component through layouts, @/ imports and index files', () => {
-    // /dashboard's layout renders AppLayout, AppLayout renders BottomNav, BottomNav MoreSheet.
+    // /dashboard's layout renders AppLayout, AppLayout renders Header, Header AccountSheet.
     expect(
-      [...TREES['/dashboard']!].some((f) => f.endsWith(path.join('layout', 'MoreSheet.tsx')))
+      [...TREES['/dashboard']!].some((f) => f.endsWith(path.join('layout', 'AccountSheet.tsx')))
     ).toBe(true);
     expect(Object.keys(PAGES).length).toBeGreaterThanOrEqual(27);
   });
@@ -440,9 +439,24 @@ describe('nothing lost: every block of the inventory, where it is shown', () => 
 describe('every page can be reached from its hub or the navigation', () => {
   const linked = (file: string, route: string) =>
     new RegExp(`['"\`]${route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`).test(read(file));
-  const NAV = ['Sidebar.tsx', 'MoreSheet.tsx', 'BottomNav.tsx'].map((f) =>
-    path.join(SRC, 'components', 'layout', f)
-  );
+  const SIDEBAR = path.join(SRC, 'components', 'layout', 'Sidebar.tsx');
+  /**
+   * On a phone there is no sidebar, and since 17-12 no "Още" sheet: every top-level page, and the
+   * files that link to it there. Each must; a page missing here fails below.
+   */
+  const ON_A_PHONE: Record<string, string[]> = {
+    '/dashboard': ['components/layout/BottomNav.tsx'],
+    '/transactions': ['components/layout/BottomNav.tsx'],
+    '/goals': ['components/layout/BottomNav.tsx'],
+    '/household': ['components/layout/BottomNav.tsx'],
+    '/insights': ['components/dashboard/HomeTiles.tsx'],
+    '/budgets': ['components/dashboard/HomeTiles.tsx'],
+    '/categories': ['app/insights/categories/page.tsx', 'app/(dashboard)/settings/page.tsx'],
+    '/settings': ['components/layout/AccountSheet.tsx'],
+  };
+  /** A link's address in the code (`href="/x"`, `href: '/x?from=y'`), not any mention of the page. */
+  const linkTo = (file: string, route: string) =>
+    new RegExp(`href(=|: )['"]${route}(\\?[^'"]*)?['"]`).test(read(file));
   const HUBS: Record<string, string[]> = {
     '/settings/': [path.join(APP, '(dashboard)', 'settings', 'page.tsx')],
     '/household/': [path.join(APP, 'household', 'page.tsx')],
@@ -466,9 +480,15 @@ describe('every page can be reached from its hub or the navigation', () => {
 
   it.each(Object.keys(PAGES).filter((r) => !(r in REACHED_FROM_OUTSIDE)))('%s', (route) => {
     const hub = Object.entries(HUBS).find(([prefix]) => route.startsWith(prefix))?.[1];
-    const from = hub ?? NAV;
-    const found = from.filter((file) => linked(file, route)).map((f) => path.relative(SRC, f));
-    expect(found.length > 0 || topicLinked(route)).toBe(true);
+    if (hub) {
+      expect(hub.some((file) => linked(file, route)) || topicLinked(route)).toBe(true);
+      return;
+    }
+    expect([route, linked(SIDEBAR, route)]).toEqual([route, true]);
+    const ways = ON_A_PHONE[route] ?? [];
+    expect(ways.length).toBeGreaterThan(0);
+    for (const file of ways)
+      expect([file, linkTo(path.join(SRC, file), route)]).toEqual([file, true]);
   });
 
   it('MUST-FIND: a sub-page missing from its hub is caught, and a link in a comment is no link', () => {

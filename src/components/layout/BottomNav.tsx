@@ -1,44 +1,50 @@
 'use client';
 
 /**
- * BottomNav Component
- * Story 10-8: Mobile-Optimized Touch UI
+ * BottomNav: the phone's bottom bar (below `md`; wider, the sidebar). Story 10-8, redone in 17-12
+ * (Niki, 2027-01-01): Табло, Транзакции, + Добави, Цели, Домакинство. Since 17-6 the home page shows
+ * Анализи, Бюджети, Категории and Прогноза itself, so the bar no longer repeats them and the „Още“
+ * sheet is gone. Where each of its places went: 17-12-phone-bottom-bar.md.
  *
- * AC-10.8.1: Persistent bottom tab bar visible only on mobile (<768px).
- * AC-10.8.2: Center "Add" tab is visually elevated; opens transaction modal.
- * AC-10.8.5: All touch targets are minimum 48×48px.
+ * LIT is not the same as HERE. A tab is lit for its own pages and for those that open from it, so
+ * Табло also for /insights and /budgets. `aria-current="page"` is only on the exact page. On
+ * /categories and /settings nothing is lit.
  */
 
-import { useState } from 'react';
-import { Box, Flex, VStack, Text, IconButton } from '@chakra-ui/react';
-import { ViewIcon, EditIcon, AddIcon, InfoIcon, HamburgerIcon } from '@chakra-ui/icons';
+import { Box, Flex, IconButton, Text } from '@chakra-ui/react';
+import { AddIcon } from '@chakra-ui/icons';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ComponentType } from 'react';
-import { MoreSheet } from './MoreSheet';
-
-type NavKey = 'dashboard' | 'transactions' | 'insights';
+import { GoalIcon } from '@/components/icons/GoalIcon';
+import { HomeIcon } from '@/components/icons/HomeIcon';
+import { HouseholdIcon } from '@/components/icons/HouseholdIcon';
+import { ListIcon } from '@/components/icons/ListIcon';
 
 interface NavTab {
-  key: NavKey;
+  key: 'dashboard' | 'transactions' | 'goals' | 'household';
   href: string;
   icon: ComponentType;
+  /** Pages with no tab of their own that open from this one. */
+  opens?: string[];
 }
 
-// 3 labelled tabs + the centre "Add" + a "More" tab. Dashboard/Transactions on the
-// left, the centre Add (new transaction), then Insights + More on the right. More
-// opens a sheet with the secondary destinations (Categories, Goals, Household,
-// Settings) so they're one tap away instead of buried under Settings.
-const NAV_TABS: NavTab[] = [
-  { key: 'dashboard', href: '/dashboard', icon: ViewIcon },
-  { key: 'transactions', href: '/transactions', icon: EditIcon },
-  // "Add" center tab is rendered separately (between index 1 and 2)
-  { key: 'insights', href: '/insights', icon: InfoIcon },
+/** Two on each side of the centre "Add". */
+const LEFT: NavTab[] = [
+  { key: 'dashboard', href: '/dashboard', icon: HomeIcon, opens: ['/insights', '/budgets'] },
+  { key: 'transactions', href: '/transactions', icon: ListIcon },
+];
+const RIGHT: NavTab[] = [
+  { key: 'goals', href: '/goals', icon: GoalIcon },
+  { key: 'household', href: '/household', icon: HouseholdIcon },
 ];
 
-// Paths that live inside the "More" sheet — keep the More tab highlighted while on them.
-const MORE_PATHS = ['/categories', '/budgets', '/goals', '/household', '/settings'];
+/**
+ * The label grows with the reader's text size, up to what fits: at 360 px about 12 px, where
+ * "Dashboard" and "Transactions" still have a gap. A cut word says less than a small one.
+ */
+const LABEL_SIZE = 'min(var(--chakra-fontSizes-2xs), 3.4vw)';
 
 interface BottomNavProps {
   /** Called when the center "Add" tab is tapped — opens the transaction modal. */
@@ -48,8 +54,40 @@ interface BottomNavProps {
 export function BottomNav({ onAddClick }: BottomNavProps) {
   const pathname = usePathname();
   const t = useTranslations('navigation');
-  const [isMoreOpen, setIsMoreOpen] = useState(false);
-  const isMoreActive = MORE_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'));
+
+  const renderTab = ({ key, href, icon, opens = [] }: NavTab) => {
+    const isLit = [href, ...opens].some((p) => pathname === p || pathname.startsWith(p + '/'));
+    return (
+      <Flex
+        key={href}
+        as={Link}
+        href={href}
+        direction="column"
+        align="center"
+        justify="center"
+        gap={1}
+        minH="48px"
+        minW="48px"
+        color={isLit ? 'accent' : 'fg.subtle'}
+        _hover={{ color: 'accent' }}
+        _focusVisible={{ boxShadow: 'focus', outline: 'none', borderRadius: 'md' }}
+        aria-current={pathname === href ? 'page' : undefined}
+        data-active={isLit || undefined}
+        aria-label={t(key)}
+      >
+        <Box as={icon} boxSize={5} />
+        <Text
+          fontSize={LABEL_SIZE}
+          fontWeight={isLit ? 'semibold' : 'medium'}
+          lineHeight={1.1}
+          letterSpacing="tight"
+          whiteSpace="nowrap"
+        >
+          {t(key)}
+        </Text>
+      </Flex>
+    );
+  };
 
   return (
     <Box
@@ -82,45 +120,20 @@ export function BottomNav({ onAddClick }: BottomNavProps) {
       paddingLeft="env(safe-area-inset-left)"
       paddingRight="env(safe-area-inset-right)"
     >
-      <Flex w="full" h="56px" align="center" justify="space-around" px={1}>
-        {/* Left two tabs */}
-        {NAV_TABS.slice(0, 2).map((tab) => {
-          const isActive = pathname === tab.href || pathname.startsWith(tab.href + '/');
-          return (
-            <Box
-              key={tab.href}
-              as={Link}
-              href={tab.href}
-              flex={1}
-              display="flex"
-              flexDirection="column"
-              alignItems="center"
-              justifyContent="center"
-              minH="48px"
-              minW="48px"
-              color={isActive ? 'accent' : 'fg.subtle'}
-              _hover={{ color: 'accent' }}
-              aria-current={isActive ? 'page' : undefined}
-              aria-label={t(tab.key)}
-            >
-              <VStack spacing={1}>
-                <Box as={tab.icon} boxSize={5} />
-                <Text
-                  fontSize="2xs"
-                  fontWeight={isActive ? 'semibold' : 'medium'}
-                  lineHeight={1}
-                  letterSpacing="tight"
-                >
-                  {t(tab.key)}
-                </Text>
-              </VStack>
-            </Box>
-          );
-        })}
+      {/* Five places of equal width (Niki, 2027-01-02), so the + is in the middle too. At the usual
+          text size „Домакинство“ just fits at 360 px; a label enlarged past that widens its place. */}
+      <Box
+        display="grid"
+        gridTemplateColumns="repeat(5, minmax(max-content, 1fr))"
+        w="full"
+        minH="56px"
+        alignItems="center"
+        px={1}
+      >
+        {LEFT.map(renderTab)}
 
         {/* Center "Add" elevated tab */}
         <Flex
-          flex={1}
           direction="column"
           align="center"
           justify="center"
@@ -147,86 +160,20 @@ export function BottomNav({ onAddClick }: BottomNavProps) {
             transition="all 0.16s cubic-bezier(0.4, 0, 0.2, 1)"
           />
           <Text
-            fontSize="2xs"
+            fontSize={LABEL_SIZE}
             color="accent"
             fontWeight="semibold"
             mt="3px"
             lineHeight={1}
             letterSpacing="tight"
+            whiteSpace="nowrap"
           >
             {t('add')}
           </Text>
         </Flex>
 
-        {/* Right: Insights tab */}
-        {NAV_TABS.slice(2).map((tab) => {
-          const isActive = pathname === tab.href || pathname.startsWith(tab.href + '/');
-          return (
-            <Box
-              key={tab.href}
-              as={Link}
-              href={tab.href}
-              flex={1}
-              display="flex"
-              flexDirection="column"
-              alignItems="center"
-              justifyContent="center"
-              minH="48px"
-              minW="48px"
-              color={isActive ? 'accent' : 'fg.subtle'}
-              _hover={{ color: 'accent' }}
-              aria-current={isActive ? 'page' : undefined}
-              aria-label={t(tab.key)}
-            >
-              <VStack spacing={1}>
-                <Box as={tab.icon} boxSize={5} />
-                <Text
-                  fontSize="2xs"
-                  fontWeight={isActive ? 'semibold' : 'medium'}
-                  lineHeight={1}
-                  letterSpacing="tight"
-                >
-                  {t(tab.key)}
-                </Text>
-              </VStack>
-            </Box>
-          );
-        })}
-
-        {/* "More" tab → opens the secondary-destinations sheet */}
-        <Box
-          as="button"
-          type="button"
-          onClick={() => setIsMoreOpen(true)}
-          flex={1}
-          display="flex"
-          flexDirection="column"
-          alignItems="center"
-          justifyContent="center"
-          minH="48px"
-          minW="48px"
-          color={isMoreActive || isMoreOpen ? 'accent' : 'fg.subtle'}
-          _hover={{ color: 'accent' }}
-          aria-haspopup="dialog"
-          aria-expanded={isMoreOpen}
-          aria-label={t('more')}
-          data-active={isMoreActive || undefined}
-        >
-          <VStack spacing={1}>
-            <Box as={HamburgerIcon} boxSize={5} />
-            <Text
-              fontSize="2xs"
-              fontWeight={isMoreActive ? 'semibold' : 'medium'}
-              lineHeight={1}
-              letterSpacing="tight"
-            >
-              {t('more')}
-            </Text>
-          </VStack>
-        </Box>
-      </Flex>
-
-      <MoreSheet isOpen={isMoreOpen} onClose={() => setIsMoreOpen(false)} />
+        {RIGHT.map(renderTab)}
+      </Box>
     </Box>
   );
 }

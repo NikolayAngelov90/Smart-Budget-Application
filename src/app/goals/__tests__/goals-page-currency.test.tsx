@@ -25,3 +25,10 @@ it('a new goal shows the person’s base currency as its fixed currency', () => 
   fireEvent.click(screen.getAllByRole('button', { name: 'Create Goal' })[0]!);
   expect(screen.getByTestId('goal-currency')).toHaveTextContent('USD');
 });
+
+it('/goals?new=1 (an old link or shortcut) opens the form on arrival, once', () => {
+  window.history.replaceState(null, '', '/goals?new=1');
+  render(<GoalsPage />, { wrapper: ChakraProvider });
+  expect(screen.getByTestId('goal-currency')).toBeInTheDocument();
+  expect(window.location.search).toBe('');
+});

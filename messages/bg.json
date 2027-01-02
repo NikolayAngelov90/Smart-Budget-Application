@@ -5,7 +5,7 @@
       "categories": "Категории",
       "categoriesValue": "{category} · {amount}",
       "forecast": "Прогноза",
-      "forecastValue": "~{amount} до края на месеца",
+      "forecastValue": "~{amount} разходи за целия месец",
       "budgets": "Бюджети",
       "budgetsOver": "{count, plural, one {# над бюджета} other {# над бюджета}}",
       "budgetsOk": "Всички в рамките на бюджета",
@@ -91,7 +91,6 @@
     "notYetConverted": "{count, plural, one {# сума все още не е преизчислена} other {# суми все още не са преизчислени}}"
   },
   "household": {
-    "heading": "Домакинство",
     "emptyPrompt": "Все още не сте в домакинство. Създайте едно, за да споделяте бюджети с партньор или съквартиранти.",
     "namePlaceholder": "Име на домакинството",
     "create": "Създай домакинство",
@@ -272,10 +271,6 @@
     "add": "Добави",
     "expandSidebar": "Разгъни странично меню",
     "collapseSidebar": "Свий странично меню",
-    "more": "Още",
-    "manage": "Управление",
-    "addCategory": "Добави категория",
-    "addGoal": "Добави цел",
     "mobileNavigation": "Мобилна навигация",
     "mainNavigation": "Основна навигация",
     "addTransaction": "Добави транзакция",
@@ -784,6 +779,7 @@
     "aboutHeading": "Относно",
     "accountSummary": "Снимка, име и имейл",
     "appearanceSummary": "Светла, тъмна или системна",
+    "categoriesSummary": "Добавяне и редактиране",
     "preferencesSummary": "Валута, формат на датата и език",
     "notificationsSummary": "Седмичен обзор и push известия",
     "dataSummary": "Експорт на данни и синхронизация",
@@ -1504,6 +1500,7 @@
     "testBody": "Тестово известие: известията ви работят! 🎉"
   },
   "insightsHub": {
+    "manageCategories": "Управление на категории",
     "recent": "Последни анализи",
     "all": "Всички анализи",
     "sectionThisMonth": "Този месец",

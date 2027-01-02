@@ -191,6 +191,11 @@ describe('ContributionSplitCard', () => {
 // household) and the preset is TransparencyPresetCard (on /household/sharing).
 // These assertions follow the markup rather than being deleted with the file.
 describe('HouseholdCreateCard', () => {
+  it('has no heading: the page’s title says „Домакинство“ already (Niki, 2027-01-02)', () => {
+    renderIt(<HouseholdCreateCard />);
+    expect(screen.queryByRole('heading')).toBeNull();
+  });
+
   it('shows the create form with a labelled name field when in no household', () => {
     // The worst case measured: at 390px this field had 52px for a 165px
     // placeholder, so it read "Име на" and the user could not tell what it

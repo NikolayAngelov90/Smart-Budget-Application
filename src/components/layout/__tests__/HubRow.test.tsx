@@ -63,14 +63,16 @@ describe('HubRow', () => {
       <HubRow
         href="/insights/forecast"
         title="Forecast"
-        value="~1240 € by the end of the month"
+        value="~1240 € in expenses for the whole month"
         description="not shown when the value takes the line"
         valuePosition="below"
       />
     );
-    const link = screen.getByRole('link', { name: /Forecast.*~1240 € by the end of the month/ });
+    const link = screen.getByRole('link', {
+      name: /Forecast.*~1240 € in expenses for the whole month/,
+    });
     const title = within(link).getByText('Forecast');
-    const value = within(link).getByText('~1240 € by the end of the month');
+    const value = within(link).getByText('~1240 € in expenses for the whole month');
     expect(title.parentElement).toBe(value.parentElement); // the same column, under the title
     expect(
       within(link).queryByText('not shown when the value takes the line')

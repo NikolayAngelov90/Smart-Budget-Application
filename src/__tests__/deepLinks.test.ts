@@ -90,7 +90,7 @@ const pageTree = (route: string): string => {
 const KNOWN_BROKEN: Record<string, string> = {};
 
 describe('links into the app keep working', () => {
-  it('MUST-FIND: the links are collected from the code (push, catalog, shortcuts, quick adds)', () => {
+  it('MUST-FIND: the links are collected from the code (push, catalog, shortcuts)', () => {
     expect(LINKS).toEqual(
       expect.arrayContaining([
         '/dashboard',
@@ -98,8 +98,6 @@ describe('links into the app keep working', () => {
         '/insights/digest',
         '/insights/heatmap',
         '/dashboard?action=add-transaction',
-        '/categories?new=1',
-        '/goals?new=1',
       ])
     );
   });
@@ -116,6 +114,11 @@ describe('links into the app keep working', () => {
       expect(pageTree(route)).toMatch(new RegExp(`get\\('${key}'\\)`));
     }
   });
+
+  it.each(['/categories', '/goals'])(
+    '%s?new=1 still opens the form: nothing in the app links to it since 17-12, a saved link may',
+    (route) => expect(pageTree(route)).toMatch(/get\('new'\)/)
+  );
 
   it('the chart drill-down: /transactions reads category, month, startDate and endDate', () => {
     for (const key of ['category', 'month', 'startDate', 'endDate']) {

@@ -123,12 +123,7 @@ describe('safe-area sweep', () => {
 
   it('the bottom-drawer detector finds the sheets we know are bottom-anchored', () => {
     const found = bottomDrawers.map(({ file }) => rel(file));
-    expect(found).toEqual(
-      expect.arrayContaining([
-        'src/components/layout/AccountSheet.tsx',
-        'src/components/layout/MoreSheet.tsx',
-      ])
-    );
+    expect(found).toEqual(expect.arrayContaining(['src/components/layout/AccountSheet.tsx']));
   });
 
   it('the padding detectors match a real declaration, not any occurrence', () => {

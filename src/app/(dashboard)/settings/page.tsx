@@ -8,9 +8,8 @@
  * halves of "how the app contacts you" lived in different cards. It is now a
  * short index; each group owns a route and renders through `SettingsSubPage`.
  *
- * The old "Manage" card linking to Categories/Goals is deliberately gone —
- * both are in the desktop sidebar and the mobile More sheet, so it was a
- * duplicate path into the same screens.
+ * Категории is a row again since 17-12: the phone's bottom bar has no place for it, and the „Още“
+ * sheet that had it is gone. Its other way there is /insights/categories.
  */
 
 import { Container, Heading, VStack } from '@chakra-ui/react';
@@ -27,6 +26,7 @@ import {
 import { useTranslations } from 'next-intl';
 import type { ComponentType } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { CategoryIcon } from '@/components/icons/CategoryIcon';
 import { HubRow, HubRowGroup } from '@/components/layout/HubRow';
 import { DangerZoneSection } from '@/components/settings/sections/DangerZoneSection';
 
@@ -61,6 +61,13 @@ const GROUPS: SettingsGroup[] = [
     labelKey: 'preferences',
     descriptionKey: 'preferencesSummary',
     icon: SettingsIcon,
+  },
+  {
+    // `from`: the page's back link then says „Настройки“ and comes back here (Niki, 2027-01-02).
+    href: '/categories?from=settings',
+    labelKey: 'manageCategories',
+    descriptionKey: 'categoriesSummary',
+    icon: CategoryIcon,
   },
   {
     href: '/settings/notifications',
@@ -114,6 +121,8 @@ export default function SettingsPage() {
                 icon={group.icon}
                 title={t(group.labelKey)}
                 description={t(group.descriptionKey)}
+                // Two lines for a title or a description that needs them (360 px).
+                valuePosition="wrap"
               />
             ))}
           </HubRowGroup>

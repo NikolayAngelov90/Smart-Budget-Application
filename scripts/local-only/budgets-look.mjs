@@ -10,9 +10,9 @@
  *
  * A person with four expense categories, three budgets (one over, one near, one fine) and three
  * months of spending, so the score has something to show. Phone 430 x 932 and desktop
- * 1440 x 900: /budgets, its „Задай бюджет“ open, /categories, Settings → Персонализация, and on
- * the phone the "Още" sheet. An "after" run fails unless /budgets shows the three budgets each
- * with „Редактирай“, the achievements, and the category cards no longer edit a budget.
+ * 1440 x 900: /budgets, its „Задай бюджет“ open, /categories, Settings → Персонализация. An
+ * "after" run fails unless /budgets shows the three budgets each with „Редактирай“ and the
+ * achievements, the category cards no longer edit a budget, and the home page has its tile.
  * The person is deleted at the end.
  */
 import { execFileSync } from 'node:child_process';
@@ -201,13 +201,8 @@ export default async function budgetsLook({ page, base, signIn }) {
         checks.dashboardManageHref = await page
           .getByRole('link', { name: 'Към бюджетите' })
           .getAttribute('href');
-        await page.getByRole('button', { name: 'Още', exact: true }).click();
-        await page.waitForTimeout(600);
-        await shot(`${size}-5-more-sheet`, false);
-        checks.moreSheetBudgets = await page
-          .getByRole('link', { name: 'Бюджети', exact: true })
-          .count();
-        await page.keyboard.press('Escape');
+        // Since 17-12 the home tile is the phone's way to /budgets (the „Още“ sheet is gone).
+        checks.homeTileBudgets = await page.locator('a[data-hub-tile="/budgets"]').count();
       }
     }
 
@@ -218,7 +213,7 @@ export default async function budgetsLook({ page, base, signIn }) {
       if (checks.categoriesEditBudget !== 0) problems.push('no budget editor on /categories');
       if (checks.personalizationAchievements !== 0) problems.push('no achievements in Settings');
       if (checks.dashboardManageHref !== '/budgets') problems.push('home links to /budgets');
-      if (!(checks.moreSheetBudgets >= 1)) problems.push('Бюджети in the "Още" sheet');
+      if (checks.homeTileBudgets !== 1) problems.push('the tile „Бюджети“ on the home page');
       if (problems.length)
         throw new Error(`expected ${problems.join('; ')}: ${JSON.stringify(checks)}`);
     }

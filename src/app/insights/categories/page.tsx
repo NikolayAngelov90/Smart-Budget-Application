@@ -10,7 +10,9 @@
  */
 
 import { useState } from 'react';
-import { SimpleGrid, Text, VStack } from '@chakra-ui/react';
+import { Link as ChakraLink, SimpleGrid, Text, VStack } from '@chakra-ui/react';
+import { ChevronRightIcon } from '@chakra-ui/icons';
+import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
 import { CategorySpendingChart } from '@/components/dashboard/CategorySpendingChart';
 import { PeriodSelector } from '@/components/dashboard/PeriodSelector';
@@ -53,6 +55,20 @@ export default function CategoriesTopicPage() {
             ? t('insightsHub.categoriesSubtitle', { period: t(PERIOD_LABEL[shown]), amount: total })
             : t(PERIOD_LABEL[shown])}
         </Text>
+        {/* On a phone the way to the categories themselves (17-12); Настройки has it too. */}
+        <ChakraLink
+          as={NextLink}
+          href="/categories"
+          color="accent"
+          fontWeight="medium"
+          display="inline-flex"
+          alignItems="center"
+          alignSelf="flex-start"
+          minH="44px"
+        >
+          {t('insightsHub.manageCategories')}
+          <ChevronRightIcon />
+        </ChakraLink>
         <PeriodSelector value={period} onChange={setPeriod} />
         <SimpleGrid columns={{ base: 1, lg: 2 }} spacing={4} alignItems="start">
           <CategorySpendingChart chartType="donut" height={200} period={period} detailsOnPage />

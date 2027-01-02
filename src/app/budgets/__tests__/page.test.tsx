@@ -157,6 +157,14 @@ describe('/budgets', () => {
     expect(screen.queryByRole('link', { name: 'manageBudgets' })).not.toBeInTheDocument();
   });
 
+  it('has a way back to Табло, for a phone (17-12)', () => {
+    renderPage();
+    expect(screen.getByRole('link', { name: 'navigation.dashboard' })).toHaveAttribute(
+      'href',
+      '/dashboard'
+    );
+  });
+
   it('„Задай бюджет“ offers your own expense categories without a budget, by name', async () => {
     renderPage();
     await waitFor(() => expect(setBudgetButton()).toBeEnabled());

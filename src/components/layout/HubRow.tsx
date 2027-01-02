@@ -14,8 +14,8 @@
  * - not yet (D4): a topic with no data yet is shown, greyed, saying when it will appear.
  *   Greyed with muted colours, not opacity: a faded row fails 4.5:1 (17-2).
  *
- * On a phone a description stays on one line or is not shown (`descriptionOnPhone`); Niki's
- * rule for the household hub (2026-12-23). A row may be its title alone: the household's
+ * On a phone a description stays on one line, takes two (`valuePosition="wrap"`: the household hub
+ * and Настройки) or is not shown (`descriptionOnPhone`). A row may be its title alone: the household's
  * spending row has no value (the total is in the card above) and, on a phone, no description.
  */
 
@@ -32,7 +32,7 @@ export interface HubRowProps extends HubTopic {
   descriptionOnPhone?: boolean;
   /**
    * 'end' (default): a short value at the right ("2 члена"). 'below': the value on its own line
-   * under the title, for values that are sentences ("~1240 € до края на месеца"), which would
+   * under the title, for values that are sentences ("~1240 € разходи за целия месец"), which would
    * squeeze the title at 430 px (the Анализи hub on a phone, 17-4). 'wrap': at the right; on a
    * phone, when it does not fit next to the title, on a line under it (narrower than 430 px:
    * always). A long title or

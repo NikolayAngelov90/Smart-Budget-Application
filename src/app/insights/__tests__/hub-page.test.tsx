@@ -67,6 +67,14 @@ it('one H1, and every section with each of its topics as a row AND a tile to its
   }
 });
 
+it('has a way back to Табло, for a phone (17-12)', () => {
+  wrap();
+  expect(screen.getByRole('link', { name: 'navigation.dashboard' })).toHaveAttribute(
+    'href',
+    '/dashboard'
+  );
+});
+
 it('the latest insights link to the full feed', () => {
   swr.data = {
     insights: [{ id: 'i1', title: 'Food went up', created_at: '2026-12-20T10:00:00Z' }],
