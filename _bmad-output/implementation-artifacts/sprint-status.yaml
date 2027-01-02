@@ -147,7 +147,7 @@ development_status:
   17-12-phone-bottom-bar: review
   17-8-goals-in-three-tabs: backlog
   17-9-transactions-search-add-dense-list: backlog
-  17-10-categories-one-share-action: backlog
+  17-10-categories-one-share-action: review
 
 # Closed non-story work. Deliberately NOT under development_status: these are
 # neither epics, stories, nor retrospectives, so the sprint-status schema
