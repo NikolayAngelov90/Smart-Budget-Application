@@ -1231,6 +1231,14 @@ Deferred from the review of the subscriptions Remove PR (#203): its record's "De
   proposal: on a new issue, take the date of the last successful scheduled run (the script already calls `gh`), and write "not recorded" when that cannot be read; never "never". With a test in the watchdog's suite.
   status: OPEN. Not part of the version PR (Niki, 2027-01-01).
 
+## A removed member's home page and transactions do not open (found 2027-01-02)
+
+- source_spec: found while writing the proposal for leaving a household
+  summary: **After a member is removed, /dashboard and /transactions show „Страницата не можа да се покаже“, if they ever spent in a shared category.** Their own row comes back with `category: null` (the category is no longer readable for them) and `TransactionRow` and `CategoryBadge` read its name. By the code, the same happens to a member when the owner stops sharing a category they spent in.
+  evidence: proven on the local stack with main (489fbb8): a member with one expense in a shared category, then `remove_household_member`. Production, read-only, 2027-01-02: 0 such rows, 0 people.
+  proposal: a row without a readable category is shown without one (no migration); look at every other place that joins `categories`. Seeing the category's name again is part of the leaving proposal.
+  status: OPEN, high, for Niki to schedule.
+
 ## Found while changing the phone's bottom bar (2027-01-02)
 
 - source_spec: `_bmad-output/implementation-artifacts/17-12-phone-bottom-bar.md`
@@ -1239,4 +1247,4 @@ Deferred from the review of the subscriptions Remove PR (#203): its record's "De
   status: DONE in its own PR (branch `fix/home-large-text`, 2027-01-02).
 - source_spec: `_bmad-output/implementation-artifacts/17-12-phone-bottom-bar.md`
   summary: **/categories at 360 px: the cards are wider than the screen**, so „Сподели“ and the amounts are cut off. For 17-10, which redoes the cards.
-  status: OPEN, with 17-10.
+  status: DONE 2027-01-02 (`17-10-categories.md`).

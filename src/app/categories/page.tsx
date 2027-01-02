@@ -27,9 +27,7 @@ import {
   Heading,
   Button,
   VStack,
-  HStack,
   Text,
-  Badge,
   Grid,
   Select,
   useDisclosure,
@@ -47,36 +45,31 @@ import {
   AlertDialogContent,
   AlertDialogOverlay,
   Flex,
-  Link as ChakraLink,
-  Progress,
-  VisuallyHidden,
 } from '@chakra-ui/react';
-import NextLink from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { AddIcon, EditIcon, DeleteIcon } from '@chakra-ui/icons';
+import { AddIcon } from '@chakra-ui/icons';
 import useSWR from 'swr';
 import { useTranslations } from 'next-intl';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { BackLink } from '@/components/layout/BackLink';
 import { CategoryModal } from '@/components/categories/CategoryModal';
-import { CategoryBadge } from '@/components/categories/CategoryBadge';
+import { CategoryCard } from '@/components/categories/CategoryCard';
 import { useHousehold } from '@/lib/hooks/useHousehold';
 import { useBudgets } from '@/lib/hooks/useBudgets';
 import { useUserPreferences } from '@/lib/hooks/useUserPreferences';
-import { formatCurrency } from '@/lib/utils/currency';
 import { DEFAULT_CURRENCY } from '@/lib/utils/constants';
 import { EmptyState } from '@/components/shared/EmptyState';
 import type { BudgetSummary } from '@/types/database.types';
 import type { Category } from '@/types/category.types';
 import { useDatedParams } from '@/lib/hooks/useClientToday';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { ENLARGED_PAGE, PAGE_CONTAINER } from '@/lib/utils/largeText';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { apiErrorFrom } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import { sortByCategoryName } from '@/lib/categories/categoryName';
 import { readResponseJson } from '@/lib/http/readResponseJson';
-import { BUDGET_STATUS_COLOR } from '@/lib/budgets/statusColor';
 
 // Throws on HTTP errors so SWR surfaces the error state instead of treating
 // an error payload as a successful (empty) categories response.
@@ -104,6 +97,16 @@ function WayBack({ from }: { from: string | null }) {
 function WayBackFromAddress() {
   return <WayBack from={useSearchParams().get('from')} />;
 }
+
+/** With enlarged text a button takes the lines it needs. */
+const WRAPPING_BUTTONS = {
+  [ENLARGED_PAGE]: {
+    '.chakra-button': { h: 'auto', minH: '44px', py: 1, whiteSpace: 'normal' },
+  },
+};
+
+/** The tabs, in their order. */
+const TYPES = ['all', 'expense', 'income'] as const;
 
 export default function CategoriesPage() {
   const t = useTranslations('categories');
@@ -135,7 +138,9 @@ export default function CategoriesPage() {
       onOpen();
       const url = new URL(window.location.href);
       url.searchParams.delete('new');
-      window.history.replaceState(null, '', url.pathname + url.search);
+      // With the router's own state: on a full page load this runs before the router listens, and
+      // without it „back“ to this entry would change the address but not the page.
+      window.history.replaceState(window.history.state, '', url.pathname + url.search);
     }
   }, [onOpen]);
 
@@ -354,20 +359,41 @@ export default function CategoriesPage() {
 
   return (
     <AppLayout>
-      <Container maxW="container.xl" py={8}>
-        <VStack align="stretch" spacing={6}>
+      <Container maxW="container.xl" px={{ base: 0, md: 4 }} py={{ base: 0, md: 8 }}>
+        <VStack align="stretch" spacing={4} sx={{ ...PAGE_CONTAINER, ...WRAPPING_BUTTONS }}>
           {/* Header */}
           <Box>
             {/* useSearchParams needs a boundary to build. */}
             <Suspense fallback={<WayBack from={null} />}>
               <WayBackFromAddress />
             </Suspense>
-            {/* Wraps, so the button is whole at 360 px too: on a phone it is the way to add one. */}
-            <Flex justify="space-between" align="center" gap={3} wrap="wrap">
-              <Heading as="h1" size="lg" color="fg" fontFamily="heading" letterSpacing="tight">
+            {/* On a phone the button is an icon with that name, so the title stays on one line. */}
+            <Flex justify="space-between" align="center" gap={3} flexWrap="wrap">
+              <Heading
+                as="h1"
+                fontSize={{ base: 'xl', sm: '2xl', md: '3xl' }}
+                color="fg"
+                fontFamily="heading"
+                letterSpacing="tight"
+                // The button goes under it only when its longest word leaves no room (large text).
+                flex="1 1 min-content"
+                minW={0}
+              >
                 {t('manageCategories')}
               </Heading>
-              <Button leftIcon={<AddIcon />} onClick={onOpen} aria-label={t('addCategory')}>
+              <IconButton
+                display={{ base: 'inline-flex', sm: 'none' }}
+                aria-label={t('addCategory')}
+                icon={<AddIcon />}
+                onClick={onOpen}
+                flexShrink={0}
+              />
+              <Button
+                display={{ base: 'none', sm: 'inline-flex' }}
+                leftIcon={<AddIcon />}
+                onClick={onOpen}
+                flexShrink={0}
+              >
                 {t('addCategory')}
               </Button>
             </Flex>
@@ -377,63 +403,32 @@ export default function CategoriesPage() {
           <Tabs
             variant="soft-rounded"
             colorScheme="brand"
-            onChange={(index) => {
-              const types: Array<'all' | 'income' | 'expense'> = ['all', 'expense', 'income'];
-              setSelectedType(types[index] ?? 'all');
-            }}
+            isLazy
+            onChange={(index) => setSelectedType(TYPES[index] ?? 'all')}
           >
-            <TabList>
-              <Tab>{t('allCategories')}</Tab>
-              <Tab>{t('expense')}</Tab>
-              <Tab>{t('income')}</Tab>
+            <TabList flexWrap="wrap">
+              <Tab px={{ base: 3, sm: 4 }}>{t('allCategories')}</Tab>
+              <Tab px={{ base: 3, sm: 4 }}>{t('expense')}</Tab>
+              <Tab px={{ base: 3, sm: 4 }}>{t('income')}</Tab>
             </TabList>
-
             <TabPanels>
-              <TabPanel px={0}>
-                <CategoryList
-                  categories={filteredCategories}
-                  isLoading={isLoading}
-                  error={error}
-                  onEdit={handleEditClick}
-                  onDelete={handleDeleteClick}
-                  canShare={canShare}
-                  onToggleShare={handleToggleShare}
-                  budgetByCategory={budgetByCategory}
-                  spentByCategory={spentByCategory}
-                  budgetsReady={budgetsReady}
-                  currencyCode={currencyCode}
-                />
-              </TabPanel>
-              <TabPanel px={0}>
-                <CategoryList
-                  categories={filteredCategories}
-                  isLoading={isLoading}
-                  error={error}
-                  onEdit={handleEditClick}
-                  onDelete={handleDeleteClick}
-                  canShare={canShare}
-                  onToggleShare={handleToggleShare}
-                  budgetByCategory={budgetByCategory}
-                  spentByCategory={spentByCategory}
-                  budgetsReady={budgetsReady}
-                  currencyCode={currencyCode}
-                />
-              </TabPanel>
-              <TabPanel px={0}>
-                <CategoryList
-                  categories={filteredCategories}
-                  isLoading={isLoading}
-                  error={error}
-                  onEdit={handleEditClick}
-                  onDelete={handleDeleteClick}
-                  canShare={canShare}
-                  onToggleShare={handleToggleShare}
-                  budgetByCategory={budgetByCategory}
-                  spentByCategory={spentByCategory}
-                  budgetsReady={budgetsReady}
-                  currencyCode={currencyCode}
-                />
-              </TabPanel>
+              {TYPES.map((type) => (
+                <TabPanel key={type} px={0} pb={0}>
+                  <CategoryList
+                    categories={filteredCategories}
+                    isLoading={isLoading}
+                    error={error}
+                    onEdit={handleEditClick}
+                    onDelete={handleDeleteClick}
+                    canShare={canShare}
+                    onToggleShare={handleToggleShare}
+                    budgetByCategory={budgetByCategory}
+                    spentByCategory={spentByCategory}
+                    budgetsReady={budgetsReady}
+                    currencyCode={currencyCode}
+                  />
+                </TabPanel>
+              ))}
             </TabPanels>
           </Tabs>
           {/* T10: the spent amounts on the cards leave these out */}
@@ -533,22 +528,10 @@ function CategoryList({
     );
   }
 
-  // Grid tracks use minmax(0, 1fr), NOT bare `1fr`: a `1fr` track's min is
-  // `auto` (min-content), so a card with wide content (long name + type + shared
-  // badges, e.g. Bulgarian) grows its track and blows the whole grid past its
-  // container, clipping the last column off the right edge. The 0 minimum lets
-  // each column shrink to its fair share; content wraps/truncates in the card.
+  // As many columns as fit, in rem: with enlarged text fewer. `min(100%, …)`, so the only column
+  // is never wider than the screen.
   return (
-    <Grid
-      templateColumns={{
-        base: '1fr',
-        sm: 'repeat(2, minmax(0, 1fr))',
-        lg: 'repeat(3, minmax(0, 1fr))',
-        xl: 'repeat(4, minmax(0, 1fr))',
-      }}
-      gap={4}
-      mt={4}
-    >
+    <Grid as="ul" templateColumns="repeat(auto-fill, minmax(min(100%, 19rem), 1fr))" gap={3} mt={2}>
       {categories.map((category) => (
         <CategoryCard
           key={category.id}
@@ -565,255 +548,6 @@ function CategoryList({
         />
       ))}
     </Grid>
-  );
-}
-
-interface CategoryCardProps {
-  category: Category;
-  /** The list it is shown in. */
-  among: Category[];
-  onEdit: (category: Category) => void;
-  onDelete: (category: Category) => void;
-  canShare: boolean;
-  onToggleShare: (category: Category) => void;
-  budget: BudgetSummary | null;
-  spent?: number;
-  budgetsReady: boolean;
-  currencyCode: string;
-}
-
-function CategoryCard({
-  category,
-  among,
-  onEdit,
-  onDelete,
-  canShare,
-  onToggleShare,
-  budget,
-  spent,
-  budgetsReady,
-  currencyCode,
-}: CategoryCardProps) {
-  const locale = useAppLocale();
-  const t = useTranslations('categories');
-  const isShared = !!category.household_id;
-  // You can share/un-share your OWN categories (predefined included) when in a household.
-  const showShareToggle = canShare && category.isOwn !== false;
-  // ADR-025: budgets apply to your own expense categories, once budgets have loaded
-  const canBudget = category.type === 'expense' && category.isOwn !== false && budgetsReady;
-
-  return (
-    <Box
-      p={4}
-      borderWidth="1px"
-      borderColor="border"
-      borderRadius="xl"
-      bg="surface"
-      _hover={{ boxShadow: 'md', borderColor: 'border.strong' }}
-      transition="all 0.2s"
-      position="relative"
-      sx={{ '&:hover .cat-actions, &:focus-within .cat-actions': { opacity: 1 } }}
-    >
-      <HStack spacing={3} justify="space-between" align="flex-start">
-        {/* Name pill on its OWN row, then the type/shared badges below — a single
-            wrap row made the badges sit inline on short-named cards but stack under
-            on long-named ones (ragged). Stacking keeps every card consistent. */}
-        <VStack spacing={2} align="flex-start" flex={1} minW={0}>
-          <CategoryBadge category={category} among={among} variant="badge" size="md" />
-
-          <HStack spacing={1} flexWrap="wrap">
-            <Badge
-              bg={category.type === 'income' ? 'income.subtle' : 'expense.subtle'}
-              color={category.type === 'income' ? 'income' : 'expense'}
-              fontSize="xs"
-            >
-              {category.type === 'income' ? t('income') : t('expense')}
-            </Badge>
-            {/* No "Default" badge: with every seeded category predefined it printed on
-                each card (pure noise) and wrapped the badge row on narrow desktops.
-                Predefined vs custom is already signalled by the absence of edit/delete. */}
-            {isShared && (
-              <Badge bg="accent.subtle" color="accent" fontSize="xs">
-                {t('sharedLabel')}
-              </Badge>
-            )}
-          </HStack>
-        </VStack>
-
-        {/* Actions: share toggle (any own category, incl. default) + edit/delete (custom only) */}
-        {(showShareToggle || !category.is_predefined) && (
-          <HStack
-            className="cat-actions"
-            spacing={1}
-            opacity={{ base: 1, md: 0 }}
-            transition="opacity 0.2s"
-            flexShrink={0}
-          >
-            {showShareToggle && (
-              <Button
-                size="xs"
-                variant={isShared ? 'solid' : 'outline'}
-                minH={{ base: '44px', md: '28px' }}
-                onClick={() => onToggleShare(category)}
-              >
-                {isShared ? t('stopSharing') : t('shareWithHousehold')}
-              </Button>
-            )}
-            {!category.is_predefined && (
-              <>
-                <IconButton
-                  aria-label={t('editCategoryAriaLabel')}
-                  icon={<EditIcon />}
-                  size="sm"
-                  variant="ghost"
-                  minW={{ base: '44px', md: '32px' }}
-                  minH={{ base: '44px', md: '32px' }}
-                  onClick={() => onEdit(category)}
-                />
-                <IconButton
-                  aria-label={t('deleteCategoryAriaLabel')}
-                  icon={<DeleteIcon />}
-                  size="sm"
-                  variant="ghost"
-                  color="expense"
-                  minW={{ base: '44px', md: '32px' }}
-                  minH={{ base: '44px', md: '32px' }}
-                  _hover={{ bg: 'expense.subtle' }}
-                  onClick={() => onDelete(category)}
-                />
-              </>
-            )}
-          </HStack>
-        )}
-      </HStack>
-
-      {/* Story 16.3: current-month spend on OWN expense cards without a set budget
-          (budgeted cards show spend-vs-budget in their budget line below). Only render
-          when spend is actually known — the endpoint omits categories with no spend,
-          so `undefined` means "loading / errored / nothing spent"; showing €0.00
-          there would zero-fill an unknowable value (degradation policy). */}
-      {category.type === 'expense' &&
-        category.isOwn !== false &&
-        !budget &&
-        spent !== undefined && (
-          <HStack mt={3} justify="space-between" spacing={2}>
-            <Text
-              fontSize="2xs"
-              color="fg.subtle"
-              textTransform="uppercase"
-              letterSpacing="wide"
-              fontWeight="semibold"
-              noOfLines={1}
-              minW={0}
-            >
-              {t('spentThisMonth')}
-            </Text>
-            <Text
-              className="tnum"
-              fontFamily="heading"
-              fontWeight={600}
-              color="expense"
-              fontSize="sm"
-              flexShrink={0}
-            >
-              {formatCurrency(spent, locale, currencyCode)}
-            </Text>
-          </HStack>
-        )}
-
-      {/* D1 (17-5): budgets are set on /budgets. A budgeted card keeps one line of progress,
-          a link there; your own expense card without one links to setting it. */}
-      {canBudget && (
-        <CategoryBudgetLine
-          category={category}
-          among={among}
-          budget={budget}
-          currencyCode={currencyCode}
-        />
-      )}
-    </Box>
-  );
-}
-
-/**
- * D1 (17-5): the budget line of a category card. Budgets are set and changed on /budgets; a
- * budgeted card shows its progress in one line, as a link there, and your own expense card
- * without a budget links to setting one for it.
- */
-function CategoryBudgetLine({
-  category,
-  among,
-  budget,
-  currencyCode,
-}: {
-  category: Category;
-  /** The list it is shown in (for the shown name). */
-  among: Category[];
-  budget: BudgetSummary | null;
-  currencyCode: string;
-}) {
-  const locale = useAppLocale();
-  const t = useTranslations('budgets');
-  const categoryName = useCategoryName()(category, among);
-
-  if (!budget) {
-    return (
-      <ChakraLink
-        as={NextLink}
-        href={`/budgets?set=${encodeURIComponent(category.id)}`}
-        color="accent"
-        fontSize="sm"
-        fontWeight="medium"
-        display="inline-flex"
-        alignItems="center"
-        minH="44px"
-        mt={1}
-      >
-        {t('setBudget')}
-        {/* Each card's link has its own name (WCAG 2.4.4): a card is not a context a screen
-            reader gives. The name only, in „…“ as names are written. */}
-        <VisuallyHidden> „{categoryName}“</VisuallyHidden>
-      </ChakraLink>
-    );
-  }
-
-  return (
-    <ChakraLink
-      as={NextLink}
-      href="/budgets"
-      display="block"
-      mt={3}
-      py={1}
-      minH="44px"
-      _hover={{ textDecoration: 'none' }}
-    >
-      {/* The name of the link starts with the usage sentence; the bar is that sentence drawn. */}
-      <VisuallyHidden>
-        {t('progressAriaLabel', { name: categoryName, pct: budget.pct_used })}
-      </VisuallyHidden>
-      <Flex justify="space-between" align="center" mb={1} gap={2}>
-        <Text fontSize="xs" color="fg.muted">
-          {t('spentOfLimit', {
-            spent: formatCurrency(budget.spent, locale, currencyCode),
-            limit: formatCurrency(budget.limit_amount, locale, currencyCode),
-          })}
-        </Text>
-        {budget.status === 'over' && (
-          <Text fontSize="xs" color="expense">
-            {t('overBy', {
-              amount: formatCurrency(Math.abs(budget.remaining), locale, currencyCode),
-            })}
-          </Text>
-        )}
-      </Flex>
-      <Progress
-        aria-hidden
-        value={Math.min(budget.pct_used, 100)}
-        size="sm"
-        borderRadius="full"
-        colorScheme={BUDGET_STATUS_COLOR[budget.status]}
-      />
-    </ChakraLink>
   );
 }
 

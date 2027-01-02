@@ -12,9 +12,7 @@
  *  - the editor is gone from the cards (D1): your own expense card without a
  *    budget links to /budgets?set=<id>, and no card sets or edits one itself.
  *
- * The real SWR fetcher runs against a mocked `fetch` (branch by URL); the three
- * non-lazy TabPanels each mount the list, so every card's text appears more than
- * once — assertions use *AllByText.
+ * The real SWR fetcher runs against a mocked `fetch` (branch by URL).
  */
 
 import React from 'react';
@@ -70,6 +68,11 @@ const cat = (over: Partial<Category>): Category => ({
   isOwn: true,
   created_at: '2026-01-01T00:00:00Z',
   ...over,
+});
+
+// Chakra's Menu scrolls its list back to the top when it closes; jsdom has no scrollTo.
+beforeAll(() => {
+  Element.prototype.scrollTo = jest.fn();
 });
 
 beforeEach(() => {
@@ -296,6 +299,57 @@ describe('Categories page — "?new=1" deep link', () => {
   });
 });
 
+describe('Categories page — the menu of a card (17-10)', () => {
+  const menuOf = async (name: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: `menu „${name}“` }));
+    return (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
+  };
+
+  it('in a household: your own category can be edited, shared and deleted', async () => {
+    mockHousehold = { household: { id: 'h1' } };
+    mockCategories = [cat({ name: asStoredName('Coffee') })];
+    renderPage();
+    expect(await menuOf('Coffee')).toEqual(['edit', 'shareWithHousehold', 'delete']);
+  });
+
+  it('a shared one offers to stop, says it is shared, and sends that', async () => {
+    mockHousehold = { household: { id: 'h1' } };
+    mockCategories = [cat({ name: asStoredName('Coffee'), household_id: 'h1' })];
+    renderPage();
+    expect(await screen.findByText('expense · sharedLabel')).toBeInTheDocument();
+    expect(await menuOf('Coffee')).toEqual(['edit', 'stopSharing', 'delete']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'stopSharing' }));
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/categories/c/share',
+        expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ shared: false }) })
+      )
+    );
+  });
+
+  it('a ready category can only be shared; without a household it has no menu', async () => {
+    mockHousehold = { household: { id: 'h1' } };
+    mockCategories = [cat({ name: asStoredName('Dining'), is_predefined: true })];
+    const { unmount } = renderPage();
+    expect(await menuOf('Dining')).toEqual(['shareWithHousehold']);
+    unmount();
+    mockHousehold = { household: null };
+    renderPage();
+    await screen.findByText('Dining');
+    expect(screen.queryByRole('button', { name: /^menu / })).not.toBeInTheDocument();
+  });
+
+  it("another member's category: no sharing of it", async () => {
+    mockHousehold = { household: { id: 'h1' } };
+    mockCategories = [
+      cat({ name: asStoredName('Theirs'), is_predefined: true, isOwn: false, household_id: 'h1' }),
+    ];
+    renderPage();
+    await screen.findByText('Theirs');
+    expect(screen.queryByRole('button', { name: /^menu / })).not.toBeInTheDocument();
+  });
+});
+
 describe('Categories page — delete with reassignment (in-use category)', () => {
   it('prompts to reassign transactions on 409, then deletes with the chosen target', async () => {
     // A custom (deletable) expense category + a predefined expense category to move into.
@@ -332,8 +386,10 @@ describe('Categories page — delete with reassignment (in-use category)', () =>
     renderPage();
     await screen.findAllByText('Coffee');
 
-    // Open the delete confirm for Coffee (custom card has a delete button).
-    fireEvent.click(screen.getAllByRole('button', { name: 'deleteCategoryAriaLabel' })[0]!);
+    // Open the delete confirm for Coffee, from its menu. Dining, a ready category, has no menu.
+    expect(screen.getAllByRole('button', { name: /^menu / })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'menu „Coffee“' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'delete' }));
     // First confirm attempt.
     fireEvent.click(await screen.findByRole('button', { name: 'deleteAnyway' }));
 
