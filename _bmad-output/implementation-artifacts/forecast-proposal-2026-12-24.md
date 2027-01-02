@@ -465,7 +465,7 @@ The settings text: „Известяване, когато разходите в
 
 **Rejected:** a test that ties the script to the engine: the script is a one-off measurement, and two reviewers rebuilt its figures.
 
-**The floor, measured (C4, not built).** Mean error over the same 300 sets, C2 / C3 (built) / C4:
+**The floor, measured (C4; not built at that point, built on 2027-01-02, see below).** Mean error over the same 300 sets, C2 / C3 (built) / C4:
 
 | | Day 5 | Day 15 | Day 25 |
 | --- | --- | --- | --- |
@@ -476,3 +476,23 @@ The settings text: „Известяване, когато разходите в
 Better at day 15, slightly worse at day 25 (a bill really lower than usual by more than 20% keeps its old figure). The sets have no small extra payment, the case it is mainly for.
 
 **After the fixes:** 6 mutants, each red in its own test, and a control: `Tests:       357 passed, 357 total`.
+
+### The 80% floor: Niki's decision, 2027-01-02 (C4, in the app)
+
+"A bill is complete when this month has at least as many payments as the highest count in the 3 months before AND at least 80% of the usual amount is spent."
+
+Built in `isCompleteBill()`: 10 € before a rent of 650 leaves the forecast at 650; exactly 80% (520) is complete; 519.99 is not.
+
+The same backtest, run again with the same rows and sets. The SQL gained the variant and was compared with the script on the synthetic rows: 63 figures, 0 differences.
+
+| Mean error, main (C2) / count only (C3) / with the 80% (C4) | Day 5 | Day 15 | Day 25 |
+| --- | --- | --- | --- |
+| production, total (read-only, 13 person-months, 2 people) | 1420.25 / 1420.25 / 1420.25 | 1068.93 / 1068.93 / 1068.93 | 226.82 / 226.82 / 226.82 |
+| 300 synthetic sets, **bills only**, total | 5.87 / 5.87 / 5.87 | 4.50 / 4.01 / 3.55 | 3.98 / 2.52 / 2.79 |
+| 300 synthetic sets, bills only, per category | 3.25 / 3.25 / 3.25 | 2.49 / 2.22 / 1.97 | 2.21 / 1.40 / 1.55 |
+| 300 synthetic sets, all categories, total | 117.86 / 117.87 / 117.86 | 92.35 / 92.45 / 92.30 | 54.97 / 54.85 / 54.87 |
+| the script's single default set, total | 118.67 / 118.44 / 118.44 | 101.15 / 103.21 / 101.64 | 56.69 / 57.13 / 56.79 |
+
+**Not worse than main for bills: better at day 15 and day 25, equal at day 5.** Against the count alone it is better at day 15 and a little worse at day 25: a bill that really came to less than 80% of the usual is now expected in full until the month ends. Production still has no complete bill (2 bill rows a day, 0 complete, 0 where the methods differ), so it says nothing about this rule.
+
+Mutants: see the tally under this line.

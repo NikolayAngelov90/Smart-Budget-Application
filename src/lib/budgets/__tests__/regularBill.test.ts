@@ -80,7 +80,12 @@ describe('isCompleteBill', () => {
     ['twice a month, one made', twice, [300], false],
     ['twice a month, one made, of nearly all the money', twice, [590], false],
     ['twice a month, both made', twice, [300, 300], true],
-    ['twice in one month of three, one made', [month(600), month(300, 300), month(600)], [600], false],
+    [
+      'twice in one month of three, one made',
+      [month(600), month(300, 300), month(600)],
+      [600],
+      false,
+    ],
     ['not a bill, paid as often', [month(50), month(100), month(150)], [100], false],
     ['no history', [month(), month(), month()], [1], false],
   ])('%s', (_what, history, paid, complete) => {
