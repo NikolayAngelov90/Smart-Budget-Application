@@ -40,6 +40,8 @@ const LIT = {
   '/dashboard': ['/dashboard', true],
   '/transactions': ['/transactions', true],
   '/goals': ['/goals', true],
+  '/goals/wishlist': ['/goals', false],
+  '/goals/what-if': ['/goals', false],
   '/household': ['/household', true],
   '/household/members': ['/household', false],
   '/insights': ['/dashboard', false],

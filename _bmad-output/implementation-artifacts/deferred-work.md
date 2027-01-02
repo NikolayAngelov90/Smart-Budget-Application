@@ -1130,10 +1130,17 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   status: OPEN, for Niki to schedule (a small change on the home page: open the form when `action=add-transaction`).
 - source_spec: `_bmad-output/implementation-artifacts/17-4-insights-hub-and-pages.md`
   summary: Subscriptions and the what-if simulator do not link to each other yet (spec section 5).
-  status: OPEN, with 17-8 (the simulator gets its tab).
+  status: DONE 2027-01-02 (`17-8-goals-in-three-tabs.md`).
 - source_spec: `_bmad-output/implementation-artifacts/17-4-insights-hub-and-pages.md`
   summary: Insight analytics count views of the feed (/insights/all) only, not of the hub.
   status: OPEN, an analytics decision.
+
+## Found in 17-8 (2027-01-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/17-8-goals-in-three-tabs.md`
+  summary: **„Back“ changes the address but not the page, after a full page load of `/budgets?set=…` or of `/dashboard` with a parameter it removes.** The page clears its address with `replaceState(null, …)` before the router listens, which drops the router's state of that entry. A tap inside the app is not affected.
+  evidence: proven on `/goals?new=1` by `goals-look.mjs` (fixed there with `window.history.state`); the same call is in `src/app/budgets/page.tsx` and `src/app/dashboard/page.tsx`. `/categories?new=1`: with 17-10.
+  status: OPEN, small.
 
 ## Deferred from: code review of 17-7-household-hub (2027-01-01)
 

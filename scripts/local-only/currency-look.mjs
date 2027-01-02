@@ -66,7 +66,7 @@ const AREAS = [
   },
   {
     area: 'the wishlist',
-    page: '/goals',
+    page: '/goals/wishlist',
     read: async (page) => ({
       balanceAfter: money(
         (await page.getByText(/^Салдо за месеца след покупката: /).innerText()).split(': ')[1]
@@ -75,7 +75,7 @@ const AREAS = [
   },
   {
     area: 'what-if',
-    page: '/goals',
+    page: '/goals/what-if',
     read: async (page) => {
       const simulator = page.getByRole('region', { name: 'Симулатор „Какво ако“' });
       await simulator.getByText(/^~/).first().waitFor({ timeout: 1000 });

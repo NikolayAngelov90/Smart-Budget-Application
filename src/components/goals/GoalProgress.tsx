@@ -7,7 +7,7 @@
  * Visual progress bar showing current vs target amount for a savings goal.
  */
 
-import { Badge, Box, Progress, Text } from '@chakra-ui/react';
+import { Badge, Box, Flex, Progress, Text } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { useAppLocale } from '@/i18n/useAppLocale';
@@ -34,22 +34,22 @@ export function GoalProgress({ currentAmount, targetAmount, currency, label }: G
         colorScheme="brand"
         borderRadius="full"
         size="sm"
-        mb={1}
+        mb={2}
         aria-label={label}
       />
-      <Text fontSize="xs" color="fg.muted">
-        {formatAmount(currentAmount, currency, locale)} /{' '}
-        {formatAmount(targetAmount, currency, locale)}
-      </Text>
-      {isCompleted ? (
-        <Badge colorScheme="income" mt={1}>
-          {t('completed')}
-        </Badge>
-      ) : (
-        <Text fontSize="xs" color="fg.subtle" mt={1}>
-          {t('progress', { percentage })}
+      <Flex justify="space-between" align="baseline" flexWrap="wrap" columnGap={3}>
+        <Text fontSize="sm" color="fg">
+          {formatAmount(currentAmount, currency, locale)} /{' '}
+          {formatAmount(targetAmount, currency, locale)}
         </Text>
-      )}
+        {isCompleted ? (
+          <Badge colorScheme="income">{t('completed')}</Badge>
+        ) : (
+          <Text fontSize="xs" color="fg.muted">
+            {t('progress', { percentage })}
+          </Text>
+        )}
+      </Flex>
     </Box>
   );
 }

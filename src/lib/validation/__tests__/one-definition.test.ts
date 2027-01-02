@@ -43,7 +43,7 @@ const NAME_WRITERS: Array<[file: string, mustCall: RegExp]> = [
   ['src/components/common/OnboardingModal.tsx', /optionalNameSchema\('displayName'\)/],
   ['src/components/household/HouseholdCreateCard.tsx', /checkName\(name, 'household'\)/],
   ['src/components/household/SharedGoalsCard.tsx', /checkName\(name, 'sharedGoal'\)/],
-  ['src/components/goals/WishlistSection.tsx', /checkName\(name, 'wishlistItem'\)/],
+  ['src/components/goals/WishForm.tsx', /checkName\(name, 'wishlistItem'\)/],
   [
     'src/components/values/ValuesPlanSection.tsx',
     /checkName\(newName, 'value'\)[\s\S]*checkName\(rawName, 'value'\)/,
@@ -70,6 +70,8 @@ const NO_NAME_CHECK: Record<string, string> = {
     'sends the display name OnboardingModal already normalised with the shared rule; the API checks it again',
   'src/app/transactions/page.tsx': 'creates transactions, no name',
   'src/components/goals/GoalCard.tsx': 'celebrates and deletes a goal, no name',
+  'src/components/goals/WishlistSection.tsx':
+    'marks a wish bought or removed; a new one goes through WishForm',
   'src/components/household/PendingInviteBanner.tsx': 'accepts an invitation (a token only)',
   'src/components/household/TransparencyPresetCard.tsx': 'changes the transparency preset, no name',
   'src/components/settings/ProfilePictureUpload.tsx': 'sets or clears the picture URL, no name',

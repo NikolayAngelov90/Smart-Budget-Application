@@ -159,11 +159,13 @@ const CONTRACT: Block[] = [
   { block: 'BudgetEditor', routes: ['/budgets'] },
   { block: 'SetBudgetButton', routes: ['/budgets'] },
   { block: 'CategoryBudgetLine', routes: ['/categories'] },
-  // /goals
+  // /goals, three tabs, each its own page (17-8)
+  { block: 'GoalsFrame', routes: ['/goals', '/goals/wishlist', '/goals/what-if'] },
   { block: 'GoalCard', routes: ['/goals'] },
   { block: 'GoalForm', routes: ['/goals'] },
-  { block: 'WishlistSection', routes: ['/goals'] },
-  { block: 'WhatIfSimulator', routes: ['/goals'] },
+  { block: 'WishlistSection', routes: ['/goals/wishlist'] },
+  { block: 'WishForm', routes: ['/goals/wishlist'] },
+  { block: 'WhatIfSimulator', routes: ['/goals/what-if'] },
   // /insights: the Анализи hub (17-4); the feed is /insights/all. (AIInsightCard is the card
   // inside AIBudgetCoach and InsightsPageContent, not a block.)
   { block: 'Insights hub: the topics', marker: /=\s*useInsightsTopics\(\)/, routes: ['/insights'] },
@@ -460,6 +462,7 @@ describe('every page can be reached from its hub or the navigation', () => {
   const HUBS: Record<string, string[]> = {
     '/settings/': [path.join(APP, '(dashboard)', 'settings', 'page.tsx')],
     '/household/': [path.join(APP, 'household', 'page.tsx')],
+    '/goals/': [path.join(SRC, 'components', 'goals', 'GoalsFrame.tsx')],
     // The Анализи hub links each topic through its id in SECTIONS (`/insights/${id}`).
     '/insights/': [
       path.join(APP, 'insights', 'page.tsx'),

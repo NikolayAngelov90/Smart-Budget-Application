@@ -50,6 +50,8 @@ export const SIGNED_IN = [
   '/categories',
   '/budgets',
   '/goals',
+  '/goals/wishlist',
+  '/goals/what-if',
   '/insights',
   '/insights/all',
   '/insights/categories',

@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * WhatIfSimulator Component — Story 14.4 (FR16)
+ * WhatIfSimulator Component — Story 14.4 (FR16); 17-8: the tab Симулатор (/goals/what-if)
  *
- * Exploratory "What If" savings simulator on the goals page: per-category
+ * Exploratory "What If" savings simulator: per-category
  * reduction sliders (0–100% of the 3-month average) and cancel-subscription
  * toggles, with LIVE client-side projection via whatIfEngine on every change
  * (UX spec: "Live calculation, no save"). Nothing is persisted or applied —
@@ -22,7 +22,7 @@ import {
   Checkbox,
   Divider,
   Flex,
-  Heading,
+  Link as ChakraLink,
   Skeleton,
   Slider,
   SliderFilledTrack,
@@ -34,10 +34,12 @@ import {
   Text,
   VStack,
 } from '@chakra-ui/react';
+import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useWhatIf } from '@/lib/hooks/useWhatIf';
 import { NotYetConverted } from '@/components/common/NotYetConverted';
 import { computeWhatIfProjection } from '@/lib/ai/whatIfEngine';
+import { NARROW_PAGE } from '@/lib/utils/largeText';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
@@ -45,6 +47,7 @@ import { useCategoryName } from '@/lib/hooks/useCategoryName';
 export function WhatIfSimulator() {
   const locale = useAppLocale();
   const t = useTranslations('whatIf');
+  const tHub = useTranslations('insightsHub');
   const shownName = useCategoryName();
   const { data, error, isLoading } = useWhatIf();
   // The currency the amounts ARE in, as the server says.
@@ -96,11 +99,8 @@ export function WhatIfSimulator() {
   };
 
   return (
-    <Box as="section" aria-label={t('title')} mt={{ base: 10, md: 12 }}>
-      <Heading as="h2" fontSize={{ base: '1.25rem', lg: '1.5rem' }} color="fg" mb={1}>
-        {t('title')}
-      </Heading>
-      <Text fontSize="sm" color="fg.subtle" mb={4}>
+    <Box as="section" aria-label={t('title')}>
+      <Text fontSize="sm" color="fg.muted" mb={4}>
         {t('subtitle')}
       </Text>
 
@@ -127,7 +127,7 @@ export function WhatIfSimulator() {
 
       {data && data.hasData && (
         <Card>
-          <CardBody>
+          <CardBody sx={{ [NARROW_PAGE]: { p: 2 } }}>
             <Flex direction={{ base: 'column', lg: 'row' }} gap={{ base: 6, lg: 8 }}>
               {/* Adjustments column */}
               <VStack align="stretch" spacing={5} flex={2} minW={0}>
@@ -136,7 +136,13 @@ export function WhatIfSimulator() {
                   const reducedTo = category.avg_monthly * (1 - pct / 100);
                   return (
                     <Box key={category.category_id}>
-                      <Flex justify="space-between" align="center" mb={1} gap={2}>
+                      <Flex
+                        justify="space-between"
+                        align="center"
+                        mb={1}
+                        columnGap={2}
+                        flexWrap="wrap"
+                      >
                         <Flex align="center" gap={2} minW={0}>
                           <Box
                             w={2.5}
@@ -146,7 +152,7 @@ export function WhatIfSimulator() {
                             flexShrink={0}
                             aria-hidden="true"
                           />
-                          <Text fontSize="sm" fontWeight="medium" noOfLines={1}>
+                          <Text fontSize="sm" fontWeight="medium" overflowWrap="anywhere">
                             {shownName(category, categories)}
                           </Text>
                         </Flex>
@@ -241,6 +247,19 @@ export function WhatIfSimulator() {
                           </Text>
                         </Checkbox>
                       ))}
+                      <ChakraLink
+                        as={NextLink}
+                        href="/insights/subscriptions"
+                        color="accent"
+                        fontSize="sm"
+                        fontWeight="medium"
+                        alignSelf="flex-start"
+                        display="inline-flex"
+                        alignItems="center"
+                        minH="44px"
+                      >
+                        {tHub('tile.subscriptions')}
+                      </ChakraLink>
                     </VStack>
                   </>
                 )}
@@ -255,6 +274,7 @@ export function WhatIfSimulator() {
                 bg="surface.sunken"
                 borderRadius="md"
                 p={4}
+                sx={{ [NARROW_PAGE]: { p: 2 } }}
                 alignSelf={{ lg: 'flex-start' }}
               >
                 <Stat>

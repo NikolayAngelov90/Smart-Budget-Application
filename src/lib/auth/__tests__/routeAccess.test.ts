@@ -37,6 +37,8 @@ const PROTECTED = [
   '/categories',
   '/dashboard',
   '/goals',
+  '/goals/what-if',
+  '/goals/wishlist',
   '/household',
   '/household/goals',
   '/household/members',
