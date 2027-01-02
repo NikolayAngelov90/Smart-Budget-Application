@@ -22,3 +22,29 @@ There is no "leave" button in the app: a person leaves when the admin removes th
 `one-household.rls.test.ts`, through the app's own functions. Without the rule 3 of its 6 tests fail (the second membership, two invitations at once, two households created at once); with it: `Tests:       6 passed, 6 total`. Each "at once" case runs 5 times.
 
 The whole database suite found one test that put a person in two households (`account-deletion`, test 20, case 10). It now stages its second transfer by hand; what it checks is unchanged.
+
+## Review, 2027-01-02: four layers over both PRs, triage written before the fixes
+
+**Fix in the app PR:**
+
+1. The log could say "rolled back" right after "rollback failed".
+2. The message waited for the household to be read again; on a slow connection it came late or not at all. The message goes first.
+3. With two invitations listed, the second could be accepted while the first was under way, and would now be refused. Its button waits.
+4. Nothing tested that /join and the banner treat only THIS refusal as "already in a household", nor that a refused invitation stays open.
+5. "Nothing in the database stops that" in `invitationService.ts` would become false with this migration.
+
+**Fix in the migration PR:**
+
+6. Two tests said more than they did: after the creator's account deletion the new owner invites someone who joins, and the deleted person registers again and joins a household. Now they do it.
+7. Creating and accepting at the same moment was not tested, nor the two invitations' state after the race.
+8. No `lock_timeout`, where the other migrations have one. The table's comment still said the service enforces the rule.
+9. The board had two older lines about the same gap. This record left out the counts, the writers that only change other columns, and that an owner cannot leave.
+
+**Rejected:**
+
+- The two parts must not be one PR: they are two.
+- "Two households at once" does not check WHICH error the loser gets: on this branch it is still the old one, because the app part is not in it. Checked with both branches merged locally (see the proof).
+- Another refusal on /join (used, expired) keeps the „Приеми“ button: it was so before, with its own clear text.
+- One database function for the household and its first member: a bigger change than asked. Production has 0 households with no member today.
+- PostgREST may now see the relation as one-to-one: `user_id` points to `auth.users`, which the API does not expose, so no query of ours can embed it.
+- The older unique (household, person) stays: it is harmless, and dropping it is not asked for.
