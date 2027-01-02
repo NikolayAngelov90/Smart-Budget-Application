@@ -23,6 +23,7 @@ import { useTranslations } from 'next-intl';
 import { CategoryBadge } from '@/components/categories/CategoryBadge';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
 import { useAppLocale } from '@/i18n/useAppLocale';
+import { NO_CATEGORY_ID } from '@/lib/categories/noCategory';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
@@ -82,7 +83,9 @@ export function FilterBreadcrumbs() {
   }
 
   // Find category by ID
-  const category = categoryId ? data?.data?.find((c) => c.id === categoryId) : null;
+  // (null: the filter for the transactions whose category the person cannot read)
+  const category =
+    categoryId === NO_CATEGORY_ID ? null : data?.data?.find((c) => c.id === categoryId);
 
   // Format month display
   let monthFormatted: string | null = null;
@@ -110,7 +113,7 @@ export function FilterBreadcrumbs() {
         </Text>
 
         {/* Category filter */}
-        {category && <CategoryBadge category={category} variant="badge" size="sm" />}
+        {category !== undefined && <CategoryBadge category={category} variant="badge" size="sm" />}
 
         {/* Month filter */}
         {monthFormatted && (

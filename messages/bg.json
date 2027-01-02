@@ -575,7 +575,8 @@
     "gift": "Подаръци",
     "savings": "Спестявания",
     "default": "{name} (стандартна)",
-    "shared": "{name} (обща)"
+    "shared": "{name} (обща)",
+    "none": "Без категория"
   },
   "insights": {
     "title": "Анализи",
@@ -936,7 +937,6 @@
     "createdAt": "Записана на",
     "income": "приход",
     "expense": "разход",
-    "unknownCategory": "Неизвестна категория",
     "reportTitle": "Месечен финансов отчет: {month}",
     "summary": "Обобщение",
     "metric": "Показател",

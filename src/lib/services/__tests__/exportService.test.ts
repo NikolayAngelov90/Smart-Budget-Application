@@ -227,7 +227,7 @@ describe('exportTransactionsToCSV', () => {
     expect(csvData[0]!.Amount).toContain('123.46');
   });
 
-  // Test missing category handling (category.name fallback to "Unknown")
+  // Test missing category handling ("No category", noCategory.ts)
   test('handles missing category gracefully', async () => {
     const transactions = [
       {
@@ -246,7 +246,7 @@ describe('exportTransactionsToCSV', () => {
     await exportTransactionsToCSV(transactions, undefined, 'EUR', 'en', t);
 
     const csvData = mockUnparse.mock.calls[0]![0] as CSVRowData[];
-    expect(csvData[0]!.Category).toBe('Unknown');
+    expect(csvData[0]!.Category).toBe('No category');
   });
 
   // AC-8.1.5: Test transactions sorted by date (newest first) - this is handled by API, but verify we preserve order

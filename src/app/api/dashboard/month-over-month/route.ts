@@ -14,6 +14,7 @@ import { toLocalISODate } from '@/lib/utils/date';
 import { storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
 import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import { NO_CATEGORY, readableOrNone } from '@/lib/categories/noCategory';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 // Force dynamic rendering and disable caching for real-time data
@@ -22,7 +23,8 @@ export const revalidate = 0;
 
 export interface CategoryChangeData {
   categoryId: string;
-  categoryName: StoredCategoryName;
+  /** Null: the expenses whose category the person cannot read (noCategory.ts). */
+  categoryName: StoredCategoryName | null;
   categoryKey?: SystemCategoryKey | null;
   /** False when another member shares it. */
   isOwn?: boolean;
@@ -122,21 +124,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch previous month data' }, { status: 500 });
     }
 
-    // The stored base amounts per category, through the one shared computation
-    const byCategory = (rows: typeof currentTransactions) =>
-      storedTotalsBy(rows, baseCurrency, (row) => row.category_id);
-    const currentMap = byCategory(currentTransactions);
-    const previousMap = byCategory(previousTransactions);
-    const pendingCount = [...currentMap.values(), ...previousMap.values()].reduce(
-      (count, { pending }) => count + pending,
-      0
-    );
-
     // Get all unique category IDs
-    const categoryIds = new Set([
-      ...Array.from(currentMap.keys()),
-      ...Array.from(previousMap.keys()),
-    ]);
+    const categoryIds = new Set(
+      [...currentTransactions, ...previousTransactions].map((row) => row.category_id)
+    );
 
     // Fetch category details
     const { data: categories, error: categoriesError } = await supabase
@@ -149,10 +140,21 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch categories' }, { status: 500 });
     }
 
+    // The stored base amounts per category, through the one shared computation
+    const readable = readableOrNone(categories);
+    const byCategory = (rows: typeof currentTransactions) =>
+      storedTotalsBy(readable(rows), baseCurrency, (row) => row.category_id);
+    const currentMap = byCategory(currentTransactions);
+    const previousMap = byCategory(previousTransactions);
+    const pendingCount = [...currentMap.values(), ...previousMap.values()].reduce(
+      (count, { pending }) => count + pending,
+      0
+    );
+
     // Calculate changes and filter to significant ones (>20%)
     const changes: CategoryChangeData[] = [];
 
-    for (const category of categories || []) {
+    for (const category of [...categories, NO_CATEGORY]) {
       const current = currentMap.get(category.id);
       const previous = previousMap.get(category.id);
       if (current?.pending || previous?.pending) continue; // counted, not compared
@@ -176,7 +178,7 @@ export async function GET(request: NextRequest) {
           categoryId: category.id,
           categoryName: category.name,
           categoryKey: category.system_key,
-          isOwn: category.user_id === user.id,
+          ...('user_id' in category && { isOwn: category.user_id === user.id }),
           categoryColor: category.color,
           currentAmount,
           previousAmount,

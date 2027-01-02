@@ -4,7 +4,7 @@ import { categoryName, type NamedCategory } from '@/lib/categories/categoryName'
 
 /** categoryName() in the language the app is in. */
 export function useCategoryName(): (
-  category: NamedCategory,
+  category: NamedCategory | null,
   among?: readonly NamedCategory[]
 ) => string {
   const locale = useAppLocale();

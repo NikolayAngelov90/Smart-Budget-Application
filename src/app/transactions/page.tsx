@@ -88,6 +88,7 @@ import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import { sortByCategoryName, type StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import { NO_CATEGORY_ID, type TransactionCategory } from '@/lib/categories/noCategory';
 
 // Types
 interface Category {
@@ -112,7 +113,7 @@ interface Transaction {
   base_rate: number | null;
   exchange_rate?: number | null; // Story 10-6
   created_at: string;
-  category: Category;
+  category: TransactionCategory | null;
 }
 
 interface TransactionResponse {
@@ -329,6 +330,14 @@ function TransactionsContent() {
     ? categoriesResponse
     : categoriesResponse?.data || [];
 
+  // The filter offers "No category" only to a person who has such transactions
+  // (lib/categories/noCategory.ts): their number, from the filter itself.
+  const { data: withoutCategory, mutate: recountWithoutCategory } = useSWR<TransactionResponse>(
+    `/api/transactions?category=${NO_CATEGORY_ID}&limit=1`,
+    fetcher
+  );
+  const offersNoCategory = categoryFilter === NO_CATEGORY_ID || (withoutCategory?.count ?? 0) > 0;
+
   // AC-10.8.4: Pull-to-refresh
   const { containerRef: pullToRefreshRef, isRefreshing } = usePullToRefresh(
     useCallback(async () => {
@@ -456,6 +465,7 @@ function TransactionsContent() {
   // Handle successful edit
   const handleEditSuccess = () => {
     mutate(); // Refresh transactions list
+    void recountWithoutCategory(); // the edit may have given one a category
     setEditingTransaction(null);
   };
 
@@ -490,8 +500,10 @@ function TransactionsContent() {
       onDeleteAlertClose();
       setDeletingTransaction(null);
 
-      // Store deleted transaction for undo
+      // The request goes out after 5 seconds; until then Undo only has to stop it.
       let isUndone = false;
+      // Once it is sent: whether the transaction was deleted.
+      let deletion: Promise<boolean> | null = null;
 
       // Show success toast with undo button
       toast({
@@ -514,8 +526,21 @@ function TransactionsContent() {
                   isUndone = true;
                   onClose();
 
-                  // Restore transaction via POST (recreate)
                   try {
+                    // Nothing was deleted yet: the list shows it again. This is also the
+                    // only way back for a transaction whose category the person cannot
+                    // read, which could not be created again.
+                    if (!deletion || !(await deletion)) {
+                      await mutate();
+                      toast({
+                        title: t('transactionRestored'),
+                        status: 'success',
+                        duration: 2000,
+                      });
+                      return;
+                    }
+
+                    // Too late (the toast stays open under a pointer): create it again
                     const response = await fetch('/api/transactions', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
@@ -561,10 +586,7 @@ function TransactionsContent() {
       });
 
       // Set timeout to actually delete after 5 seconds
-      setTimeout(async () => {
-        if (isUndone) return;
-
-        // Actually delete from server
+      const sendDelete = async (): Promise<boolean> => {
         try {
           const response = await fetch(`/api/transactions/${transactionToDelete.id}`, {
             method: 'DELETE',
@@ -576,6 +598,7 @@ function TransactionsContent() {
 
           // Revalidate to ensure consistency
           mutate();
+          return true;
         } catch (error) {
           console.error('Error deleting transaction:', error);
           // Rollback optimistic update
@@ -586,7 +609,11 @@ function TransactionsContent() {
             status: 'error',
             duration: 5000,
           });
+          return false;
         }
+      };
+      setTimeout(() => {
+        if (!isUndone) deletion = sendDelete();
       }, 5000);
     } catch (error) {
       console.error('Error in delete flow:', error);
@@ -887,6 +914,9 @@ function TransactionsContent() {
                           {shownName(category, categories)}
                         </option>
                       ))}
+                      {offersNoCategory && (
+                        <option value={NO_CATEGORY_ID}>{shownName(null)}</option>
+                      )}
                     </Select>
                   </FormControl>
 

@@ -19,12 +19,8 @@ import { APP_SHORT_NAME } from '@/lib/pwa/appName';
 import { formatCurrency, intlLocale } from '@/lib/utils/currency';
 import type { SupportedLocale } from '@/i18n/config';
 import { getDateLocale } from '@/lib/utils/dateFormatter';
-import {
-  categoryName,
-  uniqueCategories,
-  type StoredCategoryName,
-} from '@/lib/categories/categoryName';
-import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import { categoryName, uniqueCategories } from '@/lib/categories/categoryName';
+import type { TransactionCategory } from '@/lib/categories/noCategory';
 import { storedBaseAmount } from '@/lib/money/periodTotals';
 
 const CSV_UTF8_BOM = '\uFEFF';
@@ -122,14 +118,7 @@ export interface TransactionWithCategory {
   base_currency: string | null;
   base_rate: number | null;
   created_at: string;
-  category: {
-    id: string;
-    name: StoredCategoryName;
-    system_key?: SystemCategoryKey | null;
-    isOwn?: boolean;
-    color: string;
-    type: 'income' | 'expense';
-  } | null;
+  category: TransactionCategory | null;
 }
 
 /**
@@ -249,10 +238,8 @@ export async function buildTransactionsCsv(
         // Type: income or expense
         [t('type')]: t(tx.type),
 
-        // The category can be one the person no longer sees
-        [t('category')]: tx.category
-          ? categoryName(tx.category, locale, among)
-          : t('unknownCategory'),
+        // "No category" for one the person cannot read
+        [t('category')]: categoryName(tx.category, locale, among),
 
         // AC-8.1.7: Amount formatted with transaction's currency
         [t('amount')]: formatCurrency(tx.amount, locale, tx.currency),

@@ -20,7 +20,7 @@ import { SYSTEM_CATEGORY_NAMES, type SystemCategoryKey } from '@/lib/categories/
 // Only these texts reach the browser: each file is read through one static path.
 const TEXTS = { en: en.categoryNames, bg: bg.categoryNames } satisfies Record<
   SupportedLocale,
-  Record<SystemCategoryKey | 'default' | 'shared', string>
+  Record<SystemCategoryKey | 'default' | 'shared' | 'none', string>
 >;
 
 declare const stored: unique symbol;
@@ -36,23 +36,28 @@ export const storedName = (name: StoredCategoryName): string => name as unknown 
 export const asStoredName = (name: string): StoredCategoryName =>
   name as unknown as StoredCategoryName;
 
-/** What tells a category's name and its marker, in each of the shapes our answers have. */
+/**
+ * What tells a category's name and its marker, in each of the shapes our answers have.
+ * A null name is the row of the expenses whose category the person cannot read
+ * (noCategory.ts): shown as "No category".
+ */
 export type NamedCategory = (
-  | { name: StoredCategoryName; system_key?: SystemCategoryKey | null }
-  | { category_name: StoredCategoryName; category_key?: SystemCategoryKey | null }
-  | { categoryName: StoredCategoryName; categoryKey?: SystemCategoryKey | null }
+  | { name: StoredCategoryName | null; system_key?: SystemCategoryKey | null }
+  | { category_name: StoredCategoryName | null; category_key?: SystemCategoryKey | null }
+  | { categoryName: StoredCategoryName | null; categoryKey?: SystemCategoryKey | null }
 ) & {
   /** False when another member of the household shares it. */
   isOwn?: boolean;
   type?: string;
 };
 
-function parts(category: NamedCategory): [name: string, key: SystemCategoryKey | null | undefined] {
-  if ('category_name' in category) {
-    return [storedName(category.category_name), category.category_key];
-  }
-  if ('categoryName' in category) return [storedName(category.categoryName), category.categoryKey];
-  return [storedName(category.name), category.system_key];
+function parts(
+  category: NamedCategory
+): [name: string | null, key: SystemCategoryKey | null | undefined] {
+  const named = (name: StoredCategoryName | null) => (name === null ? null : storedName(name));
+  if ('category_name' in category) return [named(category.category_name), category.category_key];
+  if ('categoryName' in category) return [named(category.categoryName), category.categoryKey];
+  return [named(category.name), category.system_key];
 }
 
 /**
@@ -62,6 +67,7 @@ function parts(category: NamedCategory): [name: string, key: SystemCategoryKey |
  */
 function translated(category: NamedCategory, locale: SupportedLocale): string | null {
   const [name, key] = parts(category);
+  if (name === null) return null;
   // A key this version does not know (an older app, a newer database) is no key.
   if (!key || !Object.hasOwn(SYSTEM_CATEGORY_NAMES, key)) return null;
   const ours = SYSTEM_CATEGORY_NAMES[key];
@@ -71,17 +77,21 @@ function translated(category: NamedCategory, locale: SupportedLocale): string | 
 }
 
 /**
+ * @param category null: the person cannot read the category of this expense (its owner
+ *   stopped sharing it, or the person left the household). "No category", never an error.
  * @param among the categories this one is shown next to, where the person chooses or
  *   compares. Only there can two equal names confuse, and then OUR category gets an
  *   addition; a name that a person typed is never touched.
  */
 export function categoryName(
-  category: NamedCategory,
+  category: NamedCategory | null,
   locale: SupportedLocale,
   among: readonly NamedCategory[] = []
 ): string {
+  const name = category && parts(category)[0];
+  if (!category || name === null) return TEXTS[locale].none;
   const ours = translated(category, locale);
-  if (ours === null) return parts(category)[0];
+  if (ours === null) return name;
 
   const same = among.filter(
     (other) =>

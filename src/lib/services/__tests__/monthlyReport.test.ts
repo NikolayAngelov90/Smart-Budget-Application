@@ -46,7 +46,7 @@ test('categories and the top 5 from stored amounts; a pending row is in neither'
   expect(data.categories).toEqual([
     { name: 'Food', total: 37.3, percentage: (37.3 / 56.78) * 100, color: '#f00' },
     { name: 'Travel', total: 18.48, percentage: (18.48 / 56.78) * 100, color: '#00f' },
-    { name: 'Unknown', total: 1, percentage: (1 / 56.78) * 100, color: '#gray' },
+    { name: 'Unknown', total: 1, percentage: (1 / 56.78) * 100, color: '#85898A' },
   ]);
   expect(data.topTransactions.map((tx) => [tx.category, tx.base_amount])).toEqual([
     ['Food', 20.2],

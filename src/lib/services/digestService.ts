@@ -20,9 +20,10 @@ import { logger } from '@/lib/utils/logger';
 import type { DigestTopCategory, Json, WeeklyDigest } from '@/types/database.types';
 import { formatAmount } from '@/lib/utils/formatAmount';
 import { ENGLISH_SERVER_COPY } from '@/i18n/config';
-import { asStoredName, categoryName } from '@/lib/categories/categoryName';
+import { categoryName } from '@/lib/categories/categoryName';
 import type { Category } from '@/types/database.types';
 import { currentCategories } from '@/lib/categories/currentCategories';
+import { NO_CATEGORY_COLOR, NO_CATEGORY_ID } from '@/lib/categories/noCategory';
 
 // ============================================================================
 // HELPERS
@@ -41,14 +42,14 @@ export function buildHighlight(
   currency: string
 ): string {
   // Stored English sentences (Phase B, PR 7 moves them to messages).
-  const top = topCats[0] && categoryName(topCats[0], ENGLISH_SERVER_COPY);
+  const top = topCats[0]?.name ? categoryName(topCats[0], ENGLISH_SERVER_COPY) : undefined;
   if (changePct > 15) {
     return `Your spending increased by ${Math.round(changePct)}% — check your ${top ?? 'top'} category.`;
   }
   if (changePct < -15) {
     return `Great job! Spending dropped ${Math.round(Math.abs(changePct))}% vs last week.`;
   }
-  if (topCats[0] && total > 0 && topCats[0].total / total > 0.5) {
+  if (topCats[0] && top && total > 0 && topCats[0].total / total > 0.5) {
     return `${top} made up over 50% of your spending this week.`;
   }
   return `You spent ${formatAmount(total, currency, ENGLISH_SERVER_COPY)} this week across ${topCats.length} categories.`;
@@ -58,7 +59,10 @@ export function buildHighlight(
 // QUERY HELPERS
 // ============================================================================
 
-type DigestCategory = Pick<Category, 'name' | 'color' | 'system_key'>;
+type DigestCategory = Pick<
+  Category,
+  'name' | 'color' | 'system_key' | 'user_id' | 'household_id' | 'visibility_level'
+>;
 
 interface TransactionRow extends StoredAmountRow {
   category_id: string;
@@ -73,7 +77,9 @@ async function fetchWeekSpending(
 ): Promise<TransactionRow[]> {
   const { data, error } = await supabase
     .from('transactions')
-    .select(`category_id, ${STORED_AMOUNT_COLUMNS}, categories(name, color, system_key)`)
+    .select(
+      `category_id, ${STORED_AMOUNT_COLUMNS}, categories(name, color, system_key, user_id, household_id, visibility_level)`
+    )
     .eq('user_id', userId)
     .eq('type', 'expense')
     .gte('date', format(weekStart, 'yyyy-MM-dd'))
@@ -84,16 +90,47 @@ async function fetchWeekSpending(
   return data as unknown as TransactionRow[];
 }
 
-function aggregateByCategory(rows: TransactionRow[], currency: string): DigestTopCategory[] {
-  const categoryOf = new Map(rows.map((row) => [row.category_id, row.categories]));
-  return [...storedTotalsBy(rows, currency, (row) => row.category_id)]
+/**
+ * The cron reads with the service role, past the policies, so it asks itself what the
+ * categories' SELECT policy asks (023_transparency.sql): the person's own category, or one shared (not
+ * private) in the household they are in now. expense-without-category.rls.test.ts compares
+ * the two.
+ */
+async function readableBy(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<(category: DigestCategory) => boolean> {
+  const { data, error } = await supabase
+    .from('household_members')
+    .select('household_id')
+    .eq('user_id', userId);
+  if (error) throw new Error(error.message);
+  const households = new Set((data as { household_id: string }[]).map((m) => m.household_id));
+  return (category) =>
+    category.user_id === userId ||
+    (category.household_id !== null &&
+      category.visibility_level !== 'private' &&
+      households.has(category.household_id));
+}
+
+function aggregateByCategory(
+  rows: TransactionRow[],
+  currency: string,
+  isReadable: (category: DigestCategory) => boolean
+): DigestTopCategory[] {
+  // The expenses whose category the person cannot read are one row, "No category"
+  const readable = (row: TransactionRow) =>
+    row.categories && isReadable(row.categories) ? row.categories : null;
+  const rowOf = (row: TransactionRow) => (readable(row) ? row.category_id : NO_CATEGORY_ID);
+  const categoryOf = new Map(rows.map((row) => [rowOf(row), readable(row)]));
+  return [...storedTotalsBy(rows, currency, rowOf)]
     .map(([category_id, { total }]) => {
       const category = categoryOf.get(category_id);
       return {
         category_id,
-        name: category?.name ?? asStoredName('Unknown'),
+        name: category?.name ?? null,
         system_key: category?.system_key ?? null,
-        color: category?.color ?? '#A0AEC0',
+        color: category?.color ?? NO_CATEGORY_COLOR,
         total,
       };
     })
@@ -124,7 +161,8 @@ export async function generateDigestForUser(
   const prevWeekStart = subWeeks(weekStart, 1);
   const prevWeekEnd = subWeeks(weekEnd, 1);
 
-  const [currentRows, prevRows] = await Promise.all([
+  const [isReadable, currentRows, prevRows] = await Promise.all([
+    readableBy(supabase, userId),
     fetchWeekSpending(supabase, userId, weekStart, weekEnd),
     fetchWeekSpending(supabase, userId, prevWeekStart, prevWeekEnd),
   ]);
@@ -139,7 +177,7 @@ export async function generateDigestForUser(
     return 'waiting';
   }
 
-  const allCategories = aggregateByCategory(currentRows, currency);
+  const allCategories = aggregateByCategory(currentRows, currency, isReadable);
   const topCategories = allCategories.slice(0, 3);
 
   // AC-5 from story: when prevTotal=0 and total>0, use 100 as bounded pct
@@ -208,7 +246,8 @@ export async function getLatestDigest(
   const top = digest.top_categories ?? [];
   const current = await currentCategories(
     supabase,
-    top.map((category) => category.category_id)
+    // "No category" has no id to look up
+    top.flatMap((category) => (category.name === null ? [] : [category.category_id]))
   );
   return {
     ...digest,

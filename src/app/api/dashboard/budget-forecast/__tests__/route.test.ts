@@ -151,7 +151,9 @@ describe('GET /api/dashboard/budget-forecast', () => {
       budget_source: 'historical_average' as const,
     };
 
-    mockCreateClient.mockResolvedValue(makeSupabaseMock({ currentTx: [fakeTx] }) as never);
+    mockCreateClient.mockResolvedValue(
+      makeSupabaseMock({ currentTx: [fakeTx], categories: [{ id: 'cat-1' }] }) as never
+    );
     mockComputeForecasts.mockReturnValue([fakeForecast]);
 
     const res = await GET(getRequest());
@@ -179,6 +181,7 @@ describe('GET /api/dashboard/budget-forecast', () => {
     });
     mockCreateClient.mockResolvedValue(
       makeSupabaseMock({
+        categories: [{ id: 'cat-1' }, { id: 'cat-2' }, { id: 'cat-3' }],
         currentTx: [row('t1', 'cat-1', 9), row('t2', 'cat-2', null), row('t3', 'cat-3', 4)],
       }) as never
     );
@@ -203,6 +206,7 @@ describe('GET /api/dashboard/budget-forecast', () => {
     });
     mockCreateClient.mockResolvedValue(
       makeSupabaseMock({
+        categories: [{ id: 'cat-1' }, { id: 'cat-9' }],
         currentTx: [row('t1', 'cat-1', 9, '2026-06-05')],
         // cat-9 has no spending this month and no budget: its waiting row still counts, because
         // its history decides whether an unpaid bill is expected

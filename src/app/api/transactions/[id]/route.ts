@@ -15,7 +15,7 @@
  * - Returns success response
  */
 
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { categoryName } from '@/lib/categories/categoryName';
@@ -25,6 +25,13 @@ import { flatErrorBody } from '@/lib/errors/errorCodes';
 import { isSelectableCurrency } from '@/lib/config/currencies';
 import { convertAfterWrite } from '@/lib/services/transactionConversion';
 import { moveKeptLastCharge } from '@/lib/services/subscriptionService';
+
+/** What both handlers answer. The category is null when the person cannot read it. */
+const ANSWERED_COLUMNS =
+  'id, amount, type, date, notes, currency, exchange_rate, created_at, updated_at, category:categories(id, name, system_key, color, type)';
+
+/** Postgres: the new row breaks a row-level security policy. */
+const REFUSED_BY_POLICY = '42501';
 
 // Type definitions
 interface UpdateTransactionRequest {
@@ -239,26 +246,35 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     updateData.updated_at = new Date().toISOString();
 
     // Update transaction (RLS will enforce user_id match)
-    const { data: transaction, error: updateError } = await supabase
+    let { data: transaction, error: updateError } = await supabase
       .from('transactions')
       .update(updateData)
       .eq('id', id)
       .eq('user_id', user.id)
-      .select(
-        `
-        id,
-        amount,
-        type,
-        date,
-        notes,
-        currency,
-        exchange_rate,
-        created_at,
-        updated_at,
-        category:categories(id, name, system_key, color, type)
-      `
-      )
+      .select(ANSWERED_COLUMNS)
       .single();
+
+    // The person has left the household this expense was shared in. The policy lets nobody
+    // write a household's id who is not in it, so it refuses ANY edit of the row, the
+    // amount included. The expense is still theirs, and it stays where it was: dropping its
+    // household_id would take it out of the household's history. So the server writes it,
+    // only as the owner of the row and only when the edit itself sets no household, and it
+    // is read back as the person, who may not see its category.
+    if (updateError?.code === REFUSED_BY_POLICY && !('household_id' in updateData)) {
+      const { error: serverError } = await createServiceRoleClient()
+        .from('transactions')
+        .update(updateData)
+        .eq('id', id)
+        .eq('user_id', user.id);
+      ({ data: transaction, error: updateError } = serverError
+        ? { data: null, error: serverError }
+        : await supabase
+            .from('transactions')
+            .select(ANSWERED_COLUMNS)
+            .eq('id', id)
+            .eq('user_id', user.id)
+            .single());
+    }
 
     if (updateError || !transaction) {
       logger.error('Transactions', 'Error updating transaction:', updateError);
@@ -344,20 +360,7 @@ export async function DELETE(
     // Fetch transaction before deleting (for response data)
     const { data: transaction, error: fetchError } = await supabase
       .from('transactions')
-      .select(
-        `
-        id,
-        amount,
-        type,
-        date,
-        notes,
-        currency,
-        exchange_rate,
-        created_at,
-        updated_at,
-        category:categories(id, name, system_key, color, type)
-      `
-      )
+      .select(ANSWERED_COLUMNS)
       .eq('id', id)
       .eq('user_id', user.id)
       .single();

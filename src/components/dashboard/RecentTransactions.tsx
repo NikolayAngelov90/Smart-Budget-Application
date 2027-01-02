@@ -32,8 +32,7 @@ import { formatTransactionDate } from '@/lib/utils/dateFormatter';
 import { formatCurrencyWithSign } from '@/lib/utils/currency';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { ENLARGED_PAGE, NARROW_PAGE } from '@/lib/utils/largeText';
-import type { StoredCategoryName } from '@/lib/categories/categoryName';
-import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import type { TransactionCategory } from '@/lib/categories/noCategory';
 
 // The home page shows the last 3 (17-6; spec section 3), then „Всички“.
 export const RECENT_TRANSACTIONS_KEY = '/api/transactions?limit=3&offset=0';
@@ -45,14 +44,7 @@ interface RecentTransaction {
   date: string;
   notes: string | null;
   currency?: string;
-  category: {
-    id: string;
-    name: StoredCategoryName;
-    system_key?: SystemCategoryKey | null;
-    isOwn?: boolean;
-    color: string;
-    type: 'income' | 'expense';
-  };
+  category: TransactionCategory | null;
 }
 
 interface TransactionsResponse {

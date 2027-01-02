@@ -87,6 +87,7 @@ import { useErrorText } from '@/lib/errors/useErrorText';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
+import type { TransactionCategory } from '@/lib/categories/noCategory';
 import { formatExchangeRate } from '@/lib/utils/currency';
 
 // Transaction type
@@ -153,13 +154,7 @@ interface Transaction {
   notes?: string | null;
   currency?: string; // Story 10-6
   exchange_rate?: number | null; // Story 10-6
-  category: {
-    id: string;
-    name: StoredCategoryName;
-    system_key?: SystemCategoryKey | null;
-    color: string;
-    type: TransactionType;
-  };
+  category: TransactionCategory | null;
 }
 
 interface TransactionEntryModalProps {
@@ -257,6 +252,16 @@ export default function TransactionEntryModal({
   // Story 13.6: the allowance toggle is offered only for a NEW personal (non-shared) expense
   // when the user has an allowance configured.
   const selectedCategory = categories.find((c) => c.id === selectedCategoryId);
+  // The expense being edited may keep a category that is not in the list (the person's own):
+  // one another member shares, or one the person cannot read (null, "No category"). Shown, so
+  // the field does not look empty; any of their own can be chosen instead.
+  const keptCategory =
+    mode === 'edit' &&
+    transaction &&
+    selectedCategoryId === transaction.category_id &&
+    !selectedCategory
+      ? transaction.category
+      : undefined;
   const canTagAllowance =
     mode === 'create' &&
     transactionType === 'expense' &&
@@ -758,6 +763,7 @@ export default function TransactionEntryModal({
               <CategoryMenu
                 categories={categories}
                 value={watch('category_id')}
+                unlisted={keptCategory}
                 onChange={(categoryId) =>
                   setValue('category_id', categoryId, { shouldValidate: true })
                 }

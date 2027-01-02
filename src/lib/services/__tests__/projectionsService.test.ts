@@ -441,7 +441,7 @@ describe('getAnnualizedProjections', () => {
     ]);
   });
 
-  it('a category the person can no longer see has no projection', async () => {
+  it('the expenses whose category the person cannot read have one projection without a name', async () => {
     const supabase = buildSupabaseMock(
       [
         {
@@ -454,6 +454,9 @@ describe('getAnnualizedProjections', () => {
       ],
       []
     );
-    expect((await getAnnualizedProjections(supabase, 'user-1', 'EUR')).projections).toEqual([]);
+    const { projections } = await getAnnualizedProjections(supabase, 'user-1', 'EUR');
+    expect(projections).toMatchObject([
+      { category_id: 'none', category_name: null, annual_projection: 12 },
+    ]);
   });
 });

@@ -16,6 +16,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CategoryProjection, ProjectionsResponse } from '@/types/database.types';
 import { storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
 import { toLocalISODate } from '@/lib/utils/date';
+import { NO_CATEGORY_COLOR, NO_CATEGORY_ID } from '@/lib/categories/noCategory';
 import type { Category } from '@/types/database.types';
 
 type ProjectedCategory = Pick<Category, 'id' | 'name' | 'color' | 'system_key' | 'user_id'>;
@@ -117,11 +118,13 @@ export async function getAnnualizedProjections(
   const months_analyzed = Math.max(1, distinctMonths.size);
 
   // The stored base amounts per category, in both periods
-  const currTotals = storedTotalsBy(currentTxns, baseCurrency, (tx) => tx.category_id);
-  const prevTotals = storedTotalsBy(prevTxns, baseCurrency, (tx) => tx.category_id);
-  const categoryOf = new Map(
-    currentTxns.map((tx) => [tx.category_id, tx.categories as unknown as ProjectedCategory | null])
-  );
+  // (the expenses whose category the person cannot read are one row, "No category")
+  const categoryOfRow = (tx: { categories: unknown }) => tx.categories as ProjectedCategory | null;
+  const rowOf = (tx: { category_id: string; categories: unknown }) =>
+    categoryOfRow(tx) ? tx.category_id : NO_CATEGORY_ID;
+  const currTotals = storedTotalsBy(currentTxns, baseCurrency, rowOf);
+  const prevTotals = storedTotalsBy(prevTxns, baseCurrency, rowOf);
+  const categoryOf = new Map(currentTxns.map((tx) => [rowOf(tx), categoryOfRow(tx)]));
 
   // Count distinct months in previous period for its monthly avg
   const prevDistinctMonths = new Set(prevTxns.map((tx) => tx.date.substring(0, 7)));
@@ -131,7 +134,6 @@ export async function getAnnualizedProjections(
   const projections: CategoryProjection[] = [];
   for (const [catId, { total, count }] of currTotals) {
     const category = categoryOf.get(catId);
-    if (!category) continue; // one the person can no longer see
     const monthly_avg = Math.round((total / months_analyzed) * 100) / 100;
     const annual_projection = Math.round(monthly_avg * 12 * 100) / 100;
 
@@ -154,10 +156,10 @@ export async function getAnnualizedProjections(
 
     projections.push({
       category_id: catId,
-      category_name: category.name,
-      category_key: category.system_key,
-      isOwn: category.user_id === userId,
-      category_color: category.color,
+      category_name: category?.name ?? null,
+      category_key: category?.system_key ?? null,
+      ...(category && { isOwn: category.user_id === userId }),
+      category_color: category?.color ?? NO_CATEGORY_COLOR,
       monthly_avg,
       annual_projection,
       transaction_count: count,

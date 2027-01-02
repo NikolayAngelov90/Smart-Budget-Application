@@ -12,14 +12,17 @@ jest.mock('@/lib/services/transactionConversion', () => ({
   convertPendingTransactions: jest.fn(),
 }));
 
-jest.mock('@/lib/supabase/server', () => ({ createClient: jest.fn() }));
+jest.mock('@/lib/supabase/server', () => ({
+  createClient: jest.fn(),
+  createServiceRoleClient: jest.fn(),
+}));
 jest.mock('@/lib/services/subscriptionService', () => ({ moveKeptLastCharge: jest.fn() }));
 jest.mock('@/lib/utils/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
 import type { NextRequest } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import { createSupabaseMock, type SupabaseMock } from '@/test-utils/supabaseChain';
 import { moveKeptLastCharge } from '@/lib/services/subscriptionService';
 import { logger } from '@/lib/utils/logger';
@@ -174,6 +177,66 @@ describe('a kept subscription of the merchant counts again at once after an edit
       'Transactions',
       expect.stringContaining('[SUBS_KEPT]'),
       expect.any(Error)
+    );
+  });
+});
+
+describe('the policy refuses the row: the person has left its household', () => {
+  const REFUSED = { data: null, error: { code: '42501', message: 'row-level security' } };
+  const KEPT = { category_id: 'theirs', type: 'expense', allowance_id: null };
+  async function put(body: object, refusal: typeof REFUSED, serverError: unknown = null) {
+    db = createSupabaseMock({
+      user: { id: USER },
+      tables: {
+        transactions: [
+          { data: KEPT, error: null },
+          refusal,
+          { data: { id: 't1', category: null }, error: null },
+        ],
+        categories: { data: PERSONAL, error: null },
+      },
+    });
+    const server = createSupabaseMock({
+      tables: { transactions: { data: null, error: serverError } },
+    });
+    (createClient as jest.Mock).mockResolvedValue(db.client);
+    (createServiceRoleClient as jest.Mock).mockReset().mockReturnValue(server.client);
+    const res = await PUT({ json: async () => body } as unknown as NextRequest, {
+      params: Promise.resolve({ id: 't1' }),
+    });
+    return { status: res.status, body: await res.json(), server };
+  }
+
+  test('the server writes it, as the owner of the row; the person reads it back', async () => {
+    const { status, body, server } = await put({ amount: 7, category_id: 'theirs' }, REFUSED);
+    expect(status).toBe(200);
+    expect(body.data).toMatchObject({ id: 't1', category: null });
+    expect(server.allCallsTo('transactions', 'eq')).toEqual([
+      ['id', 't1'],
+      ['user_id', USER],
+    ]);
+    const [[sent]] = server.allCallsTo('transactions', 'update') as [[object]];
+    expect(sent).toMatchObject({ amount: 7, category_id: 'theirs' });
+    expect(sent).not.toHaveProperty('household_id');
+    // The answer does not come from the server's client, which could read the category.
+    expect(server.allCallsTo('transactions', 'select')).toEqual([]);
+  });
+
+  test('not for an edit that sets a household, nor for any other error', async () => {
+    const moved = await put({ amount: 7, category_id: 'mine' }, REFUSED);
+    expect(moved.status).toBe(500);
+    expect(createServiceRoleClient).not.toHaveBeenCalled();
+    const broken = await put(
+      { amount: 7, category_id: 'theirs' },
+      { data: null, error: { code: '57014', message: 'timeout' } }
+    );
+    expect(broken.status).toBe(500);
+    expect(createServiceRoleClient).not.toHaveBeenCalled();
+  });
+
+  test('the server fails too: an error, never a success', async () => {
+    expect((await put({ amount: 7, category_id: 'theirs' }, REFUSED, { code: 'x' })).status).toBe(
+      500
     );
   });
 });

@@ -20,6 +20,7 @@ import {
 import { periodTotals, storedTotalsBy, STORED_AMOUNT_COLUMNS } from '@/lib/money/periodTotals';
 import { readBaseCurrency } from '@/lib/services/preferredCurrency';
 import type { StoredCategoryName } from '@/lib/categories/categoryName';
+import { NO_CATEGORY_COLOR, NO_CATEGORY_ID } from '@/lib/categories/noCategory';
 import type { SystemCategoryKey } from '@/lib/categories/systemCategories';
 
 // Force dynamic rendering and disable caching for real-time data
@@ -45,7 +46,8 @@ export interface SpendingByCategoryResponse {
   total: number; // Total expenses for the window
   categories: Array<{
     category_id: string;
-    category_name: StoredCategoryName;
+    /** Null: the expenses whose category the person cannot read (noCategory.ts). */
+    category_name: StoredCategoryName | null;
     category_key?: SystemCategoryKey | null;
     /** False when another member shares it. */
     isOwn?: boolean;
@@ -145,13 +147,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to fetch spending data' }, { status: 500 });
     }
 
-    // A category the person can no longer see has no slice
-    const rows = transactions.flatMap((row) =>
-      row.categories ? [{ ...row, category: row.categories }] : []
-    );
-    const { expenses: totalExpenses, pendingCount } = periodTotals(rows, baseCurrency);
-    const totals = storedTotalsBy(rows, baseCurrency, (row) => row.category_id);
-    const categoryOf = new Map(rows.map((row) => [row.category_id, row.category]));
+    // The expenses whose category the person cannot read are one slice, "No category"
+    const sliceOf = (row: (typeof transactions)[number]) =>
+      row.categories ? row.category_id : NO_CATEGORY_ID;
+    const { expenses: totalExpenses, pendingCount } = periodTotals(transactions, baseCurrency);
+    const totals = storedTotalsBy(transactions, baseCurrency, sliceOf);
+    const categoryOf = new Map(transactions.map((row) => [sliceOf(row), row.categories]));
 
     const categories = [...categoryOf].flatMap(([categoryId, category]) => {
       const { total, count } = totals.get(categoryId)!;
@@ -160,10 +161,11 @@ export async function GET(request: NextRequest) {
       return [
         {
           category_id: categoryId,
-          category_name: category.name,
-          category_key: category.system_key,
-          isOwn: category.user_id === user.id,
-          category_color: category.color,
+          category_name: category?.name ?? null,
+          category_key: category?.system_key ?? null,
+          // Left out for "No category", which has no owner to speak of
+          ...(category && { isOwn: category.user_id === user.id }),
+          category_color: category?.color ?? NO_CATEGORY_COLOR,
           total,
           transaction_count: count,
           percentage: totalExpenses > 0 ? (total / totalExpenses) * 100 : 0,
