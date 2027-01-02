@@ -32,6 +32,8 @@ const phone = (width, height) => ({
   hasTouch: true,
 });
 const SIZES = { 430: phone(430, 932), 360: phone(360, 780) };
+/** Narrower than any phone we aim at: the labels must still not touch. */
+const NARROW = { 320: phone(320, 640) };
 const PAGES = ['dashboard', 'insights', 'budgets', 'goals', 'household', 'categories', 'settings'];
 /** Which tab is lit on a page, and whether it is the exact page (aria-current). */
 const LIT = {
@@ -77,7 +79,8 @@ const WALKS = {
 
 /** In the page: text a row cuts off (its clamp), by what it says. */
 const cutOff = () =>
-  [...document.querySelectorAll('[data-hub-row] p')]
+  // Not the latest insights: a feed's preview, one line each by design (17-4).
+  [...document.querySelectorAll('[data-hub-row]:not([data-hub-row="/insights/all"]) p')]
     .filter(
       (p) =>
         p.offsetParent && (p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1)
@@ -125,6 +128,7 @@ const inspectBar = (enlarged = false) => {
   }
   if (document.documentElement.scrollWidth > innerWidth) faults.push('page wider than the screen');
   const add = [...bar.querySelectorAll('button')].find((b) => b.offsetWidth >= 50);
+  if (!add) faults.push('no +');
   const middle = add?.getBoundingClientRect();
   if (!enlarged && middle && Math.abs(middle.left + middle.width / 2 - innerWidth / 2) > 1) {
     faults.push('the + is not in the middle');
@@ -196,7 +200,7 @@ export default async function bottomBarLook({ page, context, base, signIn }) {
     };
     const open = async (cookies, size, lang) => {
       const local = await newLocalContext(context.browser(), {
-        ...SIZES[size],
+        ...{ ...SIZES, ...NARROW }[size],
         locale: lang === 'en' ? 'en-GB' : 'bg-BG',
       });
       await local.context.addCookies([
@@ -219,7 +223,7 @@ export default async function bottomBarLook({ page, context, base, signIn }) {
       result.bar[name] = bar;
       if (app === 'after') {
         fault(name, bar.faults);
-        if (!route.startsWith('/insights')) fault(name, await tab.evaluate(cutOff));
+        fault(name, await tab.evaluate(cutOff));
       }
       return tab;
     };
@@ -240,6 +244,16 @@ export default async function bottomBarLook({ page, context, base, signIn }) {
     await fromSettings.close();
 
     if (app === 'after') {
+      for (const lang of ['bg', 'en']) {
+        const ctx = await open(mine, 320, lang);
+        const tab = await ctx.newPage();
+        await tab.goto(`${base}/dashboard`);
+        await settle(tab);
+        const name = `bar-320-${lang}`;
+        result.bar[name] = await tab.evaluate(inspectBar, true);
+        fault(name, result.bar[name].faults);
+        await ctx.close();
+      }
       // A larger text size, both languages: the root font, which every size in the app follows.
       const bulgarian = await open(mine, 360, 'bg');
       for (const [lang, ctx] of [
@@ -289,8 +303,10 @@ export default async function bottomBarLook({ page, context, base, signIn }) {
         try {
           for (const step of steps) {
             if (typeof step === 'string') {
-              // The first VISIBLE link to it, as a finger finds it.
-              await tab.locator(`a[href="${step}"]:visible`).first().tap({ timeout: 10_000 });
+              // The first VISIBLE link to it, as a finger finds it. A way back is the page's own:
+              // not the bar's tab to the same place.
+              const own = name.startsWith('Назад') && step === steps.at(-1) ? ':not(nav *)' : '';
+              await tab.locator(`a[href="${step}"]:visible${own}`).first().tap({ timeout: 10_000 });
               await tab.waitForURL((u) => u.pathname + u.search === step, { timeout: 30_000 });
               await settle(tab);
             } else {
@@ -327,7 +343,8 @@ export default async function bottomBarLook({ page, context, base, signIn }) {
     if (app === 'after' && existsSync(earlier)) {
       const before = JSON.parse(readFileSync(earlier, 'utf8')).api;
       for (const [name, calls] of Object.entries(result.api)) {
-        if (calls > before[name]) fault(name, [`${calls} API calls, ${before[name]} before`]);
+        if (!(name in before)) fault(name, ['not in before.json: run LOOK_APP=before again']);
+        else if (calls > before[name]) fault(name, [`${calls} API calls, ${before[name]} before`]);
       }
     }
     if (faults.length) throw new Error(`bottom-bar-look:\n  ${faults.join('\n  ')}`);
@@ -343,7 +360,10 @@ export default async function bottomBarLook({ page, context, base, signIn }) {
       );
     for (const user of created) {
       const { error } = await admin.auth.admin.deleteUser(user.id);
-      if (error) console.error(`not deleted: ${user.id}: ${error.message}`);
+      if (error) {
+        console.error(`not deleted: ${user.id}: ${error.message}`);
+        process.exitCode = 1;
+      }
     }
   }
 }

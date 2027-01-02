@@ -3,7 +3,7 @@
  *
  * Guards the information architecture itself, which is the point of the story:
  * the groups, their ORDER, where each one links, and the two things that were
- * explicitly asked for — no Categories/Goals links, and deletion kept apart.
+ * explicitly asked for — no Goals link, and deletion kept apart.
  */
 
 import React from 'react';
@@ -75,7 +75,10 @@ describe('Settings index', () => {
     renderIndex();
 
     for (const row of document.querySelectorAll('[data-hub-row]')) {
-      expect(row.querySelectorAll('p')).toHaveLength(2);
+      const texts = row.querySelectorAll('p');
+      expect(texts).toHaveLength(2);
+      // Two lines each, so nothing is cut off at 360 px (Niki, 2027-01-02).
+      for (const text of texts) expect(text).toHaveStyle({ '--chakra-line-clamp': '2' });
     }
     expect(bg.settings.categoriesSummary).toBe('Добавяне и редактиране');
     const accountRow = screen.getByRole('link', { name: /accountInformation/ });

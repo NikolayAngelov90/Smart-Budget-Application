@@ -41,8 +41,8 @@ const RIGHT: NavTab[] = [
 ];
 
 /**
- * The label grows with the reader's text size, up to what fits: at 360 px about 12 px, where the
- * longest pair ("Dashboard", "Transactions") still has a gap. A cut word says less than a small one.
+ * The label grows with the reader's text size, up to what fits: at 360 px about 12 px, where
+ * "Dashboard" and "Transactions" still have a gap. A cut word says less than a small one.
  */
 const LABEL_SIZE = 'min(var(--chakra-fontSizes-2xs), 3.4vw)';
 
@@ -70,6 +70,7 @@ export function BottomNav({ onAddClick }: BottomNavProps) {
         minW="48px"
         color={isLit ? 'accent' : 'fg.subtle'}
         _hover={{ color: 'accent' }}
+        _focusVisible={{ boxShadow: 'focus', outline: 'none', borderRadius: 'md' }}
         aria-current={pathname === href ? 'page' : undefined}
         data-active={isLit || undefined}
         aria-label={t(key)}

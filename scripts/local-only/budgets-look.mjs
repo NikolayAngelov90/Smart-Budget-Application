@@ -10,8 +10,9 @@
  *
  * A person with four expense categories, three budgets (one over, one near, one fine) and three
  * months of spending, so the score has something to show. Phone 430 x 932 and desktop
- * 1440 x 900: /budgets, its „Задай бюджет“ open, /categories, Settings → Персонализация,. An "after" run fails unless /budgets shows the three budgets each
- * with „Редактирай“, the achievements, and the category cards no longer edit a budget.
+ * 1440 x 900: /budgets, its „Задай бюджет“ open, /categories, Settings → Персонализация. An
+ * "after" run fails unless /budgets shows the three budgets each with „Редактирай“ and the
+ * achievements, the category cards no longer edit a budget, and the home page has its tile.
  * The person is deleted at the end.
  */
 import { execFileSync } from 'node:child_process';

@@ -278,6 +278,13 @@ describe('Categories page — "?new=1" deep link', () => {
     );
   });
 
+  it('strips only `new`: `from` stays, for the back link', async () => {
+    window.history.replaceState(null, '', '/categories?new=1&from=settings');
+    renderPage();
+    expect(await screen.findByText('category-modal-open')).toBeInTheDocument();
+    expect(window.location.search).toBe('?from=settings');
+  });
+
   it('does NOT open the create modal on a normal visit', async () => {
     mockCategories = [cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' })];
     window.history.replaceState(null, '', '/categories');

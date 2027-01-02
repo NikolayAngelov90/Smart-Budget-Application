@@ -92,6 +92,15 @@ describe('BottomNav', () => {
     expect(cells.children).toHaveLength(5);
   });
 
+  it('a label grows with the text size only as far as it fits', () => {
+    renderWithChakra(<BottomNav onAddClick={onAddClick} />);
+    const css = [...document.styleSheets].flatMap((s) => [...s.cssRules].map((r) => r.cssText));
+    const label = screen.getByText('Household').className.split(' ').pop()!;
+    expect(css.filter((rule) => rule.includes(label)).join()).toMatch(
+      /font-size: min\(var\(--chakra-fontSizes-2xs\), 3\.4vw\)/
+    );
+  });
+
   it('touch targets of at least 48 px, and labels on one line', () => {
     renderWithChakra(<BottomNav onAddClick={onAddClick} />);
     for (const link of screen.getAllByRole('link')) {

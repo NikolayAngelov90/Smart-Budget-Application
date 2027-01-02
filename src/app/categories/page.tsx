@@ -126,14 +126,16 @@ export default function CategoriesPage() {
 
   // Deep link `/categories?new=1` (the phone's „Още“ sheet had it until 17-12)
   // opens the create modal on arrival, then strips the param so a refresh won't
-  // reopen it. Read from window (not useSearchParams) to avoid a Suspense boundary.
+  // reopen it. Only that one: `from` decides the back link.
   useEffect(() => {
     if (
       typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).get('new') === '1'
     ) {
       onOpen();
-      window.history.replaceState(null, '', '/categories');
+      const url = new URL(window.location.href);
+      url.searchParams.delete('new');
+      window.history.replaceState(null, '', url.pathname + url.search);
     }
   }, [onOpen]);
 
@@ -356,7 +358,7 @@ export default function CategoriesPage() {
         <VStack align="stretch" spacing={6}>
           {/* Header */}
           <Box>
-            {/* The fallback is what the server renders: it does not know the address's query. */}
+            {/* useSearchParams needs a boundary to build. */}
             <Suspense fallback={<WayBack from={null} />}>
               <WayBackFromAddress />
             </Suspense>

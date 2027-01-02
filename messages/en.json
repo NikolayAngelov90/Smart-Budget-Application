@@ -91,7 +91,6 @@
     "notYetConverted": "{count, plural, one {# amount not yet converted} other {# amounts not yet converted}}"
   },
   "household": {
-    "heading": "Household",
     "emptyPrompt": "You're not in a household yet. Create one to start sharing budgets with your partner or roommates.",
     "namePlaceholder": "Household name",
     "create": "Create household",
