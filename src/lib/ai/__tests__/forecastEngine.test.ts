@@ -1,7 +1,7 @@
 /**
  * Forecast Engine Tests — Story 12.2
  *
- * Pure unit tests. Method C2 (forecastEngine.ts): Niki's cases from 2026-12-24, what counts
+ * Pure unit tests. Method C4 (forecastEngine.ts): Niki's cases from 2026-12-24, what counts
  * as a bill, month lengths, and the list (order, filtering, the budget fallback).
  */
 
@@ -96,7 +96,7 @@ function forecastOf(
 /** Rent of 650 on `day` in each of March, April and May 2026 (today is in June). */
 const rentHistory = (day: number) => [3, 4, 5].map((m) => tx(CAT_RENT, 650, m, day));
 
-describe('the forecast (method C2)', () => {
+describe('the forecast (method C4)', () => {
   describe("Niki's cases", () => {
     it('rent usually on the 1st, not paid by the 5th: listed as expected, "usually paid by now" (Niki, 2026-12-25)', () => {
       const other = [tx(CAT_FOOD, 20, 6, 3)]; // the month has an expense: the card shows
@@ -147,11 +147,33 @@ describe('the forecast (method C2)', () => {
       expect(forecastOf(CAT_RENT, on(6, 9), other, rentHistory(1))).toBeUndefined();
     });
 
-    it('a bill paid at less than usual: the usual amount (max of spent and usual)', () => {
+    it('a bill paid at less than usual: what was paid, it is complete (Niki, 2027-01-01)', () => {
       const bills = [90, 95, 100].map((a, i) => tx(CAT_RENT, a, 3 + i, 12));
       expect(forecastOf(CAT_RENT, on(6, 15), [tx(CAT_RENT, 80, 6, 12)], bills)!.projected_eom).toBe(
-        95
+        80
       );
+    });
+
+    it('a small payment before the rent: the rent is still expected (Niki, 2027-01-02)', () => {
+      const paid = (amount: number) =>
+        forecastOf(CAT_RENT, on(6, 15), [tx(CAT_RENT, amount, 6, 1)], rentHistory(1))!
+          .projected_eom;
+      expect(paid(10)).toBe(650);
+      expect(paid(519.99)).toBe(650); // just below 80%
+      expect(paid(520)).toBe(520); // exactly 80%: complete
+    });
+
+    it('a bill already paid within its budget is not „Риск“: 650, 690, 700 before, 650 of 650 now', () => {
+      const bills = [650, 690, 700].map((a, i) => tx(CAT_RENT, a, 3 + i, 1));
+      const row = forecastOf(CAT_RENT, on(6, 15), [tx(CAT_RENT, 650, 6, 1)], bills, {
+        budgets: new Map([['cat-r', 650]]),
+      })!;
+      expect(row).toMatchObject({ projected_eom: 650, is_at_risk: false, is_exceeded: false });
+      // Not paid yet, the usual 680 is still expected, and that is over the budget.
+      const unpaid = forecastOf(CAT_RENT, on(6, 5), [tx(CAT_FOOD, 1, 6, 2)], bills, {
+        budgets: new Map([['cat-r', 650]]),
+      })!;
+      expect(unpaid).toMatchObject({ projected_eom: 680, is_at_risk: true });
     });
 
     it('daily groceries: spent + the usual spending after today', () => {
@@ -401,10 +423,48 @@ describe('the forecast (method C2)', () => {
       expect(one([month, month, month], 9, [pay(8, 325), pay(9, 325)]).projected).toBe(650);
     });
 
+    it('complete at the HIGHEST count of the 3 months, not the last or the lowest (Niki, 2027-01-01)', () => {
+      const once = [pay(5, 100)];
+      const twice = [pay(5, 50), pay(20, 50)];
+      for (const history of [
+        [twice, once, once],
+        [once, twice, once],
+        [once, once, twice],
+      ]) {
+        expect(one(history, 21, [pay(5, 90)]).projected).toBe(100); // may still have its second
+        expect(one(history, 21, [pay(5, 45), pay(20, 45)]).projected).toBe(90);
+      }
+      expect(one([once, once, once], 21, [pay(5, 90)]).projected).toBe(90);
+      // More payments than ever: still what was spent. One entered ahead is a payment too.
+      expect(one([once, once, once], 21, [pay(5, 45), pay(6, 45)]).projected).toBe(90);
+      expect(one([twice, twice, twice], 9, [pay(8, 45), pay(20, 45)]).projected).toBe(90);
+    });
+
+    it('as many payments as before, but not a bill: rule 3, as it was', () => {
+      // 50, 100, 150 on day 20: past ±20%. Paid 40 on day 5: the usual 100 after today is added.
+      expect(one([[pay(20, 50)], [pay(20, 100)], [pay(20, 150)]], 10, [pay(5, 40)]).projected).toBe(
+        140
+      );
+    });
+
     it('a bill partly paid stays at its usual total after the week of grace', () => {
       // 325 on days 1 and 15 each month; this month only the first half, on day 25 (15 + 7 < 25)
       const month = [pay(1, 325), pay(15, 325)];
       expect(one([month, month, month], 25, [pay(1, 325)]).projected).toBe(650);
+    });
+
+    it('in cents: an unpaid bill is not "at risk" against its own average (100, 100, 101)', () => {
+      const history = [100, 100, 101].map((amount, i) => tx(CAT_RENT, amount, 3 + i, 20));
+      // Something else is spent this month, or there is nothing to forecast at all.
+      const rows = computeEndOfMonthForecasts({
+        currentMonthTransactions: [tx(CAT_FOOD, 5, 6, 1)],
+        historicalTransactions: history,
+        categories: [CAT_RENT, CAT_FOOD],
+        today: on(6, 10),
+      });
+      const rent = rows.find((r) => r.category_id === CAT_RENT.id);
+      expect(rent).toMatchObject({ projected_eom: 100.33, budget_amount: 100.33 });
+      expect(rent!.is_at_risk).toBe(false);
     });
 
     it('an amount waiting in the 3 months before: no forecast, and an unpaid bill is not listed as known', () => {

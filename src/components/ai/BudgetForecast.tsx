@@ -4,7 +4,7 @@
  * BudgetForecast Component
  * Story 12.2: End-of-Month Budget Projections
  *
- * The end-of-month forecast per category (method C2, see forecastEngine.ts), in whole units
+ * The end-of-month forecast per category (method C4, see forecastEngine.ts), in whole units
  * with "~". Each row is labelled with text, not colour alone: „Над бюджета“ when an explicit
  * budget is already exceeded, „Риск“ when the forecast passes the budget, „В рамките“ otherwise.
  * A row with nothing spent yet and a forecast says why („Обикновено се харчи по-късно…“); a row

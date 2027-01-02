@@ -1,5 +1,6 @@
 /**
- * Forecast Engine: the end-of-month forecast per category (method C2, Niki 2026-12-24).
+ * Forecast Engine: the end-of-month forecast per category (method C4, Niki 2026-12-24 and
+ * 2027-01-01).
  *
  * The old method projected every category as spent / day × days in the month: in a 31-day month
  * rent paid once read 876.09 on day 23 (and 10,075 on day 2), and a bill not paid yet was left
@@ -9,7 +10,10 @@
  *
  *   1. The last day of the month: the forecast is what was spent.
  *   2. A BILL (in each of the 3 months 1 or 2 payments, and every monthly total within ±20% of
- *      their average): max(spent, that average). So a bill paid early is never counted twice.
+ *      their average): COMPLETE, with as many payments this month as in the fullest of the 3
+ *      months and at least 80% of that average spent, it is what was spent: nothing more is
+ *      expected (Niki, 2027-01-01 and 02). Until then
+ *      max(spent, that average). So a bill paid early is never counted twice.
  *      An unpaid bill is expected only until GRACE_DAYS after the latest day of the month it
  *      was paid on; after that it is taken as skipped or ended, and rule 3 applies.
  *   3. Spending in at least 2 of the 3 months: spent up to today + the larger of what is
@@ -34,7 +38,12 @@
 import { fixedWindowMonthlyAverage } from './spendingAnalysis';
 import { resolveBudget } from './budgetResolver';
 // Rule 2's "a bill" is the one definition the budgets and the after-save message use too.
-import { HISTORY_MONTHS, historyMonthKeys, isRegularBill } from '@/lib/budgets/regularBill';
+import {
+  HISTORY_MONTHS,
+  historyMonthKeys,
+  isCompleteBill,
+  isRegularBill,
+} from '@/lib/budgets/regularBill';
 import type { Category, CategoryForecast, Transaction } from '@/types/database.types';
 import type { Converted } from '@/lib/money/periodTotals';
 
@@ -128,7 +137,7 @@ export function forecastCategory(input: {
       // both, and no line between them.
       const { first, last } = usualDays(history);
       return {
-        projected: Math.max(spent, usual),
+        projected: isCompleteBill(history, current) ? spent : Math.max(spent, usual),
         usuallyLater: spent === 0 && day < first,
         usuallyPaidByNow: spent === 0 && day > last,
       };
@@ -198,7 +207,8 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
   for (const category of categories) {
     // Every expense dated this month, as before (one entered ahead for a later day included).
     const payments = current.get(category.id)?.get(thisMonth) ?? [];
-    const spentSoFar = payments.reduce((s, p) => s + p.base, 0);
+    // In cents, as the budget and the message after saving compare it: 120.15 + 0.15 is 120.30.
+    const spentSoFar = round2(payments.reduce((s, p) => s + p.base, 0));
     const months = historical.get(category.id);
     const history = historyKeys.map((key) => ({ payments: months?.get(key) ?? [] }));
 
@@ -209,7 +219,7 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
     const estimate = waiting
       ? { projected: null, usuallyLater: false, usuallyPaidByNow: false }
       : forecastCategory({ current: payments, history, day, daysInMonth });
-    const projected = estimate.projected;
+    const projected = estimate.projected === null ? null : round2(estimate.projected);
     if (spentSoFar === 0 && !waitingNow && !(projected && projected > 0)) continue;
 
     // Historical monthly totals — fixed window, see fixedWindowMonthlyAverage
@@ -231,8 +241,8 @@ export function computeEndOfMonthForecasts(input: ForecastEngineInput): Category
       category_name: category.name,
       category_key: category.system_key,
       category_color: category.color,
-      spent_so_far: round2(spentSoFar),
-      projected_eom: projected === null ? null : round2(projected),
+      spent_so_far: spentSoFar,
+      projected_eom: projected,
       no_forecast_reason: projected !== null ? null : waiting ? 'pending_conversion' : 'too_early',
       spent_waiting: waitingNow,
       usually_later: estimate.usuallyLater,

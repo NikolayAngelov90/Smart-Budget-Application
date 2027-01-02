@@ -408,3 +408,91 @@ Test Suites: 37 skipped, 363 passed, 363 of 400 total
 Tests:       270 skipped, 4581 passed, 4851 total
 verify: OK for the CI test job ONLY - the RLS suite did NOT run (see the banner above)
 ```
+
+## 12. A complete bill (Niki, 2027-01-01)
+
+**The rule.** A regular bill is COMPLETE when this month already has as many payments as the highest count in any of the 3 months before. Its forecast is then what was spent, not max(spent, usual). Paid twice a month with one payment made, it is not complete and keeps max(spent, usual).
+
+**Why.** Before 650, 690, 700; budget 650; paid 650: the forecast said 680 and „Риск“ for a bill already paid within its budget, while /budgets and the message after saving said nothing. Now the figure itself is 650.
+
+**Built:** `isCompleteBill()` in `src/lib/budgets/regularBill.ts`, next to the one definition of a bill; rule 2 of `forecastEngine.ts` uses it. A payment entered ahead for later this month counts as a payment, as its amount already counted as spent.
+
+### Backtest: the current method (C2) against this one (C3)
+
+Both scripts of section 3 have the variant. The SQL was checked against the JS on the synthetic rows (local database): every column matches.
+
+**Production** (read-only, aggregates only, 2027-01-01; 2 people, 13 person-months): **identical at every day.** It has 2 category-months of a bill at each scored day, both of bills that stopped, so no complete bill.
+
+| Day | Category-months | Complete bills | Category mean: C2 / C3 | Category median: C2 / C3 | Total mean: C2 / C3 |
+| --- | --------------- | -------------- | ---------------------- | ------------------------ | ------------------- |
+| 5   | 126             | 0              | 189.10 / 189.10        | 50.00 / 50.00            | 1420.25 / 1420.25   |
+| 15  | 111             | 0              | 153.57 / 153.57        | 21.76 / 21.76            | 1068.93 / 1068.93   |
+| 25  | 96              | 0              | 35.53 / 35.53          | 0.00 / 0.00              | 226.82 / 226.82     |
+
+**Synthetic.** One set of random draws is too noisy to compare two methods this close (in the script's own set the total at day 15 is 101.15 / 103.21, at day 25 56.69 / 57.13: worse). So: the mean over 300 sets (`synthetic(1000 + i * 7919)`; `node scripts/local-only/forecast-backtest.mjs --sets 300`, with `--bills` or `--user parts`). A sixth person was added, last, whose bills are paid twice a month, or usually once but in two parts in about 1 month of 5: the case this rule gets wrong, because the first part already counts as complete.
+
+| Mean error, C2 / C3                     | Day 5         | Day 15        | Day 25        |
+| --------------------------------------- | ------------- | ------------- | ------------- |
+| per category, all six people            | 43.22 / 43.22 | 33.62 / 33.50 | 19.75 / 19.38 |
+| total, all six people                   | 117.86 / 117.87 | 92.35 / 92.45 | 54.97 / 54.85 |
+| **bills only**, per category            | 3.25 / 3.25   | 2.49 / 2.22   | 2.21 / 1.40   |
+| **bills only**, total                   | 5.87 / 5.87   | 4.50 / 4.01   | 3.98 / 2.52   |
+| per category, the added person alone    | 42.39 / 42.40 | 32.53 / 33.04 | 18.98 / 18.41 |
+
+**Verdict: not worse.** On synthetic bills clearly better from day 15 on; on whole totals the two are equal within noise (groceries decide them). **Production has no complete bill yet, so it says nothing about this rule, for or against.** The cost is the bill paid in parts: between its parts the forecast shows only the first one.
+
+### The three agree
+
+`regularBill.test.ts` runs the same bill through the forecast, the budget status and the message after saving: within the budget, exactly at it and above it. With a budget that is only the usual average (none set), a bill paid above the average still reads „Риск“, and the message after saving says it is over the usual: also the same.
+
+The settings text: „Известяване, когато разходите в категория наближат или надхвърлят бюджета или обичайното“ / "Notify when spending in a category nears or goes over its budget or your usual amount".
+
+### Review, 2027-01-02: four layers, triage written before the fixes
+
+**For Niki to decide (built as he worded it, not changed):** "complete" looks only at the NUMBER of payments. A small payment in the same category before the bill itself (a 10 € key before a rent of 650), or the first of two parts, also counts, and then the forecast is 10 € with the rent unpaid, where it was 650. A floor on the amount closes it: complete only when what is paid is also at least 80% of the usual total (the same ±20% that makes it a bill). Measured below as C4.
+
+**Fixed here:**
+
+1. "The three agree" was not true to the cent: the forecast added and compared unrounded amounts, the budget and the message work in cents. 120.15 + 0.15 against a budget of 120.30 read "exceeded", and an unpaid bill of 100, 100, 101 read „Риск“ against its own average. The forecast now compares cents. Older than this story, but the claim is this story's.
+2. The backtest's 300 sets, "bills only" and "one person" came from code that was not in the script. Now: `--sets 300`, `--bills`, `--user parts`.
+3. Tests missing: a bill in two parts through all three, a bill with no budget set, the settings text in Bulgarian.
+4. The English settings text ended unfinished: "its budget or the usual" is now "its budget or your usual amount".
+5. Comments still said "method C2".
+
+**Said more exactly:** production has no complete bill, so it says nothing about this rule, neither better nor worse. On the synthetic totals of all categories day 15 leans worse by 0.10 (1.8 standard errors) and day 25 is better by 0.12; the bills themselves are never worse.
+
+**Accepted, follows from the rule or older than it:** a bill paid in two parts in ONE of the 3 months keeps „Риск“ when it is then paid in one, until that month leaves the 3; a bill with no budget set, paid above its average, reads „Риск“ (the message after saving says the same); a payment entered ahead counts in the app and not in the backtest; a payment that converts to 0.00 counts as one.
+
+**Rejected:** a test that ties the script to the engine: the script is a one-off measurement, and two reviewers rebuilt its figures.
+
+**The floor, measured (C4; not built at that point, built on 2027-01-02, see below).** Mean error over the same 300 sets, C2 / C3 (built) / C4:
+
+| | Day 5 | Day 15 | Day 25 |
+| --- | --- | --- | --- |
+| total, all six people | 117.86 / 117.87 / 117.86 | 92.35 / 92.45 / **92.30** | 54.97 / 54.85 / 54.87 |
+| bills only, total | 5.87 / 5.87 / 5.87 | 4.50 / 4.01 / **3.55** | 3.98 / **2.52** / 2.79 |
+| per category, the person who pays in parts | 42.39 / 42.40 / 42.39 | 32.53 / 33.04 / **32.14** | 18.98 / 18.41 / 18.42 |
+
+Better at day 15, slightly worse at day 25 (a bill really lower than usual by more than 20% keeps its old figure). The sets have no small extra payment, the case it is mainly for.
+
+**After the fixes:** 6 mutants, each red in its own test, and a control: `Tests:       357 passed, 357 total`.
+
+### The 80% floor: Niki's decision, 2027-01-02 (C4, in the app)
+
+"A bill is complete when this month has at least as many payments as the highest count in the 3 months before AND at least 80% of the usual amount is spent."
+
+Built in `isCompleteBill()`: 10 € before a rent of 650 leaves the forecast at 650; exactly 80% (520) is complete; 519.99 is not.
+
+The same backtest, run again with the same rows and sets. The SQL gained the variant and was compared with the script on the synthetic rows: 63 figures, 0 differences.
+
+| Mean error, main (C2) / count only (C3) / with the 80% (C4) | Day 5 | Day 15 | Day 25 |
+| --- | --- | --- | --- |
+| production, total (read-only, 13 person-months, 2 people) | 1420.25 / 1420.25 / 1420.25 | 1068.93 / 1068.93 / 1068.93 | 226.82 / 226.82 / 226.82 |
+| 300 synthetic sets, **bills only**, total | 5.87 / 5.87 / 5.87 | 4.50 / 4.01 / 3.55 | 3.98 / 2.52 / 2.79 |
+| 300 synthetic sets, bills only, per category | 3.25 / 3.25 / 3.25 | 2.49 / 2.22 / 1.97 | 2.21 / 1.40 / 1.55 |
+| 300 synthetic sets, all categories, total | 117.86 / 117.87 / 117.86 | 92.35 / 92.45 / 92.30 | 54.97 / 54.85 / 54.87 |
+| the script's single default set, total | 118.67 / 118.44 / 118.44 | 101.15 / 103.21 / 101.64 | 56.69 / 57.13 / 56.79 |
+
+**Not worse than main for bills: better at day 15 and day 25, equal at day 5.** Against the count alone it is better at day 15 and a little worse at day 25: a bill that really came to less than 80% of the usual is now expected in full until the month ends. Production still has no complete bill (2 bill rows a day, 0 complete, 0 where the methods differ), so it says nothing about this rule.
+
+Mutants: 10, each red in its own test (the 80% removed: 4 tests; "more than" instead of "at least": 3; the count removed: 3), and a control: `Tests:       366 passed, 366 total`.
