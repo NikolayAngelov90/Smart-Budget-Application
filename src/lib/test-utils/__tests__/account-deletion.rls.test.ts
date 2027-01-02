@@ -2533,8 +2533,8 @@ rlsDescribe(
       }
 
       // (10) ONE neutral notice that cannot be written loses only ITSELF - even
-      // when its failure cannot be recorded either: the person created two
-      // households, and the other new owner is still told.
+      // when its failure cannot be recorded either: of two transfers staged, the
+      // other new owner is still told.
       {
         const c = await makeUser('c20k');
         const m1 = await makeUser('m20k1');
@@ -2543,11 +2543,21 @@ rlsDescribe(
           { id: c, role: 'admin', joinedAt: '2026-01-01T00:00:00Z' },
           { id: m1, role: 'member', joinedAt: '2026-02-01T00:00:00Z' },
         ]);
-        await household('H20-k2', c, [
-          { id: c, role: 'admin', joinedAt: '2026-01-01T00:00:00Z' },
-          { id: m2, role: 'member', joinedAt: '2026-02-01T00:00:00Z' },
-        ]);
         expect((await prepare(c)).ownership_transferred).toBe(true);
+        // The second transfer is staged by hand, as the preparation would write it. Since
+        // 20270102120000 a person is in one household only, so a real preparation stages one;
+        // the function still takes them one by one, and that is what this case holds.
+        const k2 = await household('H20-k2', m2, [
+          { id: m2, role: 'admin', joinedAt: '2026-02-01T00:00:00Z' },
+        ]);
+        await db(
+          `INSERT INTO private.pending_account_notices
+             (departing_user, recipient_id, kind, cause, household_id, params)
+           SELECT departing_user, $2, kind, cause, $3, params || '{"household": "H20-k2"}'
+             FROM private.pending_account_notices
+            WHERE departing_user = $1 AND kind = 'household_transferred'`,
+          [c, m2, k2]
+        );
         expect(await stagedFor(c)).toBe(2); // CONTROL: two transfers are staged
         await db(
           `ALTER TABLE public.account_notices ADD CONSTRAINT rls_force_one_neutral

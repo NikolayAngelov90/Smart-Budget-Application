@@ -1171,7 +1171,7 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   status: OPEN, small.
 - source_spec: `_bmad-output/implementation-artifacts/household-polish-2027-01-01.md` (review, 2027-01-02)
   summary: **Nothing in the database stops one person being in two households.** `household_members` is unique on (household, person), not on the person; the service looks first and then writes, so two at the same moment both pass. From then on every household read of that person fails. Needs a migration: a unique index on `user_id`, after counting production for such rows.
-  status: OPEN, needs Niki's decision (migration).
+  status: DONE 2027-01-02 (Niki: yes): `20270102120000_one_household_per_person.sql`, `one-household-per-person-2027-01-02.md`.
 
 ## ON THE BOARD, ONE STORY: 17-11 subscriptions table integrity (Niki, 2027-01-01: after 17-7)
 
