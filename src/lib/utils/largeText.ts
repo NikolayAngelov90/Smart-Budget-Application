@@ -50,11 +50,24 @@ function characterEm(c: string): number {
 /** The body font at 600 is this much wider than the heading font at 700. */
 export const BODY_FONT = 1.2;
 
+/** How wide a text in digits is, in em. */
+function textEm(text: string, font: number): number {
+  return [...text].reduce((sum, c) => sum + characterEm(c), 0) * font;
+}
+
+/**
+ * The nearest size container leaves no useful room beside `amounts` (15 px at normal text). The
+ * estimate is over the real width by 34 px or more: just above this limit, and a gap of 4 px, one
+ * to three letters of a shortened name are seen.
+ */
+export function noRoomBeside(amounts: string, font = 1): string {
+  return `@container (max-width: ${textEm(amounts, font).toFixed(1)}rem)`;
+}
+
 /**
  * The font size of an amount, which cannot wrap: `size`, or the largest that fits across the
  * nearest size container.
  */
 export function fitAcross(amount: string, size: string, font = 1): string {
-  const em = [...amount].reduce((sum, c) => sum + characterEm(c), 0) * font;
-  return `min(${size}, calc(100cqi / ${em.toFixed(2)}))`;
+  return `min(${size}, calc(100cqi / ${textEm(amount, font).toFixed(2)}))`;
 }

@@ -10,6 +10,7 @@ import {
   NARROW_PAGE,
   ENLARGED_PAGE,
   fitAcross,
+  noRoomBeside,
 } from '../largeText';
 
 const NBSP = ' ';
@@ -117,5 +118,42 @@ describe('enlarged text is told from a small phone', () => {
       expect(holds(NARROW_HEADER, page(screen, percent), percent)).toBe(true);
     }
     expect(NARROW_HEADER).toContain(`@container ${HEADER_CONTAINER.containerName} `);
+  });
+});
+
+describe('the category beside the amounts of its budget', () => {
+  // Measured in the card, in px: the amounts at normal text.
+  it.each([
+    ['240,00 € от 200,00 €', 164.6],
+    ['1475,50 € от 1000,00 €', 184.8],
+    ['12 475,00 € от 10 000,00 €', 213.3],
+    ['123 475,00 € от 100 000,00 €', 233.5],
+    ['111 111,11 € от 111 111,00 €', 233.5],
+    ['€240.00 of €200.00', 154.2],
+    ['€1,475.50 of €1,000.00', 183.8],
+    ['€123,475.00 of €100,000.00', 224.1],
+  ])('%s: at least 34 px are left just above the limit, and at most 60', (amounts, real) => {
+    const limit = Number(/max-width: ([\d.]+)rem/.exec(noRoomBeside(amounts, BODY_FONT))![1]) * 16;
+    expect(limit - real).toBeGreaterThanOrEqual(34);
+    expect(limit - real).toBeLessThanOrEqual(60);
+  });
+
+  const ownLine = (amounts: string, px: number) => {
+    const limit = Number(/max-width: ([\d.]+)rem/.exec(noRoomBeside(amounts, BODY_FONT))![1]);
+    return px <= limit * 16;
+  };
+  // The widths inside the card, measured in the browser: 230 px on a 320 px phone, 270 on 360,
+  // 216 in the side column of a 992 px window.
+  it.each([
+    ['240,00 € от 200,00 €', 230, false],
+    ['240,00 € от 200,00 €', 216, false],
+    ['1475,50 € от 1000,00 €', 216, true],
+    ['1475,50 € от 1000,00 €', 270, false],
+    ['12 475,00 € от 10 000,00 €', 270, false],
+    ['123 475,00 € от 100 000,00 €', 270, true],
+    ['1 234 807,89 € от 1 000 000,00 €', 270, true],
+    ['1 234 807,89 € от 1 000 000,00 €', 400, false],
+  ])('%s in %s px: a line of its own: %s', (amounts, px, expected) => {
+    expect(ownLine(amounts, px)).toBe(expected);
   });
 });

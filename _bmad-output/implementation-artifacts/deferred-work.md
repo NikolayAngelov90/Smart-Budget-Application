@@ -1203,7 +1203,11 @@ Deferred from the review of the subscriptions Remove PR (#203): its record's "De
 - source_spec: `_bmad-output/implementation-artifacts/home-large-text-2027-01-02.md`
   summary: **Two things do not fit on the home page at normal text**: the recommended step in the "welcome back" card runs out of its box at 360 px; seven-digit amounts in the attention card leave no room for the category's name at 360 px, and run out of the card at 992 px.
   evidence: `home-360-bg-welcomeBack-100.png`, `home-992-bg-seven-digits-100.png`; the same on main.
-  status: OPEN, low. Waits for Niki, because the home page at 100 % was to stay as it was.
+  status: DONE 2027-01-02 (`home-two-leftovers-2027-01-02.md`).
+- source_spec: `_bmad-output/implementation-artifacts/home-two-leftovers-2027-01-02.md`
+  summary: **The greeting breaks into one letter per line at normal text when a streak freeze was just used.** The pill „Серия от 6 дни ❄ Замразяване използвано“ leaves it no width, at 360 px with any name and at 992 px with a long one. Enlarged text is fine: there the pill has its own line.
+  evidence: `home-360-bg-freeze-100.png`, the same on main.
+  status: OPEN. Waits for Niki, because the home page at 100 % was to stay as it was.
 
 ## Deferred from: code review of the quieter warnings (2027-01-01)
 

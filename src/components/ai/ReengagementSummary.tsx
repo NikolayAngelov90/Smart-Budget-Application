@@ -188,15 +188,20 @@ export function ReengagementSummary() {
             borderColor="accent"
             sx={{ [NARROW_PAGE]: { p: 'min(0.75rem, 3.5vw)' } }}
           >
-            <HStack align="start" spacing={2} sx={NARROW_ROW}>
-              <Badge
-                colorScheme="brand"
-                flexShrink={0}
-                sx={{ [NARROW_PAGE]: { maxW: '100%', whiteSpace: 'normal' } }}
-              >
+            {/* The step goes under its label when its longest word does not fit beside it. A word
+                wider than the whole box (the name of a goal) is broken. */}
+            <HStack align="start" spacing={2} flexWrap="wrap">
+              <Badge colorScheme="brand" flexShrink={0} maxW="100%" whiteSpace="normal">
                 {t('recommendedAction')}
               </Badge>
-              <Text fontSize="sm" color="fg">
+              <Text
+                fontSize="sm"
+                color="fg"
+                flex="1 1 min-content"
+                minW={0}
+                maxW="100%"
+                overflowWrap="break-word"
+              >
                 {summary.recommended_action}
               </Text>
             </HStack>

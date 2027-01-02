@@ -18,7 +18,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import useSWR, { SWRConfig, useSWRConfig } from 'swr';
 import NextLink from 'next/link';
-import { Box, Flex, Link as ChakraLink, Text } from '@chakra-ui/react';
+import { Box, Flex, Link as ChakraLink, Text, type SystemStyleObject } from '@chakra-ui/react';
 import { useTranslations } from 'next-intl';
 import { AccountNoticesCard } from '@/components/dashboard/AccountNoticesCard';
 import { FirstTransactionPrompt } from '@/components/dashboard/FirstTransactionPrompt';
@@ -33,7 +33,13 @@ import { useBudgets } from '@/lib/hooks/useBudgets';
 import { useCategoryName } from '@/lib/hooks/useCategoryName';
 import { useAppLocale } from '@/i18n/useAppLocale';
 import { formatCurrency } from '@/lib/utils/currency';
-import { BODY_FONT, ENLARGED_PAGE, FITS_ACROSS, fitAcross } from '@/lib/utils/largeText';
+import {
+  BODY_FONT,
+  ENLARGED_PAGE,
+  FITS_ACROSS,
+  fitAcross,
+  noRoomBeside,
+} from '@/lib/utils/largeText';
 import { ATTENTION_KEY, type AttentionResponse } from '@/lib/attention/types';
 import type { BudgetSummary } from '@/types/database.types';
 
@@ -45,8 +51,9 @@ async function fetchAttention(url: string): Promise<AttentionResponse> {
 
 /**
  * Step 5: the most urgent budget over or near its limit, in the compact form of the approved
- * wireframe: what is wrong, by how much, one link. The first line never wraps: a long name is
- * shortened, the amounts stay whole.
+ * wireframe: what is wrong, by how much, one link. The amounts stay whole. The name is beside them,
+ * shortened if long. When nothing useful of it would be left, nothing is shortened: the amounts go
+ * under it.
  */
 function BudgetAttentionCard({
   budget,
@@ -63,6 +70,13 @@ function BudgetAttentionCard({
   const over = budget.status === 'over';
   const spent = formatCurrency(budget.spent, locale, currency);
   const limit = formatCurrency(budget.limit_amount, locale, currency);
+  const amounts = t('spentOfLimit', { spent, limit });
+  const fit = fitAcross(spent.length > limit.length ? spent : limit, '1em', BODY_FONT);
+  /** Beside long amounts, or with enlarged text. */
+  const ownLines = (style: SystemStyleObject): SystemStyleObject => ({
+    [noRoomBeside(amounts, BODY_FONT)]: style,
+    [ENLARGED_PAGE]: style,
+  });
   return (
     <Flex
       as="section"
@@ -88,27 +102,23 @@ function BudgetAttentionCard({
         bg={over ? 'expense' : 'warning.fg'}
       />
       <Box minW={0} flex={1} sx={{ containerType: 'inline-size' }}>
-        {/* One line, as Niki set: a long name is shortened first; the amounts stay whole. With
-            enlarged text the name and the amounts take the lines they need. */}
         <Flex
           fontWeight={600}
           color="fg"
           gap={1}
           minW={0}
           whiteSpace="nowrap"
-          sx={{ [ENLARGED_PAGE]: { flexWrap: 'wrap', whiteSpace: 'normal' } }}
+          sx={ownLines({ flexWrap: 'wrap', whiteSpace: 'normal' })}
         >
           <Text
             as="span"
             noOfLines={1}
             wordBreak="break-all"
-            sx={{
-              [ENLARGED_PAGE]: {
-                WebkitLineClamp: 'none',
-                wordBreak: 'normal',
-                overflowWrap: 'anywhere',
-              },
-            }}
+            sx={ownLines({
+              WebkitLineClamp: 'none',
+              wordBreak: 'normal',
+              overflowWrap: 'anywhere',
+            })}
           >
             {t('attentionName', { name })}
           </Text>
@@ -116,20 +126,9 @@ function BudgetAttentionCard({
             as="span"
             flexShrink={0}
             className="tnum"
-            sx={{
-              [ENLARGED_PAGE]: {
-                maxW: '100%',
-                [FITS_ACROSS]: {
-                  fontSize: fitAcross(
-                    spent.length > limit.length ? spent : limit,
-                    '1em',
-                    BODY_FONT
-                  ),
-                },
-              },
-            }}
+            sx={ownLines({ maxW: '100%', [FITS_ACROSS]: { fontSize: fit } })}
           >
-            {t('spentOfLimit', { spent, limit })}
+            {amounts}
           </Text>
         </Flex>
         <Text fontSize="sm" color="fg.muted" mt={1}>
