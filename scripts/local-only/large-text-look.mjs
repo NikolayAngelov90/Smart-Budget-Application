@@ -11,9 +11,13 @@
  * and the sidebar are not looked at. The text size is the page's root font, which every size in
  * the app follows; a phone's own ways to enlarge text are not tried.
  *
- * At 100 % it fails when the normal arrangement is gone. With LOOK_MAIN=http://localhost:<port>
+ * At 100 % it looks inside the attention card the same way (the freeze greeting, which breaks there
+ * at normal text, is known and waits for a decision), and fails when the normal arrangement is gone. With LOOK_MAIN=http://localhost:<port>
  * (the app from main, on the same stack) also when a pixel visibly differs from it: same person,
  * same data, so nothing else can differ.
+ * LOOK_CHANGED=<regex>: the screens a change means to change. They are printed, and one that does
+ * not differ from main is a fault.
+ * LOOK_ONLY=<regex>: only these screens, for a quick run.
  * LOOK_PAGES=1: also lists, without failing, the other pages that break at 200 %.
  * Everyone created is deleted at the end.
  */
@@ -149,45 +153,75 @@ const change = (glob, edit) => (tab) =>
   });
 const dayBefore = (day) =>
   new Date(new Date(`${day}T00:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
+const usedFreeze = change('**/api/streaks', ({ streak }) => ({
+  streak: { ...streak, freeze_used_on: dayBefore(streak.last_log_date) },
+}));
+const longWords = (spent, limit) => ({
+  says: ['categoryNames', 'entertainment'],
+  name: LONG_NAME,
+  set: [
+    change('**/api/user/profile', (json) => {
+      const at = json.data ?? json.profile ?? json;
+      at.display_name = LONG_NAME;
+      return json;
+    }),
+    usedFreeze,
+    (tab) =>
+      tab.route('**/api/budgets?*', (route) =>
+        route.fulfill({
+          json: {
+            budgets: [
+              {
+                id: 'b-1',
+                category_id: 'c-1',
+                category_name: 'Entertainment',
+                category_key: 'entertainment',
+                category_color: '#d69e2e',
+                limit_amount: limit,
+                spent,
+                remaining: limit - spent,
+                pct_used: (spent / limit) * 100,
+                status: 'over',
+              },
+            ],
+            baseCurrency: 'EUR',
+            pendingCount: 0,
+          },
+        })
+      ),
+  ],
+});
+/**
+ * Here the card that needs attention must fit at 100 % too, with nothing shortened in it. Elsewhere
+ * a long name is shortened beside the amounts, as Niki set. The screens with a used freeze are not
+ * looked at as a whole at 100 %: the greeting breaks there, on main too (deferred-work.md).
+ */
+const wholeCard = (what, width) =>
+  ['welcomeBack', 'longGoal', 'seven-digits', 'sixDigits'].includes(what) ||
+  (what === 'longWords' && width === 992) ||
+  (what === 'longMillions' && width < 1280);
+/** The recommended step with the name of a goal that is one word wider than the card. */
+CARDS.longGoal = {
+  ...CARDS.welcomeBack,
+  item: {
+    ...CARDS.welcomeBack.item,
+    reengagement: {
+      summary: {
+        ...CARDS.welcomeBack.item.reengagement.summary,
+        recommended_action:
+          'Add your recent expenses to update progress on Ремонтнакухнятаибанятавъвстариякъщанабабаидядо.',
+      },
+    },
+  },
+};
 const STATES = {
   // The longest system category, a long name, and the streak's second text.
-  longWords: {
-    says: ['categoryNames', 'entertainment'],
-    name: LONG_NAME,
-    set: [
-      change('**/api/user/profile', (json) => {
-        const at = json.data ?? json.profile ?? json;
-        at.display_name = LONG_NAME;
-        return json;
-      }),
-      change('**/api/streaks', ({ streak }) => ({
-        streak: { ...streak, freeze_used_on: dayBefore(streak.last_log_date) },
-      })),
-      (tab) =>
-        tab.route('**/api/budgets?*', (route) =>
-          route.fulfill({
-            json: {
-              budgets: [
-                {
-                  id: 'b-1',
-                  category_id: 'c-1',
-                  category_name: 'Entertainment',
-                  category_key: 'entertainment',
-                  category_color: '#d69e2e',
-                  limit_amount: 1000,
-                  spent: 1475.5,
-                  remaining: -475.5,
-                  pct_used: 147.6,
-                  status: 'over',
-                },
-              ],
-              baseCurrency: 'EUR',
-              pendingCount: 0,
-            },
-          })
-        ),
-    ],
-  },
+  longWords: longWords(1475.5, 1000),
+  // At normal text too: the category beside two seven-digit amounts.
+  longMillions: longWords(1234567.89, 1000000),
+  sixDigits: longWords(123475, 100000),
+  // The streak's second text beside an everyday name.
+  freeze: { set: [usedFreeze] },
   negative: {
     set: [
       change('**/api/dashboard/stats*', (json) => ({
@@ -288,13 +322,17 @@ const notGrown = (before, after, percent, periods) =>
     return after[text] < least ? [`„${text}“ is ${after[text]} px, at 100 % ${size}`] : [];
   });
 
-/** In the page: what does not fit, in the header and the page. */
-const inspect = () => {
+/** In the page: what does not fit, in the header and the page, or only in the card that needs
+ *  attention. */
+const inspect = (cardOnly) => {
   const faults = new Set();
-  const areas = [
-    document.querySelector('header'),
-    document.querySelector('[data-scroll-container]'),
-  ].filter(Boolean);
+  const page = document.querySelector('[data-scroll-container]');
+  if (!page) return ['the page is missing'];
+  const card = [...page.querySelectorAll('*')].find((el) =>
+    getComputedStyle(el).gridArea.startsWith('attention')
+  );
+  if (cardOnly && !card?.innerText.trim()) return ['the card that needs attention is missing'];
+  const areas = cardOnly ? [card] : [document.querySelector('header'), page].filter(Boolean);
   const shown = (el) => {
     const style = getComputedStyle(el);
     const box = el.getBoundingClientRect();
@@ -313,8 +351,10 @@ const inspect = () => {
       if (hidden) continue;
       const label = `„${node.data.trim().slice(0, 30)}“`;
       const boxes = [];
-      // A double name may break after its hyphen; an amount may not after its minus.
-      for (const word of node.data.matchAll(/[^\s-]+-?|-\S*/g)) {
+      // A double name may break after its hyphen and „€/мес“ after its slash; „12/2026“ may
+      // not, nor an amount after its minus or at its no-break spaces.
+      const words = /(?:[^\s/-]|[\u00a0\u202f]|\/(?=\d))+[/-]?|[/-]\S*/g;
+      for (const word of node.data.matchAll(words)) {
         const range = document.createRange();
         range.setStart(node, word.index);
         range.setEnd(node, word.index + word[0].length);
@@ -369,6 +409,31 @@ const inspect = () => {
   return [...faults];
 };
 
+/** In the page: each amount is on one line, no smaller than the name, and an everyday one beside
+ *  it. */
+const besideAmounts = (usual) => {
+  const amounts = [...document.querySelectorAll('[data-scroll-container] .tnum')].find((el) =>
+    /\s(от|of)\s/.test(el.textContent)
+  );
+  if (!amounts) return usual ? ['the budget of the card is missing'] : [];
+  const name = amounts.previousElementSibling;
+  const faults = [];
+  const node = amounts.firstChild;
+  for (const one of node.data.matchAll(/\d[\d\s.,]*\d(?:\s€)?/g)) {
+    const range = document.createRange();
+    range.setStart(node, one.index);
+    range.setEnd(node, one.index + one[0].length);
+    const tops = [...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.top);
+    if (Math.max(...tops) - Math.min(...tops) > 2) faults.push(`„${one[0]}“ on two lines`);
+  }
+  if (getComputedStyle(amounts).fontSize !== getComputedStyle(name).fontSize) {
+    faults.push('the amounts are smaller than the name');
+  }
+  const [a, b] = [amounts.getBoundingClientRect(), name.getBoundingClientRect()];
+  if (usual && Math.abs(a.top - b.top) > 2) faults.push('the amounts are not beside the name');
+  return faults;
+};
+
 /**
  * In the page: how many pixels differ between two pictures of one size (-1: not one size), and
  * how many of them visibly. The browser draws a few pixels of rounded corners and shadows a shade
@@ -402,6 +467,8 @@ const differingPixels = async ([one, other, shade]) => {
 
 export default async function largeTextLook({ page, context, base, signIn }) {
   const main = process.env.LOOK_MAIN;
+  const only = new RegExp(process.env.LOOK_ONLY ?? '');
+  const changed = process.env.LOOK_CHANGED && new RegExp(process.env.LOOK_CHANGED);
   if (main) await assertLocalApp(main);
   const messages = Object.fromEntries(
     ['bg', 'en'].map((lang) => [
@@ -502,11 +569,15 @@ export default async function largeTextLook({ page, context, base, signIn }) {
     /** One screen at every text size: a picture and the faults of each. */
     const look = (width, lang, what, sizes) => {
       const names = sizes.map((percent) => `home-${width}-${lang}-${what}-${percent}`);
+      if (!only.test(names[0])) return async () => {};
       planned.push(...names);
       return async () => {
         const state = CARDS[what] ? { card: what } : (STATES[what] ?? {});
         const key = CARDS[what]?.says ?? state.says ?? ['categoryNames', 'dining'];
         const says = Array.isArray(key) ? messages[lang][key[0]][key[1]] : key;
+        // That one word has to be broken; nothing else may be.
+        const forced = (list) =>
+          what === 'longGoal' ? list.filter((f) => !/^„Add your.*inside a word$/.test(f)) : list;
         const parts = { name: state.name ?? 'Мария', says, fails: !!state.fails };
         const ctx = await open(width, lang);
         try {
@@ -543,9 +614,13 @@ export default async function largeTextLook({ page, context, base, signIn }) {
             }
             // At 100 % what is shortened is so by design: that one is compared with main instead.
             if (percent > 100) {
-              fault(names[i], await tab.evaluate(inspect));
+              fault(names[i], forced(await tab.evaluate(inspect)));
               fault(names[i], notGrown(before, await tab.evaluate(textSizes), percent, periods));
+            } else if (wholeCard(what, width)) {
+              fault(names[i], forced(await tab.evaluate(inspect, true)));
             }
+            if (percent === 100)
+              fault(names[i], await tab.evaluate(besideAmounts, what === 'usual'));
             looked.push(names[i]);
           }
         } finally {
@@ -573,9 +648,16 @@ export default async function largeTextLook({ page, context, base, signIn }) {
       ...['bg', 'en'].flatMap((lang) =>
         [...Object.keys(CARDS), 'longWords'].map((what) => look(360, lang, what, [100, 125, 200]))
       ),
-      look(320, 'bg', 'longWords', [150, 200]),
+      look(320, 'bg', 'longWords', [100, 150, 200]),
+      look(992, 'bg', 'longWords', [100, 200]),
+      look(360, 'bg', 'sixDigits', [100, 200]),
       look(430, 'bg', 'longWords', [100, 200]),
       look(1280, 'bg', 'longWords', [100, 125, 150, 200]),
+      ...[320, 430, 992].map((width) => look(width, 'bg', 'welcomeBack', [100, 200])),
+      ...[320, 992, 1280].map((width) => look(width, 'bg', 'longMillions', [100, 200])),
+      look(360, 'bg', 'longMillions', [100, 125, 200]),
+      look(360, 'en', 'longMillions', [100, 200]),
+      look(360, 'bg', 'freeze', [100, 125, 200]),
       ...[360, 1280].flatMap((width) => [
         look(width, 'bg', 'negative', [100, 125, 200]),
         look(width, 'bg', 'failed', [100, 200]),
@@ -649,6 +731,11 @@ export default async function largeTextLook({ page, context, base, signIn }) {
     if (missed.length) fault('not looked at', missed);
     if (!looked.length) fault('not looked at', ['anything']);
     for (const [name, { all, visible }] of Object.entries(differs)) {
+      if (changed?.test(name)) {
+        console.log(`excused from the comparison with main: ${name}, ${visible} pixels`);
+        if (visible === 0) fault(name, ['excused, but it does not differ from main']);
+        continue;
+      }
       if (visible === -1) fault(name, ['not the size it has on main']);
       else if (visible > 0) fault(name, [`${visible} pixels visibly differ from main`]);
       else if (all > PIXELS) fault(name, [`${all} pixels differ from main`]);
