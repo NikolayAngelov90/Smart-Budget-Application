@@ -34,7 +34,7 @@ With `LOOK_MAIN` it opens main's app beside this one, same person and same data,
 - This branch: no fault on 138 screens. Main, the same check: `large-text-look: 1776 faults`, exit code 1.
 - At 100 %, 46 screens beside main's (40 of the home page, 6 of `/insights`, `/insights/categories` and `/budgets`, which share parts with it): none differs visibly. 26 are the same to the last pixel; in the other 20 at most 112 pixels differ by a shade, in the edges of corners and shadows, which the browser draws a little differently each time.
 - The sizes and limits are tested against widths measured in the browser (`largeText.test.ts`): 13 mutants red, control `Tests:       32 passed, 32 total`. Four earlier mutants survived; three showed code that nothing needed, now removed, and one changed nothing.
-- `TZ=UTC npm run verify`: see below
+- `TZ=UTC npm run verify`, in a separate worktree: `Tests:       282 skipped, 4943 passed, 5225 total` (the skipped ones need the database; nothing here touches it).
 
 **Not proven:** a real phone. iPhones and Androids enlarge text in their own ways; this is the page's text size in Chromium.
 
