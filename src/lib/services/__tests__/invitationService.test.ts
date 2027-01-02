@@ -361,11 +361,13 @@ describe('acceptInvitation', () => {
   });
 
   it('maps a membership unique-violation (23505) to AlreadyInHouseholdError', async () => {
-    const { client } = makeAcceptAdmin({ memberErr: { code: '23505', message: 'dup' } });
+    const { client, db } = makeAcceptAdmin({ memberErr: { code: '23505', message: 'dup' } });
     mockSrv.mockReturnValue(client as never);
     await expect(acceptInvitation('user-2', 'a@x.com', 'tok-1')).rejects.toBeInstanceOf(
       AlreadyInHouseholdError
     );
+    // Not used up: it can still be accepted after leaving the other household.
+    expect(db.allCallsTo('household_invitations', 'update')).toEqual([]);
   });
 });
 

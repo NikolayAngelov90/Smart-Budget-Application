@@ -100,6 +100,8 @@ describe('POST /api/households', () => {
     mockCreate.mockRejectedValue(new HouseholdExistsError());
     const res = await POST(req({ name: 'Second' }));
     expect(res.status).toBe(409);
+    // The code is what the screen turns into text.
+    expect((await res.json()).error.code).toBe('ALREADY_IN_HOUSEHOLD');
   });
 
   it('returns 500 on an unexpected error', async () => {

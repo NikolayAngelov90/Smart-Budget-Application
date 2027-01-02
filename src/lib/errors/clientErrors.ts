@@ -6,6 +6,7 @@
  */
 
 import { readResponseJson } from '@/lib/http/readResponseJson';
+import type { ErrorCode } from './errorCodes';
 
 /** A response that was not ok. Its English message is for the console only. */
 export class ApiError extends Error {
@@ -25,6 +26,11 @@ export class ShownError extends Error {
     super(translated);
     this.name = 'ShownError';
   }
+}
+
+/** Whether the server refused with this code. */
+export function hasErrorCode(error: unknown, code: ErrorCode): boolean {
+  return error instanceof ApiError && error.code === code;
 }
 
 /** Reads the code from either body shape the routes use. */

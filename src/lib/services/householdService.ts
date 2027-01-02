@@ -23,6 +23,9 @@ import type {
 } from '@/types/database.types';
 import { storedName } from '@/lib/categories/categoryName';
 
+/** Postgres unique-violation SQLSTATE. */
+const PG_UNIQUE_VIOLATION = '23505';
+
 /** Thrown when a user who already belongs to a household tries to create another. */
 export class HouseholdExistsError extends Error {
   constructor(message = 'User already belongs to a household') {
@@ -126,11 +129,23 @@ export async function createHousehold(userId: string, name: string): Promise<Hou
     .insert({ household_id: household.id, user_id: userId, role: adminRole });
 
   if (memberError) {
-    logger.error(
-      'HouseholdService',
-      `Membership insert failed for ${userId}, rolling back: ${memberError.message}`
-    );
-    await admin.from('households').delete().eq('id', household.id);
+    // This household is new, so the only row it can clash with is the person's membership in
+    // ANOTHER one: made by a second request since the check above (Niki, 2027-01-02).
+    const alreadyInOne = memberError.code === PG_UNIQUE_VIOLATION;
+    if (!alreadyInOne) {
+      logger.error(
+        'HouseholdService',
+        `Membership insert failed for ${userId}, rolling back: ${memberError.message}`
+      );
+    }
+    const { error: rollbackError } = await admin.from('households').delete().eq('id', household.id);
+    if (rollbackError) {
+      logger.error(
+        'HouseholdService',
+        `Rollback failed, household ${household.id} has no member: ${rollbackError.message}`
+      );
+    }
+    if (alreadyInOne) throw new HouseholdExistsError();
     throw new Error('Failed to create household membership');
   }
 

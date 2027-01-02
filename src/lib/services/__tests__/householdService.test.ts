@@ -16,6 +16,7 @@ jest.mock('@/lib/utils/logger', () => ({
 
 import { createSupabaseMock } from '@/test-utils/supabaseChain';
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/utils/logger';
 import {
   createHousehold,
   getCurrentHousehold,
@@ -41,6 +42,7 @@ interface AdminOpts {
   household?: object | null;
   householdErr?: object | null;
   memberErr?: object | null;
+  rollbackErr?: object | null;
 }
 
 /**
@@ -63,6 +65,7 @@ function makeAdminMock(opts: AdminOpts) {
     household = HOUSEHOLD,
     householdErr = null,
     memberErr = null,
+    rollbackErr = null,
   } = opts;
   const db = createSupabaseMock({
     tables: {
@@ -72,7 +75,7 @@ function makeAdminMock(opts: AdminOpts) {
       ],
       households: [
         { data: household, error: householdErr },
-        { data: null, error: null },
+        { data: null, error: rollbackErr },
       ],
     },
   });
@@ -141,6 +144,35 @@ describe('createHousehold', () => {
     await expect(createHousehold('user-1', 'Our Home')).rejects.toThrow(/membership/);
     // The rollback is the SECOND households chain: index 1.
     expect(db.chainFor('households', 1).eq).toHaveBeenCalledWith('id', HOUSEHOLD.id);
+  });
+
+  // Two requests at once: the check above passes for both, the database refuses the second.
+  it('a membership made since the check is "already in a household", and the new one is rolled back', async () => {
+    const { db, client } = makeAdminMock({ memberErr: { code: '23505', message: 'duplicate' } });
+    mockCreateServiceRoleClient.mockReturnValue(client as never);
+
+    await expect(createHousehold('user-1', 'Our Home')).rejects.toBeInstanceOf(
+      HouseholdExistsError
+    );
+    expect(db.allCallsTo('households', 'delete')).toHaveLength(1);
+    expect(logger.error).not.toHaveBeenCalled(); // expected, not a fault
+    expect(db.chainFor('households', 1).eq).toHaveBeenCalledWith('id', HOUSEHOLD.id);
+  });
+
+  it('a rollback that failed is logged: that household has no member', async () => {
+    const { client } = makeAdminMock({
+      memberErr: { code: '23505', message: 'duplicate' },
+      rollbackErr: { message: 'connection lost' },
+    });
+    mockCreateServiceRoleClient.mockReturnValue(client as never);
+
+    await expect(createHousehold('user-1', 'Our Home')).rejects.toBeInstanceOf(
+      HouseholdExistsError
+    );
+    expect(logger.error).toHaveBeenCalledWith(
+      'HouseholdService',
+      expect.stringContaining(`${HOUSEHOLD.id} has no member`)
+    );
   });
 });
 
