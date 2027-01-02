@@ -10,7 +10,7 @@
 ## Deferred from: code review of story 13-1 (2026-06-03)
 
 - [LOW] `getCurrentHousehold` uses `maybeSingle()` — throws if a user is ever in >1 household. Acceptable while one-household-per-user holds; revisit with multi-household support.
-- [LOW] One-household-per-user has a TOCTOU race — no `UNIQUE(user_id)` on `household_members` (kept open for future multi-household). Concurrent double-submit could create two memberships. Consider a partial unique index or advisory lock if it becomes an issue.
+- [LOW] One-household-per-user has a TOCTOU race — no `UNIQUE(user_id)` on `household_members` (kept open for future multi-household). Concurrent double-submit could create two memberships. Consider a partial unique index or advisory lock if it becomes an issue. **Done by the one-household rule, see "2027-01-02" below.**
 
 ## Deferred from: code review of story 13-2 (2026-06-04)
 
@@ -233,7 +233,9 @@ the next change to that form, as the original entry says.
 
 - **12. Four `maybeSingle()` / TOCTOU items.** All guarded by
   one-household-per-user. Implementing them means BUILDING multi-household, which
-  is feature scope, not a bug fix. Unchanged from the 2026-07-30 review.
+  is feature scope, not a bug fix. Unchanged from the 2026-07-30 review. The
+  double membership itself is refused by the database since the one-household
+  rule (2027-01-02); the rest stands.
 
 ---
 
@@ -1171,7 +1173,7 @@ What `npm audit` still reports after the audit PR: 20 (19 moderate, 1 high). Non
   status: OPEN, small.
 - source_spec: `_bmad-output/implementation-artifacts/household-polish-2027-01-01.md` (review, 2027-01-02)
   summary: **Nothing in the database stops one person being in two households.** `household_members` is unique on (household, person), not on the person; the service looks first and then writes, so two at the same moment both pass. From then on every household read of that person fails. Needs a migration: a unique index on `user_id`, after counting production for such rows.
-  status: OPEN, needs Niki's decision (migration).
+  status: DONE 2027-01-02 (Niki: yes): `20270102120000_one_household_per_person.sql`, `one-household-per-person-2027-01-02.md`.
 
 ## ON THE BOARD, ONE STORY: 17-11 subscriptions table integrity (Niki, 2027-01-01: after 17-7)
 
