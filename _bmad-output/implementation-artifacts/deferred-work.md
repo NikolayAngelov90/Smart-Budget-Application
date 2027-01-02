@@ -10,7 +10,7 @@
 ## Deferred from: code review of story 13-1 (2026-06-03)
 
 - [LOW] `getCurrentHousehold` uses `maybeSingle()` — throws if a user is ever in >1 household. Acceptable while one-household-per-user holds; revisit with multi-household support.
-- [LOW] One-household-per-user has a TOCTOU race — no `UNIQUE(user_id)` on `household_members` (kept open for future multi-household). Concurrent double-submit could create two memberships. Consider a partial unique index or advisory lock if it becomes an issue.
+- [LOW] One-household-per-user has a TOCTOU race — no `UNIQUE(user_id)` on `household_members` (kept open for future multi-household). Concurrent double-submit could create two memberships. Consider a partial unique index or advisory lock if it becomes an issue. **Done by the one-household rule, see "2027-01-02" below.**
 
 ## Deferred from: code review of story 13-2 (2026-06-04)
 
@@ -233,7 +233,9 @@ the next change to that form, as the original entry says.
 
 - **12. Four `maybeSingle()` / TOCTOU items.** All guarded by
   one-household-per-user. Implementing them means BUILDING multi-household, which
-  is feature scope, not a bug fix. Unchanged from the 2026-07-30 review.
+  is feature scope, not a bug fix. Unchanged from the 2026-07-30 review. The
+  double membership itself is refused by the database since the one-household
+  rule (2027-01-02); the rest stands.
 
 ---
 

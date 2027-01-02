@@ -12,9 +12,16 @@
 -- migration-order: app-first. It restricts what the app may write. The app that
 -- answers the refusal with "you already belong to a household" ships before it.
 --
--- Nothing else writes a membership: removal and account deletion only delete rows
--- or change a role, so leaving one household and joining another still works.
+-- Nothing else adds a membership or changes whose it is: removal and account
+-- deletion only delete rows or change a role, so leaving one household and
+-- joining another still works.
+--
+-- To undo: drop the constraint and create the index again.
 -- ============================================================================
+
+-- The table is small and the work takes milliseconds. Should a long transaction
+-- hold it, give up instead of queueing every reader: run the apply again.
+SET lock_timeout = '5s';
 
 ALTER TABLE public.household_members
   ADD CONSTRAINT household_members_one_per_person UNIQUE (user_id);
@@ -22,3 +29,8 @@ ALTER TABLE public.household_members
 -- Its index serves every lookup by person, so the plain one on the same column
 -- (020) only costs writes.
 DROP INDEX IF EXISTS public.idx_household_members_user;
+
+COMMENT ON TABLE public.household_members IS
+  'Household membership with role. One household per person: household_members_one_per_person.';
+
+RESET lock_timeout;

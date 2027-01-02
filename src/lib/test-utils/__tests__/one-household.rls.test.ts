@@ -53,28 +53,43 @@ rlsDescribe('One household per person', () => {
     const admin = await person();
     const home = await createHousehold(admin.id, `Home ${n}`);
     const tokens: string[] = [];
-    for (const { email } of guests) {
-      const invitation = await seedSingle<{ token: string }>(
-        svc()
-          .from('household_invitations')
-          .insert({
-            household_id: home.id,
-            email,
-            invited_by: admin.id,
-            expires_at: '2099-01-01T00:00:00Z',
-          })
-          .select('token')
-          .single(),
-        'invitation'
-      );
-      tokens.push(invitation.token);
-    }
+    for (const { email } of guests) tokens.push(await invite(home.id, admin.id, email));
     return { id: home.id, admin, tokens };
+  };
+  const invite = async (householdId: string, by: string, email: string) => {
+    const invitation = await seedSingle<{ token: string }>(
+      svc()
+        .from('household_invitations')
+        .insert({
+          household_id: householdId,
+          email,
+          invited_by: by,
+          expires_at: '2099-01-01T00:00:00Z',
+        })
+        .select('token')
+        .single(),
+      'invitation'
+    );
+    return invitation.token;
+  };
+  const statusOf = async (token: string) => {
+    const { data, error } = await svc()
+      .from('household_invitations')
+      .select('status')
+      .eq('token', token)
+      .single();
+    if (error) throw new Error(error.message);
+    return data.status as string;
+  };
+  const householdsOf = async (creator: string) => {
+    const { data, error } = await svc().from('households').select('id').eq('created_by', creator);
+    if (error) throw new Error(error.message);
+    return data.map((h) => h.id as string);
   };
   const homesOf = async (userId: string) => {
     const { data, error } = await svc()
       .from('household_members')
-      .select('household_id, role')
+      .select('household_id')
       .eq('user_id', userId);
     if (error) throw new Error(error.message);
     return data.map((m) => m.household_id as string);
@@ -120,6 +135,12 @@ rlsDescribe('One household per person', () => {
       expect(refused).toHaveLength(1);
       expect(refused[0]!.reason).toBeInstanceOf(AlreadyInHouseholdError);
       expect(await homesOf(guest.id)).toHaveLength(1);
+      // The refused one is not used up: it can still be accepted after leaving.
+      for (const [i, result] of results.entries()) {
+        expect(await statusOf(homes[i]!.tokens[0]!)).toBe(
+          result.status === 'fulfilled' ? 'accepted' : 'pending'
+        );
+      }
     }
   });
 
@@ -132,12 +153,26 @@ rlsDescribe('One household per person', () => {
       ]);
       expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
       const mine = await homesOf(creator.id);
-      const { data: created } = await svc()
-        .from('households')
-        .select('id')
-        .eq('created_by', creator.id);
-      expect(created).toEqual([{ id: mine[0] }]);
       expect(mine).toHaveLength(1);
+      expect(await householdsOf(creator.id)).toEqual(mine);
+    }
+  });
+
+  it('a household created while an invitation is accepted: one of the two', async () => {
+    for (let round = 0; round < 5; round++) {
+      const guest = await person();
+      const home = await household([guest]);
+      const [joined, created] = await Promise.allSettled([
+        acceptInvitation(guest.id, guest.email, home.tokens[0]!),
+        createHousehold(guest.id, 'My own'),
+      ]);
+      expect([joined.status, created.status].sort()).toEqual(['fulfilled', 'rejected']);
+      const own = await householdsOf(guest.id);
+      expect(own).toHaveLength(created.status === 'fulfilled' ? 1 : 0);
+      expect(await homesOf(guest.id)).toEqual(joined.status === 'fulfilled' ? [home.id] : own);
+      expect(await statusOf(home.tokens[0]!)).toBe(
+        joined.status === 'fulfilled' ? 'accepted' : 'pending'
+      );
     }
   });
 
@@ -159,37 +194,42 @@ rlsDescribe('One household per person', () => {
 
     // And back to the first one.
     await removeMember(next.admin.id, joins.id);
-    const { data } = await svc()
-      .from('household_invitations')
-      .insert({
-        household_id: home.id,
-        email: joins.email,
-        invited_by: home.admin.id,
-        expires_at: '2099-01-01T00:00:00Z',
-      })
-      .select('token')
-      .single();
-    await acceptInvitation(joins.id, joins.email, data!.token);
+    const again = await invite(home.id, home.admin.id, joins.email);
+    await acceptInvitation(joins.id, joins.email, again);
     expect(await homesOf(joins.id)).toEqual([home.id]);
   });
 
-  it('the creator deletes their account: the member becomes the owner, in one household, and can still be the one to invite', async () => {
+  it('the creator deletes their account: the member owns the household, and someone new joins it', async () => {
     const member = await person();
     const home = await household([member]);
     await acceptInvitation(member.id, member.email, home.tokens[0]!);
     expect(await deleteUserAccount(home.admin.id)).toBe(true);
     users.splice(users.indexOf(home.admin.id), 1);
 
-    const { data } = await svc()
+    const { data, error } = await svc()
       .from('household_members')
       .select('household_id, user_id, role')
       .eq('household_id', home.id);
-    expect(data).toEqual([{ household_id: home.id, user_id: member.id, role: 'admin' }]);
+    expect([error, data]).toEqual([
+      null,
+      [{ household_id: home.id, user_id: member.id, role: 'admin' }],
+    ]);
 
-    // A person whose own household was deleted with its only other member is not stuck either.
+    // The one who left registers again with the same email, and comes back.
+    const back = await createTestUser(home.admin.email, PWD);
+    users.push(back);
+    expect(await homesOf(back)).toEqual([]);
+    const token = await invite(home.id, member.id, home.admin.email);
+    await acceptInvitation(back, home.admin.email, token);
+    expect(await homesOf(back)).toEqual([home.id]);
+
+    // The owner leaves too, and is in none afterwards: registered again, they create their own.
     expect(await deleteUserAccount(member.id)).toBe(true);
     users.splice(users.indexOf(member.id), 1);
-    const { data: gone } = await svc().from('households').select('id').eq('id', home.id);
-    expect(gone).toEqual([]);
+    const memberBack = await createTestUser(member.email, PWD);
+    users.push(memberBack);
+    const own = await createHousehold(memberBack, 'A new start');
+    expect(await homesOf(memberBack)).toEqual([own.id]);
+    expect(await homesOf(back)).toEqual([home.id]);
   });
 });

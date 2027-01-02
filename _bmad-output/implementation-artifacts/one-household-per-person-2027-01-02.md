@@ -4,7 +4,9 @@ Niki, 2027-01-02. Two PRs, app first: the app answers the refusal, then the rule
 
 **The gap.** `household_members` was unique on (household, person). The app looks first and writes after, so two requests at the same moment both passed. From then on every read of that person's household failed.
 
-**The rule.** `UNIQUE (user_id)`, migration `20270102120000_one_household_per_person.sql`. It replaces the plain index on the same column. If production holds a person with two memberships, the migration fails and applies nothing.
+**The rule.** `UNIQUE (user_id)`, migration `20270102120000_one_household_per_person.sql`. It replaces the plain index on the same column. If production holds a person with two memberships, the migration fails and applies nothing. It waits at most 5 seconds for the table, then gives up and can be run again.
+
+**Production, counts only, 2027-01-02:** 3 memberships, 3 people, nobody in more than one; 2 households, none without a member. Counted again right before the PR was opened, and to be counted again before the merge.
 
 ## Who writes a membership
 
@@ -14,14 +16,21 @@ Niki, 2027-01-02. Two PRs, app first: the app answers the refusal, then the rule
 | accept an invitation | inserts the membership, then marks the invitation | refused: 409 `ALREADY_IN_HOUSEHOLD`, the invitation stays open |
 | remove a member | deletes the row | nothing to refuse |
 | delete an account | changes a role, deletes the row with the person | nothing to refuse |
+| the sharing preset, the contribution | change their own column | nothing to refuse |
 
-There is no "leave" button in the app: a person leaves when the admin removes them, or by deleting their account.
+There is no "leave" button in the app: a member leaves when the admin removes them, or by deleting their account. An admin cannot be removed, so only the second way is open to them. That was so before.
 
 ## Proof, on the local database
 
-`one-household.rls.test.ts`, through the app's own functions. Without the rule 3 of its 6 tests fail (the second membership, two invitations at once, two households created at once); with it: `Tests:       6 passed, 6 total`. Each "at once" case runs 5 times.
+`one-household.rls.test.ts`, through the app's own functions. Each "at once" case runs 5 times.
 
-The whole database suite found one test that put a person in two households (`account-deletion`, test 20, case 10). It now stages its second transfer by hand; what it checks is unchanged.
+- With the rule: `Tests:       7 passed, 7 total`.
+- Without it: `Tests:       4 failed, 3 passed, 7 total`. The four are the second membership and the three "at once" cases.
+- With both PRs merged locally, the person who loses also gets the app's own refusal, not a raw error, in all three "at once" cases: `Tests:       7 passed, 7 total`.
+
+The whole database suite found one test that put a person in two households (`account-deletion`, test 20, case 10). It now stages its second transfer by hand; what it checks is unchanged. The whole suite after that: `Tests:       294 passed, 294 total`.
+
+**The app PR:** 11 mutants, each red in its own test, and a control: `Tests:       109 passed, 109 total`.
 
 ## Review, 2027-01-02: four layers over both PRs, triage written before the fixes
 
