@@ -14,7 +14,7 @@ import { useSWRConfig } from 'swr';
 import { useTranslations } from 'next-intl';
 import { useMyInvitations } from '@/lib/hooks/useMyInvitations';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
-import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { apiErrorFrom, hasErrorCode } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function PendingInviteBanner() {
@@ -44,6 +44,8 @@ export function PendingInviteBanner() {
       await globalMutate('/api/households'); // the user now belongs to a household
       toast({ title: t('joinedSuccess'), status: 'success', duration: 3000, isClosable: true });
     } catch (error) {
+      // In one already, joined or created elsewhere since this page was read: show it.
+      if (hasErrorCode(error, 'ALREADY_IN_HOUSEHOLD')) await globalMutate('/api/households');
       toast({
         title: errorText(error, t('acceptFailed')),
         status: 'error',

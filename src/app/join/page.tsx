@@ -27,7 +27,7 @@ import { useSWRConfig } from 'swr';
 import { createClient } from '@/lib/supabase/client';
 import type { InvitationValidation } from '@/lib/services/invitationService';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
-import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { apiErrorFrom, hasErrorCode } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
 import { readResponseJson } from '@/lib/http/readResponseJson';
 import { logger } from '@/lib/utils/logger';
@@ -118,6 +118,11 @@ function JoinContent() {
         isClosable: true,
       });
       setIsAccepting(false);
+      // In one already, since the link was checked: no „Accept“ that can only be refused again.
+      if (hasErrorCode(error, 'ALREADY_IN_HOUSEHOLD')) {
+        setValidation({ valid: false, reason: 'already_in_household' });
+        await mutate('/api/households');
+      }
     }
   }, [token, router, toast, t, mutate, errorText]);
 

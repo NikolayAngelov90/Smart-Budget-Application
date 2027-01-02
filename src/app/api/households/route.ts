@@ -17,6 +17,7 @@ import {
   getCurrentHousehold,
   HouseholdExistsError,
 } from '@/lib/services/householdService';
+import { errorBody } from '@/lib/errors/errorCodes';
 import { logger } from '@/lib/utils/logger';
 import { invalidJsonResponse, readJsonBody } from '@/lib/http/readJsonBody';
 
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof HouseholdExistsError) {
       return NextResponse.json(
-        { error: { message: 'You already belong to a household' } },
+        errorBody('ALREADY_IN_HOUSEHOLD', 'You already belong to a household'),
         { status: 409 }
       );
     }

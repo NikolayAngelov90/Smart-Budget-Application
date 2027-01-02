@@ -29,7 +29,7 @@ import { PendingInviteBanner } from '@/components/household/PendingInviteBanner'
 import { checkName, type NameProblem } from '@/lib/validation/names';
 import { useNameMessage } from '@/lib/validation/useNameMessage';
 import { LocalizedSpinner } from '@/components/common/LocalizedSpinner';
-import { apiErrorFrom } from '@/lib/errors/clientErrors';
+import { apiErrorFrom, hasErrorCode } from '@/lib/errors/clientErrors';
 import { useErrorText } from '@/lib/errors/useErrorText';
 
 export function HouseholdCreateCard() {
@@ -61,6 +61,8 @@ export function HouseholdCreateCard() {
       await mutate();
       setName('');
     } catch (createError) {
+      // In one already, joined or created elsewhere since this page was read: show it.
+      if (hasErrorCode(createError, 'ALREADY_IN_HOUSEHOLD')) await mutate();
       toast({
         title: errorText(createError, t('createFailed')),
         status: 'error',
