@@ -48,6 +48,7 @@ const LIT = {
   '/settings/account': [null, false],
 };
 /** Every place the sheet led to, by taps from home. A step: a link's address, or a button's name. */
+const FROM_SETTINGS = '/categories?from=settings';
 const AVATAR = { button: /Потребителско меню/ };
 const WALKS = {
   Бюджети: [['/budgets'], '/budgets'],
@@ -55,7 +56,7 @@ const WALKS = {
   Цели: [['/goals'], '/goals'],
   Домакинство: [['/household'], '/household'],
   'Категории (от Анализи)': [['/insights/categories', '/categories'], '/categories'],
-  'Категории (от Настройки)': [[AVATAR, '/settings', '/categories'], '/categories'],
+  'Категории (от Настройки)': [[AVATAR, '/settings', FROM_SETTINGS], '/categories'],
   Настройки: [[AVATAR, '/settings'], '/settings'],
   'Нова категория': [
     ['/insights/categories', '/categories', { button: /Добави категория/, opens: true }],
@@ -68,7 +69,20 @@ const WALKS = {
     ['/insights/categories', '/categories', '/insights/categories'],
     '/insights/categories',
   ],
+  'Назад от Категории (от Настройки)': [
+    [AVATAR, '/settings', FROM_SETTINGS, '/settings'],
+    '/settings',
+  ],
 };
+
+/** In the page: text a row cuts off (its clamp), by what it says. */
+const cutOff = () =>
+  [...document.querySelectorAll('[data-hub-row] p')]
+    .filter(
+      (p) =>
+        p.offsetParent && (p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1)
+    )
+    .map((p) => `„${p.textContent}“ cut off`);
 
 const settle = async (page) => {
   await page.waitForFunction(
@@ -81,7 +95,7 @@ const settle = async (page) => {
 };
 
 /** In the page: the bar's tabs, and what is wrong with them. */
-const inspectBar = () => {
+const inspectBar = (enlarged = false) => {
   const bar = [...document.querySelectorAll('nav')].find(
     (n) => getComputedStyle(n).position === 'fixed'
   );
@@ -112,10 +126,29 @@ const inspectBar = () => {
   if (document.documentElement.scrollWidth > innerWidth) faults.push('page wider than the screen');
   const add = [...bar.querySelectorAll('button')].find((b) => b.offsetWidth >= 50);
   const middle = add?.getBoundingClientRect();
-  if (middle && Math.abs(middle.left + middle.width / 2 - innerWidth / 2) > 1) {
+  if (!enlarged && middle && Math.abs(middle.left + middle.width / 2 - innerWidth / 2) > 1) {
     faults.push('the + is not in the middle');
   }
+  // Five places of equal width (Niki, 2027-01-02): the same distance between their middles.
+  const middles = tabs.map((tab) => {
+    const box = tab.getBoundingClientRect();
+    return box.left + box.width / 2;
+  });
+  const steps = middles.slice(1).map((m, i) => m - middles[i]);
+  // Enlarged text may widen a place: then only the gaps above count.
+  if (!enlarged && Math.max(...steps) - Math.min(...steps) > 1) {
+    faults.push(`places ${steps.map(Math.round).join(', ')} px apart`);
+  }
+  // Each label inside its own place, not only off the next one.
+  for (const [i, { name, text }] of texts.entries()) {
+    const place = tabs[i].closest('a') ?? tabs[i].parentElement;
+    const box = place.getBoundingClientRect();
+    if (text.left < box.left - 0.5 || text.right > box.right + 0.5) {
+      faults.push(`„${name}“ (${Math.round(text.width)} px) wider than its place`);
+    }
+  }
   return {
+    labelWidths: texts.map(({ text }) => Math.round(text.width * 10) / 10),
     tabs: shown,
     labelPx: getComputedStyle(bar.querySelector('p')).fontSize,
     height: Math.round(bar.getBoundingClientRect().height),
@@ -184,7 +217,10 @@ export default async function bottomBarLook({ page, context, base, signIn }) {
       await tab.screenshot({ path: path.join(out, `${app}-${name}.png`) });
       result.api[name] = calls;
       result.bar[name] = bar;
-      if (app === 'after') fault(name, bar.faults);
+      if (app === 'after') {
+        fault(name, bar.faults);
+        if (!route.startsWith('/insights')) fault(name, await tab.evaluate(cutOff));
+      }
       return tab;
     };
 
@@ -195,7 +231,13 @@ export default async function bottomBarLook({ page, context, base, signIn }) {
       await ctx.close();
     }
     const english = await open(mine, 360, 'en');
-    await (await shoot(english, '/dashboard', 'dashboard-360-en')).close();
+    for (const p of ['dashboard', 'insights', 'settings']) {
+      await (await shoot(english, `/${p}`, `${p}-360-en`)).close();
+    }
+    const fromSettings = await open(mine, 360, 'bg');
+    await (await shoot(fromSettings, FROM_SETTINGS, 'categories-from-settings-360')).close();
+    await (await shoot(fromSettings, '/insights/categories', 'insights-categories-360')).close();
+    await fromSettings.close();
 
     if (app === 'after') {
       // A larger text size, both languages: the root font, which every size in the app follows.
@@ -211,7 +253,7 @@ export default async function bottomBarLook({ page, context, base, signIn }) {
           await tab.evaluate((p) => (document.documentElement.style.fontSize = `${p}%`), percent);
           await tab.waitForTimeout(300);
           const name = `text-${percent}-360-${lang}`;
-          result.bar[name] = await tab.evaluate(inspectBar);
+          result.bar[name] = await tab.evaluate(inspectBar, true);
           fault(name, result.bar[name].faults);
           await tab.screenshot({ path: path.join(out, `after-${name}.png`) });
         }
@@ -249,7 +291,7 @@ export default async function bottomBarLook({ page, context, base, signIn }) {
             if (typeof step === 'string') {
               // The first VISIBLE link to it, as a finger finds it.
               await tab.locator(`a[href="${step}"]:visible`).first().tap({ timeout: 10_000 });
-              await tab.waitForURL((u) => u.pathname === step, { timeout: 30_000 });
+              await tab.waitForURL((u) => u.pathname + u.search === step, { timeout: 30_000 });
               await settle(tab);
             } else {
               await tab.getByRole('button', { name: step.button }).first().tap({ timeout: 10_000 });
@@ -260,7 +302,7 @@ export default async function bottomBarLook({ page, context, base, signIn }) {
           const at = new URL(tab.url()).pathname;
           result.taps[name] = steps.length;
           if (at !== end) fault(name, [`ended on ${at}`]);
-          if (steps.length > 3) fault(name, [`${steps.length} taps`]);
+          if (steps.length > 3 && !name.startsWith('Назад')) fault(name, [`${steps.length} taps`]);
         } catch (error) {
           fault(name, [error.message.split('\n')[0]]);
         }
@@ -271,7 +313,12 @@ export default async function bottomBarLook({ page, context, base, signIn }) {
     const theirs = await signedIn(nobody);
     for (const size of Object.keys(SIZES)) {
       const ctx = await open(theirs, size, 'bg');
-      await (await shoot(ctx, '/household', `household-none-${size}`)).close();
+      const tab = await shoot(ctx, '/household', `household-none-${size}`);
+      const titles = await tab.locator('h1, h2, h3').allTextContents();
+      if (app === 'after' && titles.filter((x) => x.trim() === 'Домакинство').length !== 1) {
+        fault(`household-none-${size}`, [`headings ${titles.join(' | ')}`]);
+      }
+      await tab.close();
       await ctx.close();
     }
 

@@ -36,15 +36,16 @@ it.each([
 
 /** Where each page without a tab goes back to on a phone (Niki, 2027-01-01). */
 it.each([
-  ['insights', '/dashboard'],
-  ['budgets', '/dashboard'],
-  ['categories', '/insights/categories'],
-])('/%s goes back to %s, on a phone only', (page, href) => {
+  ['insights', ['/dashboard']],
+  ['budgets', ['/dashboard']],
+  // Where it was opened from (Niki, 2027-01-02); which one shows is in the page's own test.
+  ['categories', ['/settings', '/insights/categories']],
+])('/%s goes back to %j, on a phone only', (page, hrefs) => {
   const source = fs.readFileSync(
     path.join(__dirname, '..', '..', '..', 'app', page, 'page.tsx'),
     'utf8'
   );
-  const [tag] = source.match(/<BackLink[^>]*>/) ?? [];
-  expect(tag).toContain(`href="${href}"`);
-  expect(tag).toContain('phoneOnly');
+  const tags = source.match(/<BackLink[^>]*>/g) ?? [];
+  expect(tags.map((tag) => /href="([^"]*)"/.exec(tag)?.[1])).toEqual(hrefs);
+  for (const tag of tags) expect(tag).toContain('phoneOnly');
 });

@@ -5,7 +5,7 @@
       "categories": "Категории",
       "categoriesValue": "{category} · {amount}",
       "forecast": "Прогноза",
-      "forecastValue": "~{amount} до края на месеца",
+      "forecastValue": "~{amount} разходи за целия месец",
       "budgets": "Бюджети",
       "budgetsOver": "{count, plural, one {# над бюджета} other {# над бюджета}}",
       "budgetsOk": "Всички в рамките на бюджета",
@@ -780,6 +780,7 @@
     "aboutHeading": "Относно",
     "accountSummary": "Снимка, име и имейл",
     "appearanceSummary": "Светла, тъмна или системна",
+    "categoriesSummary": "Добавяне и редактиране",
     "preferencesSummary": "Валута, формат на датата и език",
     "notificationsSummary": "Седмичен обзор и push известия",
     "dataSummary": "Експорт на данни и синхронизация",
@@ -1500,7 +1501,7 @@
     "testBody": "Тестово известие: известията ви работят! 🎉"
   },
   "insightsHub": {
-    "manageCategories": "Управление на категориите",
+    "manageCategories": "Управление на категории",
     "recent": "Последни анализи",
     "all": "Всички анализи",
     "sectionThisMonth": "Този месец",

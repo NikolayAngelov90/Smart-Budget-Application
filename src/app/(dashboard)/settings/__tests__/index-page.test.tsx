@@ -10,6 +10,7 @@ import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import SettingsPage from '@/app/(dashboard)/settings/page';
+import bg from '../../../../../messages/bg.json';
 
 jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 jest.mock('@/components/layout/AppLayout', () => ({
@@ -43,7 +44,7 @@ describe('Settings index', () => {
     const hrefs = screen
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
-      .filter((h): h is string => !!h && /^\/(settings\/|categories$)/.test(h));
+      .filter((h): h is string => !!h && /^\/(settings\/|categories)/.test(h));
 
     // Own account first, then how the app looks, behaves, what it sends,
     // then data, security, legal.
@@ -51,7 +52,7 @@ describe('Settings index', () => {
       '/settings/account',
       '/settings/appearance',
       '/settings/preferences',
-      '/categories',
+      '/categories?from=settings',
       '/settings/notifications',
       '/settings/personalization',
       '/settings/data',
@@ -62,9 +63,10 @@ describe('Settings index', () => {
 
   it('has Categories (17-12: the phone’s bar has no place for it), not Goals, which is in the bar', () => {
     renderIndex();
-    expect(screen.getByRole('link', { name: 'manageCategories' })).toHaveAttribute(
+    // `from`: its back link then comes back here (Niki, 2027-01-02).
+    expect(screen.getByRole('link', { name: /manageCategories/ })).toHaveAttribute(
       'href',
-      '/categories'
+      '/categories?from=settings'
     );
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).not.toContain('/goals');
   });
@@ -72,6 +74,10 @@ describe('Settings index', () => {
   it('gives every row a label and a summary', () => {
     renderIndex();
 
+    for (const row of document.querySelectorAll('[data-hub-row]')) {
+      expect(row.querySelectorAll('p')).toHaveLength(2);
+    }
+    expect(bg.settings.categoriesSummary).toBe('Добавяне и редактиране');
     const accountRow = screen.getByRole('link', { name: /accountInformation/ });
     expect(within(accountRow).getByText('accountInformation')).toBeInTheDocument();
     expect(within(accountRow).getByText('accountSummary')).toBeInTheDocument();

@@ -454,9 +454,9 @@ describe('every page can be reached from its hub or the navigation', () => {
     '/categories': ['app/insights/categories/page.tsx', 'app/(dashboard)/settings/page.tsx'],
     '/settings': ['components/layout/AccountSheet.tsx'],
   };
-  /** A link's address in the code (`href="/x"`, `href: '/x'`), not any mention of the page. */
+  /** A link's address in the code (`href="/x"`, `href: '/x?from=y'`), not any mention of the page. */
   const linkTo = (file: string, route: string) =>
-    new RegExp(`href(=|: )['"]${route}['"]`).test(read(file));
+    new RegExp(`href(=|: )['"]${route}(\\?[^'"]*)?['"]`).test(read(file));
   const HUBS: Record<string, string[]> = {
     '/settings/': [path.join(APP, '(dashboard)', 'settings', 'page.tsx')],
     '/household/': [path.join(APP, 'household', 'page.tsx')],

@@ -39,6 +39,11 @@ jest.mock('@/components/categories/CategoryModal', () => ({
     isOpen ? <div>category-modal-open</div> : null,
 }));
 
+let mockQuery = '';
+jest.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(mockQuery),
+}));
+
 let mockHousehold: { household: unknown };
 jest.mock('@/lib/hooks/useHousehold', () => ({ useHousehold: () => mockHousehold }));
 
@@ -68,6 +73,7 @@ const cat = (over: Partial<Category>): Category => ({
 });
 
 beforeEach(() => {
+  mockQuery = '';
   mockHousehold = { household: null };
   mockBudgets = { data: { budgets: [] }, mutate: jest.fn() };
   mockCategories = [];
@@ -247,8 +253,29 @@ describe('Categories page — "?new=1" deep link', () => {
     mockCategories = [cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' })];
     renderPage();
     await screen.findAllByText('Groceries');
-    expect(document.querySelector('a[href="/insights/categories"]')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'categories' })).toHaveAttribute(
+      'href',
+      '/insights/categories'
+    );
     expect(screen.getByRole('button', { name: 'addCategory' })).toBeInTheDocument();
+  });
+
+  it('opened from Настройки, the back link says so and goes there; any other `from` does not count (Niki, 2027-01-02)', async () => {
+    mockCategories = [cat({ id: 'c1', name: asStoredName('Groceries'), type: 'expense' })];
+    mockQuery = 'from=settings';
+    const { unmount } = renderPage();
+    expect(await screen.findByRole('link', { name: 'settings' })).toHaveAttribute(
+      'href',
+      '/settings'
+    );
+    expect(document.querySelector('a[href="/insights/categories"]')).toBeNull();
+    unmount();
+    mockQuery = 'from=//elsewhere';
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'categories' })).toHaveAttribute(
+      'href',
+      '/insights/categories'
+    );
   });
 
   it('does NOT open the create modal on a normal visit', async () => {

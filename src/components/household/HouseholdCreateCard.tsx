@@ -6,7 +6,7 @@
  * Lifted verbatim out of `HouseholdSection`'s `else` branch so the index can
  * render it on its own. This is the ONLY thing `/household` shows to someone
  * without a household: no navigation rows into sub-pages that would have
- * nothing in them.
+ * nothing in them. No heading of its own: the page's title says the same word (Niki, 2027-01-02).
  */
 
 import { useState } from 'react';
@@ -16,7 +16,6 @@ import {
   CardBody,
   FormControl,
   FormErrorMessage,
-  Heading,
   Input,
   Stack,
   Text,
@@ -75,44 +74,39 @@ export function HouseholdCreateCard() {
   return (
     <Card>
       <CardBody>
-        <VStack spacing={4} align="stretch">
-          <Heading as="h2" size="md" color="fg">
-            {t('heading')}
-          </Heading>
-          <VStack align="stretch" spacing={3}>
-            {/* Story 13.2 follow-up: surface any invitation addressed to this user */}
-            <PendingInviteBanner />
-            <Text fontSize="sm" color="fg.muted">
-              {t('emptyPrompt')}
-            </Text>
-            <Stack direction={{ base: 'column', sm: 'row' }} spacing={2}>
-              <FormControl isInvalid={!!nameError}>
-                <Input
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setNameError(undefined);
-                  }}
-                  placeholder={t('namePlaceholder')}
-                  aria-label={t('namePlaceholder')}
-                  minH={{ base: '44px', sm: '40px' }}
-                />
-                <FormErrorMessage>{nameMessage(nameError, 'household')}</FormErrorMessage>
-              </FormControl>
-              <Button
-                colorScheme="brand"
-                onClick={handleCreate}
-                isLoading={isSubmitting}
-                spinner={<LocalizedSpinner />}
-                loadingText={t('creating')}
-                isDisabled={!name.trim()}
-                flexShrink={0}
+        <VStack align="stretch" spacing={3}>
+          {/* Story 13.2 follow-up: surface any invitation addressed to this user */}
+          <PendingInviteBanner />
+          <Text fontSize="sm" color="fg.muted">
+            {t('emptyPrompt')}
+          </Text>
+          <Stack direction={{ base: 'column', sm: 'row' }} spacing={2}>
+            <FormControl isInvalid={!!nameError}>
+              <Input
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setNameError(undefined);
+                }}
+                placeholder={t('namePlaceholder')}
+                aria-label={t('namePlaceholder')}
                 minH={{ base: '44px', sm: '40px' }}
-              >
-                {t('create')}
-              </Button>
-            </Stack>
-          </VStack>
+              />
+              <FormErrorMessage>{nameMessage(nameError, 'household')}</FormErrorMessage>
+            </FormControl>
+            <Button
+              colorScheme="brand"
+              onClick={handleCreate}
+              isLoading={isSubmitting}
+              spinner={<LocalizedSpinner />}
+              loadingText={t('creating')}
+              isDisabled={!name.trim()}
+              flexShrink={0}
+              minH={{ base: '44px', sm: '40px' }}
+            >
+              {t('create')}
+            </Button>
+          </Stack>
         </VStack>
       </CardBody>
     </Card>

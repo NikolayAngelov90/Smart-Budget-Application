@@ -20,7 +20,7 @@
  * - SWR for data fetching and cache management
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import {
   Box,
   Container,
@@ -52,6 +52,7 @@ import {
   VisuallyHidden,
 } from '@chakra-ui/react';
 import NextLink from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { AddIcon, EditIcon, DeleteIcon } from '@chakra-ui/icons';
 import useSWR from 'swr';
 import { useTranslations } from 'next-intl';
@@ -87,11 +88,27 @@ const fetcher = async (url: string) => {
   return res.json();
 };
 
+/**
+ * On a phone, back to where the page was opened from: Настройки (`?from=settings`, its row there),
+ * else the topic it manages, „Категории“ under Анализи (17-12; Niki, 2027-01-02).
+ */
+function WayBack({ from }: { from: string | null }) {
+  const t = useTranslations('navigation');
+  return from === 'settings' ? (
+    <BackLink href="/settings" label={t('settings')} phoneOnly mb={3} />
+  ) : (
+    <BackLink href="/insights/categories" label={t('categories')} phoneOnly mb={3} />
+  );
+}
+
+function WayBackFromAddress() {
+  return <WayBack from={useSearchParams().get('from')} />;
+}
+
 export default function CategoriesPage() {
   const t = useTranslations('categories');
   const locale = useAppLocale();
   const shownName = useCategoryName();
-  const tNav = useTranslations('navigation');
   const tToast = useTranslations('toast');
   const tCommon = useTranslations('common');
   const errorText = useErrorText();
@@ -339,8 +356,10 @@ export default function CategoriesPage() {
         <VStack align="stretch" spacing={6}>
           {/* Header */}
           <Box>
-            {/* Back to the topic it manages: „Категории“ under Анализи (17-12). */}
-            <BackLink href="/insights/categories" label={tNav('categories')} phoneOnly mb={3} />
+            {/* The fallback is what the server renders: it does not know the address's query. */}
+            <Suspense fallback={<WayBack from={null} />}>
+              <WayBackFromAddress />
+            </Suspense>
             {/* Wraps, so the button is whole at 360 px too: on a phone it is the way to add one. */}
             <Flex justify="space-between" align="center" gap={3} wrap="wrap">
               <Heading as="h1" size="lg" color="fg" fontFamily="heading" letterSpacing="tight">

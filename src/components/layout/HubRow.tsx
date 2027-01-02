@@ -32,7 +32,7 @@ export interface HubRowProps extends HubTopic {
   descriptionOnPhone?: boolean;
   /**
    * 'end' (default): a short value at the right ("2 члена"). 'below': the value on its own line
-   * under the title, for values that are sentences ("~1240 € до края на месеца"), which would
+   * under the title, for values that are sentences ("~1240 € разходи за целия месец"), which would
    * squeeze the title at 430 px (the Анализи hub on a phone, 17-4). 'wrap': at the right; on a
    * phone, when it does not fit next to the title, on a line under it (narrower than 430 px:
    * always). A long title or

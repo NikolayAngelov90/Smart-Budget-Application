@@ -85,6 +85,13 @@ describe('BottomNav', () => {
     expect(hrefs('aria-current')).toEqual(exact ? [lit] : []);
   });
 
+  it('five places of equal width, each a cell of its own (Niki, 2027-01-02)', () => {
+    renderWithChakra(<BottomNav onAddClick={onAddClick} />);
+    const cells = screen.getByRole('link', { name: 'Goals' }).parentElement!;
+    expect(cells).toHaveStyle({ 'grid-template-columns': 'repeat(5, minmax(max-content, 1fr))' });
+    expect(cells.children).toHaveLength(5);
+  });
+
   it('touch targets of at least 48 px, and labels on one line', () => {
     renderWithChakra(<BottomNav onAddClick={onAddClick} />);
     for (const link of screen.getAllByRole('link')) {

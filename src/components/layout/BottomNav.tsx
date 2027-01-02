@@ -12,11 +12,12 @@
  */
 
 import { Box, Flex, IconButton, Text } from '@chakra-ui/react';
-import { AddIcon, StarIcon } from '@chakra-ui/icons';
+import { AddIcon } from '@chakra-ui/icons';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ComponentType } from 'react';
+import { GoalIcon } from '@/components/icons/GoalIcon';
 import { HomeIcon } from '@/components/icons/HomeIcon';
 import { HouseholdIcon } from '@/components/icons/HouseholdIcon';
 import { ListIcon } from '@/components/icons/ListIcon';
@@ -35,15 +36,15 @@ const LEFT: NavTab[] = [
   { key: 'transactions', href: '/transactions', icon: ListIcon },
 ];
 const RIGHT: NavTab[] = [
-  { key: 'goals', href: '/goals', icon: StarIcon },
+  { key: 'goals', href: '/goals', icon: GoalIcon },
   { key: 'household', href: '/household', icon: HouseholdIcon },
 ];
 
 /**
- * The label grows with the reader's text size, up to what fits: at 360 px the longest pair
- * ("Dashboard", "Transactions") has room for about 13 px, and a cut word says less than a small one.
+ * The label grows with the reader's text size, up to what fits: at 360 px about 12 px, where the
+ * longest pair ("Dashboard", "Transactions") still has a gap. A cut word says less than a small one.
  */
-const LABEL_SIZE = 'min(var(--chakra-fontSizes-2xs), 3.6vw)';
+const LABEL_SIZE = 'min(var(--chakra-fontSizes-2xs), 3.4vw)';
 
 interface BottomNavProps {
   /** Called when the center "Add" tab is tapped — opens the transaction modal. */
@@ -61,8 +62,6 @@ export function BottomNav({ onAddClick }: BottomNavProps) {
         key={href}
         as={Link}
         href={href}
-        // As wide as its label needs, then an equal share of what is left.
-        flex="1 0 auto"
         direction="column"
         align="center"
         justify="center"
@@ -120,16 +119,17 @@ export function BottomNav({ onAddClick }: BottomNavProps) {
       paddingLeft="env(safe-area-inset-left)"
       paddingRight="env(safe-area-inset-right)"
     >
-      {/* Equal sides, so the + stays in the middle whatever the labels' lengths. */}
+      {/* Five places of equal width (Niki, 2027-01-02), so the + is in the middle too. At the usual
+          text size „Домакинство“ just fits at 360 px; a label enlarged past that widens its place. */}
       <Box
         display="grid"
-        gridTemplateColumns="minmax(0, 1fr) auto minmax(0, 1fr)"
+        gridTemplateColumns="repeat(5, minmax(max-content, 1fr))"
         w="full"
         minH="56px"
         alignItems="center"
         px={1}
       >
-        <Flex>{LEFT.map(renderTab)}</Flex>
+        {LEFT.map(renderTab)}
 
         {/* Center "Add" elevated tab */}
         <Flex
@@ -171,7 +171,7 @@ export function BottomNav({ onAddClick }: BottomNavProps) {
           </Text>
         </Flex>
 
-        <Flex>{RIGHT.map(renderTab)}</Flex>
+        {RIGHT.map(renderTab)}
       </Box>
     </Box>
   );

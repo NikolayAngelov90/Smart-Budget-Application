@@ -34,7 +34,7 @@ interface SettingsGroup {
   href: string;
   /** i18n keys (settings namespace) */
   labelKey: string;
-  descriptionKey?: string;
+  descriptionKey: string;
   icon: ComponentType;
 }
 
@@ -62,7 +62,13 @@ const GROUPS: SettingsGroup[] = [
     descriptionKey: 'preferencesSummary',
     icon: SettingsIcon,
   },
-  { href: '/categories', labelKey: 'manageCategories', icon: CategoryIcon },
+  {
+    // `from`: the page's back link then says „Настройки“ and comes back here (Niki, 2027-01-02).
+    href: '/categories?from=settings',
+    labelKey: 'manageCategories',
+    descriptionKey: 'categoriesSummary',
+    icon: CategoryIcon,
+  },
   {
     href: '/settings/notifications',
     labelKey: 'notificationsHeading',
@@ -114,7 +120,9 @@ export default function SettingsPage() {
                 href={group.href}
                 icon={group.icon}
                 title={t(group.labelKey)}
-                description={group.descriptionKey && t(group.descriptionKey)}
+                description={t(group.descriptionKey)}
+                // Two lines for a title or a description that needs them (360 px).
+                valuePosition="wrap"
               />
             ))}
           </HubRowGroup>
